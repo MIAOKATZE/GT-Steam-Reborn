@@ -185,6 +185,21 @@ public final class EchoRosterContracts {
                 + referenced.size());
     }
 
+    private static void verifyFrame(Path root, Set<Integer> silhouettes, String code) throws IOException {
+        String frame = "dc-10".equals(code) ? "silent_king_frame" : code + "_boss_frame";
+        java.awt.image.BufferedImage image = ImageIO.read(
+            root.resolve("textures/gui/" + frame + ".png")
+                .toFile());
+        check(image.getWidth() == 256 && image.getHeight() == 40, "HUD dimensions " + code);
+        int[] alpha = image.getAlphaRaster()
+            .getPixels(0, 0, 256, 40, (int[]) null);
+        check(silhouettes.add(Arrays.hashCode(alpha)), "Distinct HUD silhouette " + code);
+        if (code.startsWith("di-")) {
+            for (int y = 12; y <= 22; y++)
+                for (int x = 33; x < 223; x++) check(alpha[256 * y + x] == 0, "Covered health rail " + code);
+        }
+    }
+
     private static void verifyBossHud(Path root) throws IOException {
         Set<String> keys = new LinkedHashSet<>();
         Set<Integer> silhouettes = new HashSet<>();
@@ -243,14 +258,7 @@ public final class EchoRosterContracts {
             "seals",
             "verdict")) keys.add("echo.bar.king." + cue);
         for (String code : Arrays.asList("dc-02", "dc-08", "dc-10", "do-02", "do-01")) {
-            String frame = "dc-10".equals(code) ? "silent_king_frame" : code + "_boss_frame";
-            java.awt.image.BufferedImage image = ImageIO.read(
-                root.resolve("textures/gui/" + frame + ".png")
-                    .toFile());
-            check(image.getWidth() == 256 && image.getHeight() == 40, "HUD dimensions " + code);
-            int[] alpha = image.getAlphaRaster()
-                .getPixels(0, 0, 256, 40, (int[]) null);
-            check(silhouettes.add(Arrays.hashCode(alpha)), "Distinct HUD silhouette " + code);
+            verifyFrame(root, silhouettes, code);
             keys.add("echo.name." + code);
             int skills = code.startsWith("do-") ? 8 : 10;
             for (int i = 1; i <= skills; i++) keys.add("echo.skill." + code + "." + i);
@@ -258,6 +266,7 @@ public final class EchoRosterContracts {
         keys.add("gtsr.fiction.apparition");
         for (EchoKind kind : EchoKind.values()) {
             if (kind.isRetired() || !kind.code.startsWith("di-")) continue;
+            verifyFrame(root, silhouettes, kind.code);
             keys.add("echo.name." + kind.code);
             int skills = AuthoredEchoAbilities.profile(kind)
                 .getAsJsonArray("skills")

@@ -38,6 +38,7 @@ import net.minecraft.world.WorldSettings;
 import net.minecraftforge.client.event.sound.PlaySoundEvent17;
 import net.minecraftforge.common.DimensionManager;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.living.LivingHurtEvent;
 
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
@@ -57,6 +58,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.encounter.LifeDisintegrati
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalCrush;
 import com.miaokatze.gtsr.common.weapons.PortableWeapons;
 import com.miaokatze.gtsr.common.weapons.Snapshot;
+import com.miaokatze.gtsr.common.weapons.WeaponKind;
 import com.miaokatze.gtsr.common.weapons.WeaponNetwork;
 import com.miaokatze.gtsr.config.Config;
 import com.miaokatze.miaokatzecore.client.animation.render.BlockMotionSample;
@@ -88,6 +90,9 @@ public final class RoyalFilmFixture {
     private long lastFrame, intervalStart;
     private WorldServer court;
     private final FilmStage scene;
+    private final List<RosterTake> roster = new ArrayList<>();
+    private RosterStage platform;
+    private volatile String rosterProblem;
     private final List<FieldWalk> walks = new ArrayList<>();
     private volatile FieldWalk activeWalk;
     private volatile boolean walking;
@@ -163,16 +168,31 @@ public final class RoyalFilmFixture {
         boolean survey = settings.has("boss") && "walk".equals(
             settings.get("boss")
                 .getAsString());
+        boolean ensemble = settings.has("boss") && "roster".equals(
+            settings.get("boss")
+                .getAsString());
         walking = survey;
-        scene = survey ? new FilmStage("do-02")
-            : new FilmStage(
-                settings.has("boss") ? settings.get("boss")
-                    .getAsString() : "dc-10");
+        scene = ensemble ? null
+            : survey ? new FilmStage("do-02")
+                : new FilmStage(
+                    settings.has("boss") ? settings.get("boss")
+                        .getAsString() : "dc-10");
         healthBoost = settings.has("healthBoost") ? settings.get("healthBoost")
-            .getAsInt() : !survey && scene.arena == RaidArena.Arena.KING ? 11 : 32;
+            .getAsInt() : !ensemble && !survey && scene.arena == RaidArena.Arena.KING ? 11 : 32;
         require(healthBoost > 0 && healthBoost <= 200, "Invalid survival health boost");
         report.put("healthBoost", healthBoost);
-        if (survey) {
+        if (ensemble) {
+            report.put("boss", "roster");
+            report.put(
+                "scope",
+                "Mature guards on an isolated temporary deck, survival health boost, native AI and controls");
+            report.put(
+                "rosterColumns",
+                "kind partner began recovered joined shots hurt mirror broken interrupted healed brood");
+            for (com.google.gson.JsonElement row : settings.getAsJsonArray("shots"))
+                roster.add(RosterTake.parse(row.getAsJsonObject()));
+            require(!roster.isEmpty() && roster.size() <= 32, "Expected 1-32 roster takes");
+        } else if (survey) {
             report.put("scope", "survival entry transfer, resistance IV, native player movement and collisions");
             for (com.google.gson.JsonElement route : settings.getAsJsonArray("shots")) {
                 require(queue.isEmpty(), "The optional gaze follows the last walk");
@@ -239,6 +259,158 @@ public final class RoyalFilmFixture {
             (value + "\n").getBytes(StandardCharsets.UTF_8),
             StandardOpenOption.CREATE,
             StandardOpenOption.APPEND);
+    }
+
+    private void rosterTick() throws Exception {
+        if (platform == null) {
+            int dim = Config.prosperityDimId;
+            if (DimensionManager.getWorld(dim) == null) DimensionManager.initDimension(dim);
+            court = DimensionManager.getWorld(dim);
+            require(
+                court != null && save.equals(
+                    court.getSaveHandler()
+                        .getWorldDirectory()
+                        .toPath()
+                        .toRealPath()),
+                "Roster dimension outside the owned save");
+            platform = new RosterStage(actor, court, report);
+            x = RosterStage.X;
+            deck = RosterStage.Y;
+            z = RosterStage.Z;
+            return;
+        }
+        int index = take == 0 ? nextTake : take;
+        if (index == 0) return;
+        RosterTake shot = roster.get(index - 1);
+        try {
+            if (take == 0) {
+                folder = shot.open(root, index);
+                append("server", RosterStage.HEADER);
+                append(
+                    "frames",
+                    "take\tcast\twallMs\twaveBytes\tframe\tclientSkillTick\tview\tkeys\tplayerY"
+                        + "\tsurfaces\ttiles\tlifted\tmaxLift\tblockVertices");
+                append("rig", "frame\twallMs\tclock\tbaseClip\tstaggerAge\tmirrorAge\tallyClip\tallyClock");
+                append("sounds", "take\tcast\twallMs\twaveBytes\tsound");
+                append("hurt", "worldTick\twallMs\ttarget\towner\tdirect\ttype\thpBefore\teventAmount");
+                rosterProblem = null;
+                markX = x + .5;
+                markZ = z + .5;
+                platform.prepare(shot, healthBoost);
+                emptySlot = platform.slot();
+                waitForEntry = 0;
+                elapsed = -shot.before;
+                cast = elapsed - 1;
+                nextTake = 0;
+                take = index;
+                return;
+            }
+            require(actor.worldObj == court && actor.isEntityAlive(), "Lost roster player");
+            if (rosterProblem != null) throw new IllegalStateException("Roster controls " + rosterProblem);
+            if (elapsed == -shot.before) {
+                if (ready != index || !platform.ready(shot)) {
+                    if (++waitForEntry > 500) throw new IllegalStateException("Roster not ready " + ready + location());
+                    return;
+                }
+                platform.enter(shot, index);
+                System.out.println("ROSTER LIVE " + index + " " + shot.kind + " " + shot.partner);
+            }
+            cast = elapsed++;
+            append("server", platform.record(shot, index, cast, inputs));
+            if (cast < shot.end) return;
+            platform.finish(shot, index, report);
+            System.out.println("ROSTER END " + index + " " + shot.kind);
+        } catch (IllegalStateException | IllegalArgumentException problem) {
+            failed.add(index);
+            Files.write(folder.resolve("failure.txt"), (shot.kind + " " + problem).getBytes(StandardCharsets.UTF_8));
+            System.out.println("ROSTER FAILED " + index + " " + shot.kind + " " + problem);
+            nextTake = 0;
+            rejected = index;
+        }
+        platform.clear();
+        take = 0;
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void rosterHurt(LivingHurtEvent event) {
+        if (roster.isEmpty() || take == 0
+            || event.entityLiving.worldObj.isRemote
+            || event.entityLiving.worldObj != court) return;
+        if (event.entityLiving != actor && event.source.getEntity() != actor) return;
+        try {
+            // LOWEST observes the Forge amount before remaining reductions. Server HP deltas are the receipt.
+            append(
+                "hurt",
+                row(
+                    court.getTotalWorldTime(),
+                    System.currentTimeMillis(),
+                    RosterStage.id(event.entityLiving),
+                    RosterStage.id(event.source.getEntity()),
+                    RosterStage.id(event.source.getSourceOfDamage()),
+                    event.source.getDamageType(),
+                    event.entityLiving.getHealth(),
+                    event.ammount));
+        } catch (Exception e) {
+            cancel(e);
+        }
+    }
+
+    private void rosterClient() throws Exception {
+        int index = take;
+        if (index == 0) {
+            if (seen == 0 && rejected == 0) return;
+            RoyalTake.press(mc.gameSettings, 0);
+            if (raw != null) raw.close();
+            raw = null;
+            if (rejected == 0 && frames < 2) {
+                failed.add(seen);
+                Files.write(folder.resolve("failure.txt"), "No recorded frames".getBytes(StandardCharsets.UTF_8));
+            }
+            eye = null;
+            frames = warm = inputs = 0;
+            shots = rejected != 0 ? rejected : seen;
+            seen = ready = rejected = 0;
+            if (shots < roster.size()) nextTake = shots + 1;
+            else closing = true;
+            return;
+        }
+        if (mc.theWorld == null || mc.thePlayer == null
+            || mc.thePlayer.dimension != Config.prosperityDimId
+            || mc.currentScreen != null
+            || rosterProblem != null) return;
+        RosterTake shot = roster.get(index - 1);
+        try {
+            if (seen != index) {
+                seen = index;
+                if (shot.fireAt >= 0) firearms = new CourtFirearms(mc, false);
+                if (shot.eye != null) sideCamera(shot.eye, shot.look);
+            }
+            if (ready != index || cast < -shot.before) {
+                mc.thePlayer.inventory.currentItem = emptySlot;
+                if (Math.abs(mc.thePlayer.posX - x - .5) > .3 || Math.abs(mc.thePlayer.posZ - z - .5) > .3) return;
+                if (firearms != null && PortableWeapons.kind(mc.thePlayer.getHeldItem()) != WeaponKind.T20) return;
+                warm++;
+                if (firearms != null) firearms.input(warm % 75 == 10 ? RoyalTake.LOAD : 0);
+                int minimum = index == 1 ? 140 : firearms != null ? 76 : 30;
+                if (ready != index && warm >= minimum) {
+                    require(wave.length() > 65536, "Missing isolated OpenAL stream");
+                    if (index == 1) {
+                        report.put("viewport", new int[] { mc.displayWidth, mc.displayHeight });
+                        report.put("fov", mc.gameSettings.fovSetting);
+                        report.put("particleSetting", mc.gameSettings.particleSetting);
+                    }
+                    ready = index;
+                }
+                return;
+            }
+            EntityOldEcho lead = shot.observed(mc);
+            if (lead != null && (shot.cutAt >= 0 || shot.fireAt >= 0)) aim(lead);
+            inputs = shot.input(mc, lead, cast);
+            RoyalTake.press(mc.gameSettings, inputs);
+            if (firearms != null) firearms.input(inputs);
+        } catch (Exception problem) {
+            rosterProblem = problem.toString();
+        }
     }
 
     private void walkTick() throws Exception {
@@ -425,6 +597,11 @@ public final class RoyalFilmFixture {
                 "The host must own this world");
         }
         if (actor.ticksExisted < 50) return;
+        if (!roster.isEmpty()) {
+            require(actor == players.get(0), "Roster player changed");
+            rosterTick();
+            return;
+        }
         if (walking) {
             require(actor == players.get(0), "Walker changed");
             walkTick();
@@ -582,7 +759,7 @@ public final class RoyalFilmFixture {
         }
     }
 
-    private static String row(Object... values) {
+    static String row(Object... values) {
         StringBuilder text = new StringBuilder();
         for (Object value : values) {
             if (text.length() != 0) text.append('\t');
@@ -712,7 +889,15 @@ public final class RoyalFilmFixture {
             mc.gameSettings.enableVsync = false;
             MinecraftForge.EVENT_BUS.register(this);
             opened = true;
-            TestLabProfileSupport.launchFlatWorld(mc, 61312138L, save, walks.isEmpty() ? scene.arena.prefab : "walk");
+            TestLabProfileSupport.launchFlatWorld(
+                mc,
+                61312138L,
+                save,
+                !roster.isEmpty() ? "roster" : walks.isEmpty() ? scene.arena.prefab : "walk");
+            return;
+        }
+        if (!roster.isEmpty()) {
+            rosterClient();
             return;
         }
         if (walking) {
@@ -873,7 +1058,10 @@ public final class RoyalFilmFixture {
     }
 
     private void sideCamera() {
-        double[] origin = current.eye, target = current.look;
+        sideCamera(current.eye, current.look);
+    }
+
+    private void sideCamera(double[] origin, double[] target) {
         double dx = target[0] - origin[0], dz = target[2] - origin[2];
         eye = new EntityOtherPlayerMP(mc.theWorld, new GameProfile(UUID.randomUUID(), "RoyalView"));
         eye.setPosition(x + .5 + origin[0], deck + origin[1] + eye.yOffset - 1.62, z + .5 + origin[2]);
@@ -928,10 +1116,12 @@ public final class RoyalFilmFixture {
                     poll = 0;
                 }
             }
-            if (event.result == null || seen == 0) return;
+            if (event.result == null || seen == 0
+                || !roster.isEmpty() && (take != seen || cast < -roster.get(seen - 1).before)) return;
             String key = event.result.getPositionedSoundLocation()
                 .toString();
-            if (!walking && !key.startsWith("gtsr:king.")
+            if (roster.isEmpty() && !walking
+                && !key.startsWith("gtsr:king.")
                 && !key.startsWith("gtsr:colossus.")
                 && !key.startsWith("gtsr:hive.")
                 && !key.startsWith("gtsr:entity.do-01.")
@@ -981,9 +1171,11 @@ public final class RoyalFilmFixture {
         if (finished || mc == null || seen == 0 || mc.thePlayer == null) return;
         if (eye != null) {
             mc.renderViewEntity = before ? eye : mc.thePlayer;
-            mc.gameSettings.thirdPersonView = before || current.third ? 1 : 0;
+            mc.gameSettings.thirdPersonView = before || current != null && current.third ? 1 : 0;
         }
         if (before || closing || seen != ready || mc.currentScreen != null || mc.theWorld == null) return;
+        RosterTake member = roster.isEmpty() ? null : roster.get(seen - 1);
+        if (member != null && (take != seen || cast < -member.before || rosterProblem != null)) return;
         long stamp = System.nanoTime();
         if (stamp - lastFrame < 26500000L) return;
         boolean record = activeWalk == null || activeWalk.record(cast, mc.thePlayer);
@@ -1023,8 +1215,25 @@ public final class RoyalFilmFixture {
             if (!record) return;
         }
         while (pixels.hasRemaining()) raw.write(pixels);
-        int tick = activeWalk != null ? -1
-            : FilmStage.clientClock(mc.theWorld.getEntityByID(scene.boss.getEntityId()), current.skill);
+        int tick = -1;
+        if (member != null) {
+            EntityOldEcho unit = member.observed(mc);
+            if (unit != null && unit.getSkillId() > 0) tick = unit.getSkillTicks();
+            EntityOldEcho ally = mc.theWorld.getEntityByID(member.allyId) instanceof EntityOldEcho e ? e : null;
+            append(
+                "rig",
+                row(
+                    frames,
+                    wall,
+                    tick,
+                    unit == null ? "-" : unit.getVisualClip(),
+                    unit == null ? -1 : unit.staggerAge(),
+                    unit == null ? -1 : unit.mirrorAge(),
+                    ally == null ? "-" : ally.getVisualClip(),
+                    ally == null ? -1 : ally.getSkillTicks()));
+        } else if (activeWalk == null) {
+            tick = FilmStage.clientClock(mc.theWorld.getEntityByID(scene.boss.getEntityId()), current.skill);
+        }
         append(
             "frames",
             row(

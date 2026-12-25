@@ -74,15 +74,29 @@ public final class EchoEntityRenderer extends Render {
                         clip = BossRigMotion.industrialClip(foundry, skill);
                         tick = echo.getSkillTicks() + partial;
                     }
-                } else if ((mimetic || court) && echo.isExposed()) {
-                    clip = "exposed";
-                    tick = echo.getSkillTicks() + partial;
-                } else if (echo.getKind() == EchoKind.DO02 && echo.getDemonstrationStage() == 1) {
-                    clip = "projection";
-                } else if (echo.getKind() == EchoKind.DO01 && !court) {
-                    // The ritual's 120-frame assembly is compressed into the 80-tick spawn window.
-                    tick = "spawn".equals(clip) ? tick * 1.5 : tick - 80;
-                }
+                } else if (echo.getKind()
+                    .isMinor()) {
+                        int stagger = echo.staggerAge();
+                        if (stagger >= 0 && asset.hasClip("stagger")) {
+                            clip = "stagger";
+                            tick = stagger + partial;
+                        } else if (echo.mirrorGuarding()) {
+                            int age = echo.mirrorAge();
+                            // A late return can end on the shield thrust, never mask the forward hit.
+                            if (age >= 0 && age < asset.frames("mirror_return")) {
+                                clip = "mirror_return";
+                                tick = age + partial;
+                            }
+                        }
+                    } else if ((mimetic || court) && echo.isExposed()) {
+                        clip = "exposed";
+                        tick = echo.getSkillTicks() + partial;
+                    } else if (echo.getKind() == EchoKind.DO02 && echo.getDemonstrationStage() == 1) {
+                        clip = "projection";
+                    } else if (echo.getKind() == EchoKind.DO01 && !court) {
+                        // The ritual's 120-frame assembly is compressed into the 80-tick spawn window.
+                        tick = "spawn".equals(clip) ? tick * 1.5 : tick - 80;
+                    }
             } else if (echo.isMajorBoss()) {
                 double elapsed = echo.getDeathAnimationTicks() + partial;
                 int duration = echo.getDeathAnimationDuration();

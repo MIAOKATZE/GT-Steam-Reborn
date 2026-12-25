@@ -33,6 +33,13 @@ final class EchoSquadCombat {
         return length > 0 && length == (bi < 0 ? b.length() : bi) && a.regionMatches(0, b, 0, length);
     }
 
+    private boolean sameLevel(EntityOldEcho ally) {
+        return Math.abs(owner.posY - ally.posY) <= (owner.getKind()
+            .flies()
+            || ally.getKind()
+                .flies() ? 5 : 2);
+    }
+
     private static boolean front(EchoKind kind) {
         return kind == EchoKind.DR09 || kind == EchoKind.DI10 || kind == EchoKind.DI07;
     }
@@ -61,6 +68,8 @@ final class EchoSquadCombat {
             int tick = owner.getSkillTicks() + 1;
             owner.skill(id, tick);
             abilities.tickSkill(tick);
+            // Thorns can cross the wound threshold *inside* a contact. Keep that interruption's recovery.
+            if (owner.getSkillId() == 0) return abilities.cooldown(id);
             if (tick < abilities.duration(id)) return cooldown;
             cancel();
             owner.skill(0, 0);
@@ -129,7 +138,8 @@ final class EchoSquadCombat {
     void rally(EntityPlayer target) {
         int called = 0;
         for (EntityOldEcho ally : neighbors(owner, 12)) {
-            if (!owner.sameSquad(ally) || owner.getDistanceSqToEntity(ally) > 144
+            if (!owner.sameSquad(ally) || !sameLevel(ally)
+                || owner.getDistanceSqToEntity(ally) > 144
                 || !ally.canAssist(target)
                 || !owner.canEntityBeSeen(ally)) continue;
             ally.setAttackTarget(target);
@@ -141,7 +151,8 @@ final class EchoSquadCombat {
         EntityOldEcho best = null;
         double score = 0;
         for (EntityOldEcho ally : neighbors(owner, 10)) {
-            if (!owner.sameSquad(ally) || ally.getKind() == EchoKind.DR11
+            if (!owner.sameSquad(ally) || !sameLevel(ally)
+                || ally.getKind() == EchoKind.DR11
                 || ally.isSummonedEcho() && !owner.isSummonedEcho()
                 || ally.getAttackTarget() != target
                 || ally.squad.reservedUntil > owner.worldObj.getTotalWorldTime()
@@ -164,6 +175,7 @@ final class EchoSquadCombat {
         EntityOldEcho ally = patient;
         releasePatient();
         if (ally == null || !owner.sameSquad(ally)
+            || !sameLevel(ally)
             || ally.getAttackTarget() != owner.getAttackTarget()
             || ally.squad.healLock > 0
             || ally.squad.healsReceived >= MAX_HEALS
@@ -178,6 +190,7 @@ final class EchoSquadCombat {
                     .hasBossBar() ? 24 : 12,
                 ally.getMaxHealth() * .18F));
         if (ally.getHealth() <= before) return false;
+        ally.playSound("gtsr:entity.dr-11.healed", .76F, 1);
         ally.squad.healsReceived++;
         ally.squad.healLock = 120;
         return true;
@@ -209,6 +222,7 @@ final class EchoSquadCombat {
         EchoKind kind = ally.getKind();
         return (kind == EchoKind.DR11 || kind == EchoKind.DI08 || kind == EchoKind.DR03 || kind == EchoKind.DR14)
             && owner.sameSquad(ally)
+            && sameLevel(ally)
             && ally.getAttackTarget() == target
             && owner.getDistanceSqToEntity(ally) <= 100
             && owner.canEntityBeSeen(ally);

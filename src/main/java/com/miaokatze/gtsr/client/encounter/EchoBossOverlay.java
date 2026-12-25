@@ -22,7 +22,10 @@ import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalSilence;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.SceneBossSignal;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.SceneBossSignal.State;
 
-/** The court seal counts guards until awakening. In combat the tracks show a life layer and phase boundaries. */
+/**
+ * Before awakening, show the remaining garrison or the completed industrial steps. In combat the tracks show a life
+ * layer and phase boundaries.
+ */
 public final class EchoBossOverlay extends Gui {
 
     private static final String[] PHASE = { "", "I", "II", "III", "IV" };
@@ -30,8 +33,8 @@ public final class EchoBossOverlay extends Gui {
 
     public void drawScene(RenderGameOverlayEvent.Post event, SceneBossSignal scene) {
         Minecraft mc = Minecraft.getMinecraft();
-        if (scene.kind == SceneBossSignal.KING && scene.state == 3) {
-            if (EncounterSignals.showKingVictory()) {
+        if (scene.state == 3) {
+            if (EncounterSignals.showVictory()) {
                 int width = event.resolution.getScaledWidth();
                 try (GlScope scope = new GlScope()) {
                     GL11.glDisable(GL11.GL_LIGHTING);
@@ -62,7 +65,6 @@ public final class EchoBossOverlay extends Gui {
                 scene.kind == 1 ? scene.remaining : scene.total - scene.remaining,
                 scene.total);
         } else if (scene.state == 1) caption = local("reviving");
-        else if (scene.state == 3) caption = local("cleared");
         else if (subject instanceof EntitySilentKing king && !king.awaitingChallenge()) hp = king.getHealth();
         else if (subject instanceof EntityOldEcho) hp = ((EntityOldEcho) subject).getHealth();
         render(event, scene.code, scene.state == 2 ? subject : null, hp, scene.maxHealth, true, caption, scene);
@@ -181,14 +183,15 @@ public final class EchoBossOverlay extends Gui {
         int layers = BossVitality.layers(health, size);
         int phase = major && caption == null ? BossVitality.phase(health, maximum) : 0;
         int color = EchoBossStyle.palette(code);
-        boolean seal = scene != null && scene.kind == SceneBossSignal.KING && scene.state == EntitySilentKing.DORMANT;
+        boolean seal = scene != null && scene.state == 0;
         int start = x + (seal ? 49 : 33);
-        float progress = seal ? scene.remaining / (float) Math.max(1, scene.total) : BossVitality.segment(health, size);
+        float progress = seal ? scene.sealProgress() : BossVitality.segment(health, size);
         int edge = start + Math.round((x + 223 - start) * progress);
         int accent = brighten(color);
         boolean distant = subject == null && scene != null;
         State state = phase <= 0 ? State.NORMAL : distant ? scene.condition : BossReadout.state(subject);
-        int fill = seal ? State.SHIELD.fill : state == State.NORMAL ? color : state.fill;
+        int fill = seal && scene.kind == SceneBossSignal.KING ? State.SHIELD.fill
+            : state == State.NORMAL ? color : state.fill;
         String status = state.key.isEmpty() ? "" : local(state.key);
         boolean court = phase > 0 && "do-01".equals(code);
         int hits = court ? FictionSky.courtHits(mc.theWorld) : 0;
@@ -228,7 +231,15 @@ public final class EchoBossOverlay extends Gui {
                 }
             }
             if (seal) {
-                drawSeal(x + 41, y + 12, scene.remaining == 0, mc, event.partialTicks);
+                boolean courtSeal = scene.kind == SceneBossSignal.KING;
+                drawSeal(x + 41, y + 12, scene.remaining == 0, mc, event.partialTicks, courtSeal);
+                if (!courtSeal && scene.total <= 8) {
+                    for (int i = 1; i < scene.total; i++) {
+                        int slot = start + Math.round(174F * i / scene.total);
+                        drawRect(slot - 2, y + 12, slot + 2, y + 23, 0xFF18151A);
+                        drawRect(slot, y + 14, slot + 1, y + 21, 0xFF000000 | accent);
+                    }
+                }
             } else if (major) {
                 int total = Math.round(182 * health / Math.max(1, maximum));
                 drawRect(x + 37, y + 25, x + 219, y + 28, 0xFF1C171D);
@@ -257,7 +268,7 @@ public final class EchoBossOverlay extends Gui {
                 true);
             if (!status.isEmpty()) centered(mc, status, x + 128, y + 14, 110, 0xFFFFFF, false);
             if (phase > 0) mc.fontRenderer.drawStringWithShadow(PHASE[phase], x + 39, y + 14, 0xFFFBED);
-            if (!seal) {
+            if (!seal && layers > 0) {
                 String count = "×" + layers;
                 mc.fontRenderer
                     .drawStringWithShadow(count, x + 217 - mc.fontRenderer.getStringWidth(count), y + 14, 0xFFFFFF);
@@ -267,7 +278,7 @@ public final class EchoBossOverlay extends Gui {
         }
     }
 
-    private static void drawSeal(int x, int y, boolean open, Minecraft mc, float partial) {
+    private static void drawSeal(int x, int y, boolean open, Minecraft mc, float partial, boolean crown) {
         int gold = open ? 0xFFFFE9A9 : 0xFFE4BC78;
         int shackle = open ? x - 4 : x;
         drawRect(shackle - 3, y + 1, shackle - 1, y + (open ? 3 : 5), gold);
@@ -275,7 +286,7 @@ public final class EchoBossOverlay extends Gui {
         drawRect(shackle + 1, y + 1, shackle + 3, y + 5, gold);
         drawRect(x - 4, y + 4, x + 4, y + 10, gold);
         drawRect(x - 1, y + 5, x + 1, y + 8, 0xFF342332);
-        if (open) {
+        if (open && crown) {
             // A breathing seam leads to the throne without implying that the king is already reviving.
             float ticks = mc.thePlayer == null ? 0 : mc.thePlayer.ticksExisted + partial;
             int span = 46 + (int) (32 * Math.sin(ticks * .11));

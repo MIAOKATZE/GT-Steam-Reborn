@@ -82,8 +82,8 @@ final class BossSurface {
         GL11.glMaterialf(GL11.GL_FRONT_AND_BACK, GL11.GL_SHININESS, 19);
     }
 
-    static void apply(float alpha) {
-        lights();
+    static void apply(float alpha, boolean stageLights) {
+        if (stageLights) lights();
         GL11.glShadeModel(GL11.GL_SMOOTH);
         if (alpha < 1) {
             // Display lists carry opaque vertex colors. Preserve the entity's live fade and the skin alpha.

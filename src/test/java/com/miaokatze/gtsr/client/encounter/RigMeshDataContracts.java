@@ -329,13 +329,27 @@ public final class RigMeshDataContracts {
             "gtsr",
             code,
             path -> path.getResourcePath()
-                .endsWith(".obj") ? new ByteArrayInputStream(source)
-                    : Files.newInputStream(resources.resolve(code + "/models/rig_animation.json")));
+                .endsWith(".obj")
+                    ? new ByteArrayInputStream(source)
+                    : Files.newInputStream(
+                        resources.resolve(
+                            path.getResourcePath()
+                                .substring("liminal/".length()))));
         for (String clip : Arrays.asList("idle", "walk", "spawn", "attack", "death"))
             check(asset.hasClip(clip), code + " " + clip);
         boolean boss = Arrays.asList("dc-02", "dc-08", "dc-10", "do-01", "do-02")
             .contains(code);
         check(asset.hasClip("combat_forms") == boss, code + " combat form binding");
+        if (code.startsWith("dr-") || code.startsWith("di-")) {
+            check(asset.hasCornerShading(), code + " AO provenance and shape");
+            check(!asset.rig.has("emissive_uv_offsets"), code + " lamps stay inside the packed chart");
+            check(asset.radiance("", 0) == .64F, code + " rest intensity");
+            if (code.startsWith("di-")) check(asset.frames("stagger") == 12, code + " recoil");
+            if (code.equals("di-10")) {
+                check(asset.frames("mirror_return") == 11, "Shield return until recovery");
+                check(asset.radiance("mirror_return", 8) == 1, "Counter flash reaches the bolt");
+            }
+        }
         for (Map.Entry<String, JsonElement> entry : asset.rig.getAsJsonObject("animations")
             .entrySet()) {
             String name = entry.getKey();

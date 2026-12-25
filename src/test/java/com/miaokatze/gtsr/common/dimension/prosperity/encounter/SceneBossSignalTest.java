@@ -260,35 +260,58 @@ class SceneBossSignalTest {
     }
 
     @Test
-    void kingVictoryIsBriefAndDoesNotRepeatOnHeartbeatsOrReentry() {
+    void dormantBarReadsTheSameCounterAsItsCaption() {
+        for (int kind = SceneBossSignal.KING; kind <= SceneBossSignal.FOUNDRY; kind++) {
+            SceneBossSignal s = scene(kind);
+            s.state = 0;
+            assertEquals(0F, roundTrip(s).sealProgress());
+            s.total = kind == SceneBossSignal.KING ? 32 : kind == SceneBossSignal.FOUNDRY ? 3 : 2;
+            for (s.remaining = s.total; s.remaining >= 0; s.remaining--) {
+                SceneBossSignal received = roundTrip(s);
+                int completed = s.total - s.remaining;
+                assertEquals(
+                    kind == SceneBossSignal.KING ? s.remaining : completed,
+                    Math.round(received.sealProgress() * s.total));
+                assertEquals(0, received.layers());
+                assertEquals(0, received.score());
+            }
+        }
+    }
+
+    @Test
+    void victoryIsBriefAndDoesNotRepeatOnHeartbeatsOrReentry() {
+        for (int kind = SceneBossSignal.KING; kind <= SceneBossSignal.FOUNDRY; kind++) checkVictory(kind);
+    }
+
+    private static void checkVictory(int kind) {
         SceneBossCache cache = new SceneBossCache();
         Object world = new Object();
-        SceneBossSignal king = scene(SceneBossSignal.KING);
-        SceneBossSignal cleared = scene(SceneBossSignal.KING);
+        SceneBossSignal boss = scene(kind);
+        SceneBossSignal cleared = scene(kind);
         cleared.state = 3;
         cleared.entity = -1;
         cleared.health = 0;
-        cache.receive(world, king.dimension, PLAYER, roundTrip(cleared));
-        assertFalse(cache.showKingVictory());
-        cache.receive(world, king.dimension, PLAYER, roundTrip(king));
-        cache.receive(world, king.dimension, PLAYER, roundTrip(cleared));
+        cache.receive(world, boss.dimension, PLAYER, roundTrip(cleared));
+        assertFalse(cache.showVictory());
+        cache.receive(world, boss.dimension, PLAYER, roundTrip(boss));
+        cache.receive(world, boss.dimension, PLAYER, roundTrip(cleared));
         for (int tick = 0; tick < 60; tick++) {
-            if (tick == 40) cache.receive(world, king.dimension, PLAYER, roundTrip(cleared));
-            assertTrue(cache.showKingVictory());
+            if (tick == 40) cache.receive(world, boss.dimension, PLAYER, roundTrip(cleared));
+            assertTrue(cache.showVictory());
             cache.tick(world);
         }
-        assertFalse(cache.showKingVictory());
-        cache.receive(world, king.dimension, PLAYER, roundTrip(cleared));
-        assertFalse(cache.showKingVictory());
+        assertFalse(cache.showVictory());
+        cache.receive(world, boss.dimension, PLAYER, roundTrip(cleared));
+        assertFalse(cache.showVictory());
         assertEquals(3, cache.get(world).state);
-        cache.receive(world, king.dimension, PLAYER, roundTrip(king));
-        cache.receive(world, king.dimension, PLAYER, roundTrip(cleared));
+        cache.receive(world, boss.dimension, PLAYER, roundTrip(boss));
+        cache.receive(world, boss.dimension, PLAYER, roundTrip(cleared));
         cache.tick(new Object());
-        assertFalse(cache.showKingVictory());
-        cache.receive(world, king.dimension, PLAYER, roundTrip(king));
+        assertFalse(cache.showVictory());
+        cache.receive(world, boss.dimension, PLAYER, roundTrip(boss));
         cleared.site = "ruins:12_24";
-        cache.receive(world, king.dimension, PLAYER, roundTrip(cleared));
-        assertFalse(cache.showKingVictory());
+        cache.receive(world, boss.dimension, PLAYER, roundTrip(cleared));
+        assertFalse(cache.showVictory());
     }
 
     @Test

@@ -331,6 +331,7 @@ public class EntityResidualOathguard extends EntityEncounterBase {
     private void strike() {
         CombatEffects.send(this, swingSerial * 32, 1, 8, 0, swing);
         boolean thrust = swing.shape == CombatGeometry.LINE;
+        playSound(thrust ? "gtsr:oathguard.thrust" : "gtsr:oathguard.cut", .65F, getSoundPitch());
         for (Object object : worldObj.playerEntities) {
             EntityPlayer p = (EntityPlayer) object;
             if (!validPlayer(p) || Math.abs(p.posY - swing.y) > 1.75

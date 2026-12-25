@@ -575,6 +575,33 @@
       }
     ]
   },
+  "entity.di-10.parry": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_di-10_parry",
+        "stream": false
+      }
+    ]
+  },
+  "entity.di-10.return": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_di-10_return",
+        "stream": false
+      }
+    ]
+  },
+  "entity.di-10.shatter": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_di-10_shatter",
+        "stream": false
+      }
+    ]
+  },
   "entity.di-10.attack": {
     "category": "hostile",
     "sounds": [
@@ -1285,6 +1312,24 @@
       }
     ]
   },
+  "entity.dr-11.mend": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_dr-11_mend",
+        "stream": false
+      }
+    ]
+  },
+  "entity.dr-11.healed": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_dr-11_healed",
+        "stream": false
+      }
+    ]
+  },
   "entity.dr-11.attack": {
     "category": "hostile",
     "sounds": [
@@ -1407,6 +1452,15 @@
     "sounds": [
       {
         "name": "gtsr:combat/entity_dr-14_idle",
+        "stream": false
+      }
+    ]
+  },
+  "entity.dr-14.splash": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_dr-14_splash",
         "stream": false
       }
     ]
@@ -2100,6 +2154,24 @@
     "sounds": [
       {
         "name": "gtsr:combat/king_warning",
+        "stream": false
+      }
+    ]
+  },
+  "oathguard.thrust": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/oathguard_thrust",
+        "stream": false
+      }
+    ]
+  },
+  "oathguard.cut": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/oathguard_cut",
         "stream": false
       }
     ]

@@ -23,6 +23,7 @@ import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.entity.player.PlayerCapabilities;
+import net.minecraft.entity.projectile.EntityArrow;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.inventory.ContainerPlayer;
@@ -73,7 +74,7 @@ import com.miaokatze.gtsr.common.weapons.WeaponKind;
 final class EchoSquadArena extends WorldServer {
 
     private Target victim;
-    private boolean wall, loaded, eastBlocked, missingNeighbor, courtObstruction;
+    private boolean wall, loaded, eastBlocked, missingNeighbor, courtObstruction, pit, parapet;
     private TileRemasterNode starter;
     private TileEntity cage;
     private int pathX, pathZ;
@@ -90,6 +91,24 @@ final class EchoSquadArena extends WorldServer {
             }
         }
         create().healing();
+        create().spiral();
+        create().mirror(false);
+        create().mirror(true);
+        create().mirrorBreak();
+        create().mirrorExclusions();
+        create().lineEnd(false);
+        create().lineEnd(true);
+        create().levels();
+        create().blockedLeap();
+        create().blockedReturn(EchoKind.DR01);
+        create().blockedReturn(EchoKind.DR20);
+        create().peaceful();
+        for (EchoKind kind : EchoKind.values())
+            if (kind.isMinor() && kind.hasBossBar() && !kind.isRetired()) create().lastStand(kind);
+        for (EchoKind kind : new EchoKind[] { EchoKind.DI07, EchoKind.DI08 }) {
+            create().closeCounter(kind, false);
+            create().closeCounter(kind, true);
+        }
         create().reload();
         create().legacyHealth();
         create().cages();
@@ -463,6 +482,188 @@ final class EchoSquadArena extends WorldServer {
         if (mode == 0 && kind == EchoKind.DI07)
             check(owner.summonsRemaining() == 5 && loadedEntityList.size() == 4, "three new brood members");
         if (mode == 0 && kind == EchoKind.DR14) check(loadedEntityList.size() == 4, "three physical bolts");
+    }
+
+    private void spiral() {
+        EntityOldEcho tower = spawn(EchoKind.DI02, "site", 0);
+        tower.squad.tick(victim, 0);
+        check(tower.rotationYaw == -90, "body faces the first warned sector");
+        for (int i = 1; i <= 47; i++) {
+            if (i == 23) victim.setPosition(0, 40, 3);
+            if (i == 35) victim.setPosition(-3, 40, 0);
+            tower.squad.tick(victim, 0);
+            if (i == 22) check(tower.rotationYaw == -90 && victim.damage == 9, "first sector");
+            if (i == 34) check(tower.rotationYaw == 0 && victim.damage == 17, "quarter turn");
+        }
+        check(tower.rotationYaw == 90 && victim.damage == 25, "third sector and positive spin");
+    }
+
+    private void arrow(EntityOldEcho guard) {
+        guard.hurtResistantTime = 0;
+        check(
+            guard.attackEntityFrom(DamageSource.causeArrowDamage(new EntityArrow(this), victim), 10),
+            "accepted physical arrow");
+    }
+
+    private void mirror(boolean evade) {
+        EntityOldEcho guard = spawn(EchoKind.DI10, "site", 0);
+        guard.squad.tick(victim, 0);
+        victim.setPosition(8, 40, 0);
+        arrow(guard);
+        check(guard.mirrorAge() == 0 && guard.mirrorGuarding(), "catch at first front shot");
+        if (evade) victim.setPosition(8, 40, 3);
+        for (int tick = 1; tick <= 12; tick++) {
+            guard.squad.tick(victim, 0);
+            if (tick == 4 || tick == 10) arrow(guard);
+            check(guard.mirrorAge() == tick, "additional arrows cannot restart the lock");
+            check(loadedEntityList.size() == (tick < 8 ? 1 : 2), "single physical counter after eight ticks");
+        }
+        Entity bolt = loadedEntityList.get(1);
+        for (int i = 0; i < 16 && !bolt.isDead; i++) bolt.onUpdate();
+        check(victim.damage == (evade ? 0 : 5), "mirror returns to the fixed mark");
+    }
+
+    private void mirrorBreak() {
+        EntityOldEcho guard = spawn(EchoKind.DI10, "site", 0);
+        guard.squad.tick(victim, 0);
+        victim.setPosition(7, 40, 0);
+        arrow(guard);
+        victim.setPosition(-7, 40, 0);
+        arrow(guard);
+        check(guard.mirrorBroken() && guard.getSkillId() == 0 && guard.mirrorAge() < 0, "rear hit drops the lock");
+        for (int i = 0; i < 12; i++, guard.ticksExisted++)
+            check(guard.staggerAge() == i, "stagger follows the interruption once");
+        check(guard.staggerAge() < 0, "recovery does not pin the pose");
+        for (int i = 0; i < 10; i++) guard.squad.tick(victim, 10);
+        check(loadedEntityList.size() == 1, "no delayed return on break");
+        victim.setPosition(2, 40, 0);
+        guard.squad.tick(victim, 0);
+        check(!guard.mirrorBroken() && guard.mirrorGuarding(), "new brace");
+        guard.hurtResistantTime = 0;
+        guard.attackEntityFrom(DamageSource.causePlayerDamage(victim), 5);
+        check(guard.mirrorBroken() && !guard.mirrorGuarding(), "melee cracks a front brace");
+    }
+
+    private void mirrorExclusions() {
+        EntityOldEcho guard = spawn(EchoKind.DI10, "site", 0);
+        guard.squad.tick(victim, 0);
+        arrow(guard);
+        victim.setPosition(20, 40, 0);
+        arrow(guard);
+        victim.setPosition(5, 40, 8);
+        arrow(guard);
+        victim.setPosition(8, 40, 0);
+        guard.hurtResistantTime = 0;
+        guard.attackEntityFrom(
+            DamageSource.causeArrowDamage(new EntityArrow(this), victim)
+                .setExplosion(),
+            10);
+        guard.hurtResistantTime = 0;
+        guard.attackEntityFrom(
+            DamageSource.causePlayerDamage(victim)
+                .setProjectile(),
+            10);
+        check(guard.mirrorGuarding() && guard.mirrorAge() < 0, "near, far, oblique, explosive and ray excluded");
+        for (int i = 1; i <= 12; i++) guard.squad.tick(victim, 0);
+        arrow(guard);
+        check(guard.mirrorGuarding() && guard.mirrorAge() < 0, "full warning must precede the first blow");
+    }
+
+    private void lastStand(EchoKind kind) {
+        EntityOldEcho owner = spawn(kind, "site", 0);
+        victim.setPosition(3, 40, 0);
+        owner.squad.tick(victim, 0);
+        float healthy = owner.getMaxHealth() * .25F + 1;
+        owner.setHealth(healthy);
+        owner.attackEntityFrom(DamageSource.generic, 1);
+        check(owner.getSkillId() == 0 && owner.eliteInterrupted(), "first wound interrupts " + kind);
+        owner.setHealth(healthy);
+        NBTTagCompound n = new NBTTagCompound();
+        owner.writeEntityToNBT(n);
+        check(n.getBoolean("echoWounded"), "wound persists after a heal");
+        loadedEntityList.remove(owner);
+        EntityOldEcho restored = new EntityOldEcho(this);
+        restored.readEntityFromNBT(n);
+        spawnEntityInWorld(restored);
+        restored.setAttackTarget(victim);
+        restored.squad.tick(victim, 0);
+        restored.hurtResistantTime = 0;
+        restored.attackEntityFrom(DamageSource.generic, 1);
+        check(restored.getSkillId() == 1 && !restored.eliteInterrupted(), "no repeated wound after load " + kind);
+    }
+
+    private void closeCounter(EchoKind kind, boolean late) {
+        EntityOldEcho elite = spawn(kind, "site", 0);
+        elite.squad.tick(victim, 0);
+        int contact = kind == EchoKind.DI07 ? 24 : 34;
+        for (int i = 1; i < contact; i++) elite.squad.tick(victim, 0);
+        if (late) elite.squad.tick(victim, 0);
+        elite.attackEntityFrom(DamageSource.causePlayerDamage(victim), 5);
+        check(elite.eliteInterrupted() != late && (elite.getSkillId() == 1) == late, "commit boundary " + kind);
+        if (kind == EchoKind.DI07) check(loadedEntityList.size() == (late ? 4 : 1), "released brood remains");
+    }
+
+    private void lineEnd(boolean dodge) {
+        EntityOldEcho jelly = spawn(EchoKind.DR14, "site", 0);
+        victim.setPosition(dodge ? 8 : 4, 40, 0);
+        EchoCombatProjectile.fire(jelly, 0, 41.75, 0, 4, 41.75, 0, .68, 4, 1.3, 0, 1);
+        Entity bolt = loadedEntityList.get(1);
+        for (int i = 0; i < 16 && !bolt.isDead; i++) bolt.onUpdate();
+        check(victim.damage == (dodge ? 0 : 4), "upper body contact inside the segment only");
+        if (dodge) check(bolt.isDead && Math.abs(bolt.posX - 4) < 1e-6, "expire exactly at the line end");
+    }
+
+    private void levels() throws Exception {
+        EntityOldEcho medic = spawn(EchoKind.DR11, "site", 0);
+        EntityOldEcho guard = spawn(EchoKind.DR09, "site", 3);
+        guard.setPosition(3, 44, 0);
+        guard.setHealth(10);
+        for (int tick = 0; tick <= 24; tick++) medic.squad.tick(victim, 0);
+        check(guard.getHealth() == 10 && victim.damage == 4, "no healing between galleries");
+        check(invoke(guard, "acquire", new Class<?>[0]) == null, "ignore a visible lower floor");
+        loadedEntityList.clear();
+        pit = true;
+        EntityOldEcho carrier = spawn(EchoKind.DI07, "site", 0);
+        for (int tick = 0; tick <= 24; tick++) carrier.squad.tick(victim, 0);
+        check(carrier.summonsRemaining() == 6 && loadedEntityList.size() == 3, "pit skips one spawn without spending");
+    }
+
+    private void blockedLeap() {
+        EntityOldEcho hunter = spawn(EchoKind.DI04, "site", -3.5);
+        victim.setPosition(.3, 40, 0);
+        hunter.squad.tick(victim, 0);
+        parapet = true;
+        for (int i = 1; i <= 45; i++) hunter.squad.tick(victim, 0);
+        check(hunter.posX < 0 && victim.damage == 0, "parapet blocks the leap under a clear eye ray");
+    }
+
+    private void blockedReturn(EchoKind kind) throws Exception {
+        EntityOldEcho owner = spawn(kind, "site", 0);
+        owner.setPosition(-4, 40, 0);
+        owner.setAttackTarget(null);
+        owner.onGround = true;
+        for (int i = 1; i <= 80 && owner.getAttackTarget() == null; i++) {
+            owner.ticksExisted = i;
+            invoke(owner, "returnHome", new Class<?>[0]);
+        }
+        check(
+            owner.getAttackTarget() == victim && owner.posX == -4 && owner.getSkillId() == 0,
+            "local target breaks a blocked return without a teleport or free hit " + kind);
+    }
+
+    private void peaceful() throws Exception {
+        EntityOldEcho patrol = new EntityOldEcho(this);
+        patrol.initializeEcho(EchoKind.DR12, "", 0, 40, 0, true);
+        patrol.setAttackTarget(victim);
+        patrol.squad.tick(victim, 0);
+        check(patrol.getSkillId() == 1, "patrol warning");
+        playerEntities.clear();
+        set(World.class, this, "provider", allocate(WorldProviderProsperityRuins.class));
+        provider.worldObj = this;
+        difficultySetting = net.minecraft.world.EnumDifficulty.PEACEFUL;
+        check(
+            EchoWorldEvents.retirePatrol(patrol) && patrol.isDead && patrol.getAttackTarget() == null,
+            "peaceful retires an armed patrol before contact");
     }
 
     private void legacyHealth() {
@@ -1010,6 +1211,8 @@ final class EchoSquadArena extends WorldServer {
             .get(starter.nodeId.startsWith("witness-") ? "gtsr:fiction_witness_pedestal" : "gtsr:fiction_starter");
         if (courtObstruction && x == -5 && y == 47 && z == 0) return Blocks.stone;
         if (eastBlocked && x == 5 && y == 46 && z == 0) return Blocks.stone;
+        if (pit && x >= 3) return y < 37 ? Blocks.stone : Blocks.air;
+        if (parapet && x == 0 && y == 40) return Blocks.stone;
         return y < 40 || wall && x == 0 ? Blocks.stone : Blocks.air;
     }
 

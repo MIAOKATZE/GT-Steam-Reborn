@@ -90,8 +90,8 @@ public final class EncounterSignals {
         return audience != null && audience.current() && progressTicks > 0;
     }
 
-    static boolean showKingVictory() {
-        return SCENE.showKingVictory();
+    static boolean showVictory() {
+        return SCENE.showVictory();
     }
 
     public static int remaining() {

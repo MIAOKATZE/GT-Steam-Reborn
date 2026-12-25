@@ -18,6 +18,7 @@ import net.minecraft.world.WorldServer;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRuins;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterData;
+import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterSpawn;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
@@ -30,7 +31,6 @@ public final class EchoWorldEvents {
 
     public static final int WORLD_CAP = 24, KIND_CAP = 8, PLAYER_CAP = 4;
     private static final EchoKind[] NIGHT_KINDS = { EchoKind.DR01, EchoKind.DR12, EchoKind.DR20 };
-    private final Set<Integer> daytimeSweptDims = new HashSet<Integer>();
 
     /** Pure eligibility predicate for provider/night/sky regression, independent of any World fixture. */
     public static boolean nightEligible(boolean prosperityProvider, boolean daytime, long time, boolean seesSky) {
@@ -49,7 +49,8 @@ public final class EchoWorldEvents {
     private static boolean valid(EntityPlayer player, World world) {
         return player != null && player.worldObj == world
             && player.isEntityAlive()
-            && !player.capabilities.isCreativeMode;
+            && !player.capabilities.isCreativeMode
+            && !player.capabilities.disableDamage;
     }
 
     /** Eligible survival players; no chunk reads. */
@@ -80,22 +81,7 @@ public final class EchoWorldEvents {
         WorldServer world = (WorldServer) event.world;
         long now = world.getTotalWorldTime();
         if (now % 20 != 0) return;
-        boolean night = nightEligible(true, world.isDaytime(), world.getWorldTime(), true);
-        int dim = world.provider.dimensionId;
-        if (!night) {
-            if (daytimeSweptDims.contains(dim) && (world.playerEntities.isEmpty() || now % 200 != 0)) return;
-            if (!world.loadedEntityList.isEmpty()) {
-                for (Object object : world.loadedEntityList) {
-                    if (!(object instanceof EntityOldEcho)) continue;
-                    EntityOldEcho echo = (EntityOldEcho) object;
-                    if (!echo.isNightSpawn() || echo.isDead) continue;
-                    retireNightEcho(world, echo);
-                }
-            }
-            daytimeSweptDims.add(dim);
-            return;
-        }
-        daytimeSweptDims.remove(dim);
+        if (!nightEligible(true, world.isDaytime(), world.getWorldTime(), true)) return;
         if (world.playerEntities.isEmpty()) return;
         List<EntityPlayer> players = players(world);
         if (players.isEmpty()) return;
@@ -120,10 +106,15 @@ public final class EchoWorldEvents {
             .clear();
     }
 
-    /** Check new arrivals and saved patrols before their first attack. Stationary mobs need no repeated lookup. */
-    static boolean enteredCourt(EntityOldEcho echo) {
+    /** Patrols retire before their next attack, including a chunk loaded after sunrise. No world-wide day sweep. */
+    static boolean retirePatrol(EntityOldEcho echo) {
         if (!(echo.worldObj instanceof WorldServer world) || !(world.provider instanceof WorldProviderProsperityRuins))
             return false;
+        if (world.difficultySetting == EnumDifficulty.PEACEFUL
+            || !nightEligible(true, world.isDaytime(), world.getWorldTime(), true)) {
+            retireNightEcho(world, echo);
+            return true;
+        }
         int x = MathHelper.floor_double(echo.posX), y = MathHelper.floor_double(echo.posY),
             z = MathHelper.floor_double(echo.posZ);
         if (echo.ticksExisted > 1 && x == MathHelper.floor_double(echo.lastTickPosX)
@@ -191,10 +182,7 @@ public final class EchoWorldEvents {
                 EntityOldEcho echo = new EntityOldEcho(world);
                 echo.initializeEcho(kind, "", x + .5, y, z + .5, true);
                 echo.setHomeYaw(random.nextFloat() * 360);
-                if (!world.checkNoEntityCollision(echo.boundingBox)
-                    || !world.getCollidingBoundingBoxes(echo, echo.boundingBox)
-                        .isEmpty()
-                    || world.isAnyLiquid(echo.boundingBox)) continue;
+                if (!RemasterSpawn.safe(world, echo, !kind.flies())) continue;
                 if (world.spawnEntityInWorld(echo)) {
                     counts.put(kind, counts.get(kind) + 1);
                     nightMobs.add(echo);

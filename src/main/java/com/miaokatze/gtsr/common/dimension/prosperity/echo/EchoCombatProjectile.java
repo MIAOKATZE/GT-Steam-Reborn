@@ -23,6 +23,7 @@ public final class EchoCombatProjectile extends Entity
     private HiveSpores spores;
     private float damage;
     private double blastRadius, gravity;
+    private double lineTicks = Double.POSITIVE_INFINITY;
     private int life = 100;
 
     public EchoCombatProjectile(World world) {
@@ -48,6 +49,10 @@ public final class EchoCombatProjectile extends Entity
         bolt.dataWatcher.updateObject(20, hive ? palette | HIVE_SPORE : palette);
         bolt.setPosition(x, y, z);
         double dx = tx - x, dy = ty - y, dz = tz - z, len = Math.max(.01, Math.sqrt(dx * dx + dy * dy + dz * dz));
+        // A straight minor bolt has a warned endpoint. Lobbed crystals and hive spores keep their native flight.
+        if (owner.getKind()
+            .isMinor() && bolt.gravity == 0
+            && speed > 0) bolt.lineTicks = len / speed;
         bolt.motionX = dx / len * speed;
         bolt.motionY = dy / len * speed;
         bolt.motionZ = dz / len * speed;
@@ -106,7 +111,8 @@ public final class EchoCombatProjectile extends Entity
             setDead();
             return;
         }
-        double nx = posX + motionX, ny = posY + motionY, nz = posZ + motionZ;
+        double fraction = Math.min(1, lineTicks);
+        double nx = posX + motionX * fraction, ny = posY + motionY * fraction, nz = posZ + motionZ * fraction;
         if (!worldObj.getChunkProvider()
             .chunkExists(((int) Math.floor(nx)) >> 4, ((int) Math.floor(nz)) >> 4)) {
             setDead();
@@ -139,6 +145,7 @@ public final class EchoCombatProjectile extends Entity
             return;
         }
         setPosition(nx, ny, nz);
+        if ((lineTicks -= fraction) <= 0) setDead();
         motionY -= gravity;
     }
 
@@ -155,16 +162,27 @@ public final class EchoCombatProjectile extends Entity
             getPalette(),
             new CombatGeometry(CombatGeometry.CIRCLE, posX, posY, posZ, 0, 0, blastRadius, 0));
         if (spores != null) spores.burst(posX, posY, posZ);
-        else worldObj.playSoundEffect(
-            posX,
-            posY,
-            posZ,
-            "gtsr:echo.projectile.explode",
-            owner != null && owner.getKind() == EchoKind.DC08 ? .28F : .8F,
-            .8F);
+        else if (owner.getKind() == EchoKind.DR14) {
+            worldObj.playSoundEffect(posX, posY, posZ, "gtsr:entity.dr-14.splash", .67F, 1);
+        } else if (owner.getKind() == EchoKind.DI10) {
+            worldObj.playSoundEffect(posX, posY, posZ, "gtsr:entity.di-10.shatter", .78F, 1);
+        } else {
+            worldObj.playSoundEffect(
+                posX,
+                posY,
+                posZ,
+                "gtsr:echo.projectile.explode",
+                owner.getKind() == EchoKind.DC08 ? .28F : .8F,
+                .8F);
+        }
         for (Object object : worldObj.playerEntities) {
             EntityPlayer p = (EntityPlayer) object;
-            if (!valid(p) || p.getDistanceSq(posX, posY, posZ) > blastRadius * blastRadius) continue;
+            if (!valid(p)) continue;
+            // The swept body contact may be above a short blast's radius from the feet.
+            double y = owner.getKind()
+                .isMinor() ? Math.max(p.boundingBox.minY, Math.min(p.boundingBox.maxY, posY)) : p.posY;
+            double dx = p.posX - posX, dy = y - posY, dz = p.posZ - posZ;
+            if (dx * dx + dy * dy + dz * dz > blastRadius * blastRadius) continue;
             Vec3 head = Vec3.createVectorHelper(p.posX, p.posY + p.getEyeHeight(), p.posZ);
             // Nudge the blast point out of its impact surface before testing line of sight.
             Vec3 origin = Vec3.createVectorHelper(posX - motionX * .1, posY - motionY * .1, posZ - motionZ * .1);
@@ -192,7 +210,7 @@ public final class EchoCombatProjectile extends Entity
                     new net.minecraft.potion.PotionEffect(net.minecraft.potion.Potion.weakness.id, 200, 0));
             }
             if (accepted) {
-                double dx = p.posX - posX, dz = p.posZ - posZ, len = Math.max(.1, Math.sqrt(dx * dx + dz * dz));
+                double len = Math.max(.1, Math.sqrt(dx * dx + dz * dz));
                 p.addVelocity(dx / len * .25, .12, dz / len * .25);
                 p.velocityChanged = true;
             }

@@ -255,16 +255,48 @@ def verify_royal_mix(root):
     print(f'PASS master-only score, {len(takes)} live takes, stopped after exit')
 
 
+def verify_squads(cues):
+    """Measure decoded audio against the same ticks the live caster reads, including the short DI-11 branch."""
+    models = RESOURCES / 'assets/gtsr/liminal'
+    for code in (models / 'active-models.txt').read_text(encoding='utf8').split():
+        if not code.startswith(('dr-', 'di-')):
+            continue
+        behavior = json.loads((models / code / 'code/behavior.json').read_bytes())
+        bank = 'entity.' + code + '.'
+        attack = cues[bank + 'attack']
+        impact = cues[bank + 'impact']
+        check(np.max(np.abs(impact[:1440])) > .08, code + ' late contact')
+        for skill in behavior['skills']:
+            hits = sorted({e['at'] for e in skill['events'] if e['type'] in ('damage', 'projectile')})
+            if not hits:
+                continue
+            name = code + '/' + str(skill.get('id', skill['clip']))
+            check(len(attack) < hits[0] * 2400 * .98, name + ' warning masks first contact')
+            for first, second in zip(hits, hits[1:]):
+                check(len(impact) < (second - first) * 2400 * .965, name + ' overlaps the following strike')
+            if code == 'dr-11':
+                check(len(cues[bank + 'mend']) < hits[0] * 2400 * .98, name + ' heal overlaps response')
+    check(len(cues['entity.di-10.parry']) < 8 * 2400, 'Mirror catch masks the return')
+    for actor, contacts in [('di-10', ('parry', 'return', 'shatter')), ('dr-14', ('impact', 'splash')),
+                            ('dr-11', ('mend', 'healed'))]:
+        names = ['entity.' + actor + '.' + key for key in contacts]
+        for i, left in enumerate(names):
+            for right in names[:i]:
+                check(not np.array_equal(cues[left], cues[right]), left + ' reuses ' + right)
+
+
 def verify(jar=None):
     entries = json.loads((RESOURCES / REGISTRY).read_bytes())
     files = read_bank(entries)
     inactive = (RESOURCES / BANK / 'inactive-sounds.txt').read_text(encoding='utf8').splitlines()
     author = {p.relative_to(RESOURCES).as_posix() for p in (RESOURCES / BANK).rglob('*.ogg')}
     check(author == files.keys() | set(inactive) and not files.keys() & set(inactive), 'Source bank mismatch')
-    king, foundry, hive, aperture, court = {}, {}, {}, {}, {}
+    king, foundry, hive, aperture, court, squads = {}, {}, {}, {}, {}, {}
     for name, events in files.items():
         pcm = decode(name, events)
         for event in events:
+            if event.startswith(('entity.di-', 'entity.dr-')):
+                squads[event] = pcm
             if event.startswith('entity.do-01.'):
                 court[event.removeprefix('entity.do-01.')] = pcm
             if event.startswith('entity.do-02.'):
@@ -278,6 +310,12 @@ def verify(jar=None):
                 check(events == {event} and name == BANK + 'combat/' + event.replace('.', '_') + '.ogg',
                       event + ' requires a dedicated cue')
                 king[event] = pcm
+            if event.startswith('oathguard.'):
+                squads[event] = pcm
+    check(len(squads['oathguard.attack']) < 14 * 2400 * .8, 'Guard windup overlaps the swing')
+    for release in ('cut', 'thrust'):
+        check(np.max(np.abs(squads['oathguard.' + release][:960])) > .05, 'Guard release lacks contact')
+    verify_squads(squads)
     verify_court(court)
     verify_aperture(aperture)
     verify_hive(hive)

@@ -53,6 +53,8 @@ public final class RigAsset {
     final Map<String, JsonObject> groups = new LinkedHashMap<String, JsonObject>();
     private final RigMeshData mesh;
     private final byte[] occlusion;
+    private final boolean stageLights;
+    private final JsonArray levels;
     public final ResourceLocation texture;
     public final String code;
     public final int triangles;
@@ -128,10 +130,13 @@ public final class RigAsset {
         for (String group : mesh.groups()
             .keySet()) if (!groups.containsKey(group)) throw new IOException("Missing rig group " + group);
         triangles = mesh.triangles();
-        occlusion = switch (code) {
-            case "dc-02", "dc-08", "do-01", "do-02" -> BossSurface.read(resources, texture, mesh);
-            default -> null;
+        levels = rig.getAsJsonArray("emissive_levels");
+        if (levels != null && levels.size() == 0) throw new IOException("Empty light levels for " + code);
+        stageLights = switch (code) {
+            case "dc-02", "dc-08", "do-01", "do-02" -> true;
+            default -> false;
         };
+        occlusion = stageLights || levels != null ? BossSurface.read(resources, texture, mesh) : null;
     }
 
     private static RigMeshData loadMesh(Opener resources, String modid, String root, String code) throws IOException {
@@ -285,12 +290,32 @@ public final class RigAsset {
         }
     }
 
+    boolean hasCornerShading() {
+        return occlusion != null;
+    }
+
+    private int lightState(String name, double t) {
+        JsonObject frames = rig.getAsJsonObject("emissive_frames");
+        return frames != null && frames.has(name) ? (int) sample(frames.getAsJsonArray(name), t, true) : 0;
+    }
+
+    // One indexed lamp swatch follows the contact keys, without crossing a chart border.
+    float radiance(String name, double t) {
+        if (levels == null) return 1;
+        int step = Math.max(0, Math.min(lightState(name, t), levels.size() - 1));
+        return Math.max(
+            0,
+            Math.min(
+                1,
+                levels.get(step)
+                    .getAsFloat()));
+    }
+
     private void offsetUv(String name, String group, double t) {
-        JsonObject frames = rig.getAsJsonObject("emissive_frames"),
-            offsets = rig.getAsJsonObject("emissive_uv_offsets");
+        JsonObject offsets = rig.getAsJsonObject("emissive_uv_offsets");
         if (offsets == null || offsets.entrySet()
             .isEmpty()) return;
-        int state = frames != null && frames.has(name) ? (int) sample(frames.getAsJsonArray(name), t, true) : 0;
+        int state = lightState(name, t);
         String key = text(groups.get(group), "emissive_uv_key", group);
         JsonArray values = offsets.has(key) ? offsets.getAsJsonArray(key)
             : offsets.has(group) ? offsets.getAsJsonArray(group)
@@ -331,6 +356,7 @@ public final class RigAsset {
         alpha = Math.max(0, Math.min(1, alpha));
         if (alpha <= 0) return;
         double t = clipTime(name, gameTick);
+        float lamp = radiance(name, t);
         try (GlScope scope = new GlScope()) {
             OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
             Minecraft.getMinecraft()
@@ -339,7 +365,7 @@ public final class RigAsset {
             GL11.glTexParameteri(
                 GL11.GL_TEXTURE_2D,
                 GL11.GL_TEXTURE_MIN_FILTER,
-                occlusion == null ? GL11.GL_NEAREST : GL11.GL_LINEAR);
+                stageLights && occlusion != null ? GL11.GL_LINEAR : GL11.GL_NEAREST);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
@@ -351,7 +377,7 @@ public final class RigAsset {
                 GL11.glDepthMask(false);
             } else GL11.glDisable(GL11.GL_BLEND);
             GL11.glColor4f(1, 1, 1, alpha);
-            if (occlusion != null) BossSurface.apply(alpha);
+            if (occlusion != null) BossSurface.apply(alpha, stageLights);
             int nextCorner = 32;
             for (Map.Entry<String, int[]> part : mesh.groups()
                 .entrySet()) {
@@ -372,16 +398,16 @@ public final class RigAsset {
                     }
                     if (glow) {
                         GL11.glDisable(GL11.GL_LIGHTING);
-                        if (pose != null) {
-                            float gain = pose.radiance(code, group);
-                            GL11.glColor4f(gain, gain, gain, alpha);
-                        }
+                        float gain = pose != null ? pose.radiance(code, group) : lamp;
+                        GL11.glColor4f(gain, gain, gain, alpha);
                         OpenGlHelper.setActiveTexture(OpenGlHelper.lightmapTexUnit);
                         GL11.glDisable(GL11.GL_TEXTURE_2D);
                         OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
-                        GL11.glMatrixMode(GL11.GL_TEXTURE);
-                        offsetUv(name, group, t);
-                        GL11.glMatrixMode(GL11.GL_MODELVIEW);
+                        if (levels == null) {
+                            GL11.glMatrixMode(GL11.GL_TEXTURE);
+                            offsetUv(name, group, t);
+                            GL11.glMatrixMode(GL11.GL_MODELVIEW);
+                        }
                     }
                     Integer list = lists.get(group);
                     if (list == null) {

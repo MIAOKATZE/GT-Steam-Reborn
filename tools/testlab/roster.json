@@ -1,0 +1,36 @@
+[
+  {"kind":"dr-01","range":3.35,"end":49,"eye":[-2.8,2.05,-0.5],"look":[0,1.1,-1.8]},
+  {"kind":"dr-03","range":8.3,"end":62,"eye":[4.8,2.9,-2.8],"look":[0,1.2,-4.4]},
+  {"kind":"dr-04","range":1.48,"end":41,"pitch":41},
+  {"kind":"dr-09","range":2.85,"end":44,"eye":[2.3,1.65,-0.25],"look":[0,1.18,-1.55]},
+  {"kind":"dr-11","range":5.6,"end":58,"pitch":5},
+  {"kind":"dr-12","range":5.7,"end":59,"eye":[-4.3,3.7,-0.3],"look":[0.6,0.82,-2.4],"step":"right","stepAt":19,"until":31},
+  {"kind":"dr-14","range":7.4,"lift":1.25,"end":61,"eye":[-4.5,2.6,-1.65],"look":[0,1.33,-3.8]},
+  {"kind":"dr-15","range":3.6,"lift":1.12,"end":46,"pitch":1},
+  {"kind":"dr-17","range":4.5,"end":58,"eye":[2.7,2.8,-0.7],"look":[0,1,-2.6]},
+  {"kind":"dr-18","range":4.7,"lift":1.48,"end":41,"eye":[2,1.5,-1.1],"look":[0,1,-2.2]},
+  {"kind":"dr-20","range":3.85,"lift":0.8,"end":50,"pitch":5},
+
+  {"kind":"di-01","range":5.78,"lift":0.22,"end":57,"eye":[4.15,3.35,0.8],"look":[0,1.84,-3.9]},
+  {"kind":"di-02","range":5.65,"end":78,"eye":[-5,6.9,0.2],"look":[0,1.26,-4.1]},
+  {"kind":"di-04","range":6.25,"end":71,"eye":[5.35,2.15,-2.25],"look":[0,1.35,-2.8],"step":"back","stepAt":32,"until":45},
+  {"kind":"di-05","range":7.9,"end":70,"eye":[-4.95,3.65,-0.95],"look":[0,0.9,-4.65]},
+  {"kind":"di-07","range":4.95,"end":78,"eye":[5.3,3.1,1.6],"look":[0,2.1,-3.35]},
+  {"kind":"di-08","range":9.15,"end":78,"eye":[-5.05,2.5,-0.7],"look":[0,1.6,-5.2],"step":"right","stepAt":19,"until":31},
+  {"kind":"di-10","range":4.44,"end":64,"pitch":-6},
+  {"kind":"di-11","range":2.9,"end":42,"eye":[-2.7,2.35,0.2],"look":[0,1.7,-2.35]},
+  {"kind":"di-11","skill":2,"range":5.45,"end":59,"eye":[4.3,4.9,1.1],"look":[0,1.17,-3.55]},
+  {"kind":"di-12","range":6.9,"lift":1.28,"end":87,"eye":[-5.8,3.2,0.8],"look":[0,1.45,-3.15]},
+  {"kind":"di-13","range":4.08,"end":79,"eye":[4.8,4.25,0.85],"look":[0,1.44,-2.65]},
+
+  {"kind":"di-10","range":4.62,"end":58,"fireAt":1,"burst":4,"pitch":-8},
+  {"kind":"di-10","range":2.38,"end":31,"cutAt":6,"eye":[2.56,1.95,0.25],"look":[0,1.8,-1.66]},
+  {"kind":"di-08","range":2.51,"end":39,"cutAt":17,"eye":[-3.3,2.21,-0.2],"look":[0,2.03,-1.76]},
+  {"kind":"di-07","range":2.92,"end":42,"cutAt":16,"eye":[5,3.21,0.5],"look":[0,2.36,-2.35]},
+  {"kind":"di-04","range":5.92,"end":36,"wounded":true,"fireAt":4,"burst":4,"pitch":1},
+
+  {"kind":"dr-09","range":2.87,"end":81,"partner":"dr-11","ally":[2.38,-6.6],"partnerDelay":31,"fireAt":1,"burst":14,"pitch":6},
+  {"kind":"di-10","range":4.55,"end":104,"partner":"di-08","ally":[2.8,-10.6],"partnerDelay":22,"cover":true,"step":"right","stepAt":20,"until":45,"eye":[-6.3,5.2,-1.65],"look":[1.4,1.65,-5.5]},
+  {"kind":"di-07","range":4.9,"end":100,"partner":"dr-04","ally":[1.14,-0.8],"partnerDelay":6,"eye":[3.8,2.76,0.55],"look":[0.45,2.04,-2.99]},
+  {"kind":"di-05","range":8.5,"end":105,"partner":"di-04","ally":[-4.6,-4.3],"partnerDelay":28,"step":"back","stepAt":39,"until":54,"eye":[6.3,3.8,-0.8],"look":[-0.8,1.3,-3.55]}
+]

@@ -154,7 +154,13 @@ public final class SceneBossSignal implements IMessage {
         return kind == 1 ? 200 : 208;
     }
 
-    /** A cleared site can keep its progress panel, but must release its music. */
+    /** Sentries are counted down. The pressure valves and samples are filled in as they are found. */
+    public float sealProgress() {
+        if (state != 0 || total == 0) return 0;
+        return (kind == KING ? remaining : total - remaining) / (float) total;
+    }
+
+    /** A cleared site releases its music, even while its last title fades. */
     public int score() {
         return state == 1 || state == 2 ? kind : 0;
     }

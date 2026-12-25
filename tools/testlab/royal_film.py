@@ -1,5 +1,9 @@
 """Capture a queue of boss casts on one private, lease-owned integrated client.
 
+Use --boss roster --shot tools/testlab/roster.json for a single-player queue of live minor encounters.
+Roster ranges are from the sole player's start. The lead looks down +Z and the player looks down -Z.
+Cast is the take clock. Read server.clock or frames.clientSkillTick for the skill's actual native age.
+Only a T20 shot marked wounded starts its DI04 at 26% health. Hurt rows precede final HP reductions.
 Use --boss dc-08 --shot tools/testlab/hive.json to include a T20 counter during the chorus.
 Use --boss dc-02 --shot tools/testlab/foundry.json for the generated foundry.
 Use --shot tools/testlab/royal-court.json to replay the court queue in one client.
@@ -35,11 +39,47 @@ def read(path):
     return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
+def roster_shots(shots):
+    live = {f"dr-{k:02}" for k in (1, 3, 4, 9, 11, 12, 14, 15, 17, 18, 20)}
+    live.update(f"di-{k:02}" for k in (1, 2, 4, 5, 7, 8, 10, 11, 12, 13))
+
+    def point(v, bounds):
+        return isinstance(v, list) and len(v) == len(bounds) and all(
+            type(n) in (int, float) and a <= n <= b for n, (a, b) in zip(v, bounds))
+
+    require(1 <= len(shots) <= 32 and all(isinstance(s, dict) for s in shots), "Expected 1-32 roster takes")
+    for s in shots:
+        kind, other = s.get("kind"), s.get("partner")
+        require(kind in live and s.get("skill", 1) in ((1, 2) if kind == "di-11" else (1,)), "Unknown roster skill")
+        end = s.get("end")
+        require(type(end) is int and 24 <= end <= 180 and s.get("before", 8) == 8, "Invalid roster clock")
+        require(point([s.get("range"), s.get("lift", 0), s.get("pitch", 0)], [(1, 14), (0, 2), (-80, 80)]),
+                "Invalid roster position")
+        if other is not None:
+            require(other in live and kind != other and point(s.get("ally"), [(-10, 10), (-14, 8)])
+                    and type(s.get("partnerDelay", 0)) is int and 0 <= s.get("partnerDelay", 0) < end, "Invalid partner")
+        if "eye" in s:
+            require(all(point(s.get(name), [(-14, 14), (.01, 12), (-16, 10)]) for name in ("eye", "look")),
+                    "Invalid roster camera")
+        fire, burst, cut = s.get("fireAt", -1), s.get("burst", 0), s.get("cutAt", -1)
+        require(all(type(n) is int for n in (fire, burst, cut))
+                and ((fire, burst) == (-1, 0) or 0 <= fire and 0 < burst <= 28 and fire + burst < end)
+                and (cut == -1 or fire < 0 <= cut < end), "Invalid roster response")
+        require("eye" not in s or fire < 0, "Keep the armed player camera")
+        require(not s.get("wounded") or kind == "di-04" and fire >= 0, "Unexpected initial wound")
+        if "step" in s:
+            require(s["step"] in ("forward", "back", "left", "right")
+                    and 0 <= s.get("stepAt", -1) < s.get("until", -1) <= end, "Invalid footwork")
+    return shots
+
+
 def read_shots(paths, boss="dc-10"):
     shots = []
     for path in paths:
         value = read(path)
         shots.extend(value if isinstance(value, list) else [value])
+    if boss == "roster":
+        return roster_shots(shots)
     if boss == "walk":
         require(1 <= len(shots) <= 76 and all(isinstance(row,dict) for row in shots), "Expected 1-76 walks")
         for route in shots:
@@ -103,7 +143,7 @@ def capture(args):
     root.mkdir(parents=True, exist_ok=False)
     run = str(uuid.uuid4())
     plan = root / "plan.json"
-    health = args.health_boost or {"dc-10": 11, "dc-02": 32}.get(args.boss, 64)
+    health = args.health_boost or {"dc-10": 11, "dc-02": 32, "roster": 18}.get(args.boss, 64)
     host.write(plan, dict(scriptOnly="gtsr-royal-film-v1", runId=run, boss=args.boss, healthBoost=health,
                           shots=shots, review=args.review))
     env = dict(os.environ, **openal().wave_output(root), PYTHONDONTWRITEBYTECODE="1")
@@ -159,7 +199,9 @@ def export(root, ffmpeg):
         try:
             if (folder / "failure.txt").exists():
                 failed.append(folder.name)
-                continue
+                # Keep a complete live clip even when its expected response did not occur.
+                if not (folder / "frames.bgra").is_file() or "kind" not in read(folder / "shot.json"):
+                    continue
             shot = read(folder / "shot.json")
             if "site" in shot:
                 trace = rows(folder, "server")
@@ -214,6 +256,25 @@ def export_take(source, folder, ffmpeg, rate, align, start, length):
                    waveClockSpreadMs=round(max(origins) - min(origins), 2), hits=hits, sounds=rows(folder, "sounds"))
     if "site" in shot:
         summary.update(site=shot["site"], goals=shot["goals"])
+    elif "kind" in shot:
+        rig = rows(folder, "rig")
+        require([int(row["frame"]) for row in rig] == list(range(len(frames))), "Missing roster pose samples")
+        changes = []
+        for prev, curr in zip(server, server[1:]):
+            if any(prev[k] != curr[k] for k in ("leadHP", "allyHP", "shots", "brood", "skill", "allySkill",
+                                                "phaseTicks", "covered", "allyCovered")):
+                changes.append({key: curr[key] for key in ("cast", "worldTick", "clock", "skill", "leadHP", "shots",
+                                                          "magazine", "allyClock", "allySkill", "allyHP", "brood",
+                                                          "phaseTicks", "covered", "allyCovered")})
+        summary.update(kind=shot["kind"], skill=shot["skill"], partner=shot.get("partner"),
+                       startHP=float(server[0]["leadHP"]), wounded=shot["wounded"], changes=changes,
+                       damageEvents=rows(folder, "hurt"), shots=int(server[-1]["shots"]),
+                       firstActive=next((r["cast"] for r in server if int(r["skill"]) == shot["skill"]), None),
+                       enemySounds=[r for r in summary["sounds"] if r["sound"].startswith("gtsr:entity.")],
+                       observedStaggerFrames=sum(int(r["staggerAge"]) >= 0 for r in rig),
+                       observedReturnFrames=sum(0 <= int(r["mirrorAge"]) < 11 and int(r["clock"]) < 20 for r in rig))
+        if (folder / "failure.txt").exists():
+            summary["failure"] = (folder / "failure.txt").read_text(encoding="utf8")
     else:
         summary.update(skill=shot["skill"], phase=shot["phase"])
     if "lifted" in frames[0]:
@@ -238,7 +299,7 @@ if __name__ == "__main__":
     parser.add_argument("--bundle", type=Path)
     parser.add_argument("--health-boost", type=int, choices=range(1, 201), metavar="LEVEL",
                         help="Health Boost level for this private survival actor (1..200)")
-    parser.add_argument("--boss", choices=("dc-02", "dc-08", "dc-10", "do-02", "do-01", "walk"), default="dc-10")
+    parser.add_argument("--boss", choices=("dc-02", "dc-08", "dc-10", "do-02", "do-01", "walk", "roster"), default="dc-10")
     parser.add_argument("--shot", action="append", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--ffmpeg", type=Path)

@@ -31,6 +31,8 @@ final class AuthoredEchoAbilities {
     private EchoKind boundKind;
     private JsonObject boundProfile;
     private double targetX, targetY, targetZ, originX, originY, originZ;
+    private CombatGeometry mirror;
+    private float bearing;
     private int serial, impact = Integer.MAX_VALUE;
 
     AuthoredEchoAbilities(EntityOldEcho owner) {
@@ -133,14 +135,16 @@ final class AuthoredEchoAbilities {
             targetZ = patient.posZ;
         }
         serial = serial >= 50000000 ? 1 : serial + 1;
+        lockFacing();
         owner.getNavigator()
             .clearPathEntity();
         owner.motionX = owner.motionZ = 0;
         if (owner.getKind()
             .flies()) owner.motionY = 0;
         owner.playSound(
-            "gtsr:entity." + owner.getKind()
-                .canonical().code + ".attack",
+            patient != null ? "gtsr:entity.dr-11.mend"
+                : "gtsr:entity." + owner.getKind()
+                    .canonical().code + ".attack",
             .81F,
             .98F);
         for (JsonElement element : skill(index).getAsJsonArray("events")) {
@@ -156,7 +160,15 @@ final class AuthoredEchoAbilities {
         }
     }
 
+    private void lockFacing() {
+        double dx = targetX - originX, dz = targetZ - originZ;
+        bearing = dx * dx + dz * dz < 1e-6 ? 0 : (float) Math.toDegrees(Math.atan2(-dx, dz));
+        owner.rotationYaw = owner.rotationYawHead = owner.renderYawOffset = bearing;
+    }
+
     private CombatGeometry aim(JsonObject event) {
+        // The spiral's tangential push, body turn and three locked sectors all advance in positive yaw.
+        if (owner.getKind() == EchoKind.DI02) return geometry(event, originX, originZ, targetX, targetY, targetZ);
         int side = ((serial + owner.getEntityId()) & 1) == 0 ? 1 : -1;
         return geometry(event, originX, originZ, targetX, targetY, targetZ, side);
     }
@@ -172,6 +184,7 @@ final class AuthoredEchoAbilities {
                 targetY = target.posY;
                 targetZ = target.posZ;
                 step.area = aim(step.event);
+                lockFacing();
             }
         }
         CombatEffects.send(owner, step.id, 0, step.at - step.warnAt, palette(), step.area);
@@ -236,6 +249,32 @@ final class AuthoredEchoAbilities {
         owner.getLookHelper()
             .setLookPosition(targetX, targetY + 1, targetZ, 40, 30);
         travel(ticks);
+        if (owner.getKind() == EchoKind.DI02 && ticks > impact) {
+            Step second = steps.get(1), third = steps.get(2);
+            int start = ticks <= second.at ? impact : second.at;
+            Step next = ticks <= second.at ? second : third;
+            float fraction = Math.min(1, (float) (ticks - start) / (next.at - start));
+            owner.rotationYaw = owner.rotationYawHead = owner.renderYawOffset = bearing + (next == second ? 0 : 90)
+                + 90 * fraction;
+        }
+        if (mirror != null && owner.mirrorAge() == EntityOldEcho.MIRROR_WINDUP) {
+            boolean fired = EchoCombatProjectile.fire(
+                owner,
+                mirror.x,
+                originY + 2,
+                mirror.z,
+                mirror.tx,
+                mirror.y + .85,
+                mirror.tz,
+                .65,
+                5,
+                mirror.radius,
+                0,
+                palette(),
+                null);
+            if (fired) owner.playSound("gtsr:entity.di-10.return", 1.18F, 1);
+            finishMirror(fired);
+        }
         boolean sounded = false;
         // A reactive hit (for example Thorns) can kill this caster and cancel the remaining steps in-place.
         for (int i = 0; i < steps.size(); i++) {
@@ -252,6 +291,10 @@ final class AuthoredEchoAbilities {
                 if (step.area.shape == CombatGeometry.CHAIN) {
                     if (!owner.squad.finishHeal()) CombatEffects.send(owner, step.id, 2, 0, palette(), step.area);
                     else CombatEffects.send(owner, step.id, 1, 12, palette(), step.area);
+                    continue;
+                }
+                if (!reachedMark()) {
+                    CombatEffects.send(owner, step.id, 2, 0, palette(), step.area);
                     continue;
                 }
                 CombatEffects.send(owner, step.id, 1, 8, palette(), step.area);
@@ -299,8 +342,41 @@ final class AuthoredEchoAbilities {
         if (owner.worldObj.rayTraceBlocks(from, to) == null) owner.moveEntity(mx, my, mz);
     }
 
+    // Slot 31 is separate from both authored blows. The shot cannot track a sidestep or trigger itself.
+    boolean catchShot(EntityPlayer shooter) {
+        if (steps.isEmpty() || owner.getSkillTicks() + EntityOldEcho.MIRROR_WINDUP >= impact
+            || Math.abs(shooter.posY - originY) > 2) return false;
+        double dx = shooter.posX - originX, dz = shooter.posZ - originZ;
+        double d = Math.sqrt(dx * dx + dz * dz);
+        CombatGeometry cone = steps.get(0).area;
+        if (d < 4 || d > 18
+            || !cone.contains(originX + dx / d, cone.y, originZ + dz / d)
+            || !owner.canEntityBeSeen(shooter)) return false;
+        mirror = new CombatGeometry(
+            CombatGeometry.LINE,
+            originX,
+            shooter.posY,
+            originZ,
+            shooter.posX,
+            shooter.posZ,
+            .85,
+            0);
+        owner.playSound("gtsr:entity.di-10.parry", 1.21F, 1);
+        CombatEffects.send(owner, serial * 32 + 31, 0, EntityOldEcho.MIRROR_WINDUP, palette(), mirror);
+        return true;
+    }
+
+    private void finishMirror(boolean fired) {
+        CombatEffects.send(owner, serial * 32 + 31, fired ? 1 : 2, fired ? 8 : 0, palette(), mirror);
+        mirror = null;
+    }
+
+    boolean windingUp() {
+        return !steps.isEmpty() && owner.getSkillTicks() < impact;
+    }
+
     boolean blocks(net.minecraft.entity.Entity attacker) {
-        if (attacker == null || steps.isEmpty() || owner.getSkillTicks() >= impact) return false;
+        if (attacker == null || !windingUp()) return false;
         return steps.get(0).area.faces(attacker.posX, attacker.posZ);
     }
 
@@ -316,6 +392,7 @@ final class AuthoredEchoAbilities {
     }
 
     void cancel() {
+        if (mirror != null) finishMirror(false);
         if (!steps.isEmpty() && owner.worldObj != null && !owner.worldObj.isRemote) {
             for (Step step : steps) {
                 if (step.warnAt < 0 || owner.getSkillTicks() < step.warnAt || owner.getSkillTicks() >= step.at)
@@ -334,18 +411,29 @@ final class AuthoredEchoAbilities {
         return (float) number(event, "amount", 0) * (1 + .1F * level);
     }
 
+    private boolean reachedMark() {
+        EchoKind kind = owner.getKind();
+        if (kind != EchoKind.DR18 && kind != EchoKind.DI04 && kind != EchoKind.DI12) return true;
+        if (owner.getDistanceSq(targetX, targetY, targetZ) > (kind == EchoKind.DR18 ? 2.25 : 6.25)
+            || !owner.loadedDroneStep(targetX - owner.posX, targetZ - owner.posZ)) return false;
+        // A low parapet under a clear eye ray still blocks the landing and follow-up hook.
+        return owner.worldObj.rayTraceBlocks(
+            Vec3.createVectorHelper(owner.posX, owner.posY + .3, owner.posZ),
+            Vec3.createVectorHelper(targetX, targetY + .3, targetZ)) == null;
+    }
+
     private void affectPlayers(Step step, boolean pull) {
+        if (pull && !reachedMark()) return;
         CombatGeometry g = step.area;
         EchoKind kind = owner.getKind();
-        if ((kind == EchoKind.DR18 || kind == EchoKind.DI04 || kind == EchoKind.DI12)
-            && owner.getDistanceSq(targetX, targetY, targetZ) > (kind == EchoKind.DR18 ? 2.25 : 6.25)) return;
         for (Object object : owner.worldObj.playerEntities) {
-            if (!owner.isEntityAlive()) return;
+            if (!owner.isEntityAlive() || steps.isEmpty()) return;
             EntityPlayer p = (EntityPlayer) object;
             if (!p.isEntityAlive() || p.capabilities.disableDamage
                 || p.capabilities.isCreativeMode
                 || Math.abs(p.posY - g.y) > 2
                 || !g.contains(p.posX, p.posY, p.posZ)
+                || !g.sharesFloor(owner.worldObj, p.posX, p.posY, p.posZ)
                 || !owner.canEntityBeSeen(p)) continue;
             JsonObject event = step.event;
             if (pull) {
@@ -385,6 +473,7 @@ final class AuthoredEchoAbilities {
             double radius = number(e, "radius", 3);
             double x = originX + Math.cos(angle) * radius, z = originZ + Math.sin(angle) * radius;
             double y = CombatGeometry.groundY(owner.worldObj, x, originY + 2, z);
+            if (Math.abs(y - originY) > 1) continue;
             EntityOldEcho child = new EntityOldEcho(owner.worldObj);
             child.initializeEcho(EchoKind.byCode(text(e, "entity", "dr-04")), "", x, y, z, false);
             child.markSummoned(owner, Math.min(400, (int) number(e, "lifetime", 400)));

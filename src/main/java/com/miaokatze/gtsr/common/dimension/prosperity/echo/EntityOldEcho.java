@@ -7,6 +7,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.projectile.EntityArrow;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.DamageSource;
 import net.minecraft.world.World;
@@ -18,6 +19,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EncounterDamage;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EncounterHitboxes;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntityEncounterBase;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.LoreRegistry;
+import com.miaokatze.gtsr.common.weapons.EntityWeaponProjectile;
 import com.miaokatze.gtsr.common.weapons.WeaponKind;
 
 /** Server owns combat, while clients consume watched animation phases. */
@@ -28,7 +30,7 @@ public class EntityOldEcho extends EntityEncounterBase
     public static final int IDLE = 0, COMBAT = 1, RETURNING = 2, DYING = 4;
     public static final int DEMONSTRATION_BIRTH_TICKS = 120, DEMONSTRATION_DEATH_START = 200,
         DEMONSTRATION_END_TICKS = 440;
-    private boolean initialized, nightSpawn, deathRecorded;
+    private boolean initialized, nightSpawn, deathRecorded, wounded;
     private int objectiveLayout, objectiveZone = -1;
     private boolean objectiveBoss;
 
@@ -95,6 +97,7 @@ public class EntityOldEcho extends EntityEncounterBase
     }
 
     private int cooldown = 40, returnTicks, pathFailures, ritualTicks;
+    private int staggerStart = -12;
     private final AuthoredEchoAbilities authored = new AuthoredEchoAbilities(this);
     final EchoSquadCombat squad = new EchoSquadCombat(this, authored);
     private final EchoIndustrialCombat industrialCombat = new EchoIndustrialCombat(this);
@@ -418,6 +421,9 @@ public class EntityOldEcho extends EntityEncounterBase
     @Override
     public void func_145781_i(int id) {
         super.func_145781_i(id);
+        // The existing phase edge starts a local recoil. A late tracker skips old recoveries.
+        if (id == 22 && getVisualPhaseTicks() < 0 && (!worldObj.isRemote || ticksExisted > 0))
+            staggerStart = ticksExisted;
         if (id == 25 || id == 21) {
             EchoKind kind = getKind();
             configureBody(kind);
@@ -467,6 +473,31 @@ public class EntityOldEcho extends EntityEncounterBase
         return getKind() == EchoKind.DC02 ? Math.max(0, -dataWatcher.getWatchableObjectInt(16)) : 0;
     }
 
+    public static final int MIRROR_WINDUP = 8;
+
+    public boolean mirrorGuarding() {
+        return getKind() == EchoKind.DI10 && getSkillId() == 1 && getSkillTicks() < 20;
+    }
+
+    // During combat, positive phase stores DI10's lock tick plus one. Negative values mark recovery.
+    public int mirrorAge() {
+        int lock = getVisualPhaseTicks();
+        return getKind() == EchoKind.DI10 && getSkillId() == 1 && lock > 0 ? getSkillTicks() - (lock - 1) : -1;
+    }
+
+    public boolean mirrorBroken() {
+        return getKind() == EchoKind.DI10 && getVisualPhaseTicks() == -1;
+    }
+
+    public boolean eliteInterrupted() {
+        return getKind().isMinor() && getKind().hasBossBar() && getVisualPhaseTicks() < 0;
+    }
+
+    public int staggerAge() {
+        int age = ticksExisted - staggerStart;
+        return age >= 0 && age < 12 && eliteInterrupted() ? age : -1;
+    }
+
     public int getSkillTicks() {
         return dataWatcher.getWatchableObjectInt(27);
     }
@@ -486,7 +517,7 @@ public class EntityOldEcho extends EntityEncounterBase
         initialized = true;
         nightSpawn = night;
         controlledPrepared = controlledFinished = false;
-        deathRecorded = false;
+        deathRecorded = wounded = false;
         ritualTicks = returnTicks = pathFailures = 0;
         cooldown = 40;
         state(isFinalBattle() ? COMBAT : IDLE);
@@ -528,6 +559,7 @@ public class EntityOldEcho extends EntityEncounterBase
     }
 
     void skill(int id, int ticks) {
+        if (ticks == 0 && getKind().isMinor() && getVisualPhaseTicks() != 0) phase(0);
         if (id != 1 || ticks == 0 || !hasFoundryAftershock()) dataWatcher.updateObject(26, id);
         dataWatcher.updateObject(27, ticks);
     }
@@ -600,7 +632,7 @@ public class EntityOldEcho extends EntityEncounterBase
 
     private boolean canReachFromRoot(EntityPlayer player) {
         EchoKind kind = getKind();
-        if (!kind.stationary()) return true;
+        if (!kind.stationary()) return !kind.isMinor() || Math.abs(player.posY - posY) <= (kind.flies() ? 5 : 2);
         double distance = Math.hypot(posX - player.posX, posZ - player.posZ);
         return Math.abs(posY - player.posY) <= 2 && distance <= authored.range(EchoSquadCombat.select(kind, distance));
     }
@@ -714,7 +746,10 @@ public class EntityOldEcho extends EntityEncounterBase
             return false;
         if (!worldObj.isRemote && source.getEntity() instanceof EntityPlayer
             && (!getKind().isMinor() || getSkillId() == 0)
-            && valid((EntityPlayer) source.getEntity())) {
+            && valid((EntityPlayer) source.getEntity())
+            && (!getKind().isMinor() || source.getEntity()
+                .getDistanceSq(anchorX, anchorY, anchorZ) <= leash() * leash()
+                && canReachFromRoot((EntityPlayer) source.getEntity()))) {
             setAttackTarget((EntityPlayer) source.getEntity());
             if (getEncounterState() != COMBAT) state(COMBAT);
         }
@@ -762,8 +797,40 @@ public class EntityOldEcho extends EntityEncounterBase
         if (counter && accepted && before > getHealth()) expose(false);
         if (accepted && before > getHealth() && getKind().isHeavy() && getPhaseLockTicks() == 0 && isEntityAlive())
             industrialCombat.damaged(source, ranged);
-        if (accepted && before > getHealth() && getKind() == EchoKind.DR11 && squad.interruptHeal()) cooldown = 50;
+        if (accepted && before > getHealth() && !worldObj.isRemote && isEntityAlive() && getKind().isMinor()) {
+            if (getKind() == EchoKind.DR11 && squad.interruptHeal()) cooldown = 50;
+            if (getKind().hasBossBar()) eliteHit(source, before, ranged, explosive);
+        }
         return accepted;
+    }
+
+    private void eliteHit(DamageSource source, float before, boolean ranged, boolean explosive) {
+        float threshold = getMaxHealth() * .25F;
+        boolean stagger = !wounded && before > threshold && getHealth() <= threshold;
+        if (stagger) wounded = true;
+        if (getSkillId() == 0) return;
+        EchoKind kind = getKind();
+        boolean mirror = mirrorGuarding();
+        if (!stagger && authored.windingUp()
+            && !explosive
+            && !EncounterDamage.radiation(source)
+            && source.getEntity() instanceof EntityPlayer player
+            && valid(player)) {
+            boolean melee = !source.isMagicDamage() && contact(source, ranged);
+            if (mirror) {
+                // A real projectile, never a beam, explosion or reflected spell. Lock once per raised shield.
+                boolean shot = source.getSourceOfDamage() instanceof EntityArrow
+                    || source.getSourceOfDamage() instanceof EntityWeaponProjectile;
+                stagger = melee || shot && !squad.blocks(player) && canEntityBeSeen(player);
+                if (!stagger && shot && mirrorAge() < 0 && authored.catchShot(player)) phase(getSkillTicks() + 1);
+            } else stagger = melee && (kind == EchoKind.DI07 || kind == EchoKind.DI08);
+        }
+        if (!stagger) return;
+        // Keep the normal recovery. Already launched bolts and living brood are independent of the cast.
+        cooldown = Math.max(cooldown, authored.cooldown(getSkillId()));
+        squad.cancel();
+        skill(0, 0);
+        phase(mirror ? -1 : -2);
     }
 
     boolean contact(DamageSource source, boolean ranged) {
@@ -885,7 +952,7 @@ public class EntityOldEcho extends EntityEncounterBase
     public void onLivingUpdate() {
         super.onLivingUpdate();
         if (worldObj.isRemote || !isEntityAlive()) return;
-        if (nightSpawn && EchoWorldEvents.enteredCourt(this)) return;
+        if (nightSpawn && EchoWorldEvents.retirePatrol(this)) return;
         if (!initialized) {
             initializeEcho(getKind(), "", posX, posY, posZ, false);
         }
@@ -946,6 +1013,13 @@ public class EntityOldEcho extends EntityEncounterBase
             return;
         }
         if (cooldown > 0) cooldown--;
+        if (getKind().isMinor() && getEncounterState() == RETURNING && getDistanceSq(anchorX, anchorY, anchorZ) <= 1) {
+            motionX = motionZ = 0;
+            if (getKind().flies()) motionY = 0;
+            getNavigator().clearPathEntity();
+            if (getAttackTarget() == null) state(IDLE);
+            cooldown = Math.max(40, cooldown);
+        }
         EntityLivingBase target = getAttackTarget();
         if (!(target instanceof EntityPlayer) || !valid((EntityPlayer) target)
             || target.getDistanceSq(anchorX, anchorY, anchorZ) > leash() * leash()
@@ -1023,6 +1097,24 @@ public class EntityOldEcho extends EntityEncounterBase
         }
         heal(getKind().hasBossBar() ? 4 : .5F);
         returnTicks++;
+        // A shut gate may block a foot patrol indefinitely. Fliers have no navigator to report a failed path.
+        // Re-engage only from within the original leash and only through the normal sight and reach filters.
+        if (getKind().isMinor() && (returnTicks >= 80 || pathFailures >= 3)
+            && returnTicks % 20 == 0
+            && !dormant()
+            && getDistanceSq(anchorX, anchorY, anchorZ) <= leash() * leash()) {
+            EntityPlayer nearby = acquire();
+            if (nearby != null) {
+                getNavigator().clearPathEntity();
+                motionX = motionZ = 0;
+                if (getKind().flies()) motionY = 0;
+                state(COMBAT);
+                setAttackTarget(nearby);
+                cooldown = Math.max(cooldown, 12);
+                returnTicks = pathFailures = 0;
+                return;
+            }
+        }
         if (getKind().flies()) {
             flyToward(anchorX, anchorY, anchorZ, .32);
             if (getDistanceSq(anchorX, anchorY, anchorZ) < .25) state(IDLE);
@@ -1184,6 +1276,7 @@ public class EntityOldEcho extends EntityEncounterBase
         if (isCourtBattle() && court != null) court.write(n);
         n.setBoolean("echoInitialized", initialized);
         n.setBoolean("echoNight", nightSpawn);
+        if (wounded) n.setBoolean("echoWounded", true);
         n.setBoolean("echoDeathRecorded", deathRecorded);
         n.setInteger("echoCooldown", cooldown);
         n.setInteger("echoReturn", returnTicks);
@@ -1259,6 +1352,7 @@ public class EntityOldEcho extends EntityEncounterBase
         }
         initialized = n.getBoolean("echoInitialized");
         nightSpawn = n.getBoolean("echoNight");
+        wounded = n.getBoolean("echoWounded");
         deathRecorded = n.getBoolean("echoDeathRecorded");
         cooldown = Math.max(0, n.getInteger("echoCooldown"));
         returnTicks = n.getInteger("echoReturn");
