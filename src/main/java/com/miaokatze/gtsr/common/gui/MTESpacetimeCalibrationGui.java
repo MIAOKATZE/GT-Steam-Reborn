@@ -26,7 +26,8 @@ public final class MTESpacetimeCalibrationGui extends MTEMultiBlockBaseGui<MTESp
         "disabled", "blocked", "producing", "output", "selection" };
     private IntSyncValue state, progress;
     private LongSyncValue setting;
-    private LongSyncValue cost;
+    private LongSyncValue cost, input;
+    private IntSyncValue output;
 
     public MTESpacetimeCalibrationGui(MTESpacetimeCalibration multiblock) {
         super(multiblock);
@@ -40,6 +41,10 @@ public final class MTESpacetimeCalibrationGui extends MTEMultiBlockBaseGui<MTESp
         state = new IntSyncValue(multiblock::getStateForGui);
         progress = new IntSyncValue(multiblock::getPreheatTicksForGui);
         cost = new LongSyncValue(multiblock::getEnergyCostForGui);
+        input = new LongSyncValue(multiblock::availablePower);
+        output = new IntSyncValue(multiblock::getProductionForGui);
+        syncManager.syncValue("spacetime.input", input);
+        syncManager.syncValue("spacetime.output", output);
         syncManager.syncValue("spacetime.state", state);
         syncManager.syncValue("spacetime.progress", progress);
         syncManager.syncValue("spacetime.cost", cost);
@@ -71,11 +76,35 @@ public final class MTESpacetimeCalibrationGui extends MTEMultiBlockBaseGui<MTESp
                 .marginBottom(2)
                 .fullWidth());
         list.child(
+            IKey.dynamic(() -> throughput(true))
+                .asWidget()
+                .fullWidth()
+                .setEnabledIf(widget -> SpacetimeProduction.producing(setting.getLongValue())));
+        list.child(
+            IKey.dynamic(() -> throughput(false))
+                .asWidget()
+                .fullWidth()
+                .setEnabledIf(widget -> SpacetimeProduction.producing(setting.getLongValue())));
+        list.child(
             IKey.lang(PREFIX + "hint")
                 .asWidget()
                 .marginBottom(2)
                 .fullWidth());
         return list;
+    }
+
+    private long ratedSetting = -1, ratedPower = -1;
+    private int ratedLitres;
+
+    private String throughput(boolean actual) {
+        long mode = setting.getLongValue();
+        if (mode != ratedSetting || ratedPower != input.getLongValue()) {
+            ratedSetting = mode;
+            ratedPower = input.getLongValue();
+            ratedLitres = SpacetimeProduction.rated(mode, ratedPower).litres;
+        }
+        long total = SpacetimeProduction.totalPerSecond(mode, actual ? output.getValue() : ratedLitres);
+        return line(actual ? "actual" : "target", total + " L/s");
     }
 
     private String statusText() {

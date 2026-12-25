@@ -59,6 +59,15 @@ public final class SpacetimeProduction {
         return count == 0 ? 0 : LUV / 2 * (count + 1);
     }
 
+    public static long totalPerSecond(long setting, int litresPerTick) {
+        return producing(setting) ? litresPerTick * 20L * Long.bitCount(setting & ALL) : 0;
+    }
+
+    /** A disconnected draft still shows the minimum supply and the matching base yield. */
+    public static Rate rated(long setting, long power) {
+        return rate(setting, Math.max(baseCost(setting), power));
+    }
+
     public static final class Rate {
 
         public final int litres;
@@ -67,6 +76,10 @@ public final class SpacetimeProduction {
         private Rate(int litres, long cost) {
             this.litres = litres;
             this.cost = cost;
+        }
+
+        public int multiplier() {
+            return litres / LITRES_PER_TICK;
         }
 
         List<FluidStack> outputs(long setting) {

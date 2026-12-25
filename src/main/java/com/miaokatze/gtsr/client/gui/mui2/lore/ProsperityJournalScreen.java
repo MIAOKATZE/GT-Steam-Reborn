@@ -167,11 +167,14 @@ public final class ProsperityJournalScreen extends ModularScreen {
             else if (entry.tab == JournalTab.STRUCTURES)
                 for (int i = 0; i < RuinSite.NAMES.length; i++) if (entry.id.equals(RuinSite.NAMES[i])) {
                     scene = (sceneEntries & (1 << i)) != 0 || entry.recordConfirmed(progress);
-                    battle = (sceneBattles & (1 << i)) != 0;
+                    battle = entry.isSmallRuin() ? entry.recordConfirmed(progress) : (sceneBattles & (1 << i)) != 0;
                 }
-            if (entry.tab == JournalTab.CHAPTERS && entry.id.equals("sentence") && !mimeticDefeated && !fictionFinished)
+            if (!mimeticDefeated && !fictionFinished
+                && (entry.tab == JournalTab.CHAPTERS && entry.id.equals("sentence")
+                    || entry.tab == JournalTab.ITEMS && entry.id.equals("mimetic_fragment")))
                 keys.add("lore.locked.letter");
-            else if (entry.tab == JournalTab.CHAPTERS && entry.id.equals("homecoming") && !fictionFinished)
+            else if (!fictionFinished && (entry.tab == JournalTab.CHAPTERS && entry.id.equals("homecoming")
+                || entry.tab == JournalTab.ITEMS && entry.id.equals("heterogeneous_core")))
                 keys.add("lore.locked.arrival");
             else if (!scene) keys.add("gtsr.scene.story_locked");
             else if (appendix && entry.isGiantTree()) {

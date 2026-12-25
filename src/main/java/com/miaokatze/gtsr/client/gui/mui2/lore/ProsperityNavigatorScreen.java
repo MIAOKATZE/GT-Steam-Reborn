@@ -123,7 +123,9 @@ public final class ProsperityNavigatorScreen extends ModularScreen {
         }
 
         public void select(int index) {
-            if (index >= 0 && index < ids.size()) selected = index;
+            if (pending || index < 0 || index >= ids.size() || index == selected) return;
+            selected = index;
+            statusKey = "gtsr.navigator.hint";
         }
 
         public void request() {

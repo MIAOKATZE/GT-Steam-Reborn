@@ -2687,22 +2687,22 @@
           },
           {
             "type": "line",
-            "text": "Only players are pulled in. Hold the terminal, sneak with [key:Shift], fly or ride to stay clear."
+            "text": "To avoid the pull, hold the terminal, sneak with [key:Shift], fly or ride."
           },
           {
             "type": "divider"
           },
           {
             "type": "line",
-            "text": "§bFluids§r  Select any of six raw biome fluids. Each yields §61,000,000 L§r per 20 s before perfect overclocking."
+            "text": "§bFluids§r  Six choices, each §61,000,000 L§r per 20 s."
           },
           {
             "type": "line",
-            "text": "The first fluid draws §61 A LuV§r. Each extra fluid adds §650%§r of the base draw."
+            "text": "§61 A LuV§r for one, plus §616,384 EU/t§r per extra fluid."
           },
           {
             "type": "line",
-            "text": "Each overclock quadruples output and power. [fluid:abyssal_obsession|Abyssal Obsession] is unavailable."
+            "text": "Each overclock quadruples output and power. Excludes [fluid:abyssal_obsession|Abyssal Obsession]."
           },
           {
             "type": "table",
@@ -2729,18 +2729,27 @@
               ],
               [
                 "Two fluids",
-                "50,000 L/s each",
+                "100,000 L/s total",
                 "49,152"
+              ],
+              [
+                "All six",
+                "300,000 L/s total",
+                "114,688"
               ]
             ]
           },
           {
+            "type": "line",
+            "text": "Large digits show live totals. Check the draft below."
+          },
+          {
             "type": "warning",
-            "text": "Fit output hatches. If one fluid backs up, all output and power draw pause."
+            "text": "One blocked fluid pauses all output and power draw."
           },
           {
             "type": "line",
-            "text": "Use LuV or higher energy hatches. Keep the structure maintained and loaded."
+            "text": "Use LuV+ energy hatches. Keep the machine repaired and all chunks loaded."
           },
           {
             "type": "line",
@@ -2763,15 +2772,15 @@
           },
           {
             "type": "line",
-            "text": "§bFluids§r  Select any of six raw biome fluids. Each yields §61,000,000 L§r per 20 s before perfect overclocking."
+            "text": "§bFluids§r  Six choices, each §61,000,000 L§r per 20 s."
           },
           {
             "type": "line",
-            "text": "The first fluid draws §61 A LuV§r. Each extra fluid adds §650%§r of the base draw."
+            "text": "§61 A LuV§r for one, plus §616,384 EU/t§r per extra fluid."
           },
           {
             "type": "warning",
-            "text": "Fit output hatches. If one fluid backs up, all output and power draw pause."
+            "text": "One blocked fluid pauses all output and power draw."
           },
           {
             "type": "line",
@@ -7791,7 +7800,7 @@
         "common": [
           {
             "type": "line",
-            "text": "§7Obtained inside the Fictional Expansion Project by reading the expansion calibration log and opening the project witness chest.§r"
+            "text": "§7Read the Expansion Calibration Memorandum inside the Fiction Expansion Project, then open the project witness chest.§r"
           },
           {
             "type": "line",

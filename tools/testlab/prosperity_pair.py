@@ -1,6 +1,7 @@
 """Two offline, private Windows Forge clients against the registered GTSR Linux TestLab.
 
 python -B -X utf8 tools/testlab/prosperity_pair.py --bundle bundle.json --evidence build/raid --execute
+Read-only offline use: prosperity_pair.py compare-materials first.cfg second.cfg
 Without --execute, validate the local launch inputs only. Evidence goes in <evidence>/<run UUID>.
 """
 from __future__ import annotations
@@ -26,6 +27,119 @@ import zipfile
 
 
 SCRIPT = Path(__file__).resolve()
+
+
+def material_ids(data):
+    """Return the line span and integers of the exact Forge materials.material-id section."""
+    stack, span, ids = [], None, {}
+    for index, raw in enumerate(data.splitlines()):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line == "}":
+            if not stack:
+                raise ValueError("Unexpected closing brace in TGregworks")
+            if stack == ["materials", "material-id"]:
+                if span is not None or not ids:
+                    raise ValueError("Duplicate or empty TGregworks material-id category")
+                span = (start, index)
+            stack.pop()
+        elif stack == ["materials", "material-id"]:
+            match = re.fullmatch(r'I:(?:"([^"]+)"|([\w.-]+))\s*=\s*(\d+)', line)
+            if not match:
+                raise ValueError("Non-integer material-id entry in TGregworks: " + line)
+            key = match[1] or match[2]
+            if key in ids:
+                raise ValueError("Duplicate material name: " + key)
+            ids[key] = int(match[3])
+        elif line.endswith("{"):
+            stack.append(line[:-1].strip().strip('"'))
+            start = index + 1
+    if stack or not span:
+        raise ValueError("Missing or incomplete materials.material-id in TGregworks")
+    return span, ids
+
+
+def compare_materials(argv):
+    """Read two snapshots only. Resolve both saved part IDs against the complete opposite table."""
+    args = argparse.ArgumentParser(description="Read two local TGregworks snapshots without staging or synchronizing.")
+    args.add_argument("first", type=Path)
+    args.add_argument("second", type=Path)
+    files = args.parse_args(argv)
+
+    def load(path):
+        if path.drive.startswith("\\\\") or not path.is_file():
+            args.error(f"Expected a local file: {path}")
+        try:
+            return material_ids(path.read_text(encoding="utf-8-sig"))[1]
+        except (OSError, ValueError) as exc:
+            args.error(f"{path}: {exc}")
+
+    def reverse(ids):
+        names = {}
+        for name in sorted(ids):
+            # TGregRegistry picks the next available number at registration for an unassigned zero.
+            if ids[name] > 0:
+                names.setdefault(ids[name], []).append(name)
+        return names
+
+    def risk(name, source, destination, number):
+        if not number:
+            return "no-source-id"
+        if len(source[number]) > 1 or len(destination.get(number, [])) > 1:
+            return "ambiguous"
+        if number not in destination:
+            return "unmapped"
+        return "same" if destination[number] == [name] else "material-change"
+
+    first, second = load(files.first), load(files.second)
+    left, right = reverse(first), reverse(second)
+    catalog = SCRIPT.parents[2] / "src/main/resources/assets/gtsr/isotope/materials.json"
+    try:
+        metals = json.loads(catalog.read_bytes())["metals"]
+        codes = {metal["name"]: metal["id"] for metal in metals}
+        if not codes or len(codes) != len(metals):
+            args.error(f"{catalog}: missing or repeated material names")
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        args.error(f"{catalog}: {exc}")
+    duplicates = {side: {i: names for i, names in index.items() if len(names) > 1}
+                  for side, index in (("first", left), ("second", right))}
+    risks, rows = 0, []
+    for name in [*codes, *sorted((first.keys() | second.keys()) - codes.keys())]:
+        a, b = first.get(name), second.get(name)
+        issues = []
+        if a is None:
+            issues.append("missing-first")
+        elif a == 0:
+            issues.append("auto-first")
+        if b is None:
+            issues.append("missing-second")
+        elif b == 0:
+            issues.append("auto-second")
+        if a and b and a != b:
+            issues.append("moved")
+        if a in duplicates["first"] or b in duplicates["second"]:
+            issues.append("duplicate")
+        if not issues and name not in codes:
+            continue
+        risks += bool(issues)
+        rows.append(dict(name=name, werkstoff=codes.get(name), first=a, second=b, issues=issues,
+                         firstInSecond=right.get(a, []), secondInFirst=left.get(b, []),
+                         firstToolOnSecond=risk(name, left, right, a), secondToolOnFirst=risk(name, right, left, b)))
+    print(json.dumps(dict(status="RISK" if risks else "MATCH", affected=risks, duplicates=duplicates, rows=rows,
+                          note="Saved tool parts may change material if their ID names another material. "
+                               "Zero requests automatic assignment and does not pin a part. "
+                               "An absent or shared ID cannot identify the original part reliably. "
+                               "This compares config entries only, not runtime registrations."),
+                     ensure_ascii=False, indent=2))
+    return int(bool(risks))
+
+
+# This branch runs before any TestLab import. The uploaded worker still needs only this file.
+if __name__ == "__main__" and sys.argv[1:2] == ["compare-materials"]:
+    raise SystemExit(compare_materials(sys.argv[2:]))
+
+
 # The run-scoped Linux worker is uploaded under <testlab>/runs/<uuid>/.
 WORKSPACE = SCRIPT.parents[2] / "code" if SCRIPT.parent.parent.name == "runs" else SCRIPT.parents[3]
 sys.path.insert(0, str(WORKSPACE / "tools/testlab"))
@@ -75,32 +189,6 @@ class PairRemote(remote.Remote):
                 break
             result = super().ssh(command_args, **options)
         return result
-
-
-def material_ids(data):
-    """Return the line span and integers of the exact Forge materials.material-id section."""
-    stack, span, ids = [], None, {}
-    for index, raw in enumerate(data.splitlines()):
-        line = raw.strip()
-        if not line or line.startswith("#"):
-            continue
-        if line == "}":
-            require(stack, "Unexpected closing brace in TGregworks")
-            if stack == ["materials", "material-id"]:
-                require(span is None and ids, "Duplicate or empty TGregworks material-id category")
-                span = (start, index)
-            stack.pop()
-        elif stack == ["materials", "material-id"]:
-            match = re.fullmatch(r'I:(?:"([^"]+)"|([\w.-]+))\s*=\s*(\d+)', line)
-            require(match, "Non-integer material-id entry in TGregworks: " + line)
-            key = match[1] or match[2]
-            require(key not in ids, "Duplicate material name: " + key)
-            ids[key] = int(match[3])
-        elif line.endswith("{"):
-            stack.append(line[:-1].strip().strip('"'))
-            start = index + 1
-    require(not stack and span, "Missing or incomplete materials.material-id in TGregworks")
-    return span, ids
 
 
 def align_materials(path, server, output):

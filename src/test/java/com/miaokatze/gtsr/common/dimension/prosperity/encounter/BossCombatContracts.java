@@ -83,6 +83,7 @@ public final class BossCombatContracts {
         scopeAndDamage(potion);
         lifecycle(potion);
         rejectionAndAbsorption(potion);
+        com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterAdmissionContracts.verify();
         System.out.println("BOSS CONTRACT PASS checks=" + checks() + " scope=isolated-patched-MC-no-game");
     }
 

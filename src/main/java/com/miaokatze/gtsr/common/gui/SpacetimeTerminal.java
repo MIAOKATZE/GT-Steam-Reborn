@@ -37,6 +37,7 @@ import codegt.mui2.v7.modules.CompactStudioFrame;
 import codegt.mui2.v7.modules.DomainIconButton;
 import codegt.mui2.v7.modules.HeroReadoutCard;
 import codegt.mui2.v7.modules.InspectorPropertyGrid;
+import codegt.mui2.v7.modules.ReadoutMagnitude;
 import codegt.mui2.v7.modules.StatusFooterDock;
 import codegt.mui2.v7.modules.V7ModuleSkinAssets;
 import cpw.mods.fml.relauncher.Side;
@@ -51,9 +52,9 @@ public final class SpacetimeTerminal extends SyncHandler<SpacetimeTerminal> {
     private final BooleanSupplier permitted;
     private final NetHandlerPlayServer connection;
     private final AtomicBoolean pending = new AtomicBoolean();
-    private long saved = -1, power, cost;
-    private int status, warmup;
-    private volatile boolean awaiting;
+    private long saved = -1, revision, power, cost;
+    private int status, warmup, output;
+    private volatile boolean awaiting, denied;
 
     private SpacetimeTerminal(PosGuiData data, MTESpacetimeCalibration machine, BooleanSupplier permitted) {
         this.data = data;
@@ -77,17 +78,23 @@ public final class SpacetimeTerminal extends SyncHandler<SpacetimeTerminal> {
         if (machine == null) return;
         int seconds = machine.getPreheatTicksForGui() / 20;
         if (!init && saved == machine.setting()
+            && revision == machine.revision()
+            && output == machine.getProductionForGui()
             && power == machine.availablePower()
             && cost == machine.getEnergyCostForGui()
             && status == machine.getStateForGui()
             && warmup == seconds) return;
         saved = machine.setting();
+        revision = machine.revision();
+        output = machine.getProductionForGui();
         power = machine.availablePower();
         status = machine.getStateForGui();
         cost = machine.getEnergyCostForGui();
         warmup = seconds;
         syncToClient(0, buf -> {
             buf.writeLong(saved);
+            buf.writeLong(revision);
+            buf.writeInt(output);
             buf.writeLong(power);
             buf.writeLong(cost);
             buf.writeByte(status);
@@ -95,11 +102,12 @@ public final class SpacetimeTerminal extends SyncHandler<SpacetimeTerminal> {
         });
     }
 
-    private void apply(long draft) {
-        if (awaiting || saved < 0 || !SpacetimeProduction.valid(draft)) return;
+    private void apply(long baseRevision, long draft) {
+        if (awaiting || denied || saved < 0 || !SpacetimeProduction.valid(draft)) return;
         awaiting = true;
         syncToServer(1, buf -> {
-            buf.writeLong(saved);
+            // Use the version the player actually edited, even if a newer packet just arrived.
+            buf.writeLong(baseRevision);
             buf.writeLong(draft);
         });
     }
@@ -111,8 +119,12 @@ public final class SpacetimeTerminal extends SyncHandler<SpacetimeTerminal> {
         if (!SpacetimeProduction.valid(next) || !pending.compareAndSet(false, true)) return;
         Mui2ServerActions.enqueue(() -> {
             try {
-                if (!Mui2SessionGate.active(this, data, connection) || !permitted.getAsBoolean()) return;
-                if (machine.setting() == expected) machine.configure(next);
+                if (!Mui2SessionGate.active(this, data, connection)) return;
+                if (!permitted.getAsBoolean()) {
+                    syncToClient(2);
+                    return;
+                }
+                if (machine.revision() == expected) machine.configure(next);
                 detectAndSendChanges(true);
                 syncToClient(1);
             } finally {
@@ -123,13 +135,44 @@ public final class SpacetimeTerminal extends SyncHandler<SpacetimeTerminal> {
 
     @Override
     public void readOnClient(int id, PacketBuffer buf) {
-        if (id == 1) awaiting = false;
-        if (id != 0 || buf.readableBytes() != 26) return;
+        if (id == 1 || id == 2) {
+            denied = id == 2;
+            awaiting = false;
+            return;
+        }
+        if (id != 0 || buf.readableBytes() != 38) return;
         saved = buf.readLong();
+        revision = buf.readLong();
+        output = buf.readInt();
         power = buf.readLong();
         cost = buf.readLong();
         status = buf.readUnsignedByte();
         warmup = buf.readUnsignedByte();
+    }
+
+    /** A newer snapshot may confirm a draft, but must not silently rebase an unrelated edit. */
+    static final class Draft {
+
+        long value, saved = -1, version = -1;
+        boolean conflict;
+
+        boolean receive(long selection, long revision) {
+            if (saved == selection && version == revision) return false;
+            conflict = dirty() && value != selection;
+            saved = selection;
+            if (!conflict) revert();
+            version = revision;
+            return true;
+        }
+
+        void revert() {
+            value = Math.max(0, saved);
+            conflict = false;
+        }
+
+        boolean dirty() {
+            return saved >= 0 && value != saved;
+        }
     }
 
     @SideOnly(Side.CLIENT)
@@ -141,9 +184,10 @@ public final class SpacetimeTerminal extends SyncHandler<SpacetimeTerminal> {
         private static final String[] BIOMES = { "Rusted Steppe", "Gearwork Forest", "Brass Wastes", "Fumarole Swamp",
             "Sanzu Lake", "Withered Riverbed" };
         final int w, foot;
-        long draft, last = -1, lastPower = -1, lastDraft = -1, lastCost = -1;
-        String selected, currentDraw, baseDraw, estimate, perSecond, ratedYield, totalYield, input;
-        boolean conflict;
+        final Draft plan = new Draft();
+        long lastPower = -1, lastDraft = -1, lastCost = -1, lastTotal = -1;
+        String selected, currentDraw, overclock, estimate, currentYield, ratedYield, each, input;
+        String yieldDetails, powerDetails;
         SpacetimeProduction.Rate rate;
 
         Layout(SpacetimeTerminal session, ModularPanel panel) {
@@ -169,10 +213,11 @@ public final class SpacetimeTerminal extends SyncHandler<SpacetimeTerminal> {
                     .size(w - 12, 17));
             int half = (w - 16) / 2;
             panel.child(
-                button("portal", this::editable, () -> !producing(draft), () -> draft &= ALL).pos(6, 23)
+                button("portal", this::editable, () -> !producing(plan.value), () -> plan.value &= ALL).pos(6, 23)
                     .size(half, 18));
             panel.child(
-                button("fluids", this::editable, () -> producing(draft), () -> draft |= PRODUCTION).pos(10 + half, 23)
+                button("fluids", this::editable, () -> producing(plan.value), () -> plan.value |= PRODUCTION)
+                    .pos(10 + half, 23)
                     .size(half, 18));
             portal(half);
             selection(half);
@@ -186,17 +231,19 @@ public final class SpacetimeTerminal extends SyncHandler<SpacetimeTerminal> {
                     .message(this::receipt)
                     .pos(inset, foot)
                     .size(w - action * 2 - 12 - inset, 20));
-            panel.child(button("undo", () -> !session.awaiting && (conflict || dirty()), null, () -> {
-                draft = session.saved;
-                conflict = false;
-            }).pos(w - 9 - 2 * action, foot)
-                .size(action, 20));
+            panel.child(
+                button(
+                    "undo",
+                    () -> !session.awaiting && !session.denied && (plan.conflict || plan.dirty()),
+                    null,
+                    plan::revert).pos(w - 9 - 2 * action, foot)
+                        .size(action, 20));
             panel.child(
                 button(
                     "apply",
-                    () -> editable() && dirty() && SpacetimeProduction.valid(draft),
+                    () -> editable() && plan.dirty() && SpacetimeProduction.valid(plan.value),
                     null,
-                    () -> session.apply(draft)).primaryKeycap()
+                    () -> session.apply(plan.version, plan.value)).primaryKeycap()
                         .pos(w - 6 - action, foot)
                         .size(action, 20));
         }
@@ -212,17 +259,17 @@ public final class SpacetimeTerminal extends SyncHandler<SpacetimeTerminal> {
                     .barColor(() -> 0xff5bdaff)
                     .pos(6, 43)
                     .size(half, height)
-                    .setEnabledIf(widget -> !producing(draft)));
+                    .setEnabledIf(widget -> !producing(plan.value)));
             panel.child(
                 new HeroReadoutCard(skin, "power").tooltip((RichTooltip) null)
                     .title(() -> t("current"))
-                    .currentText(() -> producing(session.saved) ? "0" : Long.toString(session.cost))
+                    .currentText(() -> currentDraw)
                     .unit(() -> "EU/t")
-                    .ratio(() -> producing(session.saved) ? 0 : session.cost / 30720d)
+                    .ratio(() -> session.cost / (double) Math.max(session.power, 30720L))
                     .barColor(() -> 0xffffb357)
                     .pos(10 + half, 43)
                     .size(half, height)
-                    .setEnabledIf(widget -> !producing(draft)));
+                    .setEnabledIf(widget -> !producing(plan.value)));
             panel.child(
                 new InspectorPropertyGrid(skin, "approach").title(() -> t("entry"))
                     .addRow(() -> t("warmup"), () -> "30 s  /  30,720 EU/t")
@@ -230,7 +277,7 @@ public final class SpacetimeTerminal extends SyncHandler<SpacetimeTerminal> {
                     .addRow(() -> t("touch"), () -> t("destination"))
                     .pos(6, 46 + height)
                     .size(w - 12, foot - 49 - height)
-                    .setEnabledIf(widget -> !producing(draft)));
+                    .setEnabledIf(widget -> !producing(plan.value)));
         }
 
         private void selection(int half) {
@@ -240,40 +287,40 @@ public final class SpacetimeTerminal extends SyncHandler<SpacetimeTerminal> {
             int strip = 46 + height;
             int controls = w < 400 ? 51 : 60;
             panel.child(
-                new HeroReadoutCard(skin, "yield").title(() -> t("each"))
-                    .currentText(() -> perSecond)
+                new HeroReadoutCard(skin, "yield").title(() -> t("online"))
+                    .currentText(() -> currentYield)
                     .unit(() -> "L/s")
                     .nextText(() -> ratedYield)
                     .barColor(() -> 0xff63e0e8)
-                    .tooltip((RichTooltip) null)
+                    .hoverSummary(() -> yieldDetails + "\n" + ratedYield + "\n" + each)
                     .pos(6, 43)
                     .size(half, height)
-                    .setEnabledIf(widget -> producing(draft)));
+                    .setEnabledIf(widget -> producing(plan.value)));
             panel.child(
-                new HeroReadoutCard(skin, "estimate").title(() -> t("estimate"))
-                    .currentText(() -> estimate)
+                new HeroReadoutCard(skin, "estimate").title(() -> t("actual"))
+                    .currentText(() -> currentDraw)
                     .unit(() -> "EU/t")
-                    .nextText(() -> currentDraw)
+                    .nextText(() -> estimate)
                     .barColor(() -> rate.cost > session.power ? 0xffff7562 : 0xffffb357)
-                    .tooltip((RichTooltip) null)
+                    .hoverSummary(() -> powerDetails + "\n" + estimate + "\n" + input)
                     .pos(10 + half, 43)
                     .size(half, height)
-                    .setEnabledIf(widget -> producing(draft)));
+                    .setEnabledIf(widget -> producing(plan.value)));
             panel.child(
-                CompactStudioFrame.sectionMat(skin, "source", () -> selected, () -> baseDraw)
+                CompactStudioFrame.sectionMat(skin, "source", () -> selected, () -> overclock)
                     .pos(6, strip)
                     .size(w - 18 - 2 * controls, 18)
-                    .setEnabledIf(widget -> producing(draft)));
+                    .setEnabledIf(widget -> producing(plan.value)));
             panel.child(
-                button("all", () -> editable() && (draft & ALL) != ALL, null, () -> draft |= ALL)
+                button("all", () -> editable() && (plan.value & ALL) != ALL, null, () -> plan.value |= ALL)
                     .pos(w - 9 - 2 * controls, strip)
                     .size(controls, 18)
-                    .setEnabledIf(widget -> producing(draft)));
+                    .setEnabledIf(widget -> producing(plan.value)));
             panel.child(
-                button("clear", () -> editable() && (draft & ALL) != 0, null, () -> draft = PRODUCTION)
+                button("clear", () -> editable() && (plan.value & ALL) != 0, null, () -> plan.value = PRODUCTION)
                     .pos(w - 6 - controls, strip)
                     .size(controls, 18)
-                    .setEnabledIf(widget -> producing(draft)));
+                    .setEnabledIf(widget -> producing(plan.value)));
             int top = strip + 21;
             for (int i = 0; i < FLUIDS.size(); i++) {
                 int col = i % columns, row = i / columns;
@@ -286,14 +333,14 @@ public final class SpacetimeTerminal extends SyncHandler<SpacetimeTerminal> {
                             "fluid." + i,
                             null,
                             this::editable,
-                            () -> (draft & mask) != 0,
+                            () -> (plan.value & mask) != 0,
                             null,
-                            () -> draft ^= mask)
+                            () -> plan.value ^= mask)
                         .pixelKeycap()
                         .overlay(gas(i, mask))
                         .pos(6 + x, top + y)
                         .size((w - 9) * (col + 1) / columns - x - 3, (foot - top) * (row + 1) / rows - y - 3)
-                        .setEnabledIf(widget -> producing(draft)));
+                        .setEnabledIf(widget -> producing(plan.value)));
             }
         }
 
@@ -305,7 +352,7 @@ public final class SpacetimeTerminal extends SyncHandler<SpacetimeTerminal> {
             String source = StatCollector.translateToLocal("biome." + BIOMES[index] + ".name");
             return (context, x, y, width, height, theme) -> {
                 var palette = V7ModuleSkinAssets.tokens(skin);
-                boolean on = (draft & mask) != 0;
+                boolean on = (plan.value & mask) != 0;
                 int center = y + height / 2;
                 int left = x + (width >= 152 ? 10 : 6);
                 if (icon != null) icon.draw(context, left, center - 8, 16, 16, theme);
@@ -334,12 +381,11 @@ public final class SpacetimeTerminal extends SyncHandler<SpacetimeTerminal> {
         }
 
         private StatusFooterDock.DockTone tone() {
-            if (conflict) return StatusFooterDock.DockTone.ERROR;
+            if (plan.conflict || session.denied) return StatusFooterDock.DockTone.ERROR;
             if (!editable()) return StatusFooterDock.DockTone.PENDING;
-            if (!SpacetimeProduction.valid(draft)
-                || producing(draft) && (rate.litres == 0 || !dirty() && session.status == 9))
-                return StatusFooterDock.DockTone.ERROR;
-            if (dirty()) return StatusFooterDock.DockTone.DIRTY;
+            if (!SpacetimeProduction.valid(plan.value) || producing(plan.value) && rate.cost > session.power
+                || !plan.dirty() && session.status >= 3 && session.status != 8) return StatusFooterDock.DockTone.ERROR;
+            if (plan.dirty()) return StatusFooterDock.DockTone.DIRTY;
             return session.status == 8 || session.status == 2 ? StatusFooterDock.DockTone.SUCCESS
                 : StatusFooterDock.DockTone.READY;
         }
@@ -352,49 +398,59 @@ public final class SpacetimeTerminal extends SyncHandler<SpacetimeTerminal> {
         }
 
         private void refresh() {
-            if (last != session.saved) {
-                if (last < 0 || draft == last || draft == session.saved) {
-                    draft = session.saved;
-                    conflict = false;
-                } else conflict = true;
-                last = session.saved;
-            }
-            if (draft != lastDraft || session.power != lastPower) {
-                lastDraft = draft;
+            if (plan.receive(session.saved, session.revision)) lastDraft = -1;
+            if (plan.value != lastDraft || session.power != lastPower) {
+                lastDraft = plan.value;
                 lastPower = session.power;
-                rate = SpacetimeProduction.rate(draft, lastPower);
-                int count = Long.bitCount(draft & ALL);
+                rate = SpacetimeProduction.rated(plan.value, lastPower);
+                int count = Long.bitCount(plan.value & ALL);
                 selected = t("selected") + "  " + count + "/" + FLUIDS.size();
-                baseDraw = (w < 400 ? "" : t("base") + " ") + amount(SpacetimeProduction.baseCost(draft)) + " EU/t";
-                perSecond = Long.toString(20L * rate.litres);
-                estimate = Long.toString(rate.cost);
-                ratedYield = t("baseline") + "  1,000,000 L / 20 s";
-                totalYield = " " + amount(rate.litres * 20L * count) + " L/s";
+                overclock = count == 0 ? "" : t("oc") + " ×" + amount(rate.multiplier());
+                String label = t(plan.dirty() ? "plan" : "estimate") + "  ";
+                ratedYield = label + amount(SpacetimeProduction.totalPerSecond(plan.value, rate.litres)) + " L/s";
+                estimate = label + amount(rate.cost) + " EU/t";
+                each = t("each") + " " + amount(rate.litres * 20L) + " L/s";
                 input = t("input") + " " + amount(session.power) + " EU/t";
             }
-            if (session.cost != lastCost) {
+            long actual = SpacetimeProduction.totalPerSecond(session.saved, session.output);
+            if (actual != lastTotal || session.cost != lastCost) {
+                lastTotal = actual;
                 lastCost = session.cost;
-                currentDraw = t("actual") + "  " + amount(lastCost) + " EU/t";
+                currentYield = digits(actual);
+                currentDraw = digits(lastCost);
+                yieldDetails = t("online") + " " + amount(actual) + " L/s";
+                powerDetails = t("actual") + " " + amount(lastCost) + " EU/t";
             }
         }
 
-        private boolean dirty() {
-            return last >= 0 && draft != last;
+        private static String digits(long value) {
+            return value < 10_000_000 ? Long.toString(value) : ReadoutMagnitude.compact(value);
         }
 
         private boolean editable() {
-            return last >= 0 && !conflict && !session.awaiting;
+            return plan.saved >= 0 && !plan.conflict && !session.awaiting && !session.denied;
         }
 
         private String receipt() {
-            if (conflict) return t("conflict");
+            if (session.denied) return t("denied");
+            if (plan.conflict) return t("conflict");
             if (!editable()) return t("pending");
-            if (!producing(draft)) return t(dirty() ? "switch" : "walk");
-            if (!SpacetimeProduction.valid(draft)) return t("empty");
-            if (session.status == 3) return t("form");
-            if (rate.litres == 0) return input;
-            if (session.status == 9 && !dirty()) return t("output");
-            return t(dirty() ? "plan" : "online") + totalYield;
+            if (!SpacetimeProduction.valid(plan.value)) return t("empty");
+            if (plan.dirty()) {
+                if (!producing(plan.value)) return t("switch");
+                if (rate.cost > session.power && session.power > 0) return input;
+                return producing(plan.saved) ? t("review") : t("pausePortal");
+            }
+            return switch (session.status) {
+                case 3 -> t("form");
+                case 4 -> t("maintenance");
+                case 5 -> producing(plan.value) && rate.cost > session.power ? input : t("power");
+                case 6 -> t("disabled");
+                case 7 -> t("blocked");
+                case 9 -> t("output");
+                case 10 -> t("empty");
+                default -> producing(plan.value) ? each : t("walk");
+            };
         }
 
         private static String amount(long value) {

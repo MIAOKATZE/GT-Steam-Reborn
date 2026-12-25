@@ -25,6 +25,7 @@ public final class EntityWeaponSingularity extends Entity implements IEntityAddi
 
     private boolean critical, unstable;
     private UUID owner;
+    WeaponDamageSource.Launch launch;
     private int age, blockCursor, blockSweepRemaining, blockSweepCooldown;
     private WeaponShotEnchantments shotEnchantments = new WeaponShotEnchantments();
 
@@ -242,6 +243,7 @@ public final class EntityWeaponSingularity extends Entity implements IEntityAddi
 
     @Override
     protected void readEntityFromNBT(NBTTagCompound n) {
+        launch = null;
         shotEnchantments = WeaponShotEnchantments.read(n);
         blockCursor = Math.max(0, n.getInteger("blockCursor"));
         critical = n.getBoolean("critical");

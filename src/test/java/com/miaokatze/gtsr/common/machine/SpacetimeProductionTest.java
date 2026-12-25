@@ -85,4 +85,29 @@ class SpacetimeProductionTest {
             assertTrue(max.litres > Integer.MAX_VALUE / 4);
         }
     }
+
+    @Test
+    void allSelectionsKeepRatedAndPaidTotalsSeparate() {
+        for (long mask = 1; mask <= ALL; mask++) {
+            int count = Long.bitCount(mask);
+            long setting = PRODUCTION | mask;
+            long cost = SpacetimeProduction.baseCost(mask);
+            long base = count * 50_000L;
+            var starved = rate(setting, cost - 1);
+            var draft = SpacetimeProduction.rated(setting, cost - 1);
+            assertEquals(0, SpacetimeProduction.totalPerSecond(setting, starved.litres));
+            assertEquals(0, SpacetimeProduction.totalPerSecond(mask, draft.litres));
+            assertEquals(base, SpacetimeProduction.totalPerSecond(setting, draft.litres));
+            assertEquals(cost, draft.cost);
+            for (int oc = 0; oc <= 9; oc++) {
+                int factor = 1 << (2 * oc);
+                var paid = rate(setting, cost * factor);
+                assertEquals(factor, paid.multiplier());
+                assertEquals(cost * factor, paid.cost);
+                assertEquals(base * factor, SpacetimeProduction.totalPerSecond(setting, paid.litres));
+                // An output reservation refused by even one hatch commits no litres.
+                assertEquals(0, SpacetimeProduction.totalPerSecond(setting, 0));
+            }
+        }
+    }
 }

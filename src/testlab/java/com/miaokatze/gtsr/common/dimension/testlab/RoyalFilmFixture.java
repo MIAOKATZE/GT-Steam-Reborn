@@ -73,8 +73,13 @@ public final class RoyalFilmFixture {
     public interface Hooks {
 
         void complete(Map<String, Object> report, Throwable failure);
+
+        default void screenshot(String name) {
+            throw new UnsupportedOperationException("Frame capture required");
+        }
     }
 
+    private final CalibrationRun terminal;
     private final Hooks hooks;
     private final Path save, root;
     private final File wave;
@@ -165,6 +170,15 @@ public final class RoyalFilmFixture {
         wave = root.resolve("game.wav")
             .toFile();
         report.put("runId", run);
+        if (settings.has("boss") && "terminal".equals(
+            settings.get("boss")
+                .getAsString())) {
+            terminal = new CalibrationRun(root, hooks, report);
+            scene = null;
+            healthBoost = 0;
+            return;
+        }
+        terminal = null;
         boolean survey = settings.has("boss") && "walk".equals(
             settings.get("boss")
                 .getAsString());
@@ -602,6 +616,11 @@ public final class RoyalFilmFixture {
             rosterTick();
             return;
         }
+        if (terminal != null) {
+            require(actor == players.get(0) && actor.isEntityAlive(), "Lost the terminal operator");
+            if (terminal.tick(actor)) closing = true;
+            return;
+        }
         if (walking) {
             require(actor == players.get(0), "Walker changed");
             walkTick();
@@ -867,7 +886,7 @@ public final class RoyalFilmFixture {
             if (opened && !returned && mc.getIntegratedServer() != null && failure == null) return;
             finished = true;
             RoyalTake.press(mc.gameSettings, 0);
-            MinecraftForge.EVENT_BUS.unregister(this);
+            if (terminal == null) MinecraftForge.EVENT_BUS.unregister(this);
             if (raw != null) raw.close();
             report.put("takes", shots);
             report.put("frameCount", totalFrames);
@@ -882,6 +901,11 @@ public final class RoyalFilmFixture {
                 .getName()
                 .equals("lumien.custommainmenu.gui.GuiCustom"))) return;
             require(mc.theWorld == null && mc.getIntegratedServer() == null, "Refusing to replace a world");
+            if (terminal != null) {
+                opened = true;
+                TestLabProfileSupport.launchFlatWorld(mc, 61312138L, save, "Calibration");
+                return;
+            }
             mc.gameSettings.setSoundLevel(SoundCategory.MUSIC, 0);
             mc.gameSettings.setSoundLevel(SoundCategory.MASTER, .8F);
             mc.gameSettings.hideGUI = false;
@@ -898,6 +922,10 @@ public final class RoyalFilmFixture {
         }
         if (!roster.isEmpty()) {
             rosterClient();
+            return;
+        }
+        if (terminal != null) {
+            terminal.client(mc);
             return;
         }
         if (walking) {

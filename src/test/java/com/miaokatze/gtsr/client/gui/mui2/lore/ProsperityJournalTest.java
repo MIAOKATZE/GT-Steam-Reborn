@@ -104,6 +104,58 @@ class ProsperityJournalTest {
     }
 
     @Test
+    void surveyingTheNewSiteUsesTheOldSlotAndKeepsTheConclusionPersonal() {
+        Model reader = new Model(false, 0, 1 << 14, 1 << 14);
+        reader.selectTab(JournalTab.STRUCTURES);
+        reader.selectEntry("rift_observatory");
+        assertEquals(
+            "lore.entry.structures.lens_inspection_box.title",
+            reader.currentEntry()
+                .titleKey());
+        assertTrue(
+            reader.paragraphKeys()
+                .contains("lore.entry.structures.rift_observatory.p0"));
+        assertFalse(
+            reader.paragraphKeys()
+                .contains("lore.entry.structures.rift_observatory.p1"));
+        reader.permissions(false, 1 << 18, 0, 0);
+        assertTrue(
+            reader.paragraphKeys()
+                .contains("lore.entry.structures.rift_observatory.p1"));
+        assertTrue(
+            reader.paragraphKeys()
+                .contains("lore.entry.structures.rift_observatory.record"));
+    }
+
+    @Test
+    void endingRelicsFollowTheirOwnChaptersAndRevokeStalePermissions() {
+        Model reader = new Model(false, 0, 0, 0);
+        reader.selectTab(JournalTab.ITEMS);
+        for (String witness : FictionCinematic.REQUIRED) assertTrue(
+            reader.entries()
+                .contains(witness),
+            witness);
+        for (boolean finished : new boolean[] { false, true, false }) {
+            for (boolean defeated : new boolean[] { false, true, false }) {
+                reader.permissions(true, 0, 0, 0, defeated, finished);
+                reader.selectEntry("mimetic_fragment");
+                assertEquals(
+                    defeated || finished,
+                    reader.paragraphKeys()
+                        .contains("lore.entry.items.mimetic_fragment.p1"));
+                if (!defeated && !finished)
+                    assertEquals(Collections.singletonList("lore.locked.letter"), reader.paragraphKeys());
+                reader.selectEntry("heterogeneous_core");
+                assertEquals(
+                    finished,
+                    reader.paragraphKeys()
+                        .contains("lore.entry.items.heterogeneous_core.p1"));
+                if (!finished) assertEquals(Collections.singletonList("lore.locked.arrival"), reader.paragraphKeys());
+            }
+        }
+    }
+
+    @Test
     void journalSnapshotRejectsTruncationTrailingBytesAndMalformedPermissions() {
         LoreNetwork.Snapshot source = new LoreNetwork.Snapshot();
         source.player = new UUID(1, 2);
@@ -147,6 +199,25 @@ class ProsperityJournalTest {
                 text.load(file);
             }
             Model reader = new Model(false, 0, 0, 0);
+            int records = 0;
+            for (String key : text.stringPropertyNames()) {
+                if (!key.startsWith("gtsr.record.")) continue;
+                if (key.endsWith(".title")) assertTrue(text.containsKey(key.substring(0, key.length() - 6)), key);
+                else {
+                    assertFalse(
+                        text.getProperty(key + ".title", "")
+                            .trim()
+                            .isEmpty(),
+                        key);
+                    records++;
+                }
+            }
+            assertEquals(97, records, locale);
+            String memo = text.getProperty("gtsr.record.expansion-calibration-record.title");
+            assertTrue(
+                text.getProperty("lore.relic.future_city_return_witness")
+                    .contains(memo),
+                locale);
             assertFalse(text.containsKey("lore.tab.weaknesses"));
             for (String key : text.stringPropertyNames()) {
                 assertFalse(key.startsWith("lore.weakness."), key);
@@ -178,6 +249,7 @@ class ProsperityJournalTest {
             for (String relic : FictionCinematic.REQUIRED) {
                 String name = text.getProperty("item.prosperity." + relic + ".name");
                 assertTrue(guide.indexOf("§n" + name + "§r") >= 0, locale + " " + relic);
+                assertEquals(name, text.getProperty("lore.entry.items." + relic + ".title"), locale + " " + relic);
             }
             reader.permissions(true, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, true, true);
             for (JournalTab tab : JournalTab.values()) {

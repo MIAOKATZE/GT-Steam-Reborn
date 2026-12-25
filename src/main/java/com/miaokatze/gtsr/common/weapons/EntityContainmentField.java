@@ -27,6 +27,7 @@ public final class EntityContainmentField extends Entity implements IEntityAddit
     public static final int PERIOD = 5;
     public static final double RANGE = 100;
     private UUID owner;
+    WeaponDamageSource.Launch launch;
     private WeaponShotEnchantments enchantments = new WeaponShotEnchantments();
     private int duration, age;
     private long deployed;
@@ -90,6 +91,7 @@ public final class EntityContainmentField extends Entity implements IEntityAddit
         if (!beam) {
             EntityContainmentField field = new EntityContainmentField(world);
             field.owner = player.getUniqueID();
+            field.launch = new WeaponDamageSource.Launch(player, WeaponKind.CONTAINMENT);
             field.enchantments = frozen;
             field.duration = 240 + 30 * frozen.duration;
             field.deployed = world.getTotalWorldTime();
@@ -201,6 +203,7 @@ public final class EntityContainmentField extends Entity implements IEntityAddit
 
     @Override
     protected void readEntityFromNBT(NBTTagCompound tag) {
+        launch = null;
         owner = tag.hasKey("ownerMost", 4) && tag.hasKey("ownerLeast", 4)
             ? new UUID(tag.getLong("ownerMost"), tag.getLong("ownerLeast"))
             : null;

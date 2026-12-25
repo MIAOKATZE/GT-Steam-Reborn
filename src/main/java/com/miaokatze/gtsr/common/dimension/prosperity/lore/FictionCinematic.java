@@ -84,6 +84,8 @@ public final class FictionCinematic {
             // This is a key, not another deposit. The stack never leaves the player's hand.
             return begin(player, owner, true);
         }
+        // Another site may already have closed the world ledger. No duplicate offering can advance it.
+        if (timeline.worldCompleted()) return notify(player, "gtsr.fiction.personal_only");
         if (data.flag(tile.siteId, "witness:" + tile.nodeId)) {
             showWitness(player, owner, relic, "gtsr.fiction.pedestal_filled");
             return true;
@@ -109,6 +111,7 @@ public final class FictionCinematic {
         ((EntityPlayerMP) player).inventoryContainer.detectAndSendChanges();
         tile.refresh();
         showWitness(player, owner, relic, "gtsr.fiction.pedestal_deposited");
+        if (NavigatorNetwork.RELIC_ID.equals(relic)) notify(player, "gtsr.navigator.reissue");
         return true;
     }
 
@@ -158,34 +161,26 @@ public final class FictionCinematic {
         }
         if (reading == null || center == null
             || player.getDistanceSq(reading[0] + .5, reading[1] + .5, reading[2] + .5) > 64) return false;
-        if ("core-story-reading".equals(nodeId))
-            player.addChatMessage(new ChatComponentTranslation("gtsr.fiction.reading"));
         FictionTimeline timeline = FictionTimeline.get(world);
         if (timeline.fighting()) return notify(player, "gtsr.mimetic.active");
-        if (timeline.worldCompleted() && "core-story-reading".equals(nodeId))
-            player.addChatMessage(new ChatComponentTranslation("gtsr.mimetic.summon"));
-        if (!timeline.worldCompleted()) {
+        boolean personal = timeline.worldCompleted();
+        if ("core-story-reading".equals(nodeId))
+            notify(player, personal ? "gtsr.mimetic.summon" : "gtsr.fiction.reading");
+        if (!personal) {
             if (timeline.sites.containsKey(site.id())) return false;
             for (NBTTagCompound prior : timeline.sites.values()) if (!prior.getBoolean("complete")) return false;
         }
-        List<String> missing = timeline.worldCompleted() ? missing(player) : missingPedestals(world, site);
-        if (!missing.isEmpty() || !HistoryProgress.hasSceneStage(player, site.id(), "read:core-story-reading")) {
-            player.addChatMessage(
-                new ChatComponentTranslation("gtsr.fiction.requirements", 15 - missing.size())
-                    .setChatStyle(new net.minecraft.util.ChatStyle().setBold(true)));
-            for (String id : missing) {
-                ProsperityAchievements.Definition definition = ProsperityAchievements.CATALOG.get("relic." + id);
-                String source = definition == null ? "unknown" : definition.source;
-                player.addChatMessage(
-                    new ChatComponentTranslation(
-                        "gtsr.fiction.missing",
-                        new ChatComponentTranslation("item.prosperity." + id + ".name"),
-                        new ChatComponentTranslation("lore.entry.structures." + source + ".title"))
-                            .setChatStyle(new net.minecraft.util.ChatStyle().setBold(true)));
-            }
+        List<String> missing = personal ? missing(player) : missingPedestals(world, site);
+        if (!missing.isEmpty()) {
+            String status = personal ? "gtsr.fiction.personal_progress" : "gtsr.fiction.requirements";
+            String line = personal ? "gtsr.fiction.personal_missing" : "gtsr.fiction.missing";
+            player.addChatMessage(new ChatComponentTranslation(status, REQUIRED.length - missing.size()));
+            for (String id : missing) requirement(player, id, line);
             return false;
         }
-        if (timeline.worldCompleted()) {
+        if (!HistoryProgress.hasSceneStage(player, site.id(), "read:core-story-reading"))
+            return notify(player, personal ? "gtsr.fiction.confirm_personal" : "gtsr.fiction.return_to_center");
+        if (personal) {
             HistoryProgress.fictionArchived(player);
             HistoryProgress.fictionFinished(player);
             player.addChatMessage(
@@ -446,7 +441,11 @@ public final class FictionCinematic {
 
     @SubscribeEvent
     public void logout(PlayerEvent.PlayerLoggedOutEvent event) {
-        if (event.player instanceof EntityPlayerMP) arrivals.remove(event.player.getUniqueID());
+        if (!(event.player instanceof EntityPlayerMP)) return;
+        // A reconnect can queue the replacement before the old connection finishes logging out.
+        // Respawn also reuses the entity ID, so Entity.equals cannot distinguish the two instances.
+        UUID id = event.player.getUniqueID();
+        if (arrivals.get(id) == event.player) arrivals.remove(id);
     }
 
     @SubscribeEvent

@@ -40,169 +40,155 @@ public final class ProsperityAchievements {
     static {
         define(
             "explore.pressure_registry",
-            "探访引线校压所",
-            "首次进入该结构实例范围；每种结构只授予一次",
+            "探访失压登记所",
+            "首次进入失压登记所。",
             "pressure_registry",
             "explore",
             "brass_chronicle",
-            false);
+            true);
         define(
             "relic.future_pressure_witness",
             "见证·停压核验印",
-            "首次有效获得对应唯一信物",
+            "从失压登记所的解封储备箱中取得停压核验印。",
             "pressure_registry",
             "relic",
             "future_pressure_witness",
             true);
-        define("defeat.di-15", "击败蚀辉螺台", "参与击败这处遗址的守卫首领", "pressure_registry", "minor-boss", "brass_chronicle", true);
+        define("defeat.di-15", "击败蚀辉螺台", "在失压登记所参与击败蚀辉螺台。", "pressure_registry", "minor-boss", "brass_chronicle", true);
         define(
             "explore.recovery_exchange",
-            "探访退件拆垒场",
-            "首次进入该结构实例范围；每种结构只授予一次",
+            "探访回收交换场",
+            "首次进入回收交换场。",
             "recovery_exchange",
             "explore",
             "brass_chronicle",
-            false);
+            true);
         define(
             "relic.future_recovery_witness",
             "见证·未销回收签",
-            "首次有效获得对应唯一信物",
+            "从回收交换场的解封储备箱中取得未销回收签。",
             "recovery_exchange",
             "relic",
             "future_recovery_witness",
             true);
-        define("defeat.di-09", "击败驮隙巨兽", "参与击败这处遗址的守卫首领", "recovery_exchange", "minor-boss", "brass_chronicle", true);
+        define("defeat.di-09", "击败驮隙巨兽", "在回收交换场参与击败驮隙巨兽。", "recovery_exchange", "minor-boss", "brass_chronicle", true);
         define(
             "explore.weft_memory_hall",
-            "探访缄网织谱馆",
-            "首次进入该结构实例范围；每种结构只授予一次",
+            "探访纬忆织造馆",
+            "首次进入纬忆织造馆。",
             "weft_memory_hall",
             "explore",
             "brass_chronicle",
-            false);
+            true);
         define(
             "relic.future_weft_witness",
             "见证·姓名织谱",
-            "首次有效获得对应唯一信物",
+            "从纬忆织造馆的解封储备箱中取得姓名织谱。",
             "weft_memory_hall",
             "relic",
             "future_weft_witness",
             true);
-        define("defeat.di-05", "击败织网缄虫", "参与击败这处遗址的守卫首领", "weft_memory_hall", "minor-boss", "brass_chronicle", true);
-        define(
-            "explore.canal_tollhouse",
-            "探访蚀渊税关",
-            "首次进入该结构实例范围；每种结构只授予一次",
-            "canal_tollhouse",
-            "explore",
-            "brass_chronicle",
-            false);
+        define("defeat.di-05", "击败织网缄虫", "在纬忆织造馆参与击败织网缄虫。", "weft_memory_hall", "minor-boss", "brass_chronicle", true);
+        define("explore.canal_tollhouse", "探访逆流税关", "首次进入逆流税关。", "canal_tollhouse", "explore", "brass_chronicle", true);
         define(
             "relic.future_canal_witness",
             "见证·末航税票",
-            "首次有效获得对应唯一信物",
+            "从逆流税关的解封储备箱中取得末航税票。",
             "canal_tollhouse",
             "relic",
             "future_canal_witness",
             true);
-        define("defeat.di-12", "击败蚀渊鳐", "参与击败这处遗址的守卫首领", "canal_tollhouse", "minor-boss", "brass_chronicle", true);
+        define("defeat.di-12", "击败蚀渊鳐", "在逆流税关参与击败蚀渊鳐。", "canal_tollhouse", "minor-boss", "brass_chronicle", true);
         define(
             "explore.signal_lensworks",
-            "探访裂弦观测所",
-            "首次进入该结构实例范围；每种结构只授予一次",
+            "探访偏光镜务所",
+            "首次进入偏光镜务所。",
             "signal_lensworks",
             "explore",
             "brass_chronicle",
-            false);
+            true);
         define(
             "relic.future_lens_witness",
             "见证·归正视标",
-            "首次有效获得对应唯一信物",
+            "从偏光镜务所的解封储备箱中取得归正视标。",
             "signal_lensworks",
             "relic",
             "future_lens_witness",
             true);
-        define("defeat.di-08", "击败裂弦狙手", "参与击败这处遗址的守卫首领", "signal_lensworks", "minor-boss", "brass_chronicle", true);
-        define(
-            "explore.oath_checkpoint",
-            "探访镜铠换誓关堡",
-            "首次进入该结构实例范围；每种结构只授予一次",
-            "oath_checkpoint",
-            "explore",
-            "brass_chronicle",
-            false);
+        define("defeat.di-08", "击败裂弦狙手", "在偏光镜务所参与击败裂弦狙手。", "signal_lensworks", "minor-boss", "brass_chronicle", true);
+        define("explore.oath_checkpoint", "探访换誓关堡", "首次进入换誓关堡。", "oath_checkpoint", "explore", "brass_chronicle", true);
         define(
             "relic.future_oath_witness",
             "见证·双面换岗牌",
-            "首次有效获得对应唯一信物",
+            "从换誓关堡的解封储备箱中取得双面换岗牌。",
             "oath_checkpoint",
             "relic",
             "future_oath_witness",
             true);
-        define("defeat.di-10", "击败镜铠卫", "参与击败这处遗址的守卫首领", "oath_checkpoint", "minor-boss", "brass_chronicle", true);
-        define(
-            "explore.ash_name_vault",
-            "探访腐壤存名灰庭",
-            "首次进入该结构实例范围；每种结构只授予一次",
-            "ash_name_vault",
-            "explore",
-            "brass_chronicle",
-            false);
+        define("defeat.di-10", "击败镜铠卫", "在换誓关堡参与击败镜铠卫。", "oath_checkpoint", "minor-boss", "brass_chronicle", true);
+        define("explore.ash_name_vault", "探访存名灰庭", "首次进入存名灰庭。", "ash_name_vault", "explore", "brass_chronicle", true);
         define(
             "relic.future_ash_witness",
             "见证·未焚名册",
-            "首次有效获得对应唯一信物",
+            "从存名灰庭的解封储备箱中取得未焚名册。",
             "ash_name_vault",
             "relic",
             "future_ash_witness",
             true);
-        define("defeat.di-06", "击败噬雷藤", "参与击败这处遗址的守卫首领", "ash_name_vault", "minor-boss", "brass_chronicle", true);
+        define("defeat.di-06", "击败噬雷藤", "在存名灰庭参与击败噬雷藤。", "ash_name_vault", "minor-boss", "brass_chronicle", true);
         define(
             "explore.resonance_exchange",
-            "探访共振钟务院",
-            "首次进入该结构实例范围；每种结构只授予一次",
+            "探访异拍钟务院",
+            "首次进入异拍钟务院。",
             "resonance_exchange",
             "explore",
             "brass_chronicle",
-            false);
+            true);
         define(
             "relic.future_sound_witness",
             "见证·反相钟舌",
-            "首次有效获得对应唯一信物",
+            "从异拍钟务院的解封储备箱中取得反相钟舌。",
             "resonance_exchange",
             "relic",
             "future_sound_witness",
             true);
-        define("defeat.di-13", "击败共振钟螺", "参与击败这处遗址的守卫首领", "resonance_exchange", "minor-boss", "brass_chronicle", true);
+        define(
+            "defeat.di-13",
+            "击败共振钟螺",
+            "在异拍钟务院参与击败共振钟螺。",
+            "resonance_exchange",
+            "minor-boss",
+            "brass_chronicle",
+            true);
         define(
             "explore.roadbed_testyard",
-            "探访跃隙路试场",
-            "首次进入该结构实例范围；每种结构只授予一次",
+            "探访旧路试验场",
+            "首次进入旧路试验场。",
             "roadbed_testyard",
             "explore",
             "brass_chronicle",
-            false);
+            true);
         define(
             "relic.future_road_witness",
             "见证·归途路标",
-            "首次有效获得对应唯一信物",
+            "从旧路试验场的解封储备箱中取得归途路标。",
             "roadbed_testyard",
             "relic",
             "future_road_witness",
             true);
-        define("defeat.di-04", "击败跃隙猎手", "参与击败这处遗址的守卫首领", "roadbed_testyard", "minor-boss", "brass_chronicle", true);
+        define("defeat.di-04", "击败跃隙猎手", "在旧路试验场参与击败跃隙猎手。", "roadbed_testyard", "minor-boss", "brass_chronicle", true);
         define(
             "explore.anchor_calibration_house",
-            "探访悬针定锚台",
-            "首次进入该结构实例范围；每种结构只授予一次",
+            "探访定锚校准台",
+            "首次进入定锚校准台。",
             "anchor_calibration_house",
             "explore",
             "brass_chronicle",
-            false);
+            true);
         define(
             "relic.future_anchor_witness",
             "见证·定锚坐标章",
-            "首次有效获得对应唯一信物",
+            "从定锚校准台的解封储备箱中取得定锚坐标章。",
             "anchor_calibration_house",
             "relic",
             "future_anchor_witness",
@@ -210,7 +196,7 @@ public final class ProsperityAchievements {
         define(
             "defeat.di-03",
             "击败奇点幽影",
-            "参与击败这处遗址的守卫首领",
+            "在定锚校准台参与击败奇点幽影。",
             "anchor_calibration_house",
             "minor-boss",
             "brass_chronicle",
@@ -218,167 +204,160 @@ public final class ProsperityAchievements {
         define(
             "explore.last_shift_shelter",
             "探访末班候车亭",
-            "首次进入该结构实例范围；每种结构只授予一次",
+            "首次进入末班候车亭。",
             "last_shift_shelter",
             "explore",
             "brass_chronicle",
-            false);
+            true);
         define(
             "explore.seal_membrane_post",
             "探访换膜值守屋",
-            "首次进入该结构实例范围；每种结构只授予一次",
+            "首次进入换膜值守屋。",
             "seal_membrane_post",
             "explore",
             "brass_chronicle",
-            false);
+            true);
         define(
             "explore.empty_payroll_kiosk",
             "探访空薪票亭",
-            "首次进入该结构实例范围；每种结构只授予一次",
+            "首次进入空薪票亭。",
             "empty_payroll_kiosk",
             "explore",
             "brass_chronicle",
-            false);
+            true);
         define(
             "explore.canal_measure_hut",
-            "探访水尺小屋",
-            "首次进入该结构实例范围；每种结构只授予一次",
+            "探访水尺观测台",
+            "首次进入水尺观测台。",
             "canal_measure_hut",
             "explore",
             "brass_chronicle",
-            false);
+            true);
         define(
             "explore.silt_sampling_booth",
-            "探访沉渣采样亭",
-            "首次进入该结构实例范围；每种结构只授予一次",
+            "探访沉渣采样台",
+            "首次进入沉渣采样台。",
             "silt_sampling_booth",
             "explore",
             "brass_chronicle",
-            false);
+            true);
         define(
             "explore.evacuation_notice_house",
-            "探访撤离告示屋",
-            "首次进入该结构实例范围；每种结构只授予一次",
+            "探访撤离告示庭",
+            "首次进入撤离告示庭。",
             "evacuation_notice_house",
             "explore",
             "brass_chronicle",
-            false);
+            true);
         define(
             "explore.fractured_flag_room",
-            "探访断旗更衣间",
-            "首次进入该结构实例范围；每种结构只授予一次",
+            "探访断旗换誓台",
+            "首次进入断旗换誓台。",
             "fractured_flag_room",
             "explore",
             "brass_chronicle",
-            false);
+            true);
         define(
             "explore.return_label_shed",
-            "探访退件标签棚",
-            "首次进入该结构实例范围；每种结构只授予一次",
+            "探访退件标签廊",
+            "首次进入退件标签廊。",
             "return_label_shed",
             "explore",
             "brass_chronicle",
-            false);
+            true);
         define(
             "explore.song_roll_archive",
             "探访歌卷藏室",
-            "首次进入该结构实例范围；每种结构只授予一次",
+            "首次进入歌卷藏室。",
             "song_roll_archive",
             "explore",
             "brass_chronicle",
-            false);
+            true);
         define(
             "explore.broken_clock_balcony",
             "探访停钟阳台站",
-            "首次进入该结构实例范围；每种结构只授予一次",
+            "首次进入停钟阳台站。",
             "broken_clock_balcony",
             "explore",
             "brass_chronicle",
-            false);
+            true);
         define(
             "explore.lens_inspection_box",
             "探访镜片检验间",
-            "首次进入该结构实例范围；每种结构只授予一次",
+            "首次进入镜片检验间。",
             "lens_inspection_box",
             "explore",
             "brass_chronicle",
-            false);
+            true);
         define(
             "explore.family_address_counter",
             "探访旧址登记柜",
-            "首次进入该结构实例范围；每种结构只授予一次",
+            "首次进入旧址登记柜。",
             "family_address_counter",
             "explore",
             "brass_chronicle",
-            false);
+            true);
         define(
             "explore.slag_sorter_annex",
-            "探访筛渣附房",
-            "首次进入该结构实例范围；每种结构只授予一次",
+            "探访筛渣装置场",
+            "首次进入筛渣装置场。",
             "slag_sorter_annex",
             "explore",
             "brass_chronicle",
-            false);
+            true);
         define(
             "explore.anchor_rope_locker",
-            "探访旧锚绳具房",
-            "首次进入该结构实例范围；每种结构只授予一次",
+            "探访旧锚绳具架",
+            "首次进入旧锚绳具架。",
             "anchor_rope_locker",
             "explore",
             "brass_chronicle",
-            false);
-        define(
-            "explore.silent_tea_room",
-            "探访缄默茶室",
-            "首次进入该结构实例范围；每种结构只授予一次",
-            "silent_tea_room",
-            "explore",
-            "brass_chronicle",
-            false);
+            true);
+        define("explore.silent_tea_room", "探访缄默茶室", "首次进入缄默茶室。", "silent_tea_room", "explore", "brass_chronicle", true);
         define(
             "explore.freight_weigh_cabin",
-            "探访拒收磅房",
-            "首次进入该结构实例范围；每种结构只授予一次",
+            "探访拒收衡量台",
+            "首次进入拒收衡量台。",
             "freight_weigh_cabin",
             "explore",
             "brass_chronicle",
-            false);
+            true);
         define(
             "explore.filter_pressure_nook",
             "探访滤压小庐",
-            "首次进入该结构实例范围；每种结构只授予一次",
+            "首次进入滤压小庐。",
             "filter_pressure_nook",
             "explore",
             "brass_chronicle",
-            false);
+            true);
         define(
             "explore.unposted_letter_booth",
             "探访未寄书信台",
-            "首次进入该结构实例范围；每种结构只授予一次",
+            "首次进入未寄书信台。",
             "unposted_letter_booth",
             "explore",
             "brass_chronicle",
-            false);
+            true);
         define(
             "explore.gauge_keeper_hut",
             "探访读表员小居",
-            "首次进入该结构实例范围；每种结构只授予一次",
+            "首次进入读表员小居。",
             "gauge_keeper_hut",
             "explore",
             "brass_chronicle",
-            false);
+            true);
         define(
             "explore.maintenance_oil_cache",
             "探访保养油封库",
-            "首次进入该结构实例范围；每种结构只授予一次",
+            "首次进入保养油封库。",
             "maintenance_oil_cache",
             "explore",
             "brass_chronicle",
-            false);
+            true);
         define(
             "relic.future_city_address_witness",
             "见证·繁荣测绘罗盘",
-            "首次进入繁荣维度并有效收到导航信物",
+            "在繁荣维度领取繁荣测绘罗盘。",
             "prosperity_arrival",
             "relic",
             "future_city_address_witness",
@@ -386,15 +365,15 @@ public final class ProsperityAchievements {
         define(
             "relic.future_city_return_witness",
             "见证·扩建工程见证",
-            "阅读扩建校准记录后开启工程见证箱",
+            "在虚构扩大工程阅读《扩建校准纪要》，从工程见证箱取得扩建工程见证。",
             "fiction_expansion_project",
             "relic",
             "future_city_return_witness",
             true);
         define(
             "relic.foundry_heart_fragment",
-            "见证·铸造之心碎片",
-            "首次有效获得对应唯一信物",
+            "见证·铸造炉心残片",
+            "取得崩垣铸造战场的铸造炉心残片。",
             "fallen_foundry",
             "relic",
             "foundry_heart_fragment",
@@ -402,16 +381,23 @@ public final class ProsperityAchievements {
         define(
             "explore.fallen_foundry",
             "探访崩垣铸造战场",
-            "首次进入真实结构范围",
+            "首次进入崩垣铸造战场。",
             "fallen_foundry",
             "explore",
             "foundry_heart_fragment",
             true);
-        define("defeat.dc-02", "击败崩垣", "参与击败这处遗址的首领", "fallen_foundry", "major-boss", "foundry_heart_fragment", true);
+        define(
+            "defeat.dc-02",
+            "击败崩垣",
+            "在崩垣铸造战场参与击败崩垣。",
+            "fallen_foundry",
+            "major-boss",
+            "foundry_heart_fragment",
+            true);
         define(
             "relic.hive_memory_knot",
-            "见证·巢忆结",
-            "首次有效获得对应唯一信物",
+            "见证·巢识记忆结",
+            "取得巢识沉降工厂的巢识记忆结。",
             "subsided_factory",
             "relic",
             "hive_memory_knot",
@@ -419,26 +405,26 @@ public final class ProsperityAchievements {
         define(
             "explore.subsided_factory",
             "探访巢识沉降工厂",
-            "首次进入真实结构范围",
+            "首次进入巢识沉降工厂。",
             "subsided_factory",
             "explore",
             "hive_memory_knot",
             true);
-        define("defeat.dc-08", "击败巢识", "参与击败这处遗址的首领", "subsided_factory", "major-boss", "hive_memory_knot", true);
-        define("relic.old_crown", "见证·旧王冠", "首次有效获得对应唯一信物", "forgotten_lake_court", "relic", "old_crown", true);
+        define("defeat.dc-08", "击败巢识", "在巢识沉降工厂参与击败巢识。", "subsided_factory", "major-boss", "hive_memory_knot", true);
+        define("relic.old_crown", "见证·旧日王冠", "取得遗忘湖巨树王庭的旧日王冠。", "forgotten_lake_court", "relic", "old_crown", true);
         define(
             "explore.forgotten_lake_court",
             "探访遗忘湖巨树王庭",
-            "首次进入真实结构范围",
+            "首次进入遗忘湖巨树王庭。",
             "forgotten_lake_court",
             "explore",
             "old_crown",
             true);
-        define("defeat.dc-10", "击败缄王", "参与击败这处遗址的首领", "forgotten_lake_court", "major-boss", "old_crown", true);
+        define("defeat.dc-10", "击败缄王", "在遗忘湖巨树王庭参与击败缄王。", "forgotten_lake_court", "major-boss", "old_crown", true);
         define(
             "defeat.do-02",
             "破镜之后",
-            "在虚构扩大工程参与击败逆模因实体",
+            "在虚构扩大工程参与击败逆模因实体。",
             "fiction_expansion_project",
             "major-boss",
             "mimetic_fragment",
@@ -446,7 +432,7 @@ public final class ProsperityAchievements {
         define(
             "defeat.do-01",
             "法外之物",
-            "在虚构扩大工程参与击败天外神庭",
+            "在虚构扩大工程参与击败天外神庭。",
             "fiction_expansion_project",
             "major-boss",
             "heterogeneous_core",
@@ -454,7 +440,7 @@ public final class ProsperityAchievements {
         define(
             "ending.fifteen_witnesses",
             "十五见证同在",
-            "十五种不同终局信物全部有效获得",
+            "以众人交存的见证启动工程，或在通关后补齐个人见证名录。",
             "fiction_expansion_project",
             "ending",
             "old_crown",
@@ -462,7 +448,7 @@ public final class ProsperityAchievements {
         define(
             "ending.suppressed",
             "重新命名世界",
-            "守住十五份见证，解除繁荣遗迹的封锁",
+            "见证观测环解封，或于工程告成后补录完整的个人名册。",
             "fiction_expansion_project",
             "ending",
             "old_crown",

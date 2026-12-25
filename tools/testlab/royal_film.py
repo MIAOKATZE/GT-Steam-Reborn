@@ -7,6 +7,7 @@ Only a T20 shot marked wounded starts its DI04 at 26% health. Hurt rows precede 
 Use --boss dc-08 --shot tools/testlab/hive.json to include a T20 counter during the chorus.
 Use --boss dc-02 --shot tools/testlab/foundry.json for the generated foundry.
 Use --shot tools/testlab/royal-court.json to replay the court queue in one client.
+Use --boss terminal without --shot for the calibration and alloy receipt plus native UI screenshots.
 Each --shot file contains a shot or an ordered list, e.g. {"skill":1,"phase":2,"x":-14,"z":3,"yaw":-102,"pitch":-14,
 "warm":60,"before":20,"end":98,"inputs":[{"key":"jump","from":6,"until":11},
 {"key":"right","from":26,"until":57,"distance":3.55}]}. Times are 20 Hz ticks relative to casting.
@@ -74,6 +75,9 @@ def roster_shots(shots):
 
 
 def read_shots(paths, boss="dc-10"):
+    if boss == "terminal":
+        require(not paths, "The terminal case uses its own fixed sequence")
+        return []
     shots = []
     for path in paths:
         value = read(path)
@@ -160,9 +164,19 @@ def capture(args):
         report = read(root / "evidence" / run / "report.json")
         require(report["cleanup"]["jarsRestored"]
                 and report["cleanup"]["configRestored"], "Incomplete host restoration")
-        export(root, args.ffmpeg)
+        if args.boss != "terminal":
+            export(root, args.ffmpeg)
         result.check_returncode()
         require(report["status"] == "PASS", "Host reported a failure")
+        if args.boss == "terminal":
+            receipt = read(root / "calibration.json")
+            require(receipt["runId"] == run and sorted(row[0] for row in receipt["samples"]) == list(range(1, 64)),
+                    "Incomplete calibration sweep")
+            shots = Path(receipt["screenshots"])
+            for name in "portal empty draft single all blocked unpowered recovered return".split():
+                frame = shots / f"calibration-{name}.png"
+                require(name in receipt["terminal"] and frame.is_file() and frame.stat().st_size, f"Missing {frame}")
+            print("Calibration screenshots", shots)
 
 
 def rows(folder, stem):
@@ -299,7 +313,7 @@ if __name__ == "__main__":
     parser.add_argument("--bundle", type=Path)
     parser.add_argument("--health-boost", type=int, choices=range(1, 201), metavar="LEVEL",
                         help="Health Boost level for this private survival actor (1..200)")
-    parser.add_argument("--boss", choices=("dc-02", "dc-08", "dc-10", "do-02", "do-01", "walk", "roster"), default="dc-10")
+    parser.add_argument("--boss", choices=("dc-02", "dc-08", "dc-10", "do-02", "do-01", "terminal", "walk", "roster"), default="dc-10")
     parser.add_argument("--shot", action="append", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--ffmpeg", type=Path)
@@ -310,7 +324,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.export:
         export(args.output.resolve(strict=True), args.ffmpeg)
-    elif not args.bundle or not args.shot or not 0 <= args.review <= 180:
-        parser.error("Choose --export or give --bundle, at least one --shot and 0-180 review seconds")
+    elif not args.bundle or (not args.shot and args.boss != "terminal") or not 0 <= args.review <= 180:
+        parser.error("Choose --export or give --bundle, --shot (except terminal) and 0-180 review seconds")
     else:
         capture(args)

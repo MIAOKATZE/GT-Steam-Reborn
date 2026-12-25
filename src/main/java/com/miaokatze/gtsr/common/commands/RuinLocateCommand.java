@@ -265,9 +265,7 @@ public final class RuinLocateCommand {
     }
 
     public static String displayName(String id) {
-        String key = "forgotten_lake_court".equals(id) ? "lore.chapter.hanging_great_tree.title"
-            : "lore.entry.structures." + id + ".title";
-        return StatCollector.translateToLocal(key);
+        return StatCollector.translateToLocal("lore.entry.structures." + id + ".title");
     }
 
     public static final class Location {

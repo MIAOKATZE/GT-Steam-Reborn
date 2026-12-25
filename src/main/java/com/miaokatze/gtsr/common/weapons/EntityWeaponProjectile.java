@@ -11,6 +11,7 @@ import java.util.UUID;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.AxisAlignedBB;
@@ -28,7 +29,7 @@ import io.netty.buffer.ByteBuf;
 public final class EntityWeaponProjectile extends Entity implements IEntityAdditionalSpawnData {
 
     private WeaponKind weapon = WeaponKind.LM12;
-    private EntityLivingBase shooter;
+    WeaponDamageSource.Launch launch;
     private UUID shooterId;
     private float damage, penetration;
     private int fire;
@@ -96,6 +97,7 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
             critical,
             shotEnchantments,
             mode == WeaponMode.ALTERNATE);
+        node.launch = launch;
         if (mode == WeaponMode.ALTERNATE) node.explodeInstantly();
         else worldObj.spawnEntityInWorld(node);
         setDead();
@@ -113,7 +115,7 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
     public EntityWeaponProjectile(World world, EntityLivingBase owner, WeaponKind kind, float damage, float penetration,
         int fire) {
         this(world);
-        this.shooter = owner;
+        launch = new WeaponDamageSource.Launch(owner, kind);
         shooterId = owner.getUniqueID();
         weapon = kind;
         this.damage = damage;
@@ -226,12 +228,6 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
                     }
                 }
             }
-            if (shooter == null && shooterId != null) for (Object object : worldObj.loadedEntityList)
-                if (object instanceof EntityLivingBase && ((Entity) object).getUniqueID()
-                    .equals(shooterId)) {
-                        shooter = (EntityLivingBase) object;
-                        break;
-                    }
             // Minecraft's block DDA mutates its input Vec3; entity intersections need the original segment.
             MovingObjectPosition hit = worldObj.func_147447_a(
                 Vec3.createVectorHelper(start.xCoord, start.yCoord, start.zCoord),
@@ -266,7 +262,7 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
                         .expand(reach + .2, reach + .2, reach + .2)));
             for (Object object : candidates) {
                 Entity e = (Entity) object;
-                if (e.isDead || e == shooter
+                if (e.isDead || excludes(e, false)
                     || (weapon != WeaponKind.SINGULARITY && !(e instanceof EntityLivingBase))
                     || !e.canBeCollidedWith()) continue;
                 AxisAlignedBB bounds = EncounterHitboxes.attackBounds(e);
@@ -304,6 +300,25 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
         motionY -= fragment ? 0 : WeaponMode.gravity(weapon, mode);
     }
 
+    // An account can have another body before a shell lands. Preserve self-splash only for the original body.
+    boolean excludes(Entity target, boolean splash) {
+        return shooterId != null && shooterId.equals(target.getUniqueID())
+            && (!splash || launch == null || launch.get() != target);
+    }
+
+    // A restored UUID can credit damage, but cannot prove which life fired the shot. Resolve only at impact.
+    EntityLivingBase credit() {
+        if (launch != null) {
+            EntityLivingBase shooter = launch.get();
+            if (shooter == null || shooter.isDead) return null;
+            return shooter instanceof EntityPlayerMP player && !WeaponController.connected(player) ? null : shooter;
+        }
+        if (shooterId != null) for (Object object : worldObj.loadedEntityList)
+            if (object instanceof EntityLivingBase living && !living.isDead && shooterId.equals(living.getUniqueID()))
+                return living;
+        return null;
+    }
+
     private void impact(MovingObjectPosition hit) {
         Vec3 at = hit.hitVec == null ? Vec3.createVectorHelper(posX, posY, posZ) : hit.hitVec;
         if (weapon == WeaponKind.SINGULARITY) {
@@ -312,6 +327,7 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
             detonate();
             return;
         }
+        EntityLivingBase source = credit();
         if (!fragment && weapon == WeaponKind.QLZ04 && mode == WeaponMode.ALTERNATE) {
             splitFragments(at);
         } else if (!fragment && (weapon == WeaponKind.QLZ04 || weapon == WeaponKind.T20)) {
@@ -329,19 +345,21 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
                         at.zCoord + radius)));
             for (Object o : nearby) {
                 EntityLivingBase e = (EntityLivingBase) o;
+                if (excludes(e, true)) continue;
                 if (e != hit.entityHit) {
                     if (EncounterHitboxes.distanceSquared(e, at.xCoord, at.yCoord, at.zCoord) > radius * radius)
                         continue;
                     if (weapon == WeaponKind.T20 && !exposed(worldObj, origin, EncounterHitboxes.attackBounds(e)))
                         continue;
                 }
-                applyDamage(e, damage, penetration, fire, this, shooter);
+                applyDamage(e, damage, penetration, fire, this, source);
             }
         } else if (hit.entityHit instanceof EntityLivingBase)
-            applyDamage((EntityLivingBase) hit.entityHit, damage, penetration, fire, this, shooter);
+            applyDamage((EntityLivingBase) hit.entityHit, damage, penetration, fire, this, source);
         if (weapon != WeaponKind.LM12 && !fragment) {
             Effect effect = new Effect();
-            effect.entityId = shooter == null ? -1 : shooter.getEntityId();
+            effect.entityId = launch != null && source != null && source.worldObj == worldObj ? source.getEntityId()
+                : -1;
             effect.kind = weapon.id;
             effect.type = 1;
             effect.mode = mode;
@@ -437,7 +455,7 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
             child.weapon = weapon;
             child.mode = mode;
             child.fragment = true;
-            child.shooter = shooter;
+            child.launch = launch;
             child.shooterId = shooterId;
             child.shotEnchantments = shotEnchantments;
             child.critical = critical;
@@ -576,8 +594,9 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
             initialMuzzle = Vec3
                 .createVectorHelper(n.getDouble("muzzleX"), n.getDouble("muzzleY"), n.getDouble("muzzleZ"));
         }
+        launch = null;
         try {
-            if (n.hasKey("shooter")) shooterId = UUID.fromString(n.getString("shooter"));
+            shooterId = n.hasKey("shooter") ? UUID.fromString(n.getString("shooter")) : null;
         } catch (IllegalArgumentException ignored) {
             shooterId = null;
         }

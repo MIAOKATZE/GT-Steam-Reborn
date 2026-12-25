@@ -24,6 +24,7 @@ import net.minecraftforge.common.DimensionManager;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionTimeline;
+import com.miaokatze.gtsr.common.dimension.prosperity.portal.SpacetimeAttraction;
 import com.miaokatze.gtsr.config.Config;
 
 import ic2.api.item.ElectricItem;
@@ -50,12 +51,17 @@ public final class SpacetimeTravel {
     public static void init() {
         AnchorIntent.init();
         SpacetimeEffects.init();
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(SpacetimeAttraction.LANDING);
+        cpw.mods.fml.common.FMLCommonHandler.instance()
+            .bus()
+            .register(SpacetimeAttraction.LANDING);
     }
 
     /** Server-stop hook: deadlines, leases and queued actors must not enter a replacement save. */
     public static void resetServerState() {
         COOLDOWN.clear();
         TRANSFERRING.clear();
+        SpacetimeAttraction.LANDING.reset();
         AnchorIntent.resetServerState();
         BeaconNavigationNetwork.resetServerState();
         com.miaokatze.gtsr.common.dimension.prosperity.lore.NavigatorNetwork.resetServerState();
@@ -423,6 +429,7 @@ public final class SpacetimeTravel {
             p.playerNetServerHandler.setPlayerLocation(point[0], point[1], point[2], yaw, pitch);
             p.motionX = p.motionY = p.motionZ = 0;
             p.fallDistance = 0;
+            SpacetimeAttraction.LANDING.transferred(p);
         } finally {
             TRANSFERRING.remove(p.getUniqueID());
         }

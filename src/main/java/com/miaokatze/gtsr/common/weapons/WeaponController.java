@@ -184,7 +184,7 @@ public final class WeaponController {
         serverTick();
     }
 
-    private static boolean connected(EntityPlayerMP player) {
+    static boolean connected(EntityPlayerMP player) {
         return player != null && player.isEntityAlive()
             && player.playerNetServerHandler != null
             && player.playerNetServerHandler.playerEntity == player

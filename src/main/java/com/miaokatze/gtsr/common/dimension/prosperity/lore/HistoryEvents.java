@@ -138,11 +138,10 @@ public final class HistoryEvents {
         NBTTagCompound proof = stack.getTagCompound();
         if (!proof.hasKey("gtsr.storyCache", 3) || !proof.hasKey("gtsr.storyOrigin", 8)) return -1;
         int bit = proof.getInteger("gtsr.storyCache");
-        String type;
-        if (bit == 8 && "mire_sounding_weight".equals(relicId)) type = "mire";
-        else if (bit == 9 && "sealed_archive_tube".equals(relicId)) type = "archive";
-        else if (bit == 10 && "rail_repair_token".equals(relicId)) type = "rail";
-        else return -1;
+        String type = null;
+        for (LoreSources.Cache cache : LoreSources.Cache.ALL)
+            if (bit == cache.bit && cache.relic.equals(relicId)) type = cache.origin;
+        if (type == null) return -1;
         String[] origin = proof.getString("gtsr.storyOrigin")
             .split(":", -1);
         if (origin.length != 5 || !"cache".equals(origin[0]) || !type.equals(origin[1])) return -1;
@@ -166,10 +165,8 @@ public final class HistoryEvents {
         for (Object object : world.loadedEntityList) {
             if (!(object instanceof EntityOldEcho)) continue;
             EntityOldEcho echo = (EntityOldEcho) object;
-            if (!echo.isEntityAlive() || echo.isCourtBattle()
-                || !echo.getKind()
-                    .isRitual())
-                continue;
+            if (!echo.isEntityAlive() || !echo.getKind()
+                .isRitual()) continue;
             if (apparitions == null) apparitions = new ArrayList<>();
             apparitions.add(echo);
         }
@@ -237,9 +234,9 @@ public final class HistoryEvents {
 
     /** Inventory/drop acceptance precedes gift persistence, which precedes achievement permission. */
     public static boolean witnessRitual(EntityPlayerMP player, EntityOldEcho apparition) {
+        // Both the old apparition and the actual Court are visible witnesses to the same ritual.
         if (apparition == null || !valid(player, apparition.worldObj)
             || !apparition.isEntityAlive()
-            || apparition.isCourtBattle()
             || !apparition.getKind()
                 .isRitual()
             || player.getDistanceSqToEntity(apparition) > 128 * 128

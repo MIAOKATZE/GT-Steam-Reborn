@@ -212,18 +212,15 @@ public final class HistoryProgress {
         Set<String> stages = strings(n, "sceneStages");
         if (!stages.add(site + ":" + stage)) return;
         storeStrings(n, "sceneStages", stages);
-        int kind = -1;
-        for (int i = 0; i < com.miaokatze.gtsr.common.dimension.prosperity.echo.RuinSite.NAMES.length; i++)
-            if (prefab.equals(com.miaokatze.gtsr.common.dimension.prosperity.echo.RuinSite.NAMES[i])) kind = i;
+        int kind = LoreSources.kind(prefab);
         int bit = prefab.equals("forgotten_lake_court") ? 30 : kind;
         if (bit >= 0 && bit <= 30) {
             n.setInteger("sceneEntries", n.getInteger("sceneEntries") | (1 << bit));
             if (stage.startsWith("battle")) n.setInteger("sceneBattles", n.getInteger("sceneBattles") | (1 << bit));
         }
         save(player, n);
-        String nameKey = prefab.equals("forgotten_lake_court") ? "lore.chapter.hanging_great_tree.title"
-            : "lore.entry.structures." + prefab + ".title";
-        player.addChatMessage(
+        String nameKey = "lore.entry.structures." + prefab + ".title";
+        if (bit >= 0 && ("entry".equals(stage) || stage.startsWith("battle"))) player.addChatMessage(
             new net.minecraft.util.ChatComponentTranslation(
                 "gtsr.scene.story_unlocked",
                 new net.minecraft.util.ChatComponentTranslation(nameKey)));
@@ -237,6 +234,32 @@ public final class HistoryProgress {
 
     public static int sceneBattles(EntityPlayer player) {
         return data(player).getInteger("sceneBattles") & VALID_MASK;
+    }
+
+    public static void visitSite(EntityPlayer player, String prefab) {
+        int kind = LoreSources.kind(prefab);
+        if (kind >= 0) visit(player, kind);
+    }
+
+    /** The caller verified the actual tile and reader. The shared chest flag is never proof of a personal reading. */
+    public static void readSurvey(EntityPlayer player, String prefab, String node) {
+        if (!valid(player) || !(player.worldObj.provider instanceof WorldProviderProsperityRuins)) return;
+        LoreSources.Cache cache = LoreSources.Cache.reading(prefab, node);
+        if (cache != null) {
+            int mask = 1 << cache.bit;
+            boolean unlocked = (snapshot(player) & mask) != 0;
+            boolean recorded = unlocked || (data(player).getInteger("events") & mask) != 0;
+            if (!recorded && !grantStoryRelicOnce(player, "survey:" + cache.relic, cache.relic)
+                && !hasRelicEvidence(player, cache.relic)) return;
+            if (!unlocked) event(player, cache.bit);
+            visit(player, cache.bit + 19);
+            return;
+        }
+        int kind = LoreSources.survey(prefab, node);
+        if (kind < 0) return;
+        completeRuin(player, kind);
+        String relic = LoreSources.chestRelic(kind);
+        if (!relic.isEmpty()) grantStoryRelicOnce(player, "survey:" + relic, relic);
     }
 
     public static void visit(EntityPlayer p, int kind) {
@@ -295,11 +318,17 @@ public final class HistoryProgress {
         if (!first) return;
         storeStrings(n, "relics", relics);
         save(p, n);
-        boolean six = true;
-        for (String r : new String[] { "brass_chronicle", "patina_seal", "sigh_glass", "mire_memory", "royal_sap",
-            "broken_edict" }) six &= relics.contains(r);
-        if (six) award(p, "sixWitnesses");
+        if (LoreSources.completeArchive(relics)) award(p, "sixWitnesses");
         LoreNetwork.send((EntityPlayerMP) p, false);
+    }
+
+    /**
+     * Older saves could record the last archive item through a gift without unlocking this statistic.
+     * Creative entry presentations and test offerings are not survival evidence.
+     */
+    static void restoreArchive(EntityPlayer player) {
+        if (valid(player) && LoreSources.completeArchive(strings(data(player), "relics")))
+            award(player, "sixWitnesses");
     }
 
     public static boolean hasRelicEvidence(EntityPlayer player, String id) {
@@ -317,6 +346,7 @@ public final class HistoryProgress {
         if (relics.add(id)) {
             storeStrings(n, "relics", relics);
             save(player, n);
+            if (LoreSources.completeArchive(relics)) award(player, "sixWitnesses");
         }
         award(player, "relic." + id);
     }
@@ -337,6 +367,7 @@ public final class HistoryProgress {
         if (relics.add(id)) {
             storeStrings(n, "relics", relics);
             save(player, n);
+            if (LoreSources.completeArchive(relics)) award(player, "sixWitnesses");
         }
         award(player, "relic." + id);
     }
@@ -413,6 +444,7 @@ public final class HistoryProgress {
         storeStrings(n, "relics", relics);
         save(player, n);
         award(player, "relic." + relicId);
+        if (LoreSources.completeArchive(relics)) award(player, "sixWitnesses");
         ((EntityPlayerMP) player).inventoryContainer.detectAndSendChanges();
         LoreNetwork.send((EntityPlayerMP) player, false);
         return true;

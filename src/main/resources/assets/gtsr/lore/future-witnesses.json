@@ -123,7 +123,7 @@
     },
     {
       "id": "future_city_address_witness",
-      "display": "旧址原件",
+      "display": "繁荣测绘罗盘",
       "sourceId": "prosperity_arrival",
       "acquisition": "dimension-arrival-compass",
       "lore": "城市中真实的姓名与街道互为证据",
@@ -135,10 +135,10 @@
     },
     {
       "id": "future_city_return_witness",
-      "display": "未归名单",
-      "sourceId": "engineering-maintenance-6",
+      "display": "扩建工程见证",
+      "sourceId": "fiction_expansion_project",
       "acquisition": "expansion-calibration-record-story-chest",
-      "lore": "名册没有替事故开脱，却让未归者重新拥有关系与姓名",
+      "lore": "扩建时所用基准见于观测厅的《扩建校准纪要》，工程见证存于西厅。",
       "status": "registered/natural",
       "runtimeItemId": "future_city_return_witness",
       "identityRule": "同种唯一身份去重；确认实际持有或成功发放并校验来源，目录勾选不是游戏证据",

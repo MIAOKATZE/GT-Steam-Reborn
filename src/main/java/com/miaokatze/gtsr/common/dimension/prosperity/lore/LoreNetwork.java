@@ -8,6 +8,7 @@ import java.util.UUID;
 import net.minecraft.entity.player.EntityPlayerMP;
 
 import com.miaokatze.gtsr.client.lore.LoreClient;
+import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterRollout;
 
 import cpw.mods.fml.common.network.NetworkRegistry;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
@@ -136,8 +137,13 @@ public final class LoreNetwork {
             }
             boolean known = key.equals("lore.chapter.hanging_great_tree.title")
                 || key.equals("lore.entry.structures.spacetime_altar.title");
-            for (String id : com.miaokatze.gtsr.common.dimension.prosperity.echo.RuinSite.NAMES)
-                known |= key.equals("lore.entry.structures." + id + ".title");
+            String prefix = "lore.entry.structures.";
+            if (!known && key.length() > prefix.length() + 6 && key.startsWith(prefix) && key.endsWith(".title")) {
+                String id = key.substring(prefix.length(), key.length() - 6);
+                known = RemasterRollout.isActive(id);
+                if (!known) for (String legacy : com.miaokatze.gtsr.common.dimension.prosperity.echo.RuinSite.NAMES)
+                    known |= legacy.equals(id);
+            }
             valid = !buf.isReadable() && key.length() <= 120 && known;
         }
     }

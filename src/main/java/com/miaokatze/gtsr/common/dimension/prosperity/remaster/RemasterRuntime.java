@@ -15,7 +15,9 @@ import net.minecraft.init.Blocks;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.ChatStyle;
+import net.minecraft.util.IChatComponent;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.FakePlayer;
 
@@ -109,9 +111,16 @@ public final class RemasterRuntime {
         if (tile.isBeeSpawner() || !valid(player, tile) || disabledRole(tile.role)) return false;
         if ("memory".equals(tile.role) || "story".equals(tile.role)) return action(player, tile, 100);
         if ("spawner".equals(tile.role)) {
-            player.addChatMessage(
-                new ChatComponentText(string(view(tile), "status", "停用的旧笼体"))
-                    .setChatStyle(new ChatStyle().setBold(true)));
+            JsonObject dial = view(tile);
+            IChatComponent state = !dial.has("spent") ? new ChatComponentTranslation("gtsr.seal.cage.closed")
+                : dial.get("spent")
+                    .getAsBoolean()
+                        ? new ChatComponentTranslation("gtsr.seal.cage.broken")
+                        : new ChatComponentTranslation(
+                            "gtsr.seal.cage.live",
+                            integer(dial, "count", 0),
+                            integer(dial, "quota", 0));
+            player.addChatMessage(state.setChatStyle(new ChatStyle().setBold(true)));
             return true;
         }
         return false;
@@ -444,12 +453,26 @@ public final class RemasterRuntime {
             out.addProperty("unlockAt", state.getLong("unlockAt"));
             out.addProperty("pulseAt", state.getLong("pulseAt"));
             out.addProperty("rechargeAt", state.getLong("unsealAt"));
-            out.addProperty(
-                "status",
-                spent ? "符文已解锁；十分钟后恢复"
-                    : "已生成 " + state.getInteger("count") + "/" + RemasterSpawnerContract.quota(tier));
         }
         return out;
+    }
+
+    private static String recordKey(JsonObject record) {
+        // Old observation halls predate the translation keys, but refer to the same memorandum.
+        if ("expansion-calibration-record".equals(string(record, "id", "")))
+            return "gtsr.record.expansion-calibration-record";
+        return string(record, "textKey", "").trim();
+    }
+
+    private static IChatComponent recordTitle(RemasterSite site, String id) {
+        for (JsonObject record : nodes(site)) {
+            if (!id.equals(string(record, "id", ""))) continue;
+            String key = recordKey(record);
+            if (!key.isEmpty()) return new ChatComponentTranslation(key + ".title");
+            String label = string(record, "label", "");
+            if (!label.isEmpty()) return new ChatComponentText(label);
+        }
+        return new ChatComponentTranslation("gtsr.seal.fallback");
     }
 
     public static boolean action(EntityPlayer player, TileRemasterNode tile, int button) {
@@ -461,16 +484,20 @@ public final class RemasterRuntime {
             if ("fiction_expansion_project".equals(owner.prefab) && tile.nodeId.startsWith("witness-"))
                 return com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionCinematic
                     .deposit(player, tile, record);
-            String textKey = string(record, "textKey", "").trim();
-            if (!textKey.isEmpty()) player.addChatMessage(new net.minecraft.util.ChatComponentTranslation(textKey));
-            else if ("fiction_expansion_project".equals(owner.prefab) && "core-story-reading".equals(tile.nodeId)) {
-                if (player.isSneaking() && MimeticCombat.challenge(player, tile)) return true;
-                player.addChatMessage(new net.minecraft.util.ChatComponentTranslation("gtsr.fiction.starter"));
-            } else {
+            boolean project = "fiction_expansion_project".equals(owner.prefab);
+            boolean starter = project && "core-story-reading".equals(tile.nodeId);
+            if (starter && player.isSneaking() && MimeticCombat.challenge(player, tile)) return true;
+            String textKey = recordKey(record);
+            if (!textKey.isEmpty()) player.addChatMessage(
+                new ChatComponentTranslation(
+                    "gtsr.seal.read",
+                    new ChatComponentTranslation(textKey + ".title"),
+                    new ChatComponentTranslation(textKey)));
+            else if (!starter && !(project && "single-archive-submit".equals(tile.nodeId))) {
                 String story = string(record, "text", "");
                 if (!story.isEmpty()) player.addChatMessage(new ChatComponentText(story));
-                else player.addChatMessage(
-                    new net.minecraft.util.ChatComponentTranslation("lore.entry.structures." + owner.prefab + ".p0"));
+                else player
+                    .addChatMessage(new ChatComponentTranslation("lore.entry.structures." + owner.prefab + ".p0"));
             }
             RemasterData ledger = RemasterData.get(tile.getWorldObj());
             if (!ledger.flag(tile.siteId, "story-read:" + tile.nodeId)) {
@@ -478,6 +505,7 @@ public final class RemasterRuntime {
                 TileEntitySealedChest.refresh(tile.getWorldObj(), tile.siteId);
             }
             HistoryProgress.sceneStage(player, owner.id(), owner.prefab, "read:" + tile.nodeId, false);
+            HistoryProgress.readSurvey(player, owner.prefab, tile.nodeId);
             if (industrialBossSite(owner)) IndustrialAwakening.read((EntityPlayerMP) player, owner, tile.nodeId);
             if (player instanceof EntityPlayerMP) com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionCinematic
                 .read((EntityPlayerMP) player, owner, tile.nodeId);
@@ -614,7 +642,7 @@ public final class RemasterRuntime {
     public static boolean chestClick(EntityPlayer player, TileEntitySealedChest tile) {
         World world = tile.getWorldObj();
         if (paused(world, tile.getRemasterSite()) && presentPlayer(player, tile)) {
-            player.addChatMessage(new ChatComponentText("此场景暂缓，当前开放三Boss。"));
+            player.addChatMessage(new ChatComponentTranslation("gtsr.seal.reserved"));
             return false;
         }
         if (!(player instanceof EntityPlayerMP) || player instanceof FakePlayer
@@ -631,27 +659,25 @@ public final class RemasterRuntime {
         String mode = string(n, "unlockMode", "");
         RemasterSite owner = RemasterData.get(world)
             .site(tile.getRemasterSite());
-        String prerequisite;
-        if (ChestTier.bossReward(owner, n)) prerequisite = "击败这座地牢的首领后，再回来开启。";
-        else if (ChestTier.antimemeReward(owner, n)) prerequisite = "圆台上仍有一段未被抹去的因果。击败逆模因实体后再来开启。";
-        else if (industrialBossSite(owner) && tile.getTier() >= 4) prerequisite = "完成首领唤醒程序，清除这一区域的守军与增援，摧毁相连的刷怪笼。";
-        else if (ChestTier.captain(owner, n))
-            prerequisite = tile.getTier() == 4 ? "击败据点精英，破坏守卫区的刷怪笼，清剿守军和笼中放出的敌人。" : "击败据点精英后，再回来开启。";
-        else if ("puzzle".equals(mode)) prerequisite = "先解开附近的机关。";
-        else prerequisite = "清除这一区域的守卫。若有相连的刷怪笼，须破笼并歼灭余敌。";
-        if (mode.equals("story")) {
-            String storyId = string(n, "storyNode", ""), label = "附近的剧情记录";
-            for (JsonObject story : nodes(
-                RemasterData.get(world)
-                    .site(tile.getRemasterSite())))
-                if (storyId.equals(string(story, "id", ""))) label = string(story, "label", label);
-            prerequisite = "先右击阅读“" + label + "”，再返回开启此箱。";
+        if (ready) {
+            player.addChatMessage(new ChatComponentTranslation("gtsr.seal.opening"));
+            return true;
         }
-        if (ready) player.addChatMessage(new ChatComponentText("封印正在解除……"));
-        else player.addChatMessage(
-            new ChatComponentText("封印尚未解除：")
-                .appendSibling(new ChatComponentText(prerequisite).setChatStyle(new ChatStyle().setBold(true))));
-        return ready;
+        IChatComponent clue;
+        if ("story".equals(mode)) {
+            clue = new ChatComponentTranslation("gtsr.seal.story", recordTitle(owner, string(n, "storyNode", "")));
+        } else {
+            String key;
+            if (ChestTier.bossReward(owner, n)) key = "boss";
+            else if (ChestTier.antimemeReward(owner, n)) key = "antimeme";
+            else if (industrialBossSite(owner) && tile.getTier() >= 4) key = "industrial";
+            else if (ChestTier.captain(owner, n)) key = tile.getTier() == 4 ? "outpost" : "captain";
+            else key = "puzzle".equals(mode) ? "puzzle" : "area";
+            clue = new ChatComponentTranslation("gtsr.seal." + key);
+        }
+        player.addChatMessage(
+            new ChatComponentTranslation("gtsr.seal.locked", clue.setChatStyle(new ChatStyle().setBold(true))));
+        return false;
     }
 
     public static boolean completeChest(TileEntitySealedChest tile) {
@@ -1096,12 +1122,7 @@ public final class RemasterRuntime {
                         "battle:" + string(node, "combatModule", ""),
                         false);
             }
-            for (int i = 0; i < com.miaokatze.gtsr.common.dimension.prosperity.echo.RuinSite.NAMES.length; i++) {
-                if (com.miaokatze.gtsr.common.dimension.prosperity.echo.RuinSite.NAMES[i].equals(site.prefab)) {
-                    HistoryProgress.visit(player, i);
-                    break;
-                }
-            }
+            HistoryProgress.visitSite(player, site.prefab);
         }
     }
 

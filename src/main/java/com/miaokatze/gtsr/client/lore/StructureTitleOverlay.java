@@ -129,6 +129,19 @@ public final class StructureTitleOverlay {
         }
     }
 
+    private static String introduction(String title) {
+        if ("lore.entry.structures.spacetime_altar.title".equals(title))
+            return StatCollector.translateToLocal("gtsr.altar.introduction");
+        String prefix = "lore.entry.structures.";
+        String id = title.startsWith(prefix) && title.endsWith(".title")
+            ? title.substring(prefix.length(), title.length() - 6)
+            : "forgotten_lake_court";
+        String key = "gtsr.history.subtitle." + id;
+        String subtitle = StatCollector.translateToLocal(key);
+        if (!key.equals(subtitle)) return subtitle;
+        return INTRODUCTIONS.getProperty(title, StatCollector.translateToLocal("gtsr.history.fallback"));
+    }
+
     @SubscribeEvent
     public void draw(RenderGameOverlayEvent.Post event) {
         if (event.type != RenderGameOverlayEvent.ElementType.ALL) return;
@@ -147,9 +160,7 @@ public final class StructureTitleOverlay {
         GL11.glScalef(scale, scale, 1);
         mc.fontRenderer.drawStringWithShadow(title, -mc.fontRenderer.getStringWidth(title) / 2, 0, 0xFFE7CF);
         GL11.glPopMatrix();
-        String introduction = "lore.entry.structures.spacetime_altar.title".equals(current)
-            ? StatCollector.translateToLocal("gtsr.altar.introduction")
-            : INTRODUCTIONS.getProperty(current, "旧日的回声仍在此地");
+        String introduction = introduction(current);
         mc.fontRenderer.drawStringWithShadow(
             introduction,
             (resolution.getScaledWidth() - mc.fontRenderer.getStringWidth(introduction)) / 2,

@@ -153,6 +153,7 @@ public final class LoreRegistry {
 
     @SubscribeEvent
     public void loggedIn(PlayerEvent.PlayerLoggedInEvent event) {
+        HistoryProgress.restoreArchive(event.player);
         giveFirstJournal(event.player);
         NavigatorNetwork.giveCompass(event.player);
     }

@@ -3,9 +3,12 @@
 
 package com.miaokatze.gtsr.common.dimension.prosperity.lore;
 
+import java.util.List;
+
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.StatCollector;
 
 import com.miaokatze.gtsr.register.CreativeTabManager;
 
@@ -35,6 +38,17 @@ public class ItemProsperityRelic extends Item {
                 com.miaokatze.gtsr.client.travel.SpacetimeBeaconSprite.surveyCompass(getIconString()));
         }
         super.registerIcons(register);
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    @SuppressWarnings("unchecked")
+    public void addInformation(ItemStack stack, EntityPlayer player, List lines, boolean advanced) {
+        if (LoreSources.archiveRelic(id)) lines.add(StatCollector.translateToLocal("gtsr.history.archive"));
+        else if (ProsperityAchievements.earnable("relic." + id)) {
+            lines.add(StatCollector.translateToLocal("gtsr.history.witness"));
+            if (NavigatorNetwork.RELIC_ID.equals(id)) lines.add(StatCollector.translateToLocal("gtsr.navigator.hint"));
+        }
     }
 
     @Override

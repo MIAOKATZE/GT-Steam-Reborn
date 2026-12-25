@@ -89,7 +89,7 @@ final class TestLabProsperity implements TestLabTask {
             "Fragment / achievement registration");
         report.put("masonry", BlockRuinsMasonry.META_COUNT);
         report.put("fragment", Item.itemRegistry.getNameForObject(fragment));
-        probe("alloys", () -> TestLabAlloyTools.verify(report));
+        probe("alloys", () -> TestLabAlloyProducts.verify(world, report));
         probe("encounters", () -> encounters(world, x, y, z));
         probe("firearms", () -> firearms = new TestLabPortableFirearms(world, report));
     }

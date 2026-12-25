@@ -58,6 +58,56 @@ public final class JournalCatalog {
             new JournalEntry(JournalTab.ITEMS, "sealed_archive_tube", "lore.entry.items.sealed_archive_tube", 2, 0));
         ALL.add(new JournalEntry(JournalTab.ITEMS, "rail_repair_token", "lore.entry.items.rail_repair_token", 2, 0));
         ALL.add(
+            new JournalEntry(
+                JournalTab.ITEMS,
+                "future_pressure_witness",
+                "lore.entry.items.future_pressure_witness",
+                2,
+                0));
+        ALL.add(
+            new JournalEntry(
+                JournalTab.ITEMS,
+                "future_recovery_witness",
+                "lore.entry.items.future_recovery_witness",
+                2,
+                0));
+        ALL.add(
+            new JournalEntry(JournalTab.ITEMS, "future_weft_witness", "lore.entry.items.future_weft_witness", 2, 0));
+        ALL.add(
+            new JournalEntry(JournalTab.ITEMS, "future_canal_witness", "lore.entry.items.future_canal_witness", 2, 0));
+        ALL.add(
+            new JournalEntry(JournalTab.ITEMS, "future_lens_witness", "lore.entry.items.future_lens_witness", 2, 0));
+        ALL.add(
+            new JournalEntry(JournalTab.ITEMS, "future_oath_witness", "lore.entry.items.future_oath_witness", 2, 0));
+        ALL.add(new JournalEntry(JournalTab.ITEMS, "future_ash_witness", "lore.entry.items.future_ash_witness", 2, 0));
+        ALL.add(
+            new JournalEntry(JournalTab.ITEMS, "future_sound_witness", "lore.entry.items.future_sound_witness", 2, 0));
+        ALL.add(
+            new JournalEntry(JournalTab.ITEMS, "future_road_witness", "lore.entry.items.future_road_witness", 2, 0));
+        ALL.add(
+            new JournalEntry(
+                JournalTab.ITEMS,
+                "future_anchor_witness",
+                "lore.entry.items.future_anchor_witness",
+                2,
+                0));
+        ALL.add(
+            new JournalEntry(
+                JournalTab.ITEMS,
+                "future_city_address_witness",
+                "lore.entry.items.future_city_address_witness",
+                2,
+                0));
+        ALL.add(
+            new JournalEntry(
+                JournalTab.ITEMS,
+                "future_city_return_witness",
+                "lore.entry.items.future_city_return_witness",
+                2,
+                0));
+        ALL.add(new JournalEntry(JournalTab.ITEMS, "mimetic_fragment", "lore.entry.items.mimetic_fragment", 2, 0));
+        ALL.add(new JournalEntry(JournalTab.ITEMS, "heterogeneous_core", "lore.entry.items.heterogeneous_core", 2, 0));
+        ALL.add(
             new JournalEntry(JournalTab.STRUCTURES, "fallen_foundry", "lore.entry.structures.fallen_foundry", 2, 32));
         ALL.add(
             new JournalEntry(

@@ -270,9 +270,7 @@ public final class NavigatorNetwork {
         if (nearest != null) player.addChatMessage(
             new ChatComponentTranslation(
                 "gtsr.navigator.found",
-                new ChatComponentTranslation(
-                    "forgotten_lake_court".equals(id) ? "lore.chapter.hanging_great_tree.title"
-                        : "lore.entry.structures." + id + ".title"),
+                new ChatComponentTranslation("lore.entry.structures." + id + ".title"),
                 nearest.x,
                 nearest.z,
                 result.distance));

@@ -98,10 +98,10 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
     private boolean portalActive;
     private boolean mChunksChecked;
     private boolean mCachedChunksLoaded;
-    private long setting, availablePower;
+    private long setting, revision, availablePower, lastDraw;
+    private int lastOutput;
     private SpacetimeProduction.Rate rate;
     private List<FluidStack> outputs;
-    private boolean outputBlocked;
 
     public MTESpacetimeCalibration(int id, String name, String localizedName) {
         super(id, name, localizedName);
@@ -201,7 +201,6 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
         mCasingCount = 0;
         availablePower = 0;
         rate = null;
-        outputBlocked = false;
         Offsets offsets = mainOffsets();
         boolean footprintLoaded = chunksLoaded();
         mCachedChunksLoaded = footprintLoaded;
@@ -300,28 +299,36 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
             return;
         }
         if (SpacetimeProduction.producing(setting)) {
-            if (!outputBlocked || coarseTick) produce(tile, coarseTick);
+            if (guiState != 9 || coarseTick) produce(tile, coarseTick);
+            return;
+        }
+        // Never place and immediately tear down a cold core every tick while its hatches are empty.
+        long draw = preheatTicks < 600 ? 30720 : 15360;
+        var hatches = getExoticAndNormalEnergyHatchList();
+        if (storedEnergy(hatches) < draw) {
+            stopWithState(5);
             return;
         }
         if ((!corePositionKnown || replaceCore || coarseTick) && !ensureCore()) {
             stopWithState(7);
             return;
         }
-        if (!drainEnergyInput(preheatTicks < 600 ? 30720 : 15360)) {
+        TileSpacetimeSingularity core = ownedCore(coreX, coreY, coreZ);
+        if (core == null) {
+            stopWithState(7);
+            return;
+        }
+        if (!ExoticEnergyInputHelper.drainEnergy(draw, hatches)) {
             stopWithState(5);
             return;
         }
+        lastDraw = draw;
         boolean wasActive = portalActive;
         if (preheatTicks < 600) preheatTicks++;
         portalActive = preheatTicks >= 600;
         guiState = portalActive ? 2 : 1;
         if (!tile.isActive()) tile.setActive(true);
         if (!portalActive || portalActive != wasActive || coarseTick) {
-            TileSpacetimeSingularity core = ownedCore(coreX, coreY, coreZ);
-            if (core == null) {
-                stopWithState(7);
-                return;
-            }
             core.updateCalibration(tile, getExtendedFacing().getDirection(), preheatTicks, portalActive);
         }
         if (!ControllerRevision.isNew(mName) && (coarseTick || !lastPublishedVisible || portalActive != wasActive))
@@ -333,24 +340,23 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
             rate = SpacetimeProduction.rate(setting, availablePower);
             outputs = rate.outputs(setting);
         }
-        if (outputs.isEmpty()) {
-            stopWithState(10);
-            return;
-        }
-        if (rate.litres == 0) {
+        if (rate.litres == 0 && SpacetimeProduction.valid(setting)) {
             stopWithState(5);
             return;
         }
-        // Do not commit a partially filled transaction, even if the controller allows voiding.
-        var transaction = SpacetimeProduction.reserve(outputs, getOutputHatches());
-        outputBlocked = transaction == null;
-        if (outputBlocked) {
-            stopWithState(9);
+        if (outputs.isEmpty()) {
+            stopWithState(10);
             return;
         }
         var hatches = getExoticAndNormalEnergyHatchList();
         if (storedEnergy(hatches) < rate.cost) {
             stopWithState(5);
+            return;
+        }
+        // Simulate the entire batch once, including shared ME capacity. Commit only after this tick is paid.
+        var transaction = SpacetimeProduction.reserve(outputs, getOutputHatches());
+        if (transaction == null) {
+            stopWithState(9);
             return;
         }
         boolean starting = guiState != 8;
@@ -368,6 +374,8 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
             return;
         }
         transaction.commit();
+        lastDraw = rate.cost;
+        lastOutput = rate.litres;
         if (starting || coarseTick) core.updateCalibration(tile, getExtendedFacing().getDirection(), 0, true);
         guiState = 8;
         if (!tile.isActive()) tile.setActive(true);
@@ -381,6 +389,11 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
         return availablePower;
     }
 
+    /** Monotonic within this live controller. An open terminal cannot survive its replacement or unload. */
+    public long revision() {
+        return revision;
+    }
+
     public void configure(long next) {
         IGregTechTileEntity tile = getBaseMetaTileEntity();
         if (tile == null || !tile.isServerSide() || !SpacetimeProduction.valid(next) || setting == next) return;
@@ -390,9 +403,9 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
             replaceCore = corePositionKnown;
         }
         setting = next;
+        revision++;
         rate = null;
-        outputBlocked = false;
-        guiState = 0;
+        if (SpacetimeProduction.producing(next)) guiState = 0;
         tile.markDirty();
     }
 
@@ -703,8 +716,8 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
     public void loadNBTData(NBTTagCompound nbt) {
         super.loadNBTData(nbt);
         setting = SpacetimeProduction.load(nbt);
+        revision++;
         rate = null;
-        outputBlocked = false;
         guiState = 0;
         corePositionKnown = nbt.getBoolean("SpacetimeCoreKnown");
         replaceCore = corePositionKnown && nbt.getBoolean("SpacetimeReplaceCore");
@@ -729,8 +742,12 @@ public class MTESpacetimeCalibration extends MTEEnhancedMultiBlockBase<MTESpacet
     }
 
     public long getEnergyCostForGui() {
-        if (SpacetimeProduction.producing(setting)) return guiState == 8 && rate != null ? rate.cost : 0;
-        return preheatTicks == 0 ? 0 : portalActive ? 15360 : 30720;
+        return guiState == 1 || guiState == 2 || guiState == 8 ? lastDraw : 0;
+    }
+
+    /** Litres per fluid in the last successfully paid and committed tick. */
+    public int getProductionForGui() {
+        return guiState == 8 ? lastOutput : 0;
     }
 
     public long getInputVoltageForGui() {
