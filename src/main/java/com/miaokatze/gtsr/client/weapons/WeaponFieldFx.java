@@ -22,8 +22,7 @@ import com.miaokatze.gtsr.client.encounter.GlScope;
 import com.miaokatze.gtsr.common.weapons.Effect;
 import com.miaokatze.gtsr.common.weapons.EntityContainmentField;
 import com.miaokatze.gtsr.common.weapons.EntityWeaponSingularity;
-import com.miaokatze.gtsr.common.weapons.PortableWeapons;
-import com.miaokatze.gtsr.common.weapons.WeaponKind;
+import com.miaokatze.gtsr.common.weapons.Snapshot;
 import com.miaokatze.gtsr.common.weapons.WeaponMode;
 
 /** One emitter per actual entity. Reusing a network ID never transfers a beam or a playing loop. */
@@ -38,12 +37,14 @@ final class WeaponFieldFx {
         loops.clear();
         beams.clear();
         collapses.clear();
+        ContainmentFieldRenderer.clear();
     }
 
     void track(Entity source) {
         if (source.isDead || loops.containsKey(source) || loops.size() >= 32) return;
         if (source instanceof EntityContainmentField) {
             EntityContainmentField field = (EntityContainmentField) source;
+            ContainmentFieldRenderer.watch(field);
             if (field.age() < 3) play(source, "containment_bloom", 2, 1);
             loops.put(source, new Loop(source, "containment_loop", 48, 1));
         } else if (source instanceof EntityWeaponSingularity) {
@@ -61,7 +62,8 @@ final class WeaponFieldFx {
     void collapse(Effect effect) {
         World world = Minecraft.getMinecraft().theWorld;
         Entity entity = world.getEntityByID(effect.entityId);
-        if (entity instanceof EntityWeaponSingularity) entity.setDead();
+        if (entity instanceof EntityWeaponSingularity && entity.getDistanceSq(effect.x, effect.y, effect.z) < .0625)
+            entity.setDead();
         if (collapses.size() >= 24) collapses.remove(0);
         collapses.add(new Collapse(effect));
         world.playSound(
@@ -75,9 +77,16 @@ final class WeaponFieldFx {
     }
 
     void shoot(EntityPlayer player, Effect effect) {
+        if (player != null && !player.isEntityAlive()) return;
         boolean continuous = effect.mode == WeaponMode.ALTERNATE;
         ContainmentBeam beam = beams.get(effect.entityId);
+        // A receipt already in flight must not transfer an existing beam to a second gun of the same type.
+        if (beam != null && beam.player == player && !beam.attached()) {
+            beams.remove(effect.entityId);
+            return;
+        }
         if (beam != null && beam.player == player && beam.continuous && continuous) {
+            if (beam.released && player != null) loops.computeIfAbsent(player, p -> new Loop(p, "beam_loop", 32, 1));
             beam.refresh(effect);
             return;
         }
@@ -89,10 +98,16 @@ final class WeaponFieldFx {
         if (continuous) loops.computeIfAbsent(player, p -> new Loop(p, "beam_loop", 32, 1));
     }
 
-    void release(EntityPlayer player) {
+    void trigger(EntityPlayer player, boolean held) {
         ContainmentBeam beam = beams.get(player.getEntityId());
-        if (beam != null && beam.player == player && beam.continuous)
-            beam.age = Math.max(beam.age, 2 * ContainmentBeam.INTERVAL - 3);
+        if (beam == null || beam.player != player || !beam.continuous) return;
+        if (!held) {
+            beam.release();
+            return;
+        }
+        Snapshot state = PortableWeaponClient.snapshot(player);
+        if (state != null && state.mode == WeaponMode.ALTERNATE) beam.sustain(state.beamTicks);
+        else if (state != null) beam.release();
     }
 
     void tick(World world) {
@@ -100,8 +115,7 @@ final class WeaponFieldFx {
         beams.values()
             .removeIf(b -> {
                 b.age++;
-                return b.strength(0) <= 0 || b.player != null && (!present(world, b.player) || !b.player.isEntityAlive()
-                    || PortableWeapons.kind(b.player.getHeldItem()) != WeaponKind.CONTAINMENT);
+                return b.strength(0) <= 0 || !b.attached() || b.player != null && !present(world, b.player);
             });
         loops.values()
             .removeIf(loop -> {
@@ -110,7 +124,8 @@ final class WeaponFieldFx {
                 if (present(world, entity)) {
                     if (entity instanceof EntityPlayer) {
                         ContainmentBeam beam = beams.get(entity.getEntityId());
-                        if (beam != null && beam.player == entity && beam.continuous) strength = beam.strength(0);
+                        if (beam != null && beam.player == entity && beam.continuous && !beam.released)
+                            strength = beam.strength(0);
                     } else if (entity instanceof EntityContainmentField) {
                         EntityContainmentField field = (EntityContainmentField) entity;
                         strength = FieldMesh.clamp((field.duration() - field.age()) / 14.0);
@@ -124,10 +139,12 @@ final class WeaponFieldFx {
                     return false;
                 }
                 loop.stop();
-                if (entity instanceof EntityContainmentField && entity.worldObj == world) {
+                if (entity instanceof EntityContainmentField) {
                     EntityContainmentField field = (EntityContainmentField) entity;
+                    ContainmentFieldRenderer.forget(field);
                     // Server destroy packets sometimes arrive a tick before local expiry.
-                    if (field.expired() || field.age() + 2 >= field.duration()) play(field, "containment_quench", 2, 1);
+                    if (entity.worldObj == world && (field.expired() || field.age() + 2 >= field.duration()))
+                        play(field, "containment_quench", 2, 1);
                 }
                 return true;
             });
@@ -148,7 +165,12 @@ final class WeaponFieldFx {
                     e.z - RenderManager.renderPosZ);
                 boolean critical = e.shotSerial == 1;
                 double radius = (critical ? 6 : 3) * (e.mode == WeaponMode.ALTERNATE ? 2 : 1);
-                PortableSingularityRenderer.collapse(mesh, (c.age + partial) / Collapse.LIFE, radius, critical);
+                PortableSingularityRenderer.collapse(
+                    mesh,
+                    FieldMesh.clamp((c.age + partial) / Collapse.LIFE),
+                    radius,
+                    critical,
+                    e.mode == WeaponMode.ALTERNATE);
             }
         }
     }
@@ -185,7 +207,7 @@ final class WeaponFieldFx {
         void track(double strength) {
             Minecraft mc = Minecraft.getMinecraft();
             Entity listener = mc.renderViewEntity == null ? mc.thePlayer : mc.renderViewEntity;
-            double distance = Math.sqrt(listener.getDistanceSqToEntity(source));
+            double distance = listener == null ? range : Math.sqrt(listener.getDistanceSqToEntity(source));
             if (distance >= range) {
                 if (playing) stop();
                 return;

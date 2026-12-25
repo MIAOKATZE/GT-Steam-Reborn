@@ -104,6 +104,8 @@ public final class RoyalFilmFixture {
     private final int healthBoost;
     private int serial;
     private boolean focus, scripted;
+    private CourtFirearms firearms;
+    private int kit = -1, stock, alternate;
     private volatile int stableTicks;
     private long previousTick;
     private ISound score;
@@ -192,6 +194,9 @@ public final class RoyalFilmFixture {
                 + "\tbossX\tbossY\tbossZ\texposure\tshots\tbrood\tpending\tsinger\twarning\tsingerHP");
         if (scene.tribunal()) append("judgment", "cast\tclip\tprovoked\ttracking\tsentences\tcount\tplanes");
         if (scene.mimetic()) append("archive", "cast\tclip\thp\tconvulsion\tresistant\tscar\tlocked\tmarks");
+        if (current.gun != null) append(
+            "weapon",
+            "take\tcast\twallMs\tinput\tkind\tmode\tammo\tloaded\treserve\tserial\treload\tfocus\theat\tspin\tcharge\tbeam\thit\tremote\tflight\tfocusing");
         if (current.turn) append("gaze", "cast\tyaw\tpitch\tinside\tsameFloor\tfacing\thp");
         append("sounds", "take\tcast\twallMs\twaveBytes\tsound");
     }
@@ -305,6 +310,7 @@ public final class RoyalFilmFixture {
         scene.idle();
         if (leave) {
             if (!left) {
+                releaseKit();
                 // Restore health only after the final filmed hit and its native health cap have expired.
                 if (LifeDisintegrationPotion.instance() != null
                     && actor.isPotionActive(LifeDisintegrationPotion.instance())) return;
@@ -375,7 +381,7 @@ public final class RoyalFilmFixture {
                     : PortableWeapons.kind(actor.getHeldItem()) == current.weapon(),
                 "Wrong held item");
             require(Math.abs(actor.boundingBox.minY - surface()) < .125, "Not standing on the deck " + location());
-            scene.cast(current, actor);
+            if (current.gun == null) scene.cast(current, actor);
             System.out
                 .println("ROYAL LIVE " + take + " skill=" + current.skill + " phase=" + current.phase + location());
         }
@@ -445,7 +451,18 @@ public final class RoyalFilmFixture {
         return text.toString();
     }
 
+    private void releaseKit() {
+        if (kit < 0) return;
+        actor.inventory.setInventorySlotContents(kit, null);
+        actor.inventory.setInventorySlotContents(stock, null);
+        actor.inventory.setInventorySlotContents(alternate, null);
+        if (current.third) actor.setCurrentItemOrArmor(3, null);
+        actor.inventoryContainer.detectAndSendChanges();
+        kit = -1;
+    }
+
     private void stage(int index) throws Exception {
+        releaseKit();
         open(index);
         markX = x + .5 + current.x;
         markZ = z + .5 + current.z;
@@ -472,7 +489,24 @@ public final class RoyalFilmFixture {
         }
         require(emptySlot >= 0, "Need a free hotbar slot");
         serial = RaidRange.serial(actor);
-        if (current.weapon() != null) {
+        if (current.gun != null) {
+            stock = alternate = -1;
+            for (int slot = 9; slot < 36; slot++) {
+                if (actor.inventory.getStackInSlot(slot) != null) continue;
+                if (stock < 0) stock = slot;
+                else {
+                    alternate = slot;
+                    break;
+                }
+            }
+            require(alternate >= 0, "Need two free ammo slots");
+            if (current.third) {
+                require(actor.getEquipmentInSlot(3) == null, "Occupied chest slot");
+                actor.setCurrentItemOrArmor(3, new ItemStack(net.minecraft.init.Items.iron_chestplate));
+            }
+            kit = emptySlot;
+            CourtFirearms.equip(actor, current, kit, stock, alternate);
+        } else if (current.weapon() != null) {
             int ammo = 9;
             while (ammo < 36 && actor.inventory.getStackInSlot(ammo) != null) ammo++;
             require(ammo < 36, "Need an empty ammunition slot");
@@ -508,6 +542,10 @@ public final class RoyalFilmFixture {
     public void clientTick(Object client) throws Exception {
         if (finished) return;
         mc = (Minecraft) client;
+        if (firearms != null && (closing || take == 0)) {
+            firearms.close();
+            firearms = null;
+        }
         if (closing) {
             if (opened && !returned && mc.getIntegratedServer() != null && failure == null) return;
             finished = true;
@@ -588,7 +626,9 @@ public final class RoyalFilmFixture {
         if (seen != take) {
             seen = take;
             warm = 0;
-            if (current.weapon() != null) {
+            if (current.gun != null) {
+                firearms = new CourtFirearms(mc, current.third);
+            } else if (current.weapon() != null) {
                 focus = mc.inGameHasFocus;
                 scripted = true;
             }
@@ -618,6 +658,7 @@ public final class RoyalFilmFixture {
             int minimum = seen == 1 ? Math.max(scene.arena == RaidArena.Arena.KING ? 340 : 140, current.warm)
                 : current.warm;
             if (scripted) minimum = Math.max(120, minimum);
+            if (firearms != null && PortableWeapons.kind(mc.thePlayer.getHeldItem()) != current.gun) return;
             if (++warm < minimum || warm < minimum + 200 && stableTicks < 30) return;
             require(wave.length() > 65536, "OpenAL is not writing the isolated capture");
             report.put("viewport", new int[] { mc.displayWidth, mc.displayHeight });
@@ -632,6 +673,33 @@ public final class RoyalFilmFixture {
         }
         inputs = current.keys(cast, Math.hypot(mc.thePlayer.posX - markX, mc.thePlayer.posZ - markZ));
         RoyalTake.press(mc.gameSettings, inputs);
+        if (firearms != null) {
+            firearms.input(inputs);
+            Snapshot s = PortableWeaponClient.snapshot(mc.thePlayer);
+            if (s != null) append(
+                "weapon",
+                row(
+                    seen,
+                    cast,
+                    System.currentTimeMillis(),
+                    inputs,
+                    s.kind,
+                    s.mode,
+                    s.ammoType,
+                    s.magazine,
+                    s.reserve,
+                    s.shotSerial,
+                    s.reloadTicks,
+                    PortableWeaponClient.focusProgress(),
+                    s.heat,
+                    s.spin,
+                    s.chargeTicks,
+                    s.beamTicks,
+                    s.hit,
+                    s.remoteTicks,
+                    s.inFlight,
+                    s.focusing));
+        }
     }
 
     private boolean fieldAim() {
@@ -723,7 +791,7 @@ public final class RoyalFilmFixture {
                 && !key.startsWith("gtsr:entity.do-01.")
                 && !key.startsWith("gtsr:entity.do-02.")
                 && !(scene.mimetic() && "minecraft:random.explode".equals(key))
-                && !(scripted && key.startsWith("gtsr:"))) return;
+                && !((scripted || firearms != null) && key.startsWith("gtsr:"))) return;
             append(
                 "sounds",
                 seen + "\t" + cast + "\t" + System.currentTimeMillis() + "\t" + wave.length() + "\t" + key);
@@ -767,7 +835,7 @@ public final class RoyalFilmFixture {
         if (finished || mc == null || seen == 0 || mc.thePlayer == null) return;
         if (eye != null) {
             mc.renderViewEntity = before ? eye : mc.thePlayer;
-            mc.gameSettings.thirdPersonView = before ? 1 : 0;
+            mc.gameSettings.thirdPersonView = before || current.third ? 1 : 0;
         }
         if (before || closing || seen != ready || mc.currentScreen != null || mc.theWorld == null) return;
         long stamp = System.nanoTime();
@@ -806,7 +874,7 @@ public final class RoyalFilmFixture {
                 count,
                 frames++,
                 tick,
-                eye == null ? 0 : 1,
+                eye == null ? mc.gameSettings.thirdPersonView : 1,
                 inputs,
                 mc.thePlayer.posY,
                 blockMotion()));

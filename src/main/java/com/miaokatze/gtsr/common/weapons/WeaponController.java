@@ -612,12 +612,15 @@ public final class WeaponController {
         ItemStack a = chambered ? null
             : findPack(s.player.inventory.mainInventory, k, selected(s.gun, s.player, k), n.getString("loadedPack"));
         if (chambered ? n.getInteger("magazine") <= 0 : remaining(a) <= 0) {
+            // A held trigger cannot keep an empty motor running, even if there is no spare belt.
+            s.spin = Math.max(0, s.spin - 8);
             startReload(s);
             return;
         }
         if (k == WeaponKind.LM12) {
-            s.spin = Math.min(160, s.spin + 2);
-            if (s.spin < (mode == WeaponMode.ALTERNATE ? 20 : 40)) return;
+            int limit = WeaponMode.lm12SpinLimit(mode);
+            s.spin = Math.min(limit, s.spin + 2);
+            if (s.spin < limit / 4) return;
         }
         if (!s.cadence.ready(s.player.worldObj.getTotalWorldTime())) return;
         int oldMagazine = n.getInteger("magazine"), oldDamage = a == null ? 0 : a.getItemDamage();
@@ -771,7 +774,7 @@ public final class WeaponController {
         long now = s.player.worldObj.getTotalWorldTime();
         snap.mode = mode(s.gun, k);
         snap.chargeTicks = k == WeaponKind.LM12 ? s.spin : s.chargeTicks;
-        snap.chargeDuration = k == WeaponKind.LM12 ? (snap.mode == WeaponMode.ALTERNATE ? 80 : 160)
+        snap.chargeDuration = k == WeaponKind.LM12 ? WeaponMode.lm12SpinLimit(snap.mode)
             : k == WeaponKind.SINGULARITY && snap.mode == WeaponMode.ALTERNATE ? 100 : 0;
         int maximumInterval = k == WeaponKind.LM12 ? 16 : k.interval;
         snap.shotInterval = n.hasKey("shotInterval")
@@ -783,7 +786,7 @@ public final class WeaponController {
         snap.heat = n.getFloat("heat");
         snap.overheated = (k == WeaponKind.T20 || k == WeaponKind.LM12 && snap.mode == WeaponMode.STANDARD)
             && n.getBoolean("hot");
-        snap.spin = Math.min(1, s.spin / (k == WeaponKind.LM12 && snap.mode == WeaponMode.ALTERNATE ? 80f : 160f));
+        snap.spin = k == WeaponKind.LM12 ? (float) s.spin / snap.chargeDuration : 0;
         snap.focusing = s.focusing;
         snap.ammoType = selected(s.gun, s.player, k);
         snap.remoteAmmoType = s.remoteProjectile != null ? (s.remoteProjectile.critical() ? 1 : 0)

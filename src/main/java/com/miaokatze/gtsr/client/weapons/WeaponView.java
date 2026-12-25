@@ -77,10 +77,29 @@ public final class WeaponView {
                 WeaponPose.right(player, partial),
                 WeaponPose.up(player, partial),
                 WeaponPose.forward(player, partial),
-                kind == WeaponKind.SINGULARITY ? 0
-                    : WeaponMotion.reach(PortableWeaponClient.reloadProgress(player, partial)))
+                (kind == WeaponKind.SINGULARITY ? .45F : 1)
+                    * WeaponMotion.reach(PortableWeaponClient.reloadProgress(player, partial)))
             : new WeaponView(WeaponPose.physical(player, kind, partial), player, partial);
+        if (first && kind == WeaponKind.CONTAINMENT) {
+            float age = ContainmentModel.cellAge(player, partial);
+            if (age > 0 && age < 15) rest = new WeaponView(rest, WeaponMotion.cellReach(age));
+        }
         return GravityView.held(player) ? new WeaponView(rest, player, partial, first) : rest;
+    }
+
+    // Expose the side carrier below the sight. The barrel tip stays fixed through the entire paid beam.
+    WeaponView(WeaponView rest, float service) {
+        scale = rest.scale;
+        turn = null;
+        double tilt = Math.toRadians(6 * service), roll = Math.toRadians(16 * service);
+        double c = Math.cos(tilt), s = Math.sin(tilt);
+        forward = basis(rest.right, rest.up, rest.forward, 0, -s, c);
+        right = basis(rest.right, rest.up, rest.forward, Math.cos(roll), -c * Math.sin(roll), -s * Math.sin(roll));
+        up = basis(rest.right, rest.up, rest.forward, Math.sin(roll), c * Math.cos(roll), s * Math.cos(roll));
+        Vec3 tip = WeaponPose.localMuzzle(WeaponKind.CONTAINMENT);
+        Vec3 back = basis(right, up, forward, -tip.xCoord * scale, -tip.yCoord * scale, tip.zCoord * scale);
+        origin = rest.point(tip)
+            .addVector(back.xCoord, back.yCoord, back.zCoord);
     }
 
     private static final class Turn {

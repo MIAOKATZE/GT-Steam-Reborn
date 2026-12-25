@@ -1,0 +1,125 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.
+
+package com.miaokatze.gtsr.client.weapons;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import net.minecraft.util.Vec3;
+
+import org.junit.jupiter.api.Test;
+
+import com.miaokatze.gtsr.common.weapons.Effect;
+import com.miaokatze.gtsr.common.weapons.EntityContainmentField;
+import com.miaokatze.gtsr.common.weapons.WeaponMode;
+
+class WeaponFieldFxTest {
+
+    @Test
+    void oneCartridgeAlignsWithTheAxisBeforeSlidingIntoTheRail() {
+        Vec3 first = SingularityModel.intakeOffset(.12F);
+        assertEquals(-.47, first.xCoord, 1e-6);
+        assertEquals(-.21, first.yCoord, 1e-6);
+        assertEquals(.49, first.zCoord, 1e-6);
+        for (int i = 12; i <= 100; i++) {
+            Vec3 v = SingularityModel.intakeOffset(i / 100F);
+            if (i < 42) assertTrue(v.xCoord <= -.32 + 1e-6);
+            else {
+                assertEquals(0, v.yCoord, 1e-6);
+                assertEquals(0, v.zCoord, 1e-6);
+            }
+            if (i >= 62) assertEquals(0, v.xCoord, 1e-6);
+            assertTrue(v.xCoord >= first.xCoord - 1e-6 && v.xCoord <= 1e-6);
+            first = v;
+        }
+    }
+
+    @Test
+    void debrisAcceleratesInwardAndStopsAtTheBlackCenter() {
+        for (double radius : new double[] { .086, .127, .56, .82 }) {
+            double reach = radius < .2 ? .47 : 12;
+            double previous = PortableSingularityRenderer.debrisRadius(radius, reach, 0);
+            assertTrue(previous < reach);
+            double speed = 0;
+            for (int i = 1; i <= 100; i++) {
+                double r = PortableSingularityRenderer.debrisRadius(radius, reach, i / 100D);
+                assertTrue(previous - r > speed);
+                speed = previous - r;
+                previous = r;
+            }
+            assertEquals(radius, previous, 1e-9);
+        }
+    }
+
+    @Test
+    void theFloorMarkIsTheActualSphericalSliceAndDisappearsBeyondEitherPole() {
+        for (int r = 24; r <= 32; r++) {
+            for (double y = -r - 1; y <= r + 1; y += .125) {
+                double edge = ContainmentFieldRenderer.groundRadius(r, y);
+                if (Math.abs(y) >= r) assertEquals(0, edge, 1e-9);
+                else assertEquals(r * r, edge * edge + y * y, 1e-9);
+            }
+        }
+    }
+
+    @Test
+    void aNewWallMustHideFurtherContactsWithoutRescalingTheVisibleOnes() {
+        double range = EntityContainmentField.RANGE;
+        assertFalse(ContainmentBeam.stoppedEarly(range * range - 1e-6));
+        assertTrue(ContainmentBeam.stoppedEarly((range - .01) * (range - .01)));
+        for (int i = 1; i < 100; i++) {
+            double fraction = i / 100D;
+            double visible = ContainmentBeam.contactPosition(fraction, range, range / 2);
+            if (i >= 50) assertEquals(-1, visible, 1e-9);
+            else assertEquals(range * fraction, range / 2 * visible, 1e-9);
+        }
+    }
+
+    @Test
+    void aPaidLocalBeamCoversTheObserved546msReceiptGapWithoutExtendingItself() {
+        Effect receipt = new Effect();
+        receipt.mode = WeaponMode.ALTERNATE;
+        ContainmentBeam beam = new ContainmentBeam(null, receipt);
+        for (beam.age = 0; beam.age <= 17; beam.age++) {
+            beam.sustain(84);
+            if (beam.age < 12) assertEquals(1, beam.strength(.99F), 1e-9);
+            if (beam.age == 17) assertEquals(0, beam.strength(0), 1e-9);
+        }
+        beam.refresh(receipt);
+        beam.sustain(80);
+        beam.age = 1;
+        beam.release();
+        beam.sustain(79);
+        beam.age = 5;
+        assertEquals(0, beam.strength(0), 1e-9);
+        beam.refresh(receipt);
+        beam.sustain(2);
+        beam.age = 2 * ContainmentBeam.INTERVAL + 1;
+        assertEquals(0, beam.strength(0), 1e-9);
+    }
+
+    @Test
+    void anUntrackedShooterCanLoseOneReceiptButCannotLeaveAPermanentBeam() {
+        Effect receipt = new Effect();
+        receipt.mode = WeaponMode.ALTERNATE;
+        receipt.ejectZ = EntityContainmentField.RANGE;
+        ContainmentBeam beam = new ContainmentBeam(null, receipt);
+        beam.age = ContainmentBeam.INTERVAL;
+        assertEquals(1, beam.strength(0), 1e-9);
+        beam.age = 2 * ContainmentBeam.INTERVAL + 1;
+        assertEquals(0, beam.strength(0), 1e-9);
+        beam.refresh(receipt);
+        beam.release();
+        assertTrue(beam.released);
+        for (int i = 0; i < 4; i++) {
+            beam.release();
+            beam.age++;
+        }
+        assertEquals(0, beam.strength(0), 1e-9);
+        beam.refresh(receipt);
+        assertFalse(beam.released);
+        assertEquals(1, beam.strength(0), 1e-9);
+    }
+}

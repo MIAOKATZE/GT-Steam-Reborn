@@ -42,7 +42,14 @@ def read_shots(paths, boss="dc-10"):
         shots.extend(value if isinstance(value, list) else [value])
     require(1 <= len(shots) <= 32 and all(isinstance(row, dict) for row in shots), "Expected 1-32 shot objects")
     for shot in shots:
-        for key, default, low, high in (("skill", None, 1, 10), ("end", None, 12, 360), ("phase", 2, 1, 4)):
+        weapon = shot.get("weapon")
+        if weapon is not None:
+            require(boss == "dc-10" and shot.get("skill") == 0
+                    and weapon in ("lm12", "t20", "qlz04", "singularity", "containment"), "Invalid range stage")
+            require(type(shot.get("third", False)) is bool and (shot.get("third") or not shot.get("eye"))
+                    and type(shot.get("mode", 0)) is int and 0 <= shot.get("mode", 0) < (3 if weapon == "qlz04" else 2),
+                    "Invalid weapon setup")
+        for key, default, low, high in (("skill", None, 0 if weapon else 1, 10), ("end", None, 12, 360), ("phase", 2, 1, 4)):
             value = shot.get(key, default)
             require(type(value) is int and low <= value <= high, f"Invalid shot {key}")
         voice = shot.get("breakVoice", 0)

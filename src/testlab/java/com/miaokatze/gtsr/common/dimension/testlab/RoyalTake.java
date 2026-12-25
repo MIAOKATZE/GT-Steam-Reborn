@@ -16,6 +16,7 @@ import net.minecraft.client.settings.KeyBinding;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.miaokatze.gtsr.common.weapons.WeaponKind;
+import com.miaokatze.gtsr.common.weapons.WeaponMode;
 
 /** One arena-local shot. Offsets are from the authored boss anchor, angles use vanilla degrees. */
 final class RoyalTake {
@@ -25,9 +26,14 @@ final class RoyalTake {
     int breakVoice;
     boolean turn;
     boolean chase;
+    String weapon;
+    int mode;
+    boolean third;
+    transient WeaponKind gun;
     double bossX;
 
     WeaponKind weapon() {
+        if (gun != null) return gun;
         if (fieldAt >= 0) return WeaponKind.CONTAINMENT;
         return breakVoice != 0 ? WeaponKind.T20 : qlzAt >= 0 ? WeaponKind.QLZ04 : null;
     }
@@ -44,7 +50,9 @@ final class RoyalTake {
         double distance;
     }
 
-    private static final String[] NAMES = { "forward", "back", "left", "right", "jump", "sneak" };
+    static final int FIRE = 64, AIM = 128, LOAD = 256, CYCLE = 512, AMMO = 1024;
+    private static final String[] NAMES = { "forward", "back", "left", "right", "jump", "sneak", "fire", "aim", "load",
+        "mode", "ammo" };
     private static final Gson CODEC = new Gson();
     private transient int[] bindings;
 
@@ -76,7 +84,18 @@ final class RoyalTake {
         require(
             t.reactorAt == -1 || plaza && t.phase == 4 && t.reactorAt >= 0 && t.reactorAt <= t.end - 240,
             "Invalid reactor timing");
-        require(t.skill >= 1 && t.skill <= 10 && t.phase >= 1 && t.phase <= 4, "Invalid royal skill/phase");
+        if (t.weapon != null) {
+            for (WeaponKind kind : WeaponKind.values()) if (kind.modelKey.equals(t.weapon)) t.gun = kind;
+            require(
+                arena == RaidArena.Arena.KING && t.gun != null
+                    && t.skill == 0
+                    && t.mode == WeaponMode.mode(t.gun, t.mode)
+                    && (t.third || t.eye == null),
+                "Invalid range setup");
+        }
+        require(
+            t.skill >= (t.gun == null ? 1 : 0) && t.skill <= 10 && t.phase >= 1 && t.phase <= 4,
+            "Invalid royal skill/phase");
         require(
             t.bossX == 0 || arena == RaidArena.Arena.FOUNDRY && t.skill == 2 && Math.abs(t.bossX) <= 10,
             "Invalid charge origin");
@@ -100,7 +119,7 @@ final class RoyalTake {
             int j = 0;
             while (j < NAMES.length && !NAMES[j].equals(item.key)) j++;
             require(
-                j < NAMES.length && item.from >= (plaza ? -t.before : 0)
+                j < (t.gun == null ? 6 : NAMES.length) && item.from >= (plaza ? -t.before : 0)
                     && item.until > item.from
                     && item.until <= t.end + 1
                     && item.distance >= 0

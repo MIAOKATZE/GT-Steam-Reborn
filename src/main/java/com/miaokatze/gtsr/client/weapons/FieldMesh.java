@@ -3,11 +3,13 @@
 
 package com.miaokatze.gtsr.client.weapons;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ActiveRenderInfo;
-import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.Tessellator;
 
 import org.lwjgl.opengl.GL11;
+
+import com.miaokatze.gtsr.client.encounter.FineRuneRenderer;
 
 /** Camera-relative strips. One vanilla quad batch per blend pass, including the translucent feather edges. */
 final class FieldMesh {
@@ -23,15 +25,24 @@ final class FieldMesh {
         cameraY = ActiveRenderInfo.objectY - y;
         cameraZ = ActiveRenderInfo.objectZ - z;
         GL11.glTranslated(x, y, z);
-        GL11.glDisable(GL11.GL_LIGHTING);
+        FineRuneRenderer.unlit();
         GL11.glDisable(GL11.GL_TEXTURE_2D);
-        GL11.glDisable(GL11.GL_CULL_FACE);
-        GL11.glDisable(GL11.GL_ALPHA_TEST);
-        GL11.glEnable(GL11.GL_DEPTH_TEST);
-        GL11.glDepthMask(false);
-        GL11.glEnable(GL11.GL_BLEND);
         GL11.glShadeModel(GL11.GL_SMOOTH);
-        OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240, 240);
+    }
+
+    static double eyeDistanceSquared(double x, double y, double z) {
+        x -= ActiveRenderInfo.objectX;
+        y -= ActiveRenderInfo.objectY;
+        z -= ActiveRenderInfo.objectZ;
+        return x * x + y * y + z * z;
+    }
+
+    static boolean low() {
+        return Minecraft.getMinecraft().gameSettings.particleSetting > 0;
+    }
+
+    double distance() {
+        return Math.sqrt(cameraX * cameraX + cameraY * cameraY + cameraZ * cameraZ);
     }
 
     void begin(boolean additive) {
@@ -91,7 +102,8 @@ final class FieldMesh {
         double dxEye = x - cameraX, dyEye = y - cameraY, dzEye = z - cameraZ;
         double distance = dxEye * dxEye + dyEye * dyEye + dzEye * dzEye;
         // Passing through an emitter must not turn its camera-facing glow into a full-screen flash.
-        double visibility = clamp(distance / Math.max(.04, outer * outer));
+        double visibility = clamp(distance / Math.max(.04, outer * outer) - .18);
+        if (visibility <= 0 || outer <= 0 || alpha <= 0 && fade <= 0) return;
         for (int i = 0; i <= segments; i++) {
             double angle = TAU * i / segments, c = Math.cos(angle), s = Math.sin(angle);
             double dx = c * ActiveRenderInfo.rotationX + s * ActiveRenderInfo.rotationYZ;
@@ -108,6 +120,19 @@ final class FieldMesh {
                 color,
                 alpha * visibility,
                 fade * visibility);
+        }
+    }
+
+    /** Short, offset caustics in the same optical plane as the dark core. */
+    void lens(double radius, double start, double length, double width, int color, double gain, int steps) {
+        for (int i = 0; i <= steps; i++) {
+            double t = i / (double) steps, a = start + length * t;
+            double c = Math.cos(a), s = Math.sin(a), shape = Math.sin(Math.PI * t);
+            double dx = c * ActiveRenderInfo.rotationX + s * ActiveRenderInfo.rotationYZ;
+            double dy = s * ActiveRenderInfo.rotationXZ;
+            double dz = c * ActiveRenderInfo.rotationZ + s * ActiveRenderInfo.rotationXY;
+            double r = radius * (1 + .26 * shape * shape), tip = r + width * shape;
+            edge(i, dx * r, dy * r, dz * r, dx * tip, dy * tip, dz * tip, color, gain * shape, 0);
         }
     }
 

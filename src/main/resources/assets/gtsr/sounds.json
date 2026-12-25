@@ -2296,6 +2296,30 @@
       "weapons/magazine_reload"
     ]
   },
+  "weapons.feed_out": {
+    "category": "player",
+    "sounds": [
+      "weapons/feed_out"
+    ]
+  },
+  "weapons.feed_guide": {
+    "category": "player",
+    "sounds": [
+      "weapons/feed_guide"
+    ]
+  },
+  "weapons.feed_seat": {
+    "category": "player",
+    "sounds": [
+      "weapons/feed_seat"
+    ]
+  },
+  "weapons.drum_stop": {
+    "category": "player",
+    "sounds": [
+      "weapons/drum_stop"
+    ]
+  },
   "weapons.reload_done": {
     "category": "player",
     "sounds": [

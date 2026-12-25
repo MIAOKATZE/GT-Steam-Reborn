@@ -104,6 +104,11 @@ public final class RaidCourtAim {
 
     // Forge's immutable MouseEvent copies the current LWJGL event. Leave the native queue and its cursor untouched.
     private void aimPress() throws ReflectiveOperationException {
+        if (MinecraftForge.EVENT_BUS.post(buttonEvent(buttons, 1, true)))
+            failure = new IllegalStateException("Observer aim press canceled");
+    }
+
+    static MouseEvent buttonEvent(Field buttons, int button, boolean down) throws ReflectiveOperationException {
         Class<?> mouse = buttons.getDeclaringClass();
         int index = (int) TestLabReflect.field(TestLabReflect.field(mouse, "queue"), "readEventPos");
         int[] codes = (int[]) TestLabReflect.field(mouse, "buttonEvents");
@@ -113,8 +118,8 @@ public final class RaidCourtAim {
         boolean state = states[index];
         MouseEvent press;
         try {
-            codes[index] = 1;
-            states[index] = true;
+            codes[index] = button;
+            states[index] = down;
             wheels[index] = 0;
             press = new MouseEvent();
         } finally {
@@ -122,7 +127,7 @@ public final class RaidCourtAim {
             states[index] = state;
             wheels[index] = wheel;
         }
-        if (MinecraftForge.EVENT_BUS.post(press)) failure = new IllegalStateException("Observer aim press canceled");
+        return press;
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)

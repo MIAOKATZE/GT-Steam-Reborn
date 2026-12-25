@@ -40,6 +40,10 @@ import cpw.mods.fml.client.registry.RenderingRegistry;
 /** Factory assemblies with independent feeds and moving parts. Lists cache geometry, never animation state. */
 public final class PortableWeaponRenderer implements IItemRenderer, IResourceManagerReloadListener {
 
+    private static final ResourceLocation HEAT_RAMP = new ResourceLocation(
+        "gtsr",
+        "textures/weapons/turret_heat_ramp.png");
+    private static final DoubleBuffer BASIS = BufferUtils.createDoubleBuffer(16);
     private static final ModelCache<String, Integer> LISTS = new ModelCache<>(64, list -> GL11.glDeleteLists(list, 1));
 
     public static void register() {
@@ -129,14 +133,7 @@ public final class PortableWeaponRenderer implements IItemRenderer, IResourceMan
                 origin.xCoord - RenderManager.renderPosX,
                 origin.yCoord - RenderManager.renderPosY,
                 origin.zCoord - RenderManager.renderPosZ);
-            DoubleBuffer basis = BufferUtils.createDoubleBuffer(16);
-            basis
-                .put(
-                    new double[] { pose.right.xCoord, pose.right.yCoord, pose.right.zCoord, 0, pose.up.xCoord,
-                        pose.up.yCoord, pose.up.zCoord, 0, -pose.forward.xCoord, -pose.forward.yCoord,
-                        -pose.forward.zCoord, 0, 0, 0, 0, 1 })
-                .flip();
-            GL11.glMultMatrix(basis);
+            multiply(pose.right, pose.up, pose.forward, -1, null);
             GL11.glScaled(pose.scale, pose.scale, pose.scale);
             GL11.glEnable(GL11.GL_TEXTURE_2D);
             GL11.glEnable(GL11.GL_NORMALIZE);
@@ -153,6 +150,32 @@ public final class PortableWeaponRenderer implements IItemRenderer, IResourceMan
         }
         if (firstPerson && player instanceof AbstractClientPlayer)
             PortableWeaponPlayerPose.renderArms((AbstractClientPlayer) player, kind, partial, pose);
+    }
+
+    /** Render thread only. OpenGL consumes the buffer before the next arm or weapon reuses it. */
+    static void multiply(Vec3 x, Vec3 y, Vec3 z, int sign, Vec3 origin) {
+        BASIS.clear();
+        BASIS.put(x.xCoord)
+            .put(x.yCoord)
+            .put(x.zCoord)
+            .put(0);
+        BASIS.put(y.xCoord)
+            .put(y.yCoord)
+            .put(y.zCoord)
+            .put(0);
+        BASIS.put(sign * z.xCoord)
+            .put(sign * z.yCoord)
+            .put(sign * z.zCoord)
+            .put(0);
+        if (origin == null) BASIS.put(0)
+            .put(0)
+            .put(0);
+        else BASIS.put(origin.xCoord)
+            .put(origin.yCoord)
+            .put(origin.zCoord);
+        BASIS.put(1)
+            .flip();
+        GL11.glMultMatrix(BASIS);
     }
 
     private static void drawWeapon(WeaponKind kind, ItemStack stack, EntityPlayer player, float partial, float reload) {
@@ -201,7 +224,16 @@ public final class PortableWeaponRenderer implements IItemRenderer, IResourceMan
             }
         }
         if (!launcher) {
-            part(key, "magazine");
+            GL11.glPushMatrix();
+            try {
+                if (reload > 0) {
+                    Vec3 box = WeaponMotion.hopper(reload);
+                    GL11.glTranslated(box.xCoord, box.yCoord, box.zCoord);
+                }
+                part(key, "magazine");
+            } finally {
+                GL11.glPopMatrix();
+            }
             GL11.glPushMatrix();
             try {
                 float hinge = WeaponMotion.hinge(kind);
@@ -245,7 +277,7 @@ public final class PortableWeaponRenderer implements IItemRenderer, IResourceMan
         try {
             Minecraft.getMinecraft()
                 .getTextureManager()
-                .bindTexture(new ResourceLocation("gtsr", "textures/weapons/turret_heat_ramp.png"));
+                .bindTexture(HEAT_RAMP);
             GL11.glDisable(GL11.GL_LIGHTING);
             GL11.glEnable(GL11.GL_BLEND);
             GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE);

@@ -453,6 +453,7 @@ public final class EndgameCombatContracts {
     }
 
     private void firearms() throws Exception {
+        com.miaokatze.gtsr.common.weapons.WeaponCoverContracts.verify();
         DamageProbe probe = new DamageProbe(world);
         WeaponDamageSource radiation = new WeaponDamageSource("gtsr.radiation", player, player, 0);
         check(probe.attackEntityFrom(melee(), 2), "prime ordinary hurt window");

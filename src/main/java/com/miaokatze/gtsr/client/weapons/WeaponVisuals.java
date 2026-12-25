@@ -66,8 +66,7 @@ public final class WeaponVisuals {
     private final Map<Integer, MotorLoopSound> charges = new LinkedHashMap<>();
     private boolean localChargeAllowed;
     private boolean localMotorAllowed;
-    private int localSlot = -1, reloadTicks;
-    private boolean overheated;
+    private int localSlot = -1;
     private int shotBudget;
 
     public void register() {
@@ -95,8 +94,6 @@ public final class WeaponVisuals {
         WeaponView.reset();
         QlzImpactFx.reset();
         fields.clear();
-        reloadTicks = 0;
-        overheated = false;
     }
 
     private static void stopMotor(Motor motor) {
@@ -108,7 +105,8 @@ public final class WeaponVisuals {
 
     void controls(EntityPlayer p, boolean active, boolean firing, WeaponKind kind) {
         boolean slotChanged = localSlot >= 0 && localSlot != p.inventory.currentItem;
-        if (!firing || kind != WeaponKind.CONTAINMENT || slotChanged) fields.release(p);
+        if (kind == WeaponKind.CONTAINMENT || slotChanged)
+            fields.trigger(p, active && firing && kind == WeaponKind.CONTAINMENT && !slotChanged);
         localMotorAllowed = active && kind == WeaponKind.LM12;
         localChargeAllowed = active && firing && kind == WeaponKind.SINGULARITY && !slotChanged;
         if (!localChargeAllowed) {
@@ -229,16 +227,20 @@ public final class WeaponVisuals {
         }
     }
 
-    void state(Snapshot s) {
+    void state(Snapshot s, Snapshot prior) {
+        boolean hot = s.overheated && (prior == null || prior.kind != s.kind || !prior.overheated);
+        String contact = WeaponMotion.handling(prior, s);
+        if (!hot && contact == null) return;
         Minecraft mc = Minecraft.getMinecraft();
-        if (mc.thePlayer == null || s.entityId != mc.thePlayer.getEntityId()) return;
-        if (PortableWeapons.kind(mc.thePlayer.getHeldItem()) != WeaponKind.fromId(s.kind)) return;
-        if (s.kind != WeaponKind.CONTAINMENT.id && s.reloadTicks > 0 && reloadTicks <= 0)
-            sound(mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ, "magazine_reload", .45F, 1);
-        if (s.overheated && !overheated)
-            sound(mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ, "barrel_overheat", .5F, 1);
-        reloadTicks = s.reloadTicks;
-        overheated = s.overheated;
+        if (!(mc.theWorld.getEntityByID(s.entityId) instanceof EntityPlayer player) || !player.isEntityAlive()
+            || mc.thePlayer.getDistanceSqToEntity(player) >= 16 * 16) return;
+        WeaponKind kind = PortableWeapons.kind(player.getHeldItem());
+        if (kind == null || kind.id != s.kind) return;
+        if (hot && player == mc.thePlayer) sound(player.posX, player.posY, player.posZ, "barrel_overheat", .5F, 1);
+        if (contact == null) return;
+        float pitch = kind == WeaponKind.T20 ? .84F
+            : kind == WeaponKind.SINGULARITY ? .77F : kind == WeaponKind.LM12 ? .96F : 1.065F;
+        sound(player.posX, player.posY, player.posZ, contact, player == mc.thePlayer ? .54F : .38F, pitch);
     }
 
     void beginTick() {

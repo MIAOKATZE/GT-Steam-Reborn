@@ -17,6 +17,7 @@ import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
+import net.minecraftforge.common.util.ForgeDirection;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EncounterHitboxes;
 
@@ -278,6 +279,15 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
                 }
                 double distance = contact == null ? Double.MAX_VALUE : start.squareDistanceTo(contact);
                 if (distance <= nearest) {
+                    // A near miss behind cover cannot fire the fuse. A direct path farther along the
+                    // same high-speed step can still reach the exposed part of the target.
+                    if (weapon == WeaponKind.T20 && !exposed(worldObj, contact, bounds)) {
+                        if (!airburst) continue;
+                        MovingObjectPosition direct = bounds.calculateIntercept(start, probeEnd);
+                        if (direct == null || start.squareDistanceTo(direct.hitVec) >= nearest) continue;
+                        contact = direct.hitVec;
+                        distance = start.squareDistanceTo(contact);
+                    }
                     nearest = distance;
                     hit = new MovingObjectPosition(e);
                     hit.hitVec = contact;
@@ -306,6 +316,7 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
             splitFragments(at);
         } else if (!fragment && (weapon == WeaponKind.QLZ04 || weapon == WeaponKind.T20)) {
             double radius = weapon == WeaponKind.T20 ? (mode == WeaponMode.ALTERNATE ? 2.5 : 1) : 2;
+            Vec3 origin = weapon == WeaponKind.T20 ? blastOrigin(hit, at) : at;
             List<?> nearby = worldObj.getEntitiesWithinAABB(
                 EntityLivingBase.class,
                 EncounterHitboxes.candidates(
@@ -318,9 +329,13 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
                         at.zCoord + radius)));
             for (Object o : nearby) {
                 EntityLivingBase e = (EntityLivingBase) o;
-                if (e == hit.entityHit
-                    || EncounterHitboxes.distanceSquared(e, at.xCoord, at.yCoord, at.zCoord) <= radius * radius)
-                    applyDamage(e, damage, penetration, fire, this, shooter);
+                if (e != hit.entityHit) {
+                    if (EncounterHitboxes.distanceSquared(e, at.xCoord, at.yCoord, at.zCoord) > radius * radius)
+                        continue;
+                    if (weapon == WeaponKind.T20 && !exposed(worldObj, origin, EncounterHitboxes.attackBounds(e)))
+                        continue;
+                }
+                applyDamage(e, damage, penetration, fire, this, shooter);
             }
         } else if (hit.entityHit instanceof EntityLivingBase)
             applyDamage((EntityLivingBase) hit.entityHit, damage, penetration, fire, this, shooter);
@@ -336,6 +351,28 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
             effect.z = at.zCoord;
             WeaponNetwork.effect(worldObj, effect);
         }
+    }
+
+    /** Start just outside the struck face. Keep the true impact for damage radius and visuals. */
+    static Vec3 blastOrigin(MovingObjectPosition hit, Vec3 at) {
+        if (hit.typeOfHit != MovingObjectPosition.MovingObjectType.BLOCK) return at;
+        ForgeDirection face = ForgeDirection.getOrientation(hit.sideHit);
+        return at.addVector(face.offsetX * .001, face.offsetY * .001, face.offsetZ * .001);
+    }
+
+    /** Use the closest point on the actual combat hull, including the upper parts of large bosses. */
+    static boolean exposed(World world, Vec3 from, AxisAlignedBB hull) {
+        double x = Math.max(hull.minX, Math.min(hull.maxX, from.xCoord));
+        double y = Math.max(hull.minY, Math.min(hull.maxY, from.yCoord));
+        double z = Math.max(hull.minZ, Math.min(hull.maxZ, from.zCoord));
+        if (x == from.xCoord && y == from.yCoord && z == from.zCoord) return true;
+        // Vanilla DDA mutates its starting vector. Splash victims share the same explosion origin.
+        return world.func_147447_a(
+            Vec3.createVectorHelper(from.xCoord, from.yCoord, from.zCoord),
+            Vec3.createVectorHelper(x, y, z),
+            false,
+            true,
+            false) == null;
     }
 
     /** First contact with the exact rounded AABB, including fast segments that enter and leave in one tick. */

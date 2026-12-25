@@ -25,7 +25,7 @@ import io.netty.buffer.ByteBuf;
 public final class EntityContainmentField extends Entity implements IEntityAdditionalSpawnData {
 
     public static final int PERIOD = 5;
-    private static final double RANGE = 100;
+    public static final double RANGE = 100;
     private UUID owner;
     private WeaponShotEnchantments enchantments = new WeaponShotEnchantments();
     private int duration, age;
@@ -112,7 +112,7 @@ public final class EntityContainmentField extends Entity implements IEntityAddit
         return hit == null ? null : hit.hitVec;
     }
 
-    private static boolean behind(AxisAlignedBB box, Vec3 from, Vec3 end) {
+    public static boolean behind(AxisAlignedBB box, Vec3 from, Vec3 end) {
         double x = end.xCoord - from.xCoord, y = end.yCoord - from.yCoord, z = end.zCoord - from.zCoord;
         return x * ((x < 0 ? box.maxX : box.minX) - end.xCoord) + y * ((y < 0 ? box.maxY : box.minY) - end.yCoord)
             + z * ((z < 0 ? box.maxZ : box.minZ) - end.zCoord) >= 0;

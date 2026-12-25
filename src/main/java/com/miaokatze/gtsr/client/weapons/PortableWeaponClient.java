@@ -337,7 +337,7 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
                     }
                 state.snapshot = s;
                 state.received = clock;
-                VISUALS.state(s);
+                VISUALS.state(s, prior);
             } else {
                 Effect e = (Effect) message;
                 WeaponKind kind = WeaponKind.fromId(e.kind);

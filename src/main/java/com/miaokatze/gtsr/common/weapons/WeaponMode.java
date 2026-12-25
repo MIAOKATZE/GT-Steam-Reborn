@@ -36,6 +36,10 @@ public final class WeaponMode {
         return kind.gravity * (kind == WeaponKind.SINGULARITY && mode == ALTERNATE ? 2 : 1);
     }
 
+    static int lm12SpinLimit(int mode) {
+        return mode == ALTERNATE ? 80 : 160;
+    }
+
     public static int lm12Interval(int spin, int mode) {
         return mode == ALTERNATE
             ? Math.max(2, Math.min(16, Math.round(2f / (.125f + .875f * Math.min(1, (spin - 20) / 60f)))))

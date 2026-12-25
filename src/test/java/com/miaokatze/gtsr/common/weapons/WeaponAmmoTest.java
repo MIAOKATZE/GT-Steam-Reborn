@@ -4,8 +4,10 @@
 package com.miaokatze.gtsr.common.weapons;
 
 import static com.miaokatze.gtsr.ContractSupport.allocate;
+import static com.miaokatze.gtsr.ContractSupport.construct;
 import static com.miaokatze.gtsr.ContractSupport.get;
 import static com.miaokatze.gtsr.ContractSupport.invoke;
+import static com.miaokatze.gtsr.ContractSupport.nested;
 import static com.miaokatze.gtsr.ContractSupport.set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -29,10 +31,14 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import com.miaokatze.gtsr.BaseSparseWorld;
+import com.miaokatze.miaokatzecore.api.firearm.Trigger;
+
 import cpw.mods.fml.common.registry.FMLControlledNamespacedRegistry;
 
 class WeaponAmmoTest {
 
+    private static final Item[] GUNS = new Item[WeaponKind.values().length];
     private static final Item[] MIMIC = new Item[WeaponKind.values().length];
     private static Item[] oldAmmo;
     private static Object oldCatalog;
@@ -41,9 +47,8 @@ class WeaponAmmoTest {
     static void catalog() throws Exception {
         oldAmmo = PortableWeapons.ammo.clone();
         oldCatalog = get(PortableWeapons.class, "catalog");
-        Item[] guns = new Item[oldAmmo.length];
         for (WeaponKind kind : WeaponKind.values()) {
-            guns[kind.id] = new Item();
+            GUNS[kind.id] = new Item();
             if (kind == WeaponKind.SINGULARITY) continue;
             PortableWeapons.ammo[kind.id] = ammo(kind, false);
             if (kind != WeaponKind.CONTAINMENT) MIMIC[kind.id] = ammo(kind, true);
@@ -51,7 +56,7 @@ class WeaponAmmoTest {
         set(
             PortableWeapons.class,
             "catalog",
-            PortableWeapons.buildCatalog(guns, PortableWeapons.ammo, MIMIC, new Item(), new Item()));
+            PortableWeapons.buildCatalog(GUNS, PortableWeapons.ammo, MIMIC, new Item(), new Item()));
     }
 
     // Avoid loading GT's creative tab while keeping real Forge item delegates and stack copy semantics.
@@ -114,6 +119,60 @@ class WeaponAmmoTest {
             assertEquals(0, snapshot.magazine);
             assertEquals(kind.capacity, snapshot.reserve);
             assertFalse(snapshot.alternateAmmo);
+        }
+    }
+
+    /** Keep the cadence closed so we can exercise the live motor without spawning projectiles. */
+    @Test
+    void lm12HasNoHiddenOverspeedOrUnpoweredHold() throws Exception {
+        WeaponController controller = new WeaponController();
+        Class<?> session = nested(WeaponController.class, "Session");
+        EntityPlayerMP player = allocate(EntityPlayerMP.class);
+        player.inventory = new InventoryPlayer(player);
+        player.worldObj = allocate(BaseSparseWorld.class);
+        set(player.worldObj, "worldInfo", new net.minecraft.world.storage.WorldInfo(new NBTTagCompound()));
+        for (int mode : new int[] { WeaponMode.STANDARD, WeaponMode.ALTERNATE }) {
+            Object state = construct(session, new Class<?>[] {});
+            ItemStack gun = new ItemStack(GUNS[WeaponKind.LM12.id]);
+            ItemStack belt = new ItemStack(PortableWeapons.ammo[WeaponKind.LM12.id]);
+            player.inventory.mainInventory[0] = gun;
+            player.inventory.mainInventory[1] = belt;
+            set(state, "player", player);
+            set(state, "gun", gun);
+            Trigger trigger = (Trigger) get(state, "trigger");
+            NBTTagCompound n = WeaponController.data(gun);
+            n.setInteger("mode", mode);
+            n.setLong("nextShot", 1000);
+            n.setString("loadedPack", "linked");
+            WeaponController.data(belt)
+                .setString("id", "linked");
+            int limit = mode == WeaponMode.ALTERNATE ? 80 : 160;
+            trigger.press(0, true);
+            for (int t = 1; t <= 100; t++) {
+                invoke(controller, "update", new Class<?>[] { session }, state);
+                assertEquals(Math.min(2 * t, limit), get(state, "spin"));
+            }
+            trigger.release(1000);
+            invoke(controller, "update", new Class<?>[] { session }, state);
+            assertEquals(limit - 8, get(state, "spin"));
+            trigger.press(101, true);
+            invoke(controller, "update", new Class<?>[] { session }, state);
+            assertEquals(limit - 6, get(state, "spin"));
+            assertEquals(0, belt.getItemDamage());
+            player.inventory.mainInventory[1] = null;
+            for (int t = 1; t <= 25; t++) {
+                invoke(controller, "update", new Class<?>[] { session }, state);
+                assertEquals(Math.max(0, limit - 6 - 8 * t), get(state, "spin"));
+                assertEquals(0, get(state, "reload"));
+            }
+            assertTrue(trigger.held());
+            player.inventory.mainInventory[5] = belt;
+            invoke(controller, "update", new Class<?>[] { session }, state);
+            assertEquals(2, get(state, "spin"));
+            n.setBoolean("hot", true);
+            invoke(controller, "update", new Class<?>[] { session }, state);
+            assertEquals(mode == WeaponMode.ALTERNATE ? 4 : 0, get(state, "spin"));
+            player.inventory.mainInventory[5] = null;
         }
     }
 
