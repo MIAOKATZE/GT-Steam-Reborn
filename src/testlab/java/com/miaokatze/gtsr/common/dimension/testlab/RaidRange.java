@@ -5,12 +5,15 @@ package com.miaokatze.gtsr.common.dimension.testlab;
 
 import java.util.Map;
 
+import net.minecraft.block.Block;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.monster.EntityIronGolem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.world.World;
 
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.weapons.PortableWeapons;
@@ -96,12 +99,21 @@ final class RaidRange {
         }
     }
 
+    // Late GregTech ore generation can replace stone under the targets after the initial read-back.
+    static final Block FLOOR = Blocks.iron_block;
     static final int LAST = 100 + Stage.values().length - 1;
     private static final int AMMO = 16;
     private int baseline, pulses, qlzStart;
     private long start, renewal;
     private EntityIronGolem target;
     private float initialHealth;
+
+    static boolean supported(World world) {
+        return world.getBlock(0, 170, 0) == FLOOR && world.getBlock(5, 170, 5) == FLOOR
+            && world.getBlock(0, 170, 10) == FLOOR
+            && world.getBlock(0, 170, 20) == FLOOR
+            && world.getBlock(0, 170, 37) == FLOOR;
+    }
 
     static int stock(EntityPlayer pilot, WeaponKind kind) {
         ItemStack pack = pilot.inventory.getStackInSlot(AMMO);
@@ -138,7 +150,7 @@ final class RaidRange {
         // The 24-block field must clear both the observer and the next, much closer beam target.
         int distance = stage == Stage.P1225_FIELD ? 37
             : stage == Stage.P1225_BEAM || stage == Stage.P1017_FIRE ? 10 : 20;
-        if (pilot.worldObj.getBlock(0, 170, distance) != net.minecraft.init.Blocks.stone)
+        if (pilot.worldObj.getBlock(0, 170, distance) != FLOOR)
             throw new IllegalStateException("Unsupported target position at z=" + distance);
         target = new EntityIronGolem(pilot.worldObj);
         target.setPlayerCreated(true);

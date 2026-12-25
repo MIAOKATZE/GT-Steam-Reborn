@@ -37,6 +37,8 @@ ACTORS = {name: str(uuid.UUID(bytes=hashlib.md5(("OfflinePlayer:" + name).encode
           for name in ("GtsrPilot", "GtsrWatch")}
 TGREG = "config/TGregworks.cfg"
 STARTUP = 600
+# Reproduces late GT ore generation at the 37-block radiation target on an ordinary stone floor.
+RANGE_SEED = "-2335762560064843289"
 
 
 def material_ids(data):
@@ -181,7 +183,7 @@ def server_settings(source, root, world):
     props = host.properties(source / "server.properties")
     port = int(props["server-port"])
     require(1024 < port <= 65535, "Invalid registered server port")
-    props.update({"level-name": world.name, "online-mode": "false", "server-ip": "127.0.0.1",
+    props.update({"level-name": world.name, "level-seed": RANGE_SEED, "online-mode": "false", "server-ip": "127.0.0.1",
                   "enable-rcon": "false", "enable-query": "false", "white-list": "true",
                   "gamemode": "0", "force-gamemode": "true", "hardcore": "false", "max-players": "2",
                   "spawn-protection": "0", "snooper-enabled": "false", "resource-pack": "", "texture-pack": ""})
@@ -313,8 +315,10 @@ def check_pair(receipts, run, lane):
         check_report(receipt, run, name)
         diff = expected ^ {k for k in receipt if k.startswith("step-")}
         require(not diff, f"{name}: unexpected or missing {lane} steps {sorted(diff)}")
-        if name != "server":
-            first = receipt["step-1"]
+        first = receipt["step-1"]
+        if name == "server":
+            require(first.get("worldSeed") == RANGE_SEED, "Wrong regression seed for the range")
+        else:
             require(first.get("trackedPeer") is True and first.get("rangeFloor") is True,
                     f"{name}: range or other actor was not loaded")
         ids = receipt["tgregworks.ids"]

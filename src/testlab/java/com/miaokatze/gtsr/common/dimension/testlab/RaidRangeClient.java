@@ -8,7 +8,6 @@ import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.monster.EntityIronGolem;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.init.Blocks;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.common.MinecraftForge;
 
@@ -67,8 +66,7 @@ public final class RaidRangeClient {
             && RaidSync.uuid(name)
                 .equals(peer.getUniqueID())
             && mc.thePlayer.getDistanceSqToEntity(peer) < 100;
-        boolean floor = mc.theWorld.getBlock(0, 170, 0) == Blocks.stone
-            && mc.theWorld.getBlock(0, 170, 37) == Blocks.stone;
+        boolean floor = RaidRange.supported(mc.theWorld);
         report.put("trackedPeer", tracked);
         report.put("rangeFloor", floor);
         return tracked && floor;

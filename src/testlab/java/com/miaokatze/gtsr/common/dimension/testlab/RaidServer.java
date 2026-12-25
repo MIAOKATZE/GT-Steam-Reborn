@@ -162,8 +162,8 @@ public final class RaidServer {
         // The spawn ticket can leave the far end of the range in EmptyChunk before the players arrive.
         for (int cx = -1; cx <= 0; cx++) for (int cz = -1; cz <= 2; cz++) load(earth, cx, cz);
         for (int x = -12; x <= 12; x++) for (int z = -8; z <= 44; z++) {
-            earth.setBlock(x, 170, z, Blocks.stone, 0, 2);
-            require(earth.getBlock(x, 170, z) == Blocks.stone, "Missing range floor at " + x + "," + z);
+            earth.setBlock(x, 170, z, RaidRange.FLOOR, 0, 2);
+            require(earth.getBlock(x, 170, z) == RaidRange.FLOOR, "Missing range floor at " + x + "," + z);
         }
         earth.setSpawnLocation(0, 171, 4);
     }
@@ -180,6 +180,8 @@ public final class RaidServer {
         else if (step >= 50 && step < 100) arena.begin(step, pilot, watch, evidence);
         else switch (step) {
             case 1 -> {
+                require(RaidRange.supported(earth), "Range floor changed during login");
+                evidence.put("worldSeed", Long.toString(earth.getSeed()));
                 for (EntityPlayerMP actor : Arrays.asList(pilot, watch)) actor.inventory.clearInventory(null, -1);
                 transfer(pilot, earth, .5, 171, .5, 0, 0);
                 transfer(watch, earth, 5.5, 171, 5.5, 135, 0);

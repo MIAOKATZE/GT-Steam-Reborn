@@ -70,7 +70,7 @@ class PairTest(unittest.TestCase):
         self.assertEqual(port, 25999)
         props = pair.host.properties(private / "server.properties")
         for k, v in {"gamemode": "0", "online-mode": "false", "white-list": "true", "server-ip": "127.0.0.1",
-                     "level-name": "MiaoHost-owned", "enable-rcon": "false"}.items():
+                     "level-name": "MiaoHost-owned", "level-seed": pair.RANGE_SEED, "enable-rcon": "false"}.items():
             self.assertEqual(props[k], v)
         self.assertEqual(pair.host.read(private / "ops.json"), [])
         self.assertEqual({p["name"]: p["uuid"] for p in pair.host.read(private / "whitelist.json")}, pair.ACTORS)
@@ -134,6 +134,8 @@ class PairTest(unittest.TestCase):
         for tick, actor in enumerate(("server", *pair.ACTORS), 1):
             data = {"runId": self.args.run, "actor": actor, "ok": True, "step": 255,
                     "step-1": dict(trackedPeer=True, rangeFloor=True), "step-255": {}, "tgregworks.ids": {str(i): i for i in range(18)}}
+            if actor == "server":
+                data["step-1"]["worldSeed"] = pair.RANGE_SEED
             reports[actor] = data
             if lane != "boss":
                 for n in range(100, 117):
@@ -189,6 +191,7 @@ class PairTest(unittest.TestCase):
     def test_individually_successful_receipts_can_disagree(self):
         reports = self.receipts("all")
         for actor, step, key, wrong in (
+                ("server", 1, "worldSeed", "0"),
                 ("GtsrWatch", 1, "trackedPeer", False), ("GtsrPilot", 1, "rangeFloor", False),
                 ("GtsrPilot", 101, "serial", 0), ("GtsrWatch", 103, "shots", True), ("GtsrWatch", 107, "reserve", 0),
                 ("GtsrWatch", 107, "refunded", 0), ("GtsrPilot", 108, "hpAfter", 0),
