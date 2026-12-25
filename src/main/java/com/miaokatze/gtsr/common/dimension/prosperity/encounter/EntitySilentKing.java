@@ -383,8 +383,18 @@ public class EntitySilentKing extends EntityEncounterBase {
         return condemned.contains(p.getUniqueID());
     }
 
+    private int lastWarning = -100, lastImpact = -100;
+
     private void sound(String event) {
-        worldObj.playSoundEffect(posX, posY + 4, posZ, "gtsr:king." + event, 2F, isEnraged() ? .85F : .6F);
+        // All players turning the same flank hear one horn, not one overlapping order per player.
+        if ("warning".equals(event)) {
+            if (ticksExisted - lastWarning < 38) return;
+            lastWarning = ticksExisted;
+        } else if ("impact".equals(event)) {
+            if (ticksExisted - lastImpact < 5) return;
+            lastImpact = ticksExisted;
+        }
+        worldObj.playSoundEffect(posX, posY + 4, posZ, "gtsr:king." + event, 2F, isEnraged() ? 1.08F : .94F);
     }
 
     private void trackRear(List<EntityPlayer> ps) {
@@ -430,7 +440,6 @@ public class EntitySilentKing extends EntityEncounterBase {
         initialGuardTarget = 6 + rand.nextInt(3);
         summonGuards(initialGuardTarget, false, true);
         initialGuardsSummoned = true;
-        sound("chant");
         return true;
     }
 
@@ -469,6 +478,7 @@ public class EntitySilentKing extends EntityEncounterBase {
         }
         if (getEncounterState() == AWAKENING) {
             phase(getVisualPhaseTicks() + 1);
+            if (getVisualPhaseTicks() == 12) sound("chant");
             restoreHealth(1 + (MAX_HEALTH - 1) * Math.min(AWAKENING_TICKS, getVisualPhaseTicks()) / AWAKENING_TICKS);
             if (getVisualPhaseTicks() % 20 == 0 && livingSummons() < initialGuardTarget)
                 summonGuards(initialGuardTarget - livingSummons(), false, true);
@@ -493,7 +503,6 @@ public class EntitySilentKing extends EntityEncounterBase {
             initialGuardTarget = 6 + rand.nextInt(3);
             summonGuards(initialGuardTarget, false, true);
             initialGuardsSummoned = true;
-            sound("chant");
             return;
         }
         if (!initialGuardsSummoned && getCombatPhase() == 1) {
@@ -502,7 +511,6 @@ public class EntitySilentKing extends EntityEncounterBase {
             initialGuardsSummoned = true;
             state(AWAKENING);
             restoreHealth(1);
-            sound("chant");
             return;
         }
         engaged = true;
@@ -1206,6 +1214,7 @@ public class EntitySilentKing extends EntityEncounterBase {
             cancelAttacks();
             ForgottenLakeEncounterData.get(worldObj)
                 .kingDied(getEncounterId());
+            TileEntitySealedChest.refresh(worldObj, getEncounterId());
             state(DEFEATED);
             List<EntityPlayer> credited = new ArrayList<>();
             for (Object o : worldObj.playerEntities) {

@@ -12,6 +12,7 @@ import com.miaokatze.gtsr.common.weapons.Snapshot;
 import com.miaokatze.gtsr.common.weapons.WeaponKind;
 import com.miaokatze.gtsr.common.weapons.WeaponMode;
 import com.miaokatze.gtsr.common.weapons.WeaponPose;
+import com.miaokatze.miaokatzecore.client.render.MatrixAttributeScope;
 
 /** Project 1225. Only the shutters move off axis. The muzzle stays fixed in both modes. */
 final class ContainmentModel {
@@ -20,23 +21,23 @@ final class ContainmentModel {
 
     private ContainmentModel() {}
 
-    static void draw(EntityPlayer player, float partial, float reload) {
+    static void draw(EntityPlayer player, float partial, float reload, int mode) {
         Snapshot state = PortableWeaponClient.snapshot(player);
-        boolean beam = state != null && state.mode == WeaponMode.ALTERNATE;
+        boolean beam = mode == WeaponMode.ALTERNATE;
         float time = player == null ? 0 : player.ticksExisted + partial;
-        float aperture = beam ? 0 : 7;
-        if (beam && state.chargeTicks > 0) {
+        float aperture = beam ? 0 : 4;
+        if (beam && state != null && state.chargeTicks > 0) {
             aperture = 3 + (float) Math.sin(time * .48);
         } else if (!beam && state != null && state.shotSerial > 0) {
             float age = PortableWeaponClient.shotAge(player, partial);
-            if (age > 0 && age < 16) aperture += 12 * (float) Math.sin(age * Math.PI / 16);
+            if (age > 0 && age < 16) aperture += 9 * (float) Math.sin(age * Math.PI / 16);
         }
 
         part("body");
         GL11.glPushMatrix();
         try {
             if (reload > 0) {
-                Vec3 offset = WeaponPose.reloadOffset(WeaponKind.CONTAINMENT, reload);
+                Vec3 offset = WeaponPose.reloadOffset(WeaponKind.CONTAINMENT, WeaponMotion.transfer(reload));
                 GL11.glTranslated(offset.xCoord, offset.yCoord, offset.zCoord);
             }
             part("cell");
@@ -46,13 +47,13 @@ final class ContainmentModel {
         for (int i = 0; i < WINGS.length; i++) {
             GL11.glPushMatrix();
             try {
-                // Each tangential hinge is 25 cm from the axis at Z = -.68.
+                // Each tangential hinge is 15 cm from the axis at Z = -.68.
                 float angle = 45 + i * 90;
                 GL11.glTranslatef(0, .06F, -.68F);
                 GL11.glRotatef(-angle, 0, 0, 1);
-                GL11.glTranslatef(0, .25F, 0);
+                GL11.glTranslatef(0, .15F, 0);
                 GL11.glRotatef(aperture, 1, 0, 0);
-                GL11.glTranslatef(0, -.25F, 0);
+                GL11.glTranslatef(0, -.15F, 0);
                 GL11.glRotatef(angle, 0, 0, 1);
                 GL11.glTranslatef(0, -.06F, .68F);
                 part(WINGS[i]);
@@ -60,21 +61,16 @@ final class ContainmentModel {
                 GL11.glPopMatrix();
             }
         }
-        GL11.glPushMatrix();
-        GL11.glPushAttrib(GL11.GL_ENABLE_BIT);
-        try {
+        try (MatrixAttributeScope scope = new MatrixAttributeScope(GL11.GL_ENABLE_BIT)) {
             GL11.glTranslatef(0, .06F, 0);
             GL11.glRotatef(time * 2.5F, 0, 0, 1);
             GL11.glTranslatef(0, -.06F, 0);
             part("rotor");
             GL11.glDisable(GL11.GL_LIGHTING);
-            GL11.glTranslatef(0, .06F, .025F * (float) Math.sin(time * .28));
+            GL11.glTranslatef(0, .06F, .006F * (float) Math.sin(time * .28));
             GL11.glRotatef(-time * 7.5F, 0, 0, 1);
             GL11.glTranslatef(0, -.06F, 0);
             part("core");
-        } finally {
-            GL11.glPopAttrib();
-            GL11.glPopMatrix();
         }
     }
 
@@ -82,7 +78,7 @@ final class ContainmentModel {
         GL11.glPushMatrix();
         try {
             GL11.glScalef(2.5F, 2.5F, 2.5F);
-            GL11.glTranslatef(.2F, .05F, -.16F);
+            GL11.glTranslatef(.225F, .038F, -.157F);
             part("cell");
         } finally {
             GL11.glPopMatrix();

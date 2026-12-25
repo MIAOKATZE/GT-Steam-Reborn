@@ -18,6 +18,7 @@ import net.minecraft.util.Vec3;
 import org.lwjgl.opengl.GL11;
 
 import com.miaokatze.gtsr.client.weapons.PortableWeaponClient;
+import com.miaokatze.gtsr.client.weapons.WeaponView;
 import com.miaokatze.gtsr.common.weapons.Snapshot;
 import com.miaokatze.gtsr.common.weapons.WeaponController;
 import com.miaokatze.gtsr.common.weapons.WeaponKind;
@@ -54,7 +55,8 @@ public final class CurvedAimTrajectoryRenderer {
         int mode = snapshot == null ? WeaponController.mode(player.getHeldItem(), kind) : snapshot.mode;
         Vec3 muzzle = WeaponPose.muzzle(player, kind, partial), aim = launchDirection(player, kind, partial);
         List<Vec3> points = new ArrayList<>();
-        points.add(muzzle);
+        Vec3 view = WeaponView.previewMuzzle(player, kind, partial, muzzle);
+        points.add(view);
         boolean blocked = false;
         Vec3 eye = WeaponPose.eye(player, partial);
         MovingObjectPosition muzzleBlock = player.worldObj.func_147447_a(
@@ -82,7 +84,7 @@ public final class CurvedAimTrajectoryRenderer {
                 blocked = true;
                 break;
             }
-            points.add(end);
+            points.add(WeaponView.flight(end, muzzle, view, kind, mode, i + 1));
         }
         GL11.glDisable(GL11.GL_TEXTURE_2D);
         GL11.glDisable(GL11.GL_LIGHTING);

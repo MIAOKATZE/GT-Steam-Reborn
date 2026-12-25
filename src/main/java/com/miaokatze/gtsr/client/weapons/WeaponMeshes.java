@@ -11,32 +11,8 @@ import org.lwjgl.opengl.GL11;
 
 import com.miaokatze.gtsr.common.weapons.WeaponKind;
 
-/** Portable carry hardware and ammunition cases, shared by inventory and world renders. */
+/** Ammunition cases, shared by inventory and world renders. */
 final class WeaponMeshes {
-
-    static void carryHandle() {
-        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        box(-.065, .12, -.05, .065, .34, .02, .14F, .17F, .18F);
-        box(-.065, .12, .48, .065, .34, .55, .14F, .17F, .18F);
-        box(-.075, .30, -.05, .075, .38, .55, .22F, .25F, .25F);
-        GL11.glPopAttrib();
-    }
-
-    /** Eight radial chambers and a central hub replace the QLZ box magazine in drum mode. */
-    static void drumMagazine() {
-        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        box(.08, -.13, .10, .42, .13, .36, .18F, .21F, .22F);
-        box(.10, -.07, .16, .46, .07, .30, .38F, .41F, .42F);
-        for (int i = 0; i < 8; i++) {
-            double angle = i * Math.PI / 4;
-            double x = .27 + Math.cos(angle) * .21, y = Math.sin(angle) * .21;
-            box(x - .07, y - .07, .08, x + .07, y + .07, .38, .24F, .28F, .29F);
-            box(x - .035, y - .035, .05, x + .035, y + .035, .08, .7F, .59F, .28F);
-        }
-        GL11.glPopAttrib();
-    }
 
     static void ammoPack(WeaponKind kind, boolean mimic) {
         GL11.glDisable(GL11.GL_TEXTURE_2D);
@@ -63,16 +39,13 @@ final class WeaponMeshes {
             Minecraft.getMinecraft()
                 .getTextureManager()
                 .bindTexture(new ResourceLocation("textures/misc/enchanted_item_glint.png"));
+            // Last draw in renderItem. Its GlScope owns the texture matrix even if the tessellator fails.
             GL11.glMatrixMode(GL11.GL_TEXTURE);
-            GL11.glPushMatrix();
             GL11.glLoadIdentity();
             GL11.glTranslatef((System.currentTimeMillis() % 6000) / 6000F, 0, 0);
             GL11.glRotatef(35, 0, 0, 1);
             GL11.glMatrixMode(GL11.GL_MODELVIEW);
             box(-.395, -.385, -.268, .395, .335, .268, .55F, .26F, .8F);
-            GL11.glMatrixMode(GL11.GL_TEXTURE);
-            GL11.glPopMatrix();
-            GL11.glMatrixMode(GL11.GL_MODELVIEW);
         }
     }
 

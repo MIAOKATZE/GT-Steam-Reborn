@@ -22,23 +22,24 @@ import net.minecraftforge.client.model.IModelCustom;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 
+import com.miaokatze.gtsr.client.encounter.GlScope;
 import com.miaokatze.gtsr.client.render.ClientDisplayList;
 import com.miaokatze.gtsr.common.weapons.EntityContainmentField;
 import com.miaokatze.gtsr.common.weapons.EntityWeaponProjectile;
 import com.miaokatze.gtsr.common.weapons.EntityWeaponSingularity;
 import com.miaokatze.gtsr.common.weapons.PortableWeapons;
 import com.miaokatze.gtsr.common.weapons.Snapshot;
+import com.miaokatze.gtsr.common.weapons.WeaponController;
 import com.miaokatze.gtsr.common.weapons.WeaponKind;
+import com.miaokatze.gtsr.common.weapons.WeaponMode;
 import com.miaokatze.gtsr.common.weapons.WeaponPose;
 import com.miaokatze.miaokatzecore.client.miaomodel.ModelCache;
 
 import cpw.mods.fml.client.registry.RenderingRegistry;
 
-/** Current Outpost meshes extracted into portable weapons. Lists cache geometry, never animation state. */
+/** Factory assemblies with independent feeds and moving parts. Lists cache geometry, never animation state. */
 public final class PortableWeaponRenderer implements IItemRenderer, IResourceManagerReloadListener {
 
-    private static final String[] PARTS = { "body", "barrel", "magazine", "belt", "charging_handle", "cover", "grip",
-        "stock", "support_hand" };
     private static final ModelCache<String, Integer> LISTS = new ModelCache<>(64, list -> GL11.glDeleteLists(list, 1));
 
     public static void register() {
@@ -67,9 +68,9 @@ public final class PortableWeaponRenderer implements IItemRenderer, IResourceMan
     }
 
     public boolean handleRenderType(ItemStack stack, ItemRenderType type) {
-        if (type == ItemRenderType.INVENTORY && (PortableWeapons.kind(stack) == WeaponKind.CONTAINMENT
-            || PortableWeapons.kind(stack) == WeaponKind.SINGULARITY
-            || PortableWeapons.ammoKind(stack) == WeaponKind.CONTAINMENT)) return false;
+        if (type == ItemRenderType.INVENTORY
+            && (PortableWeapons.kind(stack) != null || PortableWeapons.ammoKind(stack) == WeaponKind.CONTAINMENT))
+            return false;
         return PortableWeapons.kind(stack) != null || PortableWeapons.ammoKind(stack) != null;
     }
 
@@ -89,11 +90,7 @@ public final class PortableWeaponRenderer implements IItemRenderer, IResourceMan
         for (Object value : data) if (value instanceof EntityPlayer) player = (EntityPlayer) value;
         float partial = PortableWeaponClient.renderPartialTicks();
         float reload = player == null ? 0 : PortableWeaponClient.reloadProgress(player, partial);
-        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
-        int matrix = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
-        GL11.glMatrixMode(GL11.GL_MODELVIEW);
-        GL11.glPushMatrix();
-        try {
+        try (GlScope scope = new GlScope()) {
             GL11.glEnable(GL11.GL_TEXTURE_2D);
             GL11.glEnable(GL11.GL_DEPTH_TEST);
             GL11.glEnable(GL11.GL_NORMALIZE);
@@ -119,24 +116,15 @@ public final class PortableWeaponRenderer implements IItemRenderer, IResourceMan
             } else if (ammo) {
                 WeaponMeshes.ammoPack(kind, stack.getItem() == PortableWeapons.mimicAmmo[kind.id]);
             } else {
-                drawWeapon(kind, player, partial, reload);
+                drawWeapon(kind, stack, player, partial, reload);
             }
-        } finally {
-            GL11.glPopMatrix();
-            GL11.glMatrixMode(matrix);
-            GL11.glPopAttrib();
         }
     }
 
     static void renderHeld(EntityPlayer player, WeaponKind kind, float partial, boolean firstPerson) {
-        int matrix = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
-        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
-        GL11.glMatrixMode(GL11.GL_MODELVIEW);
-        GL11.glPushMatrix();
-        try {
-            WeaponPose.Physical pose = WeaponPose.physical(player, kind, partial);
+        WeaponView pose = WeaponView.held(player, kind, partial);
+        try (GlScope scope = new GlScope()) {
             Vec3 origin = pose.origin;
-            if (firstPerson) origin = viewPoint(player, partial, origin);
             GL11.glTranslated(
                 origin.xCoord - RenderManager.renderPosX,
                 origin.yCoord - RenderManager.renderPosY,
@@ -149,87 +137,102 @@ public final class PortableWeaponRenderer implements IItemRenderer, IResourceMan
                         -pose.forward.zCoord, 0, 0, 0, 0, 1 })
                 .flip();
             GL11.glMultMatrix(basis);
-            GL11.glScaled(WeaponPose.SCALE, WeaponPose.SCALE, WeaponPose.SCALE);
+            GL11.glScaled(pose.scale, pose.scale, pose.scale);
             GL11.glEnable(GL11.GL_TEXTURE_2D);
             GL11.glEnable(GL11.GL_NORMALIZE);
             GL11.glEnable(GL11.GL_DEPTH_TEST);
             GL11.glDisable(GL11.GL_CULL_FACE);
             GL11.glColor4f(1, 1, 1, 1);
             bind(kind.modelKey);
-            drawWeapon(kind, player, partial, PortableWeaponClient.reloadProgress(player, partial));
-        } finally {
-            GL11.glPopMatrix();
-            GL11.glMatrixMode(matrix);
-            GL11.glPopAttrib();
+            drawWeapon(
+                kind,
+                player.getHeldItem(),
+                player,
+                partial,
+                PortableWeaponClient.reloadProgress(player, partial));
         }
         if (firstPerson && player instanceof AbstractClientPlayer)
-            PortableWeaponPlayerPose.renderArms((AbstractClientPlayer) player, kind, partial);
+            PortableWeaponPlayerPose.renderArms((AbstractClientPlayer) player, kind, partial, pose);
     }
 
-    /** All cameras render the authoritative world point without a presentation translation. */
-    static Vec3 viewPoint(EntityPlayer player, float partial, Vec3 point) {
-        return point;
-    }
-
-    static Vec3 reloadMuzzle(EntityPlayer player, float partial) {
-        float progress = PortableWeaponClient.reloadProgress(player, partial);
-        Vec3 local = WeaponPose.localMuzzle(WeaponKind.SINGULARITY), body = WeaponPose.singularityReloadBody(progress),
-            barrel = WeaponPose.singularityReloadBarrel(progress);
-        return WeaponPose.modelPoint(
-            player,
-            WeaponKind.SINGULARITY,
-            partial,
-            local.xCoord + body.xCoord + barrel.xCoord,
-            local.yCoord + body.yCoord + barrel.yCoord,
-            local.zCoord + body.zCoord + barrel.zCoord);
-    }
-
-    private static void drawWeapon(WeaponKind kind, EntityPlayer player, float partial, float reload) {
+    private static void drawWeapon(WeaponKind kind, ItemStack stack, EntityPlayer player, float partial, float reload) {
+        Snapshot state = PortableWeaponClient.snapshot(player);
+        int mode = state == null ? WeaponController.mode(stack, kind) : state.mode;
         if (kind == WeaponKind.CONTAINMENT) {
-            ContainmentModel.draw(player, partial, reload);
+            ContainmentModel.draw(player, partial, reload, mode);
             return;
         }
         if (kind == WeaponKind.SINGULARITY) {
             SingularityModel.draw(player, partial, reload);
             return;
         }
-        Snapshot state = player == null ? null : PortableWeaponClient.snapshot(player);
-        boolean drum = kind == WeaponKind.QLZ04 && state != null && state.mode == 2;
-        for (String part : PARTS) {
-            if ("grip".equals(part) || "stock".equals(part) || "support_hand".equals(part)) continue;
+        String key = kind.modelKey;
+        part(key, "body");
+        float fire = PortableWeaponClient.boltTravel(player, kind, partial);
+        GL11.glPushMatrix();
+        try {
+            if (kind == WeaponKind.LM12) {
+                float y = (float) WeaponPose.localMuzzle(kind).yCoord;
+                GL11.glTranslatef(0, y, 0);
+                GL11.glRotatef(PortableWeaponClient.spinAngle(player, partial), 0, 0, 1);
+                GL11.glTranslatef(0, -y, 0);
+            }
+            part(key, "barrel");
+            if (player != null) renderHeat(kind, player);
+        } finally {
+            GL11.glPopMatrix();
+        }
+        GL11.glPushMatrix();
+        try {
+            GL11.glTranslatef(0, 0, WeaponMotion.bolt(reload, fire));
+            part(key, "charging_handle");
+        } finally {
+            GL11.glPopMatrix();
+        }
+
+        boolean launcher = kind == WeaponKind.QLZ04;
+        if (kind != WeaponKind.LM12) {
             GL11.glPushMatrix();
             try {
-                if ("barrel".equals(part) && kind == WeaponKind.LM12) {
-                    // Real imported spin axis has a small Y offset; its muzzle centroid must remain fixed.
-                    GL11.glTranslatef(0, -.0006249854F, 0);
-                    GL11.glRotatef(player == null ? 0 : PortableWeaponClient.spinAngle(player, partial), 0, 0, 1);
-                    GL11.glTranslatef(0, .0006249854F, 0);
-                }
-                if ("cover".equals(part) && kind != WeaponKind.QLZ04) {
-                    GL11.glTranslatef(0, .125F, .68F);
-                    GL11.glRotatef((float) Math.sin(reload * Math.PI) * -75, 1, 0, 0);
-                    GL11.glTranslatef(0, -.125F, -.68F);
-                }
-                if ("belt".equals(part) || "magazine".equals(part)) {
-                    Vec3 offset = WeaponPose.attachmentOffset(kind, part, reload);
-                    GL11.glTranslated(offset.xCoord, offset.yCoord, offset.zCoord);
-                }
-                if ("charging_handle".equals(part)) GL11.glTranslatef(
-                    0,
-                    0,
-                    reload > .7F ? (float) Math.sin((reload - .7F) / .3F * Math.PI) * .18F
-                        : reload > 0 ? 0 : PortableWeaponClient.boltTravel(player, kind, partial) * .075F);
-                // Imported clips/belts occupy +X (right). Their feed is on the left for this carried weapon.
-                // Translate first, then mirror only this attachment so its travel never crosses the receiver.
-                if ("belt".equals(part) || "magazine".equals(part)) GL11.glScalef(-1, 1, 1);
-                if (drum && "magazine".equals(part)) WeaponMeshes.drumMagazine();
-                else part(kind.modelKey, part);
-                if ("barrel".equals(part) && player != null) renderHeat(kind, player);
+                GL11.glTranslatef(0, 0, fire * (launcher ? .034F : .065F));
+                part(key, "sled");
             } finally {
                 GL11.glPopMatrix();
             }
         }
-        WeaponMeshes.carryHandle();
+        if (!launcher) {
+            part(key, "magazine");
+            GL11.glPushMatrix();
+            try {
+                float hinge = kind == WeaponKind.T20 ? .106F : .093F;
+                GL11.glTranslatef(-.14F, hinge, 0);
+                GL11.glRotatef(WeaponMotion.cover(reload), 0, 0, 1);
+                GL11.glTranslatef(.14F, -hinge, 0);
+                part(key, "cover");
+            } finally {
+                GL11.glPopMatrix();
+            }
+        }
+        GL11.glPushMatrix();
+        try {
+            String feed = launcher ? "magazine" : "belt";
+            Vec3 offset = WeaponPose.attachmentOffset(kind, feed, WeaponMotion.transfer(reload));
+            GL11.glTranslated(offset.xCoord, offset.yCoord, offset.zCoord);
+            if (launcher && mode == WeaponMode.DRUM) {
+                part(key, "cradle");
+                float age = PortableWeaponClient.shotAge(player, partial);
+                float rotation = state == null ? 0 : WeaponMotion.drum(state.magazine, age);
+                GL11.glTranslatef(WeaponMotion.DRUM_X, WeaponMotion.DRUM_Y, 0);
+                GL11.glRotatef(rotation, 0, 0, 1);
+                GL11.glTranslatef(-WeaponMotion.DRUM_X, -WeaponMotion.DRUM_Y, 0);
+                part(key, "drum");
+            } else {
+                if (!launcher && reload <= 0) GL11.glTranslatef(.014F * fire, .006F * fire, 0);
+                part(key, feed);
+            }
+        } finally {
+            GL11.glPopMatrix();
+        }
     }
 
     private static void renderHeat(WeaponKind kind, EntityPlayer player) {

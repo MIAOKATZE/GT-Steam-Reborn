@@ -25,7 +25,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
 import gregtech.common.GTDummyWorld;
 import ic2.api.reactor.IReactor;
 
-/** IC2's destruction candidate bitset and merged callbacks only. Never run explode or doExplosion. */
+/** Detached checks use the destruction bitset and merged callbacks only. The TCP fixture owns the live blast. */
 final class TestLabRuinsReactor {
 
     private TestLabRuinsReactor() {}
@@ -94,9 +94,9 @@ final class TestLabRuinsReactor {
         report.put("ic2.power60Phase", target.getCombatPhase());
     }
 
-    private static Object candidate(World world, boolean protectedWorld, float power) throws Exception {
+    static Object blast(World world, double x, double y, double z, float power) throws Exception {
         Class<?> type = TestLabReflect.type("ic2.core.ExplosionIC2$Type");
-        Object blast = TestLabReflect.type("ic2.core.ExplosionIC2")
+        return TestLabReflect.type("ic2.core.ExplosionIC2")
             .getConstructor(
                 World.class,
                 Entity.class,
@@ -106,7 +106,11 @@ final class TestLabRuinsReactor {
                 float.class,
                 float.class,
                 type)
-            .newInstance(world, null, 8D, 65D, 8D, power, 0F, TestLabReflect.field(type, "Nuclear"));
+            .newInstance(world, null, x, y, z, power, 0F, TestLabReflect.field(type, "Nuclear"));
+    }
+
+    private static Object candidate(World world, boolean protectedWorld, float power) throws Exception {
+        Object blast = blast(world, 8D, 65D, 8D, power);
         TestLabReflect.call(blast, "destroy", 8, 65, 8, true);
         long[][] rows = (long[][]) TestLabReflect.field(blast, "destroyedBlockPositions");
         require((rows[65] == null) == protectedWorld, "Unexpected IC2 candidate in " + world.provider.getClass());

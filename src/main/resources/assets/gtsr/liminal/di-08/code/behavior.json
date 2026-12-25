@@ -4,11 +4,12 @@
   "skills": [
     {
       "clip": "needle_snipe",
-      "duration": 50,
-      "cooldown": 68,
+      "duration": 63,
+      "cooldown": 58,
       "range": 28,
       "events": [
-        {"at": 34, "type": "damage", "shape": "line", "length": 28, "radius": 0.8, "amount": 10, "knockback": 0.2}
+        {"at": 34, "type": "damage", "shape": "line", "length": 28, "radius": 0.8, "amount": 11, "knockback": 0.2},
+        {"at": 52, "warn_at": 35, "type": "damage", "shape": "line", "radius": 0.64, "amount": 7, "length": 28, "reaim": true}
       ]
     }
   ]

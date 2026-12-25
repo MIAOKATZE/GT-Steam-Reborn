@@ -6,14 +6,13 @@ package com.miaokatze.gtsr.client.encounter;
 import java.util.List;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.audio.ISound;
-import net.minecraft.client.audio.MovingSound;
+import net.minecraft.client.audio.SoundCategory;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.resources.IReloadableResourceManager;
 import net.minecraft.client.resources.IResourceManager;
 import net.minecraft.client.resources.IResourceManagerReloadListener;
-import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
+import net.minecraftforge.client.event.sound.PlaySoundEvent17;
 import net.minecraftforge.common.MinecraftForge;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRuins;
@@ -25,6 +24,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.encounter.TileEntityUnseal
 import cpw.mods.fml.client.registry.ClientRegistry;
 import cpw.mods.fml.client.registry.RenderingRegistry;
 import cpw.mods.fml.common.FMLCommonHandler;
+import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 
@@ -32,7 +32,7 @@ import cpw.mods.fml.common.gameevent.TickEvent;
 public final class EncounterClient extends Gui implements IResourceManagerReloadListener {
 
     private EntitySilentKing target;
-    private ThroneMusic music;
+    private final BattleScore music = new BattleScore();
     private final EchoBossOverlay echoOverlay = new EchoBossOverlay();
 
     public static void register() {
@@ -74,6 +74,14 @@ public final class EncounterClient extends Gui implements IResourceManagerReload
             .register(owner);
     }
 
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onMusic(PlaySoundEvent17 event) {
+        if (event.category == SoundCategory.MUSIC && event.result == event.sound
+            && Minecraft.getMinecraft()
+                .func_152345_ab()
+            && !music.allowMusic(event.sound)) event.result = null;
+    }
+
     @SubscribeEvent
     public void tick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
@@ -96,21 +104,7 @@ public final class EncounterClient extends Gui implements IResourceManagerReload
                 }
             }
         }
-        boolean play = target != null && (target.getEncounterState() == 1 || target.getEncounterState() == 2);
-        if (music != null && (mc.theWorld == null || mc.thePlayer == null
-            || !(mc.theWorld.provider instanceof WorldProviderProsperityRuins))) {
-            music.stop();
-            mc.getSoundHandler()
-                .stopSound(music);
-            music = null;
-        }
-        if (music != null && music.isDonePlaying()) music = null;
-        if (play && music == null) {
-            music = new ThroneMusic();
-            mc.getSoundHandler()
-                .playSound(music);
-        }
-        if (music != null) music.wanted = play;
+        music.tick(mc, EncounterSignals.scene());
     }
 
     @SubscribeEvent
@@ -134,38 +128,8 @@ public final class EncounterClient extends Gui implements IResourceManagerReload
 
     @Override
     public void onResourceManagerReload(IResourceManager manager) {
-        if (music != null) {
-            music.stop();
-            Minecraft.getMinecraft()
-                .getSoundHandler()
-                .stopSound(music);
-            music = null;
-        }
+        music.reset(Minecraft.getMinecraft());
         target = null;
         BossSkillVisuals.clear();
-    }
-
-    private static final class ThroneMusic extends MovingSound {
-
-        boolean wanted = true;
-
-        ThroneMusic() {
-            super(new ResourceLocation("gtsr", "silent_king.battle"));
-            repeat = true;
-            field_147665_h = 0;
-            field_147666_i = ISound.AttenuationType.NONE;
-            volume = 0.01F; // SoundManager refuses zero-volume starts.
-        }
-
-        @Override
-        public void update() {
-            volume = wanted ? Math.min(0.55F, volume + 0.009F) : Math.max(0, volume - 0.012F);
-            if (!wanted && volume <= 0) donePlaying = true;
-        }
-
-        void stop() {
-            wanted = false;
-            donePlaying = true;
-        }
     }
 }

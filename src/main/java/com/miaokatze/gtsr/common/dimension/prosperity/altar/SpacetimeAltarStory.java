@@ -113,6 +113,7 @@ public final class SpacetimeAltarStory {
         EntityPlayerMP serverPlayer = (EntityPlayerMP) player;
         SpacetimeAltarIndex.get(player.worldObj)
             .markRead(board.instanceId());
+        TileEntitySealedChest.refresh(player.worldObj, board.instanceId());
         HistoryProgress.spacetimeAltarRead(serverPlayer, board);
         Session session = new Session(serverPlayer, board, player.worldObj.getTotalWorldTime() + 1200);
         // Entity.equals uses the numeric ID, which vanilla respawn reuses. Replace the weak key too.

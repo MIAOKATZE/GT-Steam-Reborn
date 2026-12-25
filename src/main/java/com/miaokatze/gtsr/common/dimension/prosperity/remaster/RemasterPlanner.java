@@ -17,31 +17,35 @@ public final class RemasterPlanner {
     public static List<RemasterSite> cell(long seed, int layer, int gx, int gz) {
         if (layer != 0) return Collections.emptyList();
         List<RemasterSite> sites = new ArrayList<>();
-        for (CompactSceneTerrain.Branch branch : CompactSceneTerrain.cell(seed, gx, gz)) sites.add(
-            new RemasterSite(
-                branch.prefab,
-                0,
-                seed,
-                branch.originX(),
-                branch.surfaceY,
-                branch.originZ(),
-                branch.roster == 2 ? "natural-prefab" : "compact-prefab"));
+        for (CompactSceneTerrain.Branch branch : CompactSceneTerrain.cell(seed, gx, gz))
+            sites.add(industrialSite(seed, branch));
         sites.addAll(FutureStructurePlanner.cell(seed, gx, gz));
         return Collections.unmodifiableList(sites);
     }
 
     public static List<RemasterSite> near(long seed, int cx, int cz) {
         int bx = cx << 4, bz = cz << 4, size = CompactSceneTerrain.CELL_SIZE;
-        int gx = Math.floorDiv(bx, size), gz = Math.floorDiv(bz, size);
-        int lx = Math.floorMod(bx, size), lz = Math.floorMod(bz, size);
-        // Global small/medium lattices can straddle a parent-cell edge; populate both halves.
-        int minDx = lx < 192 ? -1 : 0, maxDx = lx + 15 >= size - 192 ? 1 : 0;
-        int minDz = lz < 192 ? -1 : 0, maxDz = lz + 15 >= size - 192 ? 1 : 0;
-        java.util.Map<String, RemasterSite> sites = new java.util.LinkedHashMap<>();
-        for (int dx = minDx; dx <= maxDx; dx++)
-            for (int dz = minDz; dz <= maxDz; dz++) for (RemasterSite site : cell(seed, 0, gx + dx, gz + dz))
-                if (site.overlaps(bx, bz, bx + 15, bz + 15, 8)) sites.put(site.id(), site);
-        return new ArrayList<>(sites.values());
+        List<RemasterSite> sites = new ArrayList<>();
+        // Branch centers are inset by 128 blocks, beyond their largest authored radius plus the margin.
+        for (CompactSceneTerrain.Branch branch : CompactSceneTerrain
+            .cell(seed, Math.floorDiv(bx, size), Math.floorDiv(bz, size))) {
+            if (!branch.overlaps(bx, bz, bx + 15, bz + 15, 8)) continue;
+            RemasterSite site = industrialSite(seed, branch);
+            if (site.overlaps(bx, bz, bx + 15, bz + 15, 8)) sites.add(site);
+        }
+        sites.addAll(FutureStructurePlanner.near(seed, bx, bz));
+        return sites;
+    }
+
+    private static RemasterSite industrialSite(long seed, CompactSceneTerrain.Branch branch) {
+        return new RemasterSite(
+            branch.prefab,
+            0,
+            seed,
+            branch.originX(),
+            branch.surfaceY,
+            branch.originZ(),
+            branch.roster == 2 ? "natural-prefab" : "compact-prefab");
     }
 
     /** Radius is measured in 2048-block parent cells (12 means 24576 blocks); never loads chunks. */
@@ -185,15 +189,8 @@ public final class RemasterPlanner {
                     compact.step();
                     return;
                 }
-                for (CompactSceneTerrain.Branch branch : compact.result()) if (id.equals(branch.prefab)) sites.add(
-                    new RemasterSite(
-                        branch.prefab,
-                        0,
-                        seed,
-                        branch.originX(),
-                        branch.surfaceY,
-                        branch.originZ(),
-                        branch.roster == 2 ? "natural-prefab" : "compact-prefab"));
+                for (CompactSceneTerrain.Branch branch : compact.result())
+                    if (id.equals(branch.prefab)) sites.add(industrialSite(seed, branch));
                 compact = null;
             }
             if (future != null) {

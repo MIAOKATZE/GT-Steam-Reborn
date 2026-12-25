@@ -33,6 +33,9 @@ public final class ForgottenLakeEncounterStructure {
     public static final int[] ROOM_GUARD_COUNTS = { 3, 4, 5, 4, 3, 4, 5, 4 };
     public static final int[] ROOM_CHEST_COUNTS = { 1, 2, 2, 1, 1, 2, 2, 1 };
 
+    // Rows run north to south. The five LuV caches line the far side of the throne.
+    private static final int[] THRONE_TIERS = { 4, 5, 5, 3, 4, 5, 4, 5, 5 };
+
     public static int[] platformV2(int ax, int az, int y0, int trunkH, int i) {
         int[] dx = { 38, 0, -38, 0 }, dz = { 0, 38, 0, -38 };
         return new int[] { ax + dx[i], y0 + trunkH - 42 + i * 9, az + dz[i] };
@@ -341,6 +344,11 @@ public final class ForgottenLakeEncounterStructure {
                 }
             }
         }
+        initializeThrone(w, d, id, ax, az, y0, trunkH, cx, cz);
+    }
+
+    private static void initializeThrone(World w, ForgottenLakeEncounterData d, String id, int ax, int az, int y0,
+        int trunkH, int cx, int cz) {
         int[] t = throne(ax, az, y0, trunkH);
         if (owner(ax, az, cx, cz) && !d.created(id, "king") && !d.kingDead(id)) {
             EntitySilentKing king = new EntitySilentKing(w);
@@ -348,9 +356,9 @@ public final class ForgottenLakeEncounterStructure {
             king.setHomeYaw(KING_YAW);
             if (w.spawnEntityInWorld(king)) d.createdNode(id, "king");
         }
-        for (int i = 0; i < 9; i++) {
+        for (int i = 0; i < THRONE_TIERS.length; i++) {
             int[] c = throneChestPosition(ax, az, y0, trunkH, i);
-            chest(w, d, id, "throneChest" + i, c[0], c[1], c[2], i < 3 ? 3 : i < 6 ? 4 : 5, -1, cx, cz);
+            chest(w, d, id, "throneChest" + i, c[0], c[1], c[2], THRONE_TIERS[i], -1, cx, cz);
         }
     }
 
@@ -1220,26 +1228,20 @@ public final class ForgottenLakeEncounterStructure {
             .branchChestPositions(w.getSeed(), ax, az, y0, trunkH);
         for (int i = 0; i < tips.size(); i++) {
             int[] c = tips.get(i);
-            String node = "branchChest" + i;
-            if (!owner(c[0], c[2], cx, cz) || d.created(id, node)) continue;
-            if (!w.setBlock(
-                c[0],
-                c[1],
-                c[2],
-                ForgottenLakeEncounterRegistry.sealedChest,
-                chestFacing(ax - c[0], az - c[2]),
-                2)) continue;
-            TileEntity tile = w.getTileEntity(c[0], c[1], c[2]);
-            if (tile instanceof TileEntitySealedChest) {
-                ((TileEntitySealedChest) tile).initializeClickUnlock(1 + (i % 2), id);
-                d.createdNode(id, node);
-            }
+            int tier = i < 6 && i % 2 == 0 ? 1 : 2;
+            supply(w, d, id, "branchChest" + i, c[0], c[1], c[2], tier, ax, az, cx, cz);
         }
         initializeBees(w, d, id, ax, az, y0, trunkH, cx, cz, tips);
         for (int room = 0; room < 8; room++) {
+            // Just off the arrival lane in the open drill yard, between the two rings of branch tips.
+            int[] deck = platform(ax, az, y0, trunkH, room), yard = roomCellV3(deck, room, 0, -25);
+            supply(w, d, id, "yardChest" + room, yard[0], deck[1] + 1, yard[1], 2, ax, az, cx, cz);
             for (int n = 0; n < ROOM_CHEST_COUNTS[room]; n++) {
                 int[] c = chestPosition(ax, az, y0, trunkH, room, n);
-                chest(w, d, id, "platformChest" + room + (n == 0 ? "" : "_" + n), c[0], c[1], c[2], 2, room, cx, cz);
+                String node = "platformChest" + room + (n == 0 ? "" : "_" + n);
+                // The last alcove of each of the three highest rooms holds its IV reward.
+                int tier = room >= 5 && n == ROOM_CHEST_COUNTS[room] - 1 ? 4 : ROOM_GUARD_COUNTS[room] == 3 ? 2 : 3;
+                chest(w, d, id, node, c[0], c[1], c[2], tier, room, cx, cz);
             }
             for (int n = 0; n < d.guardCount(id, room); n++) {
                 int[] p = guardPosition(ax, az, y0, trunkH, room, n);
@@ -1255,17 +1257,7 @@ public final class ForgottenLakeEncounterStructure {
                 }
             }
         }
-        int[] t = throne(ax, az, y0, trunkH);
-        if (owner(ax, az, cx, cz) && !d.created(id, "king") && !d.kingDead(id)) {
-            EntitySilentKing king = new EntitySilentKing(w);
-            king.initialize(id, -1, ax + .5, t[1], az + .5);
-            king.setHomeYaw(KING_YAW);
-            if (w.spawnEntityInWorld(king)) d.createdNode(id, "king");
-        }
-        for (int i = 0; i < 9; i++) {
-            int[] c = throneChestPosition(ax, az, y0, trunkH, i);
-            chest(w, d, id, "throneChest" + i, c[0], c[1], c[2], i < 3 ? 3 : i < 6 ? 4 : 5, -1, cx, cz);
-        }
+        initializeThrone(w, d, id, ax, az, y0, trunkH, cx, cz);
         com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterWorldgen.treeOverlay(w, ax, az, y0, cx, cz);
     }
 
@@ -1343,6 +1335,17 @@ public final class ForgottenLakeEncounterStructure {
 
     private static boolean owner(int x, int z, int cx, int cz) {
         return x >> 4 == cx && z >> 4 == cz;
+    }
+
+    private static void supply(World w, ForgottenLakeEncounterData d, String id, String node, int x, int y, int z,
+        int tier, int ax, int az, int cx, int cz) {
+        if (!owner(x, z, cx, cz) || d.created(id, node)) return;
+        if (!w.setBlock(x, y, z, ForgottenLakeEncounterRegistry.sealedChest, chestFacing(ax - x, az - z), 2)) return;
+        TileEntity tile = w.getTileEntity(x, y, z);
+        if (tile instanceof TileEntitySealedChest) {
+            ((TileEntitySealedChest) tile).initializeClickUnlock(tier, id);
+            d.createdNode(id, node);
+        }
     }
 
     private static void chest(World w, ForgottenLakeEncounterData d, String id, String node, int x, int y, int z,

@@ -21,6 +21,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.lore.LoreRegistry;
 
 public class EntityResidualOathguard extends EntityEncounterBase {
 
+    private static final int BASE_HEALTH = 300;
     private int ordinal;
     private UUID kingOwner;
     private EntitySilentKing king;
@@ -38,7 +39,7 @@ public class EntityResidualOathguard extends EntityEncounterBase {
 
     protected void applyEntityAttributes() {
         super.applyEntityAttributes();
-        getEntityAttribute(SharedMonsterAttributes.maxHealth).setBaseValue(200);
+        getEntityAttribute(SharedMonsterAttributes.maxHealth).setBaseValue(BASE_HEALTH);
         getEntityAttribute(SharedMonsterAttributes.movementSpeed).setBaseValue(.23);
         getEntityAttribute(SharedMonsterAttributes.knockbackResistance).setBaseValue(1);
     }
@@ -47,8 +48,14 @@ public class EntityResidualOathguard extends EntityEncounterBase {
         return true;
     }
 
+    @Override
+    public int getTalkInterval() {
+        return kingOwner == null ? 180 : 360;
+    }
+
+    @Override
     protected String getLivingSound() {
-        return "gtsr:oathguard.idle";
+        return isKingSummonDormant() ? null : "gtsr:oathguard.idle";
     }
 
     protected String getHurtSound() {
@@ -139,6 +146,13 @@ public class EntityResidualOathguard extends EntityEncounterBase {
 
     public boolean attackEntityFrom(DamageSource s, float a) {
         if (isKingSummonDormant()) return false;
+        // A braced sweep faces the announced direction. Thrusts and recovery leave the shield open.
+        if (swing != null && swing.shape == CombatGeometry.CONE
+            && getVisualPhaseTicks() < WINDUP
+            && s.getEntity() != null
+            && EncounterDamage.ranged(s)
+            && !EncounterDamage.explosion(s)
+            && swing.faces(s.getEntity().posX, s.getEntity().posZ)) a *= .6F;
         boolean accepted = super.attackEntityFrom(s, a);
         if (accepted && !worldObj.isRemote && s.getEntity() instanceof EntityPlayer) {
             EntityPlayer p = (EntityPlayer) s.getEntity();
@@ -253,7 +267,7 @@ public class EntityResidualOathguard extends EntityEncounterBase {
             if (tick == WINDUP) strike();
             if (tick >= RECOVERED) {
                 swing = null;
-                swingCooldown = kingElite ? 12 : 18;
+                swingCooldown = kingElite ? 10 : 14;
             }
             return;
         }
@@ -322,7 +336,7 @@ public class EntityResidualOathguard extends EntityEncounterBase {
             if (!validPlayer(p) || Math.abs(p.posY - swing.y) > 1.75
                 || !swing.contains(p.posX, p.posY, p.posZ)
                 || !canEntityBeSeen(p)) continue;
-            boolean hit = p.attackEntityFrom(DamageSource.causeMobDamage(this), (kingElite ? 7 : 5) + (thrust ? 1 : 0));
+            boolean hit = p.attackEntityFrom(DamageSource.causeMobDamage(this), (kingElite ? 9 : 7) + (thrust ? 2 : 0));
             // Reflected damage can synchronously kill the guard and cancel this swing.
             if (swing == null || !isEntityAlive()) return;
             if (hit && !thrust) {
@@ -365,6 +379,8 @@ public class EntityResidualOathguard extends EntityEncounterBase {
             deathRecorded = true;
             ForgottenLakeEncounterData d = ForgottenLakeEncounterData.get(worldObj);
             d.guardDied(getEncounterId(), d.guardIndex(getEncounterId(), getPlatformId(), ordinal));
+            if (d.platformCleared(getEncounterId(), getPlatformId()))
+                TileEntitySealedChest.refresh(worldObj, getEncounterId());
         }
     }
 
@@ -380,7 +396,7 @@ public class EntityResidualOathguard extends EntityEncounterBase {
         if (kingOwner != null) n.setString("kingOwner", kingOwner.toString());
         n.setBoolean("kingDormant", kingDormant);
         n.setBoolean("kingElite", kingElite);
-        n.setInteger("healthSchema", 2);
+        n.setInteger("healthSchema", 3);
         n.setBoolean("deathRecorded", deathRecorded);
     }
 
@@ -401,10 +417,10 @@ public class EntityResidualOathguard extends EntityEncounterBase {
         swingCooldown = 12;
         if (getEncounterState() == 1) phase(RECOVERED);
         deathRecorded = n.getBoolean("deathRecorded");
-        if (!n.hasKey("healthSchema")) {
-            float oldHealth = getHealth();
-            getEntityAttribute(SharedMonsterAttributes.maxHealth).setBaseValue(200);
-            setHealth(Math.min(200, oldHealth * 5));
+        if (n.getInteger("healthSchema") < 3) {
+            float fraction = getHealth() / getMaxHealth();
+            getEntityAttribute(SharedMonsterAttributes.maxHealth).setBaseValue(BASE_HEALTH);
+            setHealth(Float.isFinite(fraction) ? fraction * getMaxHealth() : 0);
         }
         registerAnchor();
     }

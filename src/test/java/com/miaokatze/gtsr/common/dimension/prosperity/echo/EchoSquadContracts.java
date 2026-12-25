@@ -32,6 +32,11 @@ public final class EchoSquadContracts {
         for (EchoKind kind : EchoKind.values()) {
             if (kind.isRetired() || kind.isRitual() || kind.isHeavy() || kind == EchoKind.DO02) continue;
             JsonObject profile = AuthoredEchoAbilities.profile(kind);
+            if (profile.has("stats")) check(
+                profile.getAsJsonObject("stats")
+                    .get("health")
+                    .getAsFloat() == kind.maxHealth,
+                "configured vitality " + kind);
             check(
                 profile.get("code")
                     .getAsString()
@@ -90,7 +95,7 @@ public final class EchoSquadContracts {
                 .getAsString()
                 .equals(kind.skillClip),
             "animation " + kind);
-        int strikes = 0, last = 0;
+        int strikes = 0, last = 0, previousImpact = -10;
         for (JsonElement element : skill.getAsJsonArray("events")) {
             JsonObject event = element.getAsJsonObject();
             String type = event.get("type")
@@ -117,6 +122,8 @@ public final class EchoSquadContracts {
                 continue;
             }
             check(type.equals("damage") || type.equals("projectile"), "known strike " + kind);
+            check(at - previousImpact >= 10, "separate vanilla hurt windows " + kind);
+            previousImpact = at;
             check(
                 event.get("amount")
                     .getAsDouble() > 0,
@@ -179,7 +186,7 @@ public final class EchoSquadContracts {
         set(guard, "swingSerial", thrust ? 1 : 0);
         Class<?>[] signature = { EntityPlayer.class };
         for (int tick = 0; tick <= EntityResidualOathguard.WINDUP; tick++) invoke(guard, "engage", signature, first);
-        check(guard.isDead && (float) get(first, "damage") == (thrust ? 6 : 5), "lethal reflection on contact");
+        check(guard.isDead && (float) get(first, "damage") == (thrust ? 9 : 7), "lethal reflection on contact");
         check(!first.velocityChanged && (float) get(second, "damage") == 0, "no push or second hit after death");
     }
 }

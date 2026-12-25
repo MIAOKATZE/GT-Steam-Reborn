@@ -14,39 +14,17 @@ import org.lwjgl.opengl.GL11;
 
 import com.miaokatze.gtsr.client.lore.FictionSky;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossReadout;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossVitality;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.SceneBossSignal;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.SceneBossSignal.State;
 
 /** The upper track is a single life layer. The lower track shows all four phase boundaries. */
 public final class EchoBossOverlay extends Gui {
 
     private static final String[] PHASE = { "", "I", "II", "III", "IV" };
     private static final int[] WARNING = { 0xFFF0CE, 0xFFDE84, 0xFFA058, 0xFF706A };
-
-    private enum State {
-
-        NORMAL("", 0),
-        SHIFT("shift", 0x739CC2),
-        SHIELD("shield", 0xBE8339),
-        ARMOR("armor", 0x5887A1),
-        ANCHORED("anchored", 0x477B91),
-        SINGULARITY("singularity", 0x894BCB),
-        FRACTURED("", 0xE49742),
-        CONVULSION("convulsion", 0xB04384),
-        RESISTANCE("resistance", 0x4077A4),
-        SCAR("scar", 0x967C40),
-        PROVOKED("provoked", 0xCC6233),
-        TRACKING("tracking", 0xC53947);
-
-        final String key;
-        final int fill;
-
-        State(String key, int fill) {
-            this.key = key;
-            this.fill = fill;
-        }
-    }
 
     public void drawScene(RenderGameOverlayEvent.Post event, SceneBossSignal scene) {
         Minecraft mc = Minecraft.getMinecraft();
@@ -71,7 +49,7 @@ public final class EchoBossOverlay extends Gui {
             hp = king.getHealth();
             if (king.getEncounterState() == EntitySilentKing.RECOVERING) caption = local("recovering");
         } else if (subject instanceof EntityOldEcho) hp = ((EntityOldEcho) subject).getHealth();
-        render(event, scene.code, scene.state == 2 ? subject : null, hp, scene.maxHealth, true, caption);
+        render(event, scene.code, scene.state == 2 ? subject : null, hp, scene.maxHealth, true, caption, scene);
     }
 
     /** A tracked boss can arrive before the first site packet. */
@@ -79,7 +57,7 @@ public final class EchoBossOverlay extends Gui {
         int state = king.getEncounterState();
         String caption = state == EntitySilentKing.AWAKENING ? local("reviving")
             : state == EntitySilentKing.RECOVERING ? local("recovering") : null;
-        render(event, "dc-10", king, king.getHealth(), king.getMaxHealth(), true, caption);
+        render(event, "dc-10", king, king.getHealth(), king.getMaxHealth(), true, caption, null);
     }
 
     public static EntityOldEcho nearest(Minecraft mc) {
@@ -94,39 +72,22 @@ public final class EchoBossOverlay extends Gui {
             echo.getHealth(),
             echo.getMaxHealth(),
             echo.isMajorBoss(),
-            echo.isFinalBattle() && echo.awakening() ? local("reviving") : null);
+            echo.isFinalBattle() && echo.awakening() ? local("reviving") : null,
+            null);
     }
 
     private static String local(String key) {
         return StatCollector.translateToLocal("echo.bar." + key);
     }
 
-    private static State state(Entity subject) {
-        if (subject instanceof EntitySilentKing) {
-            EntitySilentKing king = (EntitySilentKing) subject;
-            if (king.getLockTicks() > 0) return State.SHIFT;
-            if (king.getGuardCount() > 0) return State.SHIELD;
-            if (king.isSingularityExposed()) return State.SINGULARITY;
-            if (king.isExposed()) return State.FRACTURED;
-            if (king.isPullImmune()) return State.ANCHORED;
-        } else if (subject instanceof EntityOldEcho) {
-            EntityOldEcho echo = (EntityOldEcho) subject;
-            if (echo.getPhaseLockTicks() > 0) return State.SHIFT;
-            if (echo.isTrackingStrike()) return State.TRACKING;
-            if (echo.isProvoked()) return State.PROVOKED;
-            if (echo.isConvulsing()) return State.CONVULSION;
-            if (echo.resistsConvulsion()) return State.RESISTANCE;
-            if (echo.hasReinforcedBones()) return State.ARMOR;
-            if (echo.isExposed()) return State.FRACTURED;
-            if (echo.hasReactorScar()) return State.SCAR;
-        }
-        return State.NORMAL;
-    }
-
     /** Only urgency goes below the bar. Both the skill title and state remain visible during a cast. */
-    private static int danger(Entity subject, State state, int phase, int hits) {
+    private static int danger(Entity subject, State state, int phase, int hits, SceneBossSignal scene) {
         if (state == State.TRACKING || hits >= EntityOldEcho.COURT_SENTENCE - 1) return 3;
         int skill = 0;
+        if (subject == null && scene != null) {
+            if (scene.secondary > 0) return 3;
+            skill = scene.skill;
+        }
         if (subject instanceof EntitySilentKing) {
             EntitySilentKing king = (EntitySilentKing) subject;
             if (king.getMeteorTicks() >= 0) return 3;
@@ -138,7 +99,7 @@ public final class EchoBossOverlay extends Gui {
     }
 
     private void render(RenderGameOverlayEvent.Post event, String code, Entity subject, float hp, float maximum,
-        boolean major, String caption) {
+        boolean major, String caption, SceneBossSignal scene) {
         Minecraft mc = Minecraft.getMinecraft();
         int width = event.resolution.getScaledWidth();
         int x = (width - 256) / 2, y = BossStatus.statusBarTime > 0 ? 42 : 17;
@@ -149,16 +110,17 @@ public final class EchoBossOverlay extends Gui {
         int color = EchoBossStyle.palette(code);
         int edge = x + 33 + Math.round(190 * BossVitality.segment(health, size));
         int accent = brighten(color);
-        State state = phase > 0 ? state(subject) : State.NORMAL;
+        boolean distant = subject == null && scene != null;
+        State state = phase <= 0 ? State.NORMAL : distant ? scene.condition : BossReadout.state(subject);
         int fill = state == State.NORMAL ? color : state.fill;
         String status = state.key.isEmpty() ? "" : local(state.key);
-        boolean court = phase > 0 && subject instanceof EntityOldEcho && ((EntityOldEcho) subject).isCourtBattle();
+        boolean court = phase > 0 && "do-01".equals(code);
         int hits = court ? FictionSky.courtHits(mc.theWorld) : 0;
         if (court) {
             if (!status.isEmpty()) status += "  ";
             status += local("sentence") + " " + hits + "/" + EntityOldEcho.COURT_SENTENCE;
         }
-        int danger = caption == null ? danger(subject, state, phase, hits) : 0;
+        int danger = caption == null ? danger(subject, state, phase, hits, scene) : 0;
         if (danger > 0) caption = local("danger." + danger);
         try (GlScope scope = new GlScope()) {
             GL11.glDisable(GL11.GL_LIGHTING);
@@ -197,7 +159,8 @@ public final class EchoBossOverlay extends Gui {
             String name = EchoBossStyle.name(code, major);
             centered(
                 mc,
-                BossSkillVisuals.title(subject, code, name),
+                distant && phase > 0 ? BossSkillVisuals.heading(code, name, scene.skill, scene.secondary)
+                    : BossSkillVisuals.title(subject, code, name),
                 x + 128,
                 y - 11,
                 Math.min(width - 14, 234),

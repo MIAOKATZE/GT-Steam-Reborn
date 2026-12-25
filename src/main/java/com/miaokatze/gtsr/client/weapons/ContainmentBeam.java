@@ -19,7 +19,6 @@ import com.miaokatze.gtsr.client.encounter.GlScope;
 import com.miaokatze.gtsr.common.weapons.Effect;
 import com.miaokatze.gtsr.common.weapons.WeaponKind;
 import com.miaokatze.gtsr.common.weapons.WeaponMode;
-import com.miaokatze.gtsr.common.weapons.WeaponPose;
 
 /** A continuous beam survives one missed four-tick refresh. Only the muzzle follows the player's pose. */
 final class ContainmentBeam {
@@ -59,8 +58,8 @@ final class ContainmentBeam {
 
     void render(float partial) {
         Vec3 muzzle = player == null ? origin
-            : PortableWeaponRenderer
-                .viewPoint(player, partial, WeaponPose.muzzle(player, WeaponKind.CONTAINMENT, partial));
+            : WeaponView.held(player, WeaponKind.CONTAINMENT, partial)
+                .muzzle(WeaponKind.CONTAINMENT);
         Vec3 target = endpoint(partial);
         double dx = target.xCoord - muzzle.xCoord, dy = target.yCoord - muzzle.yCoord,
             dz = target.zCoord - muzzle.zCoord;

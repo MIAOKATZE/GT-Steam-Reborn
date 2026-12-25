@@ -447,7 +447,10 @@ public final class ProsperityTerrainProfile {
     private static int heightAtMemoized(long worldSeed, int x, int z) {
         final int idx = heightMemoIndex(worldSeed, x, z);
         final long[] seeds = HEIGHT_MEMO_SEED.get();
-        if (seeds[idx] == worldSeed && HEIGHT_MEMO_X.get()[idx] == x && HEIGHT_MEMO_Z.get()[idx] == z) {
+        // Empty slots are all zeroes. A valid height is always at least MIN_HEIGHT, even at seed 0, (0,0).
+        if (seeds[idx] == worldSeed && HEIGHT_MEMO_X.get()[idx] == x
+            && HEIGHT_MEMO_Z.get()[idx] == z
+            && HEIGHT_MEMO_VAL.get()[idx] != 0) {
             return HEIGHT_MEMO_VAL.get()[idx];
         }
         final int y = heightCore(worldSeed, x, z);
@@ -500,11 +503,15 @@ public final class ProsperityTerrainProfile {
      * v1.20.39 T4 起在 amp 平滑之后追加<b>河谷压低链</b>——plan §3.2）。
      */
     private static int heightCore(long worldSeed, int x, int z) {
-        return CompactSceneTerrain.heightAt(worldSeed, x, z, originalHeightAt(worldSeed, x, z));
+        return CompactSceneTerrain.heightAt(worldSeed, x, z);
     }
 
     /** Original relief, river and lake chain, before any compact-scene branch; cannot call a scene planner. */
     public static int originalHeightAt(long worldSeed, int x, int z) {
+        return reliefAt(worldSeed, x, z, false);
+    }
+
+    static int reliefAt(long worldSeed, int x, int z, boolean wild) {
         // P27-L（D1·2c，v1.20.50）：湖压力求值上移到振幅位之前——lakeAt 有 LAKE_MEMO 列槽
         // 记忆化 ⇒ 下方湖段（原 :616 起的巨湖压低段）复用同一值，零重扫、零新增求值序变化。
         final double lake = GTSRVoronoiRiverField.lakeAt(worldSeed, x, z);
@@ -557,7 +564,8 @@ public final class ProsperityTerrainProfile {
             x,
             z,
             rosterIndexCached(worldSeed, x, z),
-            BASE_HEIGHT + (int) Math.round(relief));
+            BASE_HEIGHT + (int) Math.round(relief),
+            wild);
         // ═══ P18 T4 河谷压低（plan §3.2；接在 amp 平滑之后，钳制之前）═══
         // ═══ v1.20.40（P19 plan §A.1）两段式重构（修"河缘直切无河滩"）═══
         // RTG 同构两段式（G1 调查：TerrainBase riverized 外段全谷带压向贴水面 + RealisticBiomeBase
@@ -644,12 +652,15 @@ public final class ProsperityTerrainProfile {
         // lake（heightCore 顶部 :502 LAKE_MEMO 已算）——零新求值；平面域内微池不挖（湖滩沼泽
         // 水网根因腿之一收口）。缓入带 [SHORE+JITTER, +0.02) 内微池仍可挖但 TV 夹持已缓升
         // （~45 格带，接受——登记 plan/tmp/p29-c-readings.md）。
-        if (poolPressure < GTSRVoronoiRiverField.SWAMP_POOL_WATER_LEVEL
-            && TerrainVariants.swampInteriorAt(worldSeed, x, z)
-            && lake >= GTSRVoronoiRiverField.SANZU_BIOME_SHORE_MAX) {
+        // The water edge still uses the original pressure threshold. Give its exposed bank another
+        // radius to reach the surrounding hillside instead of cutting directly down to the pool bed.
+        double poolRadius = GTSRVoronoiRiverField.SWAMP_POOL_WATER_LEVEL;
+        if (poolPressure < (wild ? 2D : 1D) * poolRadius && lake >= GTSRVoronoiRiverField.SANZU_BIOME_SHORE_MAX
+            && (wild || TerrainVariants.swampInteriorAt(worldSeed, x, z))) {
             final int pool = GTSRVoronoiRiverField.poolLevelAt(worldSeed, x, z, rosterIndex);
             final double bed = GTSRVoronoiRiverField.bedFromPool(worldSeed, x, z, rosterIndex, pool) - 1.0D;
-            y = Math.min(y, (int) Math.round(bed));
+            double weight = wild ? TerrainVariants.poolBankWeight(worldSeed, x, z, poolPressure / poolRadius, s) : 1D;
+            y = Math.min(y, (int) Math.round(y * (1D - weight) + bed * weight));
         }
         // ═══ v1.20.39 T5 巨湖压低（plan §3.3）：<b>P23 R1（v1.20.46 批2 S2）全域站格化</b>——
         // lakeAt 已去 trunk 门（湖独立激活），本段 trunk 门随之删除（否则带外湖无床无压低、

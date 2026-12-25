@@ -279,7 +279,47 @@ public final class RemasterCatalogContracts {
                         .isEmpty(),
                     "Root/entrance eagerly loaded slice runs");
             }
-            check(roots.size() == 64, "Expected 64 prefab roots");
+            check(roots.size() == 76, "Expected 64 original and 12 natural prefab roots");
+            Map<String, Integer> habitats = new LinkedHashMap<>();
+            for (JsonObject doc : roots.values()) {
+                JsonObject m = doc.getAsJsonObject("metadata");
+                if (!m.has("category") || !"nature".equals(
+                    m.get("category")
+                        .getAsString()))
+                    continue;
+                String id = doc.get("id")
+                    .getAsString();
+                JsonObject placement = RemasterCatalog.descriptor(id, 0)
+                    .getAsJsonObject("placement")
+                    .getAsJsonObject("futurePlacement");
+                same(m.get("futurePlacement"), placement, id + " planner declaration drift");
+                habitats.merge(
+                    placement.get("biome")
+                        .getAsString(),
+                    1,
+                    Integer::sum);
+                check(
+                    m.getAsJsonArray("spawns")
+                        .size() == 0
+                        && m.getAsJsonArray("spawnerPlan")
+                            .size() == 0,
+                    id + " natural scene has guards");
+                JsonArray loot = m.getAsJsonArray("lootPlan7");
+                check(loot.size() == 1, id + " natural cache count");
+                JsonObject cache = loot.get(0)
+                    .getAsJsonObject();
+                check(
+                    "direct".equals(
+                        cache.get("unlockMode")
+                            .getAsString())
+                        && cache.get("tierMin")
+                            .getAsInt() == 1
+                        && cache.get("tierMax")
+                            .getAsInt() == 2,
+                    id + " direct MV-HV cache");
+            }
+            for (String habitat : new String[] { "rusted_steppe", "gearwork_forest", "brass_desert", "swamp", "lake",
+                "rivers" }) same(2, habitats.get(habitat), habitat + " natural scene coverage");
             check(
                 loader.cache("RemasterCatalog", "CACHE")
                     .size() == 8,

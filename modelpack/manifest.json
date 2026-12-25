@@ -420,43 +420,43 @@
             },
             {
                 "path": "assets/gtsr/models/weapons/containment.weaponmesh",
-                "sha256": "9104adb692f0d2c3344d7e49b84526ade00e32e8f8583f6f3c934ee219984c67",
-                "bytes": 554081
+                "sha256": "bd4edbd55e47602911028d11ed82364cbad7866be853cc734fefed94e3e0d9a6",
+                "bytes": 230466
             },
             {
                 "path": "assets/gtsr/models/weapons/lm12.weaponmesh",
-                "sha256": "a6780ffb24038cc2e49f8dcfd66d3348765c50de4794ff359cd14636cefb229d",
-                "bytes": 289317
+                "sha256": "7752900f3d0d4354713543edfc10440d2bdfcde581d41b8e3610040ce642e743",
+                "bytes": 212659
             },
             {
                 "path": "assets/gtsr/models/weapons/lm12_heat.weaponmesh",
-                "sha256": "28b12ef00e5d2f5359ec192257662b74fe622043722afc4430707ecb6b89f61d",
-                "bytes": 14011
+                "sha256": "db62c06ad13bd7928475707f31e621e18a1bb587f3257d575cda53874b9d11a9",
+                "bytes": 64115
             },
             {
                 "path": "assets/gtsr/models/weapons/qlz04.weaponmesh",
-                "sha256": "6f907d9564220df644563f14674a2e5a491f9407308e8581a73b0ffcb42ac4e0",
-                "bytes": 251822
+                "sha256": "b0fd5d43ea5c98d0ca393a540b59df79e85fc16f8022c34a4b5e449283871aff",
+                "bytes": 307994
             },
             {
                 "path": "assets/gtsr/models/weapons/qlz04_heat.weaponmesh",
-                "sha256": "02da3ef4341dae38a63ae332d1b7919675fc8ee2a0558abbf347edbceefda733",
-                "bytes": 3864
+                "sha256": "48928904615c38804c80f3f87a613b822fb2bf9822219f289621e83400a73cff",
+                "bytes": 27715
             },
             {
                 "path": "assets/gtsr/models/weapons/singularity.weaponmesh",
-                "sha256": "1c4697f5bf9aa44e691e9ee2512be20c5c5502575e4f9f817b29c8650d2e8957",
-                "bytes": 342451
+                "sha256": "09cd0439cce8058e232d54a4e4da54b8e3b7a10f8d4bd799f0dcd08d79be0fce",
+                "bytes": 194534
             },
             {
                 "path": "assets/gtsr/models/weapons/t20.weaponmesh",
-                "sha256": "98920963465df5b6bac6c6459e98b358f477b442a12f5c5fc70ef7244adc44db",
-                "bytes": 368605
+                "sha256": "ecd2334dc19f3af25fc11ed85c06f496969fa0bff3bb8431a4dc4e4d3e416033",
+                "bytes": 180914
             },
             {
                 "path": "assets/gtsr/models/weapons/t20_heat.weaponmesh",
-                "sha256": "ba8bf371af1b7d375dbab59f90d329f1e01f7379394b598f1873119647ea1006",
-                "bytes": 103259
+                "sha256": "f5438e7a61891117c49d75ec17e2767838b4365510b4a3f7bb5cbc7aaea41296",
+                "bytes": 19598
             }
         ]
     }

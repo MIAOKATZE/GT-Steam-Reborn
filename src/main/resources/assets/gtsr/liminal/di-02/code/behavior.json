@@ -4,12 +4,13 @@
   "skills": [
     {
       "clip": "attack",
-      "duration": 52,
-      "cooldown": 68,
+      "duration": 59,
+      "cooldown": 55,
       "range": 8,
       "events": [
-        {"at": 22, "type": "damage", "shape": "cone", "radius": 8.4, "amount": 7, "effect": "spin"},
-        {"at": 34, "warn_at": 18, "type": "damage", "shape": "cone", "turn": 90, "radius": 8.4, "amount": 7, "effect": "spin"}
+        {"at": 22, "type": "damage", "shape": "cone", "radius": 8.4, "amount": 9, "effect": "spin"},
+        {"at": 34, "warn_at": 18, "type": "damage", "shape": "cone", "turn": 90, "radius": 8.4, "amount": 8, "effect": "spin"},
+        {"at": 47, "warn_at": 34, "type": "damage", "shape": "cone", "radius": 8.4, "amount": 8, "turn": 180, "effect": "spin"}
       ]
     }
   ]

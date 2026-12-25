@@ -104,7 +104,7 @@ final class AuthoredEchoAbilities {
     private static final class Step {
 
         final JsonObject event;
-        final CombatGeometry area;
+        CombatGeometry area;
         final int id, at, warnAt;
         final String type;
 
@@ -118,7 +118,7 @@ final class AuthoredEchoAbilities {
         }
     }
 
-    // All stages of a cast use one serial and the same immutable ground marks, even if the caster is pushed.
+    // Each stage locks its area by the time its own warning appears.
     void begin(EntityPlayer target, int index, EntityOldEcho patient) {
         cancel();
         originX = owner.posX;
@@ -138,13 +138,16 @@ final class AuthoredEchoAbilities {
         owner.motionX = owner.motionZ = 0;
         if (owner.getKind()
             .flies()) owner.motionY = 0;
-        owner.worldObj
-            .playSoundEffect(originX, originY, originZ, "gtsr:entity." + owner.getKind().code + ".attack", .8F, .95F);
+        owner.playSound(
+            "gtsr:entity." + owner.getKind()
+                .canonical().code + ".attack",
+            .81F,
+            .98F);
         for (JsonElement element : skill(index).getAsJsonArray("events")) {
             JsonObject e = element.getAsJsonObject();
             String type = text(e, "type", "");
             if ("vfx".equals(type)) continue;
-            CombatGeometry g = patient == null ? geometry(e, originX, originZ, targetX, targetY, targetZ)
+            CombatGeometry g = patient == null ? aim(e)
                 : new CombatGeometry(CombatGeometry.CHAIN, originX, targetY, originZ, targetX, targetZ, .18, 0);
             Step step = new Step(e, g, serial * 32 + steps.size());
             steps.add(step);
@@ -153,7 +156,24 @@ final class AuthoredEchoAbilities {
         }
     }
 
+    private CombatGeometry aim(JsonObject event) {
+        int side = ((serial + owner.getEntityId()) & 1) == 0 ? 1 : -1;
+        return geometry(event, originX, originZ, targetX, targetY, targetZ, side);
+    }
+
     private void warn(Step step) {
+        // The sniper can correct a small sidestep once, before the second line appears. Never track a dodge.
+        if (step.event.has("reaim") && step.event.get("reaim")
+            .getAsBoolean() && owner.getAttackTarget() instanceof EntityPlayer) {
+            EntityPlayer target = (EntityPlayer) owner.getAttackTarget();
+            if (target.getDistanceSq(targetX, targetY, targetZ) <= 16 && Math.abs(target.posY - originY) <= 2
+                && owner.canEntityBeSeen(target)) {
+                targetX = target.posX;
+                targetY = target.posY;
+                targetZ = target.posZ;
+                step.area = aim(step.event);
+            }
+        }
         CombatEffects.send(owner, step.id, 0, step.at - step.warnAt, palette(), step.area);
     }
 
@@ -162,9 +182,14 @@ final class AuthoredEchoAbilities {
     }
 
     static CombatGeometry geometry(JsonObject e, double x, double z, double tx, double y, double tz) {
+        return geometry(e, x, z, tx, y, tz, 1);
+    }
+
+    private static CombatGeometry geometry(JsonObject e, double x, double z, double tx, double y, double tz,
+        int sideSign) {
         double dx = tx - x, dz = tz - z, distance = Math.sqrt(dx * dx + dz * dz);
         double ux = distance < .001 ? 0 : dx / distance, uz = distance < .001 ? 1 : dz / distance;
-        double r = number(e, "radius", 1);
+        double r = number(e, "radius", 1), side = number(e, "side", 0) * sideSign;
         String shape = text(e, "shape", "circle");
         boolean target = "target".equals(text(e, "anchor", "self"));
         if ("cross".equals(shape)) {
@@ -180,12 +205,12 @@ final class AuthoredEchoAbilities {
                 0);
         }
         if ("cone".equals(shape)) {
-            double angle = Math.toRadians(number(e, "turn", 0));
+            double angle = Math.toRadians(number(e, "turn", 0) * sideSign);
             double ax = ux * Math.cos(angle) - uz * Math.sin(angle), az = uz * Math.cos(angle) + ux * Math.sin(angle);
             return new CombatGeometry(CombatGeometry.CONE, x, y, z, x + ax, z + az, r, 0);
         }
         if ("line".equals(shape) || (!target && "projectile".equals(text(e, "type", "")))) {
-            double len = number(e, "length", Math.max(1, distance)), side = number(e, "side", 0);
+            double len = number(e, "length", Math.max(1, distance));
             return new CombatGeometry(
                 CombatGeometry.LINE,
                 x,
@@ -198,9 +223,9 @@ final class AuthoredEchoAbilities {
         }
         return new CombatGeometry(
             "ring".equals(shape) ? CombatGeometry.RING : CombatGeometry.CIRCLE,
-            target ? tx : x,
+            target ? tx - uz * side : x,
             y,
-            target ? tz : z,
+            target ? tz + ux * side : z,
             0,
             0,
             r,
@@ -211,6 +236,7 @@ final class AuthoredEchoAbilities {
         owner.getLookHelper()
             .setLookPosition(targetX, targetY + 1, targetZ, 40, 30);
         travel(ticks);
+        boolean sounded = false;
         // A reactive hit (for example Thorns) can kill this caster and cancel the remaining steps in-place.
         for (int i = 0; i < steps.size(); i++) {
             Step step = steps.get(i);
@@ -229,7 +255,17 @@ final class AuthoredEchoAbilities {
                     continue;
                 }
                 CombatEffects.send(owner, step.id, 1, 8, palette(), step.area);
-                if ("projectile".equals(step.type)) launch(step);
+                boolean projectile = "projectile".equals(step.type);
+                // One contact per timed beat, even when several damage volumes or missiles share this frame.
+                if (!sounded) {
+                    sounded = true;
+                    String cue = "gtsr:entity." + owner.getKind()
+                        .canonical().code + ".impact";
+                    float pitch = .965F + ((serial + ticks) & 3) * .025F;
+                    if (projectile) owner.playSound(cue, .82F, pitch);
+                    else owner.worldObj.playSoundEffect(step.area.x, step.area.y, step.area.z, cue, .82F, pitch);
+                }
+                if (projectile) launch(step);
                 else affectPlayers(step, false);
             }
         }
@@ -265,8 +301,7 @@ final class AuthoredEchoAbilities {
 
     boolean blocks(net.minecraft.entity.Entity attacker) {
         if (attacker == null || steps.isEmpty() || owner.getSkillTicks() >= impact) return false;
-        CombatGeometry g = steps.get(0).area;
-        return (attacker.posX - owner.posX) * (g.tx - g.x) + (attacker.posZ - owner.posZ) * (g.tz - g.z) > 0;
+        return steps.get(0).area.faces(attacker.posX, attacker.posZ);
     }
 
     boolean conflicts(int index, AuthoredEchoAbilities other) {
@@ -275,7 +310,7 @@ final class AuthoredEchoAbilities {
             JsonObject event = element.getAsJsonObject();
             if ("vfx".equals(text(event, "type", ""))) continue;
             int at = elapsed + (int) number(event, "at", 0);
-            for (Step step : other.steps) if (Math.abs(step.at - at) < 9) return true;
+            for (Step step : other.steps) if (Math.abs(step.at - at) < 10) return true;
         }
         return false;
     }
@@ -290,6 +325,13 @@ final class AuthoredEchoAbilities {
         }
         steps.clear();
         impact = Integer.MAX_VALUE;
+    }
+
+    // Authored strikes bypass the vanilla attackDamage attribute. Honor a cage's strength roll once per hit.
+    private float damage(JsonObject event) {
+        PotionEffect strength = owner.getActivePotionEffect(Potion.damageBoost);
+        int level = strength == null ? 0 : Math.min(2, strength.getAmplifier()) + 1;
+        return (float) number(event, "amount", 0) * (1 + .1F * level);
     }
 
     private void affectPlayers(Step step, boolean pull) {
@@ -315,7 +357,8 @@ final class AuthoredEchoAbilities {
                 }
                 continue;
             }
-            if (!p.attackEntityFrom(DamageSource.causeMobDamage(owner), (float) number(event, "amount", 0))) continue;
+            if (!p.attackEntityFrom(DamageSource.causeMobDamage(owner), damage(event))) continue;
+            if (!owner.isEntityAlive()) return;
             String effect = text(event, "effect", "");
             if ("ignite".equals(effect)) p.setFire(2);
             if ("slowness".equals(effect) || "weakness".equals(effect)) {
@@ -346,6 +389,9 @@ final class AuthoredEchoAbilities {
             child.initializeEcho(EchoKind.byCode(text(e, "entity", "dr-04")), "", x, y, z, false);
             child.markSummoned(owner, Math.min(400, (int) number(e, "lifetime", 400)));
             if (!RemasterSpawn.safe(owner.worldObj, child, true) || !owner.canEntityBeSeen(child)) continue;
+            if (owner.getAttackTarget() instanceof EntityPlayer
+                && child.canAssist((EntityPlayer) owner.getAttackTarget()))
+                child.setAttackTarget(owner.getAttackTarget());
             if (owner.worldObj.spawnEntityInWorld(child)) owner.consumeSummon();
         }
     }
@@ -353,8 +399,8 @@ final class AuthoredEchoAbilities {
     private void launch(Step step) {
         CombatGeometry g = step.area;
         double y = originY + Math.min(owner.height * .65, 2);
-        double x = g.shape == CombatGeometry.LINE ? g.tx : targetX;
-        double z = g.shape == CombatGeometry.LINE ? g.tz : targetZ;
+        double x = g.shape == CombatGeometry.LINE ? g.tx : g.x;
+        double z = g.shape == CombatGeometry.LINE ? g.tz : g.z;
         double speed = number(step.event, "speed", .65), gravity = number(step.event, "gravity", 0);
         double aimY = targetY + (gravity > 0 ? -.04 : .5);
         double dx = x - originX, dz = z - originZ, dy = aimY - y;
@@ -369,7 +415,7 @@ final class AuthoredEchoAbilities {
             aimY + gravity * flight * (flight - 1) / 2,
             z,
             speed,
-            (float) number(step.event, "amount", 3),
+            damage(step.event),
             g.radius,
             gravity,
             palette());

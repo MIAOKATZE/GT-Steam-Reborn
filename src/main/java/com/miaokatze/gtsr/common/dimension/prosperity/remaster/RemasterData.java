@@ -273,6 +273,7 @@ public final class RemasterData extends WorldSavedData {
 
     private static boolean flagKey(String key) {
         return key.equals("boss-dead") || key.equals("mission-boss-ready")
+            || key.equals("antimeme-victory")
             || key.startsWith("geom:")
             || key.startsWith("node:")
             || key.startsWith("entity:")

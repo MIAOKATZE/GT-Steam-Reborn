@@ -9,8 +9,7 @@ public enum JournalTab {
     BIOMES("biomes"),
     ITEMS("items"),
     STRUCTURES("structures"),
-    CHAPTERS("chapters"),
-    WEAKNESSES("weaknesses");
+    CHAPTERS("chapters");
 
     public final String id;
 

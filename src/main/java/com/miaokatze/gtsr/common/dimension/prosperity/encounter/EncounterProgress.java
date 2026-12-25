@@ -57,7 +57,8 @@ public final class EncounterProgress {
         private String court;
         private RemasterSite site;
         private IndustrialAwakening awakening;
-        private boolean grounded, sentScene;
+        private boolean grounded;
+        private SceneBossSignal sent;
         private int x = Integer.MIN_VALUE, y, z;
 
         void update(EntityPlayerMP player) {
@@ -93,6 +94,10 @@ public final class EncounterProgress {
         }
 
         SceneBossSignal snapshot(EntityPlayerMP player) {
+            SceneBossSignal ending = com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionTimeline
+                .get(player.worldObj)
+                .finalScene(player);
+            if (ending != null) return ending;
             if (court != null) {
                 HistoryProgress.sceneEntered(player, court, "forgotten_lake_court");
                 return nativeScene(player.worldObj, court);
@@ -128,7 +133,7 @@ public final class EncounterProgress {
             if (visit == null) return;
             visits.remove(player);
             if (visit.grounded) ArenaFlight.change(player, false);
-            if (visit.sentScene) EncounterNetwork.scene(player, new SceneBossSignal());
+            if (visit.sent != null) EncounterNetwork.scene(player, new SceneBossSignal());
             return;
         }
         if (event.phase == TickEvent.Phase.START) {
@@ -137,10 +142,14 @@ public final class EncounterProgress {
         }
         if (visit == null) visits.put(player, visit = new Visit());
         visit.update(player);
-        if (player.ticksExisted % 10 != 0) return;
+        if (player.ticksExisted % 5 != 0) return;
         SceneBossSignal signal = visit.snapshot(player);
-        if (!FastPath.shouldSendScenePacket(signal != null, visit.sentScene)) return;
-        visit.sentScene = signal != null;
+        if (!FastPath.shouldSendScenePacket(signal != null, visit.sent != null)) return;
+        if (signal != null) {
+            if (signal.entity >= 0) BossReadout.capture(signal, player.worldObj.getEntityByID(signal.entity));
+            if (signal.sameReading(visit.sent) && player.ticksExisted % 40 != 0) return;
+        }
+        visit.sent = signal;
         EncounterNetwork.scene(player, signal != null ? signal : new SceneBossSignal());
     }
 

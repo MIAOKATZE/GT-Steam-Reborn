@@ -5,11 +5,11 @@
     {
       "clip": "silence_weave",
       "duration": 52,
-      "cooldown": 78,
+      "cooldown": 57,
       "range": 17,
       "events": [
-        {"at": 24, "type": "damage", "shape": "line", "length": 18, "radius": 1.15, "amount": 5, "effect": "slowness", "duration": 25},
-        {"at": 38, "warn_at": 20, "type": "damage", "anchor": "target", "shape": "cross", "length": 10, "radius": 1.15, "amount": 6, "effect": "weakness", "duration": 42}
+        {"at": 24, "type": "damage", "shape": "line", "length": 18, "radius": 1.15, "amount": 6, "effect": "slowness", "duration": 25},
+        {"at": 38, "warn_at": 20, "type": "damage", "anchor": "target", "shape": "cross", "length": 13, "radius": 1.15, "amount": 8, "effect": "weakness", "duration": 42}
       ]
     }
   ]

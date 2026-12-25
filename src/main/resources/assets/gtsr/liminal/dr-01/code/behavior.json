@@ -4,11 +4,12 @@
   "skills": [
     {
       "clip": "attack",
-      "duration": 30,
-      "cooldown": 30,
+      "duration": 36,
+      "cooldown": 24,
       "range": 4,
       "events": [
-        {"at": 14, "type": "damage", "shape": "line", "length": 4.3, "radius": 0.82, "amount": 5, "knockback": 0.12}
+        {"at": 14, "type": "damage", "shape": "line", "length": 4.3, "radius": 0.82, "amount": 6, "knockback": 0.12},
+        {"at": 27, "warn_at": 14, "type": "damage", "shape": "cross", "radius": 0.68, "amount": 4, "length": 5, "anchor": "target"}
       ]
     }
   ]

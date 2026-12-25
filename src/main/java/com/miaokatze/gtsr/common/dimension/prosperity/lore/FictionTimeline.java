@@ -19,6 +19,11 @@ public final class FictionTimeline extends WorldSavedData {
     FictionBattle battle;
     boolean legacyPending;
 
+    public com.miaokatze.gtsr.common.dimension.prosperity.encounter.SceneBossSignal finalScene(
+        net.minecraft.entity.player.EntityPlayerMP player) {
+        return battle == null ? null : battle.snapshot(player);
+    }
+
     public boolean fighting() {
         return battle != null;
     }

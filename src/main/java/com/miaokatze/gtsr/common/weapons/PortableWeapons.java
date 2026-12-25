@@ -36,9 +36,8 @@ public final class PortableWeapons {
             a = { "Ammo762Pack", "Ammo20Pack", "Ammo35Pack" };
         for (WeaponKind k : WeaponKind.values()) {
             weapons[k.id] = new WeaponItem(k).setUnlocalizedName("gtsr." + w[k.id])
-                .setTextureName("gtsr:SteamEntangledSingularity");
+                .setTextureName("gtsr:" + w[k.id]);
             if (k == WeaponKind.CONTAINMENT) {
-                weapons[k.id].setTextureName("gtsr:PortableContainment");
                 ammo[k.id] = new AmmoItem(k, false).setUnlocalizedName("gtsr.ContainmentAmmo")
                     .setTextureName("gtsr:ContainmentAmmo");
                 GameRegistry.registerItem(weapons[k.id], w[k.id]);
@@ -48,7 +47,6 @@ public final class PortableWeapons {
                 continue;
             }
             if (k == WeaponKind.SINGULARITY) {
-                weapons[k.id].setTextureName("gtsr:PortableSingularity");
                 GameRegistry.registerItem(weapons[k.id], w[k.id]);
                 GTSRItemList.PortableSingularity.set(weapons[k.id]);
                 continue;

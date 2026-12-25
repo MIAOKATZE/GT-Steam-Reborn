@@ -3,8 +3,8 @@
   "code": "di-04",
   "archetype": "rift_pouncer",
   "stats": {
-    "health": 145,
-    "move_speed": 0.29,
+    "health": 276,
+    "move_speed": 0.32,
     "follow_range": 24
   },
   "locomotion": "ground",
@@ -21,8 +21,8 @@
       "id": "hook_pounce",
       "name": "折节钩爪跃扑",
       "clip": "attack",
-      "duration": 44,
-      "cooldown": 64,
+      "duration": 56,
+      "cooldown": 47,
       "range": 7.5,
       "weight": 1,
       "movement_lock": true,
@@ -127,7 +127,7 @@
           "type": "damage",
           "shape": "circle",
           "radius": 2.75,
-          "amount": 12,
+          "amount": 13,
           "anchor": "target",
           "knockback": 0.55
         },
@@ -149,6 +149,16 @@
             0.55,
             0.6
           ]
+        },
+        {
+          "at": 45,
+          "warn_at": 30,
+          "type": "damage",
+          "shape": "ring",
+          "radius": 4.8,
+          "amount": 7,
+          "inner": 3,
+          "anchor": "target"
         }
       ]
     }

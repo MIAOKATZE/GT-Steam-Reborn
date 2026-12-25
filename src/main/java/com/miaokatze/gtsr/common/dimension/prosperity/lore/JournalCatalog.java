@@ -212,19 +212,13 @@ public final class JournalCatalog {
         ALL.add(new JournalEntry(JournalTab.CHAPTERS, "lake", "lore.chapter.lake", 3, 0));
         ALL.add(new JournalEntry(JournalTab.CHAPTERS, "seals", "lore.chapter.seals", 3, 0));
         ALL.add(new JournalEntry(JournalTab.CHAPTERS, "five_watches", "lore.chapter.five_watches", 3, 31));
-        ALL.add(new JournalEntry(JournalTab.CHAPTERS, "foundry_subsidence", "lore.chapter.foundry_subsidence", 3, 96));
-        ALL.add(new JournalEntry(JournalTab.CHAPTERS, "sky_court", "lore.chapter.sky_court", 3, 128));
+        ALL.add(new JournalEntry(JournalTab.CHAPTERS, "foundry_subsidence", "lore.chapter.foundry_subsidence", 5, 96));
+        ALL.add(new JournalEntry(JournalTab.CHAPTERS, "sky_court", "lore.chapter.sky_court", 4, 128));
         ALL.add(new JournalEntry(JournalTab.CHAPTERS, "hanging_great_tree", "lore.chapter.hanging_great_tree", 5, 0));
         ALL.add(new JournalEntry(JournalTab.CHAPTERS, "expansion", "lore.chapter.expansion", 3, 0));
-        ALL.add(new JournalEntry(JournalTab.CHAPTERS, "antimeme", "lore.chapter.antimeme", 3, 0));
-        ALL.add(new JournalEntry(JournalTab.CHAPTERS, "sentence", "lore.chapter.sentence", 3, 0));
+        ALL.add(new JournalEntry(JournalTab.CHAPTERS, "antimeme", "lore.chapter.antimeme", 5, 0));
+        ALL.add(new JournalEntry(JournalTab.CHAPTERS, "sentence", "lore.chapter.sentence", 4, 0));
         ALL.add(new JournalEntry(JournalTab.CHAPTERS, "homecoming", "lore.chapter.homecoming", 3, 0));
-        ALL.add(new JournalEntry(JournalTab.WEAKNESSES, "foundry", "lore.weakness.foundry", 4, 0));
-        ALL.add(new JournalEntry(JournalTab.WEAKNESSES, "hive", "lore.weakness.hive", 4, 0));
-        ALL.add(new JournalEntry(JournalTab.WEAKNESSES, "king", "lore.weakness.king", 4, 0));
-        ALL.add(new JournalEntry(JournalTab.WEAKNESSES, "antimeme", "lore.weakness.antimeme", 5, 0));
-        ALL.add(new JournalEntry(JournalTab.WEAKNESSES, "court", "lore.weakness.court", 7, 0));
-        ALL.add(new JournalEntry(JournalTab.WEAKNESSES, "rules", "lore.weakness.rules", 3, 0));
         for (JournalTab tab : JournalTab.values()) {
             List<JournalEntry> selected = new ArrayList<>();
             for (JournalEntry entry : ALL) if (entry.tab == tab) selected.add(entry);

@@ -31,11 +31,11 @@ English · [简体中文](./README.zh-CN.md)
 
 | Item | Details |
 | --- | --- |
-| **Source version** | [`v2.2.70`](https://github.com/MIAOKATZE/GT-Steam-Reborn/tree/v2.2.70) |
+| **Source version** | [`v2.2.75`](https://github.com/MIAOKATZE/GT-Steam-Reborn/tree/v2.2.75) |
 | **Target Modpack** | GTNH **2.9.0–2.9.3** (tested on **2.9.3**) |
 | **Minecraft / Forge** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **Environment** | Client and server |
-| **Required Dependency** | **[MIAOKATZE Core 1.0.22+](https://github.com/MIAOKATZE/MIAOKATZE-Core)** |
+| **Required Dependency** | **[MIAOKATZE Core 1.0.22+](https://github.com/MIAOKATZE/MIAOKATZE-Core)** Install the matching Core JAR from the GTSR release on the client and server. Early Core 1.0.22 builds lack the firearm API. |
 | **Optional Integrations** | **BetterQuesting** (427 bilingual quests across three chapters), **GTNL** (superheated steam boost &amp; pipeless steam supply) |
 
 ---

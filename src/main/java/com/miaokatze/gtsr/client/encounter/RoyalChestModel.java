@@ -7,151 +7,90 @@ import net.minecraft.client.renderer.Tessellator;
 
 import org.lwjgl.opengl.GL11;
 
-/** Explicit face UVs on one 32x32 atlas; world-unit carved wood, bands and hinged lid. */
+import com.miaokatze.gtsr.common.dimension.prosperity.remaster.ChestTier;
+
+/** Three 16px tiles per tier (front, side, lid). The last tile holds the raised clasp and hinges. */
 final class RoyalChestModel {
 
-    static void render(float opening) {
-        box(-.4375, 0, -.4375, .4375, .60, .4375, false);
-        try (GlScope scope = new GlScope()) {
-            GL11.glTranslated(0, .60, .4375);
-            GL11.glRotated(opening * 105, 1, 0, 0);
-            box(-.4375, 0, -.875, .4375, .275, 0, true);
-            // Broad crown clasp stays with the lid.
-            box(-.075, -.105, -.904, .075, .135, -.875, true);
-        }
-    }
+    private RoyalChestModel() {}
 
-    private static void box(double x0, double y0, double z0, double x1, double y1, double z1, boolean lid) {
+    static void render(float opening, int tier) {
+        int front = (ChestTier.clamp(tier) - 1) * 3;
         Tessellator t = Tessellator.instance;
         t.startDrawingQuads();
         t.setColorOpaque_F(1, 1, 1);
-        face(
-            t,
-            new double[][] { { x0, y0, z0 }, { x0, y1, z0 }, { x1, y1, z0 }, { x1, y0, z0 } },
-            0,
-            0,
-            -1,
-            16,
-            lid ? 12 : 0,
-            32,
-            lid ? 16 : 12);
-        face(
-            t,
-            new double[][] { { x1, y0, z1 }, { x1, y1, z1 }, { x0, y1, z1 }, { x0, y0, z1 } },
-            0,
-            0,
-            1,
-            0,
-            12,
-            16,
-            24);
-        face(
-            t,
-            new double[][] { { x0, y0, z1 }, { x0, y1, z1 }, { x0, y1, z0 }, { x0, y0, z0 } },
-            -1,
-            0,
-            0,
-            0,
-            12,
-            16,
-            24);
-        face(
-            t,
-            new double[][] { { x1, y0, z0 }, { x1, y1, z0 }, { x1, y1, z1 }, { x1, y0, z1 } },
-            1,
-            0,
-            0,
-            0,
-            12,
-            16,
-            24);
-        if (lid) {
-            horizontal(t, x0, y1, z0, x1, z1, 0);
-        } else {
-            // Open timber cavity, rather than a second decorated lid beneath the hinge.
-            double rim = .055, floor = y0 + .045;
-            t.setColorOpaque_F(.35F, .30F, .25F);
-            horizontal(t, x0 + rim, floor, z0 + rim, x1 - rim, z1 - rim, 24);
-            face(
-                t,
-                new double[][] { { x1 - rim, floor, z0 + rim }, { x1 - rim, y1, z0 + rim }, { x0 + rim, y1, z0 + rim },
-                    { x0 + rim, floor, z0 + rim } },
-                0,
-                0,
-                1,
-                0,
-                12,
-                16,
-                24);
-            face(
-                t,
-                new double[][] { { x0 + rim, floor, z1 - rim }, { x0 + rim, y1, z1 - rim }, { x1 - rim, y1, z1 - rim },
-                    { x1 - rim, floor, z1 - rim } },
-                0,
-                0,
-                -1,
-                0,
-                12,
-                16,
-                24);
-            face(
-                t,
-                new double[][] { { x0 + rim, floor, z0 + rim }, { x0 + rim, y1, z0 + rim }, { x0 + rim, y1, z1 - rim },
-                    { x0 + rim, floor, z1 - rim } },
-                1,
-                0,
-                0,
-                0,
-                12,
-                16,
-                24);
-            face(
-                t,
-                new double[][] { { x1 - rim, floor, z1 - rim }, { x1 - rim, y1, z1 - rim }, { x1 - rim, y1, z0 + rim },
-                    { x1 - rim, floor, z0 + rim } },
-                -1,
-                0,
-                0,
-                0,
-                12,
-                16,
-                24);
+        walls(t, 7, 0, 9, front);
+        cap(t, -7, 7, 7, -7, 0, front + 2);
+        if (opening > 0) {
+            // Closed chests need neither the cavity nor a second draw or matrix transform.
+            cap(t, -7, -7, 7, -6, 9, front + 2);
+            cap(t, -7, 6, 7, 7, 9, front + 2);
+            cap(t, -7, -6, -6, 6, 9, front + 2);
+            cap(t, 6, -6, 7, 6, 9, front + 2);
+            t.setColorOpaque_F(.44F, .37F, .31F);
+            walls(t, -6, 1, 9, front);
+            cap(t, -6, -6, 6, 6, 1, front + 2);
+            t.draw();
+            GL11.glTranslated(0, 9 / 16D, 7 / 16D);
+            GL11.glRotated(opening * 105, 1, 0, 0);
+            GL11.glTranslated(0, -9 / 16D, -7 / 16D);
+            t.startDrawingQuads();
+            t.setColorOpaque_F(.62F, .54F, .43F);
+            cap(t, -7, 7, 7, -7, 9, front + 2);
             t.setColorOpaque_F(1, 1, 1);
-            horizontal(t, x0, y1, z0, x0 + rim, z1, 24);
-            horizontal(t, x1 - rim, y1, z0, x1, z1, 24);
-            horizontal(t, x0 + rim, y1, z0, x1 - rim, z0 + rim, 24);
-            horizontal(t, x0 + rim, y1, z1 - rim, x1 - rim, z1, 24);
         }
-        face(
-            t,
-            new double[][] { { x0, y0, z1 }, { x0, y0, z0 }, { x1, y0, z0 }, { x1, y0, z1 } },
-            0,
-            -1,
-            0,
-            0,
-            24,
-            16,
-            32);
+        walls(t, 7, 9, 14, front);
+        cap(t, -7, -7, 7, 7, 14, front + 2);
+        hardware(t, -2, 2, 6, 11, -8, -7, 48);
+        hardware(t, -5, -3, 8, 11, 7, 7.5, 56);
+        hardware(t, 3, 5, 8, 11, 7, 7.5, 56);
         t.draw();
     }
 
-    private static void horizontal(Tessellator t, double x0, double y, double z0, double x1, double z1, int v) {
-        face(
-            t,
-            new double[][] { { x0, y, z0 }, { x0, y, z1 }, { x1, y, z1 }, { x1, y, z0 } },
-            0,
-            1,
-            0,
-            0,
-            v,
-            16,
-            v + (v == 0 ? 12 : 8));
+    private static void walls(Tessellator t, int r, int bottom, int top, int face) {
+        int u = (face % 4) * 16 + 1, v = (face / 4) * 16 + 15 - top;
+        wall(t, -r, -r, r, -r, bottom, top, u, v, 14);
+        wall(t, r, r, -r, r, bottom, top, u, v, 14);
+        u = ((face + 1) % 4) * 16 + 1;
+        v = ((face + 1) / 4) * 16 + 15 - top;
+        wall(t, -r, r, -r, -r, bottom, top, u, v, 14);
+        wall(t, r, -r, r, r, bottom, top, u, v, 14);
     }
 
-    private static void face(Tessellator t, double[][] v, float nx, float ny, float nz, double u0, double v0, double u1,
-        double v1) {
-        t.setNormal(nx, ny, nz);
-        double[][] uv = { { u0, v1 }, { u0, v0 }, { u1, v0 }, { u1, v1 } };
-        for (int i = 0; i < 4; i++) t.addVertexWithUV(v[i][0], v[i][1], v[i][2], uv[i][0] / 32, uv[i][1] / 32);
+    private static void hardware(Tessellator t, int left, int right, int bottom, int top, double front, double back,
+        int u) {
+        wall(t, left, front, right, front, bottom, top, u, 48, right - left);
+        wall(t, right, back, left, back, bottom, top, u, 48, right - left);
+        wall(t, left, back, left, front, bottom, top, 52, 48, 1);
+        wall(t, right, front, right, back, bottom, top, 52, 48, 1);
+        horizontal(t, left, front, right, back, top, 48, 54, 52, 55);
+        horizontal(t, left, back, right, front, bottom, 48, 55, 52, 56);
+    }
+
+    private static void wall(Tessellator t, double x, double z, double endX, double endZ, int low, int high, int u,
+        int v, int width) {
+        t.setNormal((float) Math.signum(endZ - z), 0, (float) Math.signum(x - endX));
+        point(t, x, low, z, u, v + high - low);
+        point(t, x, high, z, u, v);
+        point(t, endX, high, endZ, u + width, v);
+        point(t, endX, low, endZ, u + width, v + high - low);
+    }
+
+    private static void cap(Tessellator t, int x, int z, int endX, int endZ, int y, int tile) {
+        int u = (tile % 4) * 16 + 8, v = (tile / 4) * 16 + 8;
+        horizontal(t, x, z, endX, endZ, y, u + x, v - z, u + endX, v - endZ);
+    }
+
+    private static void horizontal(Tessellator t, int x, double z, int endX, double endZ, int y, int u, int v, int endU,
+        int endV) {
+        t.setNormal(0, z < endZ ? 1 : -1, 0);
+        point(t, x, y, z, u, v);
+        point(t, x, y, endZ, u, endV);
+        point(t, endX, y, endZ, endU, endV);
+        point(t, endX, y, z, endU, v);
+    }
+
+    private static void point(Tessellator t, double x, int y, double z, int u, int v) {
+        t.addVertexWithUV(x / 16, y / 16D, z / 16, u / 64D, v / 64D);
     }
 }

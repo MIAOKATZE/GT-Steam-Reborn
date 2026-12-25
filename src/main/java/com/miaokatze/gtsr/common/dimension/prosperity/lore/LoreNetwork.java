@@ -37,7 +37,7 @@ public final class LoreNetwork {
 
         public int dimension, progress, sceneEntries, sceneBattles;
         public UUID player;
-        public boolean open, kingUnlocked, valid;
+        public boolean open, kingUnlocked, mimeticDefeated, fictionFinished, valid;
 
         public Snapshot() {}
 
@@ -49,13 +49,16 @@ public final class LoreNetwork {
             progress = HistoryProgress.snapshot(p);
             sceneEntries = HistoryProgress.sceneEntries(p);
             sceneBattles = HistoryProgress.sceneBattles(p);
+            mimeticDefeated = p.func_147099_x()
+                .hasAchievementUnlocked(ProsperityAchievements.ACHIEVEMENTS.get("defeat.do-02"));
+            fictionFinished = HistoryProgress.hasFinishedFiction(p);
             valid = true;
         }
 
         @Override
         public void fromBytes(ByteBuf buf) {
             valid = false;
-            if (buf.readableBytes() != 34) return;
+            if (buf.readableBytes() != 36) return;
             dimension = buf.readInt();
             player = new UUID(buf.readLong(), buf.readLong());
             int openByte = buf.readUnsignedByte();
@@ -63,12 +66,18 @@ public final class LoreNetwork {
             progress = buf.readInt();
             sceneEntries = buf.readInt();
             sceneBattles = buf.readInt();
+            int mimeticByte = buf.readUnsignedByte();
+            int finishedByte = buf.readUnsignedByte();
             if (openByte > 1 || kingByte > 1
+                || mimeticByte > 1
+                || finishedByte > 1
                 || (progress & ~HistoryProgress.VALID_MASK) != 0
                 || (sceneEntries & ~HistoryProgress.VALID_MASK) != 0
                 || (sceneBattles & ~HistoryProgress.VALID_MASK) != 0) return;
             open = openByte == 1;
             kingUnlocked = kingByte == 1;
+            mimeticDefeated = mimeticByte == 1;
+            fictionFinished = finishedByte == 1;
             valid = true;
         }
 
@@ -82,6 +91,8 @@ public final class LoreNetwork {
             buf.writeInt(progress);
             buf.writeInt(sceneEntries);
             buf.writeInt(sceneBattles);
+            buf.writeBoolean(mimeticDefeated);
+            buf.writeBoolean(fictionFinished);
         }
     }
 

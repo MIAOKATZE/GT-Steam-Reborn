@@ -86,6 +86,18 @@ public final class SealedChestLoot {
         for (int slot = 0; slot < prepared.contents.length; slot++)
             if (prepared.contents[slot] != null) chest.setInventorySlotContents(slot, prepared.contents[slot].copy());
         chest.markDirty();
+        if (chest.getWorldObj() != null && !chest.getWorldObj().isRemote) {
+            chest.getWorldObj()
+                .markBlockForUpdate(chest.xCoord, chest.yCoord, chest.zCoord);
+            chest.getWorldObj()
+                .playSoundEffect(
+                    chest.xCoord + .5,
+                    chest.yCoord + .5,
+                    chest.zCoord + .5,
+                    "gtsr:seal.release",
+                    .72F,
+                    1F);
+        }
         return true;
     }
 

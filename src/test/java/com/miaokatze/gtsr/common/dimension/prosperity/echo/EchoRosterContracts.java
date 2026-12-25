@@ -146,7 +146,21 @@ public final class EchoRosterContracts {
         while (names.find()) referenced.add(
             "assets/gtsr/sounds/" + names.group(1)
                 .replaceFirst("^gtsr:", "") + ".ogg");
-        check(referenced.size() == 201, "Active sound payload closure");
+        check(referenced.size() == 233, "Active sound payload closure");
+        for (String code : active) {
+            if (code.startsWith("di-") || code.startsWith("dr-")) {
+                check(sounds.contains("\"entity." + code + ".impact\""), "Contact event " + code);
+                check(
+                    referenced.contains("assets/gtsr/sounds/combat/entity_" + code + "_impact.ogg"),
+                    "Contact asset " + code);
+            }
+        }
+        for (String key : Arrays.asList("colossus.birth", "hive.birth", "entity.do-01.impact", "entity.do-02.impact")) {
+            check(
+                sounds.contains("\"" + key + "\"")
+                    && referenced.contains("assets/gtsr/sounds/combat/" + key.replace('.', '_') + ".ogg"),
+                "Missing boss contact or awakening " + key);
+        }
         for (String name : referenced) {
             check(!inactive.contains(name), "No event consumes retired OGG " + name);
             check(Files.isRegularFile(resources.resolve(name)), "Referenced OGG exists " + name);

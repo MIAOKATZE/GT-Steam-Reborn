@@ -69,7 +69,8 @@ final class PortableProjectileRenderer extends Render {
             float elevation = speed > 1e-6 ? (float) Math.toDegrees(Math.asin(vy / speed)) : -entity.rotationPitch;
             GL11.glRotatef(heading, 0, 1, 0);
             GL11.glRotatef(-elevation, 1, 0, 0);
-            float scale = projectile.fragment() ? .12F : .5F;
+            float scale = projectile.fragment() ? .12F
+                : kind == WeaponKind.LM12 ? .13F : kind == WeaponKind.T20 ? .27F : .36F;
             GL11.glScalef(scale, scale, scale);
             GL11.glEnable(GL11.GL_TEXTURE_2D);
             GL11.glEnable(GL11.GL_NORMALIZE);
@@ -83,13 +84,10 @@ final class PortableProjectileRenderer extends Render {
         Vec3 origin = projectile.visualOrigin(), direction = projectile.visualDirection();
         if (origin == null || direction == null)
             return Vec3.createVectorHelper(projectile.posX, projectile.posY, projectile.posZ);
-        return CurvedAimTrajectoryRenderer.point(
-            origin,
-            direction,
-            projectile.kind(),
-            Math.max(0, projectile.flightAge() - 1 + partial),
-            projectile.fragment(),
-            projectile.mode());
+        double age = Math.max(0, projectile.flightAge() - 1 + partial);
+        Vec3 point = CurvedAimTrajectoryRenderer
+            .point(origin, direction, projectile.kind(), age, projectile.fragment(), projectile.mode());
+        return WeaponView.flight(projectile, age, point);
     }
 
     protected ResourceLocation getEntityTexture(Entity entity) {

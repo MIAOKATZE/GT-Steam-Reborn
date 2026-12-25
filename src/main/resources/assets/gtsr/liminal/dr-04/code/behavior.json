@@ -3,8 +3,8 @@
   "code": "dr-04",
   "archetype": "brood_swarm",
   "stats": {
-    "health": 12,
-    "move_speed": 0.23,
+    "health": 26,
+    "move_speed": 0.3,
     "follow_range": 18
   },
   "locomotion": "ground",
@@ -22,7 +22,7 @@
       "name": "五口错拍扑咬",
       "clip": "brood_bite",
       "duration": 28,
-      "cooldown": 29,
+      "cooldown": 19,
       "range": 1.75,
       "weight": 1,
       "movement_lock": true,
@@ -70,8 +70,10 @@
           "type": "damage",
           "shape": "cone",
           "radius": 1.95,
-          "amount": 3,
-          "knockback": 0.08
+          "amount": 4,
+          "knockback": 0.08,
+          "effect": "slowness",
+          "duration": 14
         },
         {
           "at": 14,

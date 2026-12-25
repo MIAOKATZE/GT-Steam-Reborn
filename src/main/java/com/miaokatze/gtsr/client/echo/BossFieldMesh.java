@@ -40,13 +40,14 @@ final class BossFieldMesh {
     final double[] x = new double[LIMIT], y = new double[LIMIT], z = new double[LIMIT];
     final int[] rgb = new int[LIMIT];
     final float[] alpha = new float[LIMIT];
-    int size, solid;
+    int size, fill, solid;
     private final Ground ground;
     private CombatGeometry g;
     private Style style;
     private boolean lane, cone, domain, warning, compact;
     private int skill, segments;
     private double hx, hz, angle, ux, uz, length, age, t, fade, heat, burst;
+    private double eyeX, eyeY, eyeZ;
 
     BossFieldMesh(Ground ground) {
         this.ground = ground;
@@ -59,7 +60,7 @@ final class BossFieldMesh {
         this.skill = skill;
         this.compact = compact;
         this.age = age;
-        size = solid = 0;
+        size = fill = solid = 0;
         warning = stage == 0;
         lane = g.shape == CombatGeometry.LINE || g.shape == CombatGeometry.CHAIN;
         cone = g.shape == CombatGeometry.CONE;
@@ -167,9 +168,12 @@ final class BossFieldMesh {
         // Keep the inner chord tangent to the refuge. Inscribing it would tint the safe side of the ring.
         double min = g.inner == 0 ? 0 : Math.min(.2, g.inner * (1 / Math.cos(Math.PI / segments) - 1) / width);
         int steps = domain ? segments + 4 : segments;
+        // One contiguous material pass. The clock, lip and vertical curtain keep their original colors.
+        for (int i = 0; i < steps; i++)
+            strip(i / (double) steps, (i + 1D) / steps, min, 1, 0, 0, style.base, .15 + .23 * heat, .39 + .19 * heat);
+        fill = size;
         for (int i = 0; i < steps; i++) {
             double a = i / (double) steps, b = (i + 1D) / steps;
-            strip(a, b, min, 1, 0, 0, style.base, .15 + .23 * heat, .39 + .19 * heat);
             double progress = warning ? t : 1;
             int edge = b <= progress ? style.light : style.edge;
             band(a, b, 1 - lip, 1, edge, .86);
@@ -401,7 +405,28 @@ final class BossFieldMesh {
         alpha[size++] = (float) (opacity * fade);
     }
 
+    void eye(double x, double y, double z) {
+        eyeX = x;
+        eyeY = y;
+        eyeZ = z;
+    }
+
+    // Additive front and back faces of several incoming fragments can cover the entire view at the same time.
+    // Fade the ornament as a whole, leaving the locked footprint at full strength even directly underfoot.
+    double airVisibility(double px, double py, double pz, double height) {
+        double dxEye = px - eyeX, dyEye = py - eyeY, dzEye = pz - eyeZ;
+        double d2 = dxEye * dxEye + dyEye * dyEye + dzEye * dzEye;
+        double near = Math.max(1.2, height * 1.18);
+        double full = near + Math.max(3.6, height * 2.1);
+        if (d2 <= near * near) return 0;
+        if (d2 >= full * full) return 1;
+        double a = (Math.sqrt(d2) - near) / (full - near);
+        return a * a * (3 - 2 * a);
+    }
+
     private void crystal(double px, double py, double pz, double width, double height, double turn, double glow) {
+        glow *= airVisibility(px, py, pz, height);
+        if (glow <= 0) return;
         for (int i = 0; i < 4; i++) {
             double a = turn + i * Math.PI / 2;
             double dx = Math.cos(a) * width, dz = Math.sin(a) * width;
@@ -425,7 +450,7 @@ final class BossFieldMesh {
                 if (u < 0) break;
                 double h = sy + (g.y - sy) * u + 22 * u * (1 - u);
                 double w = .67 - i * .097;
-                crystal(sx + (g.x - sx) * u, h + .45, sz + (g.z - sz) * u, w, w * 1.4, age * .13, .88 - .14 * i);
+                crystal(sx + (g.x - sx) * u, h + .45, sz + (g.z - sz) * u, w, w * 1.4, age * .13, .67 - .11 * i);
             }
         }
         if (style == Style.COURT && warning && direction == 1) {

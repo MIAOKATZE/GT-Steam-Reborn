@@ -3,7 +3,6 @@
 
 package com.miaokatze.gtsr.client.weapons;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
@@ -38,9 +37,7 @@ final class SingularityWeaponFx {
                     -net.minecraft.client.renderer.entity.RenderManager.renderPosX,
                     -net.minecraft.client.renderer.entity.RenderManager.renderPosY,
                     -net.minecraft.client.renderer.entity.RenderManager.renderPosZ);
-                Minecraft mc = Minecraft.getMinecraft();
-                if (p == mc.thePlayer && mc.gameSettings.thirdPersonView == 0) GL11.glDisable(GL11.GL_DEPTH_TEST);
-                else GL11.glEnable(GL11.GL_DEPTH_TEST);
+                GL11.glEnable(GL11.GL_DEPTH_TEST);
                 Snapshot snapshot = PortableWeaponClient.snapshot(p);
                 boolean critical = snapshot != null && snapshot.ammoType == 1;
                 double time = p.ticksExisted + (double) partial;
@@ -49,10 +46,8 @@ final class SingularityWeaponFx {
                 if (remote <= 0) continue;
                 Vec3 hand = PortableWeaponPlayerPose.leftHand(p, WeaponKind.SINGULARITY, partial);
                 stateCubes(
-                    PortableWeaponRenderer.viewPoint(
-                        p,
-                        partial,
-                        WeaponPose.modelPoint(p, partial, hand.xCoord, hand.yCoord, hand.zCoord)),
+                    WeaponView.held(p, WeaponKind.SINGULARITY, partial)
+                        .point(hand),
                     time,
                     snapshot != null && snapshot.remoteAmmoType == 1,
                     remote);
@@ -61,8 +56,8 @@ final class SingularityWeaponFx {
     }
 
     private static void chargeCubes(EntityPlayer player, float partial, double time, boolean critical, float progress) {
-        Vec3 center = WeaponPose.muzzle(player, WeaponKind.SINGULARITY, partial);
-        WeaponPose.Physical pose = WeaponPose.physical(player, WeaponKind.SINGULARITY, partial);
+        WeaponView pose = WeaponView.held(player, WeaponKind.SINGULARITY, partial);
+        Vec3 center = pose.muzzle(WeaponKind.SINGULARITY);
         for (int cell = 0; cell < 8; cell++) {
             double a = time * .12 + 8 * progress * progress + cell * Math.PI / 4;
             double radius = .12 + .10 * progress, depth = Math.sin(a * 1.7) * .1;
@@ -106,8 +101,12 @@ final class SingularityWeaponFx {
 
     /** Deterministic inward paths: four tiny cubes travel from ahead of the muzzle into its bore. */
     static Vec3 reloadCubeCenter(EntityPlayer p, float partial, double travel, int cell) {
-        Vec3 muzzle = PortableWeaponRenderer.reloadMuzzle(p, partial);
-        WeaponPose.Physical pose = WeaponPose.physical(p, WeaponKind.SINGULARITY, partial);
+        float progress = PortableWeaponClient.reloadProgress(p, partial);
+        WeaponView pose = WeaponView.held(p, WeaponKind.SINGULARITY, partial);
+        Vec3 body = WeaponPose.singularityReloadBody(progress), slide = WeaponPose.singularityReloadBarrel(progress);
+        Vec3 muzzle = pose.point(
+            WeaponPose.localMuzzle(WeaponKind.SINGULARITY)
+                .addVector(slide.xCoord, slide.yCoord, body.zCoord + slide.zCoord));
         double radius = .09 * (1 - travel), angle = cell * Math.PI / 2, depth = .24 * (1 - travel) - .025 * travel;
         return muzzle.addVector(
             pose.forward.xCoord * depth + pose.right.xCoord * Math.cos(angle) * radius

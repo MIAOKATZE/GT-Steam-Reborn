@@ -89,15 +89,25 @@ public final class StructureTitleOverlay {
             world = null;
             return;
         }
+        var scene = com.miaokatze.gtsr.client.encounter.EncounterSignals.scene();
+        boolean combat = scene != null && scene.score() != 0;
+        if (combat && music != null) {
+            music.stop();
+            mc.getSoundHandler()
+                .stopSound(music);
+            music = null;
+        }
         long now = System.currentTimeMillis();
         if (current != null && now < expires) return;
         current = QUEUE.poll();
         if (current == null) return;
         if (music != null) mc.getSoundHandler()
             .stopSound(music);
-        music = new EntryMusic();
-        mc.getSoundHandler()
-            .playSound(music);
+        if (!combat) {
+            music = new EntryMusic();
+            mc.getSoundHandler()
+                .playSound(music);
+        }
         appears = now + 450;
         expires = appears + 3500;
     }

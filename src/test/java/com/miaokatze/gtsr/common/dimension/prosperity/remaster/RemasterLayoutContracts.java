@@ -97,7 +97,7 @@ final class RemasterLayoutContracts {
     }
 
     /** The saved direction of each sealed chest, in the released lootPlan7 order. */
-    private static void savedChests(String id, String expected, int changed) {
+    private static void savedChests(String id, String expected, int changed, int added) {
         String layout = id.equals("fallen_foundry") || id.equals("subsided_factory") ? "compact-prefab"
             : "natural-prefab";
         RemasterSite current = new RemasterSite(id, 0, 42, 60, 73, 91, layout);
@@ -115,27 +115,46 @@ final class RemasterLayoutContracts {
         }
         JsonArray old = saved.plan().metadata.getAsJsonArray("lootPlan7");
         JsonArray fresh = current.plan().metadata.getAsJsonArray("lootPlan7");
-        check(old.size() == expected.length() && old.size() == fresh.size(), id + " chest count");
-        for (int i = 0; i < old.size(); i++) {
+        boolean factory = id.equals("subsided_factory");
+        check(fresh.size() == expected.length() + added, id + " expanded chest count");
+        check(old.size() == (factory ? expected.length() : fresh.size()), id + " saved chest count");
+        // The old factory alone has its own frozen slice set. Elsewhere new vaults are append-only.
+        Set<String> names = new HashSet<>();
+        for (int i = 0; i < fresh.size(); i++) {
+            JsonObject currentChest = fresh.get(i)
+                .getAsJsonObject();
+            String name = currentChest.get("id")
+                .getAsString();
+            check(names.add(name), id + " reused loot ledger " + name);
+            if (i >= old.size()) continue;
             JsonObject chest = old.get(i)
                 .getAsJsonObject();
+            check(
+                name.equals(
+                    chest.get("id")
+                        .getAsString())
+                    && value(chest, "x") == value(currentChest, "x")
+                    && value(chest, "z") == value(currentChest, "z")
+                    && (factory || value(chest, "y") == value(currentChest, "y")),
+                id + " saved chest " + name);
             int original = RemasterFacing.nodeMeta(saved, chest);
-            check(original == expected.charAt(i) - '0', id + " saved direction " + chest.get("id"));
-            if (original != RemasterFacing.nodeMeta(
-                current,
-                fresh.get(i)
-                    .getAsJsonObject()))
-                changed--;
+            int facing = RemasterFacing.nodeMeta(current, currentChest);
+            if (i >= expected.length()) {
+                check(original == facing && facing >= 2 && facing <= 5, id + " appended facing " + name);
+                continue;
+            }
+            check(original == expected.charAt(i) - '0', id + " saved direction " + name);
+            if (original != facing) changed--;
         }
         check(changed == 0, id + " chest direction changes");
     }
 
     static void verify() {
-        savedChests("fallen_foundry", "542544353253344235345434425534", 16);
-        savedChests("fiction_expansion_project", "55555555", 6);
-        savedChests("oath_checkpoint", "545434452243425", 2);
-        savedChests("resonance_exchange", "3534343344243522", 1);
-        savedChests("subsided_factory", "4432452533425533422425334", 13);
+        savedChests("fallen_foundry", "542544353253344235345434425534", 16, 20);
+        savedChests("fiction_expansion_project", "55555555", 6, 10);
+        savedChests("oath_checkpoint", "545434452243425", 2, 0);
+        savedChests("resonance_exchange", "3534343344243522", 1, 0);
+        savedChests("subsided_factory", "4432452533425533422425334", 13, 20);
         int total = 0;
         Set<String> elites = new HashSet<>();
         for (String id : RemasterCatalog.ids()) {

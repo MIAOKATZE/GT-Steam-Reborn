@@ -29,7 +29,11 @@ public final class BossFieldContracts {
                 mesh.build(style, g, skill, stage, age, 40, compact, 3, 4);
                 mesh.flight(2, 94, 6, 44 + age, style == Style.COURT ? 1 : step % 5 + 1);
                 check(
-                    mesh.solid > 0 && mesh.solid % 3 == 0 && mesh.size > mesh.solid && mesh.size % 3 == 0,
+                    mesh.fill > 0 && mesh.fill % 6 == 0
+                        && mesh.solid > mesh.fill
+                        && mesh.solid % 3 == 0
+                        && mesh.size > mesh.solid
+                        && mesh.size % 3 == 0,
                     "missing floor or cast triangles");
                 check(
                     mesh.size <= (compact ? BossFieldMesh.COMPACT_LIMIT : BossFieldMesh.LIMIT),
@@ -40,6 +44,8 @@ public final class BossFieldContracts {
                         || mesh.alpha[i] < 0
                         || mesh.alpha[i] > 1) throw new AssertionError("nonfinite or invalid boss vertex");
                     if (i >= mesh.solid) continue;
+                    if ((i < mesh.fill) != (mesh.rgb[i] == style.base))
+                        throw new AssertionError("floor material overlaps a boundary or misses warning triangles");
                     double x = mesh.x[i], z = mesh.z[i];
                     if (domain) {
                         double dx = Math.max(0, Math.abs(x - g.x) - 3), dz = Math.max(0, Math.abs(z - g.z) - 4);
@@ -62,6 +68,32 @@ public final class BossFieldContracts {
                     }
                 }
             }
+        // An incoming spore must leave the reticle and floor readable all the way through contact.
+        float last = 0;
+        for (int step = 0; step <= 28; step++) {
+            mesh.build(Style.HIVE, footprints[4], 1, 0, 40, 40, true, 0, 0);
+            int footprint = mesh.size;
+            mesh.eye(-12 + step * .25, 84.45, 6);
+            mesh.flight(2, 94, 6, 40, 0);
+            float opacity = mesh.size == footprint ? 0 : mesh.alpha[footprint + 2];
+            check(mesh.size >= footprint && opacity >= last, "fading spore changed the floor or reversed opacity");
+            check(step > 4 || opacity == 0, "near spore covers the camera");
+            check(step < 20 || Math.abs(opacity - .67F) < .001F, "distant spore vanished");
+            last = opacity;
+        }
+        // Summoned echoes also produce bursts, including directly above the camera.
+        mesh.eye(0, 70, 0);
+        for (int axis = 0; axis < 3; axis++) {
+            double previous = 0;
+            for (int i = 0; i <= 56; i++) {
+                double d = .125 * i;
+                double gain = mesh.airVisibility(axis == 0 ? d : 0, 70 + (axis == 1 ? d : 0), axis == 2 ? d : 0, 1.15);
+                check(gain >= previous && gain <= 1, "squad impact fade is discontinuous");
+                check(d > 1.25 || gain == 0, "close impact obscures reticle");
+                check(d < 5 || gain == 1, "distant squad impact faded out");
+                previous = gain;
+            }
+        }
         mesh.build(Style.COURT, footprints[2], 4, 0, 12, 52, false, 2, 2);
         int fixed = mesh.size;
         mesh.flight(2, 94, 6, 0, 0);
@@ -73,6 +105,6 @@ public final class BossFieldContracts {
         mesh.build(Style.MIRROR, footprints[4], 8, 0, 12, 29, false, 2, 2);
         check(mesh.size > rewind, "forecast missing its second hand");
         mesh.build(Style.MIRROR, footprints[2], 2, 1, 12, 12, false, 2, 2);
-        check(mesh.size == 0, "impact lingers beyond its server duration");
+        check(mesh.size == 0 && mesh.fill == 0 && mesh.solid == 0, "impact lingers beyond its server duration");
     }
 }

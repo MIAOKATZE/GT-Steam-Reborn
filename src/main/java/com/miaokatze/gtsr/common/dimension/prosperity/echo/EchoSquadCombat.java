@@ -76,7 +76,7 @@ final class EchoSquadCombat {
         int index = select(kind, distance);
         double reach = abilities.range(index);
         boolean visible = Math.abs(owner.posY - target.posY) <= (kind.flies() ? 5 : 2) && owner.canEntityBeSeen(target);
-        if (visible) lostSince = -1;
+        if (visible && (!kind.stationary() || distance <= reach)) lostSince = -1;
         else if (lostSince == -1 || lostTarget != target.getEntityId()) {
             lostSince = owner.ticksExisted;
             lostTarget = target.getEntityId();
@@ -115,9 +115,13 @@ final class EchoSquadCombat {
         int active = 0;
         for (EntityOldEcho ally : neighbors(target, 30)) {
             if (ally.getSkillId() == 0 || ally.getAttackTarget() != target
-                || !owner.sameSquad(ally)
+                || !ally.isEntityAlive()
+                || !ally.getKind()
+                    .isMinor()
                 || ally.squad.patient != null) continue;
-            if (++active >= 3 || abilities.conflicts(index, ally.squad.abilities)) return false;
+            // Overlapping cages and separate broods share the display limit, but never recruit each other.
+            if (++active >= 3 || owner.sameSquad(ally) && abilities.conflicts(index, ally.squad.abilities))
+                return false;
         }
         return true;
     }
@@ -168,7 +172,11 @@ final class EchoSquadCombat {
             || owner.getDistanceSqToEntity(ally) > 100
             || !owner.canEntityBeSeen(ally)) return false;
         float before = ally.getHealth();
-        ally.heal(Math.min(12, ally.getMaxHealth() * .18F));
+        ally.heal(
+            Math.min(
+                ally.getKind()
+                    .hasBossBar() ? 24 : 12,
+                ally.getMaxHealth() * .18F));
         if (ally.getHealth() <= before) return false;
         ally.squad.healsReceived++;
         ally.squad.healLock = 120;
@@ -199,7 +207,8 @@ final class EchoSquadCombat {
 
     private boolean canScreen(EntityOldEcho ally, EntityPlayer target) {
         EchoKind kind = ally.getKind();
-        return (kind == EchoKind.DR11 || kind == EchoKind.DI08 || kind == EchoKind.DR03) && owner.sameSquad(ally)
+        return (kind == EchoKind.DR11 || kind == EchoKind.DI08 || kind == EchoKind.DR03 || kind == EchoKind.DR14)
+            && owner.sameSquad(ally)
             && ally.getAttackTarget() == target
             && owner.getDistanceSqToEntity(ally) <= 100
             && owner.canEntityBeSeen(ally);
@@ -220,7 +229,7 @@ final class EchoSquadCombat {
 
     private void position(EntityPlayer target, double distance, double dx, double dz, double reach, boolean visible) {
         EchoKind kind = owner.getKind();
-        int side = (owner.getEntityId() & 1) == 0 ? -1 : 1;
+        int side = ((owner.getEntityId() + owner.getSkillAnnouncementSerial()) & 1) == 0 ? -1 : 1;
         double ux = distance < .01 ? side : dx / distance, uz = distance < .01 ? 0 : dz / distance;
         double spacing = 0, lateral = 0;
         if (visible) {
@@ -239,7 +248,7 @@ final class EchoSquadCombat {
                 if (kind.flies()) spacing = reach * .57;
             } else {
                 spacing = Math.min(13, reach * .68);
-                lateral = side * 1.4;
+                lateral = side * (kind == EchoKind.DR14 || kind == EchoKind.DI08 ? 3 : 1.4);
             }
         }
         double x = target.posX + ux * spacing - uz * lateral, z = target.posZ + uz * spacing + ux * lateral;

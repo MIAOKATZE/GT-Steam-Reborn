@@ -22,6 +22,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoDeathEvent;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.MimeticCombat;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EncounterDamage;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.TileEntitySealedChest;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterData;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterRuntime;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterSite;
@@ -278,6 +279,12 @@ public final class FictionCinematic {
         if (battle == null || !battle.owns(echo)) return;
         // A lethal nuclear strike publishes the death callback before attackEntityFrom returns.
         echo.preventEntitySpawning = false;
+        RemasterData data = RemasterData.get(world);
+        // A reactor provocation delays release of the dimension, never the earned victory or its loot.
+        if (echo.isMimeticBattle() && data.site(battle.site) != null && !data.flag(battle.site, "antimeme-victory")) {
+            data.flag(battle.site, "antimeme-victory", true);
+            TileEntitySealedChest.refresh(world, battle.site);
+        }
         if (echo.isMimeticBattle()
             && (battle.scarred() || echo.hasReactorScar() || EncounterDamage.nuclear(event.source))) {
             battle.retaliate(world);
@@ -290,7 +297,6 @@ public final class FictionCinematic {
         record.setBoolean("complete", true);
         record.setInteger("elapsed", 440);
         if (echo.isMimeticBattle()) record.setBoolean("normalVictory", true);
-        RemasterData data = RemasterData.get(world);
         if (data.site(battle.site) != null) {
             NBTTagCompound state = data.state(battle.site);
             for (int i = 0; i < REQUIRED.length; i++) {

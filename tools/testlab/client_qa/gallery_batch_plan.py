@@ -35,7 +35,7 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-JOURNAL_TABS = ("CHAPTERS", "BIOMES", "ITEMS", "STRUCTURES", "WEAKNESSES")
+JOURNAL_TABS = ("CHAPTERS", "BIOMES", "ITEMS", "STRUCTURES")
 
 
 def journal_long_entries():

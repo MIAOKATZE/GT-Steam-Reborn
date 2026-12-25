@@ -9,9 +9,39 @@ import java.util.UUID;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import io.netty.buffer.ByteBuf;
 
-/** Separate bounded scene snapshot; kind 0 leaves, 1 native tree, 2 factory, 3 foundry. */
+/** Bounded site snapshot, including players outside the entity tracking radius. */
 public final class SceneBossSignal implements IMessage {
 
+    public static final int KING = 1, HIVE = 2, FOUNDRY = 3, ANTIMEME = 4, COURT = 5;
+    private static final String[] CODES = { "", "dc-10", "dc-08", "dc-02", "do-02", "do-01" };
+
+    public enum State {
+
+        NORMAL("", 0),
+        SHIFT("shift", 0x739CC2),
+        SHIELD("shield", 0xBE8339),
+        ARMOR("armor", 0x5887A1),
+        ANCHORED("anchored", 0x477B91),
+        SINGULARITY("singularity", 0x894BCB),
+        FRACTURED("", 0xE49742),
+        CONVULSION("convulsion", 0xB04384),
+        RESISTANCE("resistance", 0x4077A4),
+        SCAR("scar", 0x967C40),
+        PROVOKED("provoked", 0xCC6233),
+        TRACKING("tracking", 0xC53947);
+
+        public final String key;
+        public final int fill;
+
+        State(String key, int fill) {
+            this.key = key;
+            this.fill = fill;
+        }
+    }
+
+    private static final State[] STATES = State.values();
+    public State condition = State.NORMAL;
+    public int skill, secondary;
     public int dimension, kind, state, remaining, total, revivalTicks, entity = -1;
     public UUID player;
     public float health, maxHealth;
@@ -22,7 +52,12 @@ public final class SceneBossSignal implements IMessage {
 
     public boolean sane() {
         return player != null && kind >= 0
-            && kind <= 3
+            && kind < CODES.length
+            && condition != null
+            && skill >= 0
+            && skill <= 32
+            && secondary >= 0
+            && secondary <= 32
             && state >= 0
             && state <= 3
             && total >= 0
@@ -36,17 +71,20 @@ public final class SceneBossSignal implements IMessage {
             && Float.isFinite(maxHealth)
             && health >= 0
             && maxHealth >= 0
-            && maxHealth <= BossVitality.MIMETIC
+            && maxHealth <= (kind == COURT ? BossVitality.COURT : BossVitality.MIMETIC)
             && health <= maxHealth
             && site.matches("[A-Za-z0-9:_-]{0,192}")
-            && (kind == 0 ? site.isEmpty() && code.isEmpty() && total == 0 && health == 0
-                : !site.isEmpty() && maxHealth > 0 && code.equals(kind == 1 ? "dc-10" : kind == 2 ? "dc-08" : "dc-02"));
+            && CODES[kind].equals(code)
+            && (kind == 0 ? site.isEmpty() && total == 0 && health == 0 && maxHealth == 0
+                : !site.isEmpty() && maxHealth > 0)
+            && (kind < ANTIMEME || entity >= 0 && (state == 1 || state == 2)
+                && maxHealth == (kind == COURT ? BossVitality.COURT : BossVitality.MIMETIC));
     }
 
     @Override
     public void fromBytes(ByteBuf b) {
         valid = false;
-        if (b.readableBytes() < 48 || b.readableBytes() > 248) return;
+        if (b.readableBytes() < 51 || b.readableBytes() > 251) return;
         dimension = b.readInt();
         player = new UUID(b.readLong(), b.readLong());
         kind = b.readUnsignedByte();
@@ -57,6 +95,11 @@ public final class SceneBossSignal implements IMessage {
         entity = b.readInt();
         health = b.readFloat();
         maxHealth = b.readFloat();
+        int index = b.readUnsignedByte();
+        if (index >= STATES.length) return;
+        condition = STATES[index];
+        skill = b.readUnsignedByte();
+        secondary = b.readUnsignedByte();
         int n = b.readUnsignedByte();
         if (n > 192 || b.readableBytes() < n + 1) return;
         byte[] text = new byte[n];
@@ -83,6 +126,9 @@ public final class SceneBossSignal implements IMessage {
         b.writeInt(entity);
         b.writeFloat(health);
         b.writeFloat(maxHealth);
+        b.writeByte(condition.ordinal());
+        b.writeByte(skill);
+        b.writeByte(secondary);
         byte[] text = site.getBytes(StandardCharsets.US_ASCII);
         b.writeByte(text.length);
         b.writeBytes(text);
@@ -96,7 +142,7 @@ public final class SceneBossSignal implements IMessage {
     }
 
     public float visibleHealth(float partialTicks) {
-        if (state != 1 || renderRevivalTicks < 0) return visibleHealth();
+        if (kind >= ANTIMEME || state != 1 || renderRevivalTicks < 0) return visibleHealth();
         float partial = Float.isFinite(partialTicks) ? Math.max(0, Math.min(1, partialTicks)) : 0;
         float age = Math.min(revivalDuration(), Math.min(revivalTicks + 10, renderRevivalTicks + partial));
         float predicted = 1 + (maxHealth - 1) * age / revivalDuration();
@@ -106,6 +152,27 @@ public final class SceneBossSignal implements IMessage {
 
     public int revivalDuration() {
         return kind == 1 ? 200 : 208;
+    }
+
+    /** A cleared site can keep its progress panel, but must release its music. */
+    public int score() {
+        return state == 1 || state == 2 ? kind : 0;
+    }
+
+    boolean sameReading(SceneBossSignal other) {
+        return other != null && kind == other.kind
+            && state == other.state
+            && entity == other.entity
+            && site.equals(other.site)
+            && code.equals(other.code)
+            && condition == other.condition
+            && skill == other.skill
+            && secondary == other.secondary
+            && health == other.health
+            && maxHealth == other.maxHealth
+            && revivalTicks == other.revivalTicks
+            && remaining == other.remaining
+            && total == other.total;
     }
 
     public int layers() {

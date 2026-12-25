@@ -14,6 +14,7 @@ import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.util.Vec3;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
 
 import com.miaokatze.gtsr.client.encounter.GlScope;
@@ -88,6 +89,7 @@ public final class WeaponVisuals {
         EffectBudgets.resetAll();
         ProjectileTrailFx.reset();
         PortableTrailFX.reset();
+        WeaponView.reset();
         QlzImpactFx.reset();
         fields.clear();
         reloadTicks = 0;
@@ -287,11 +289,14 @@ public final class WeaponVisuals {
             fields.shoot(shooter instanceof EntityPlayer ? (EntityPlayer) shooter : null, e);
             return;
         }
-        net.minecraft.util.Vec3 muzzle = net.minecraft.util.Vec3.createVectorHelper(e.x, e.y, e.z);
-        net.minecraft.util.Vec3 eject = net.minecraft.util.Vec3.createVectorHelper(e.ejectX, e.ejectY, e.ejectZ);
-        if (shooter instanceof EntityPlayer) {
-            muzzle = PortableWeaponRenderer.viewPoint((EntityPlayer) shooter, 1, muzzle);
-            eject = PortableWeaponRenderer.viewPoint((EntityPlayer) shooter, 1, eject);
+        Vec3 muzzle = Vec3.createVectorHelper(e.x, e.y, e.z);
+        Vec3 eject = Vec3.createVectorHelper(e.ejectX, e.ejectY, e.ejectZ);
+        if (shooter instanceof EntityPlayer && WeaponView.local((EntityPlayer) shooter)) {
+            WeaponView view = WeaponView.held((EntityPlayer) shooter, kind, PortableWeaponClient.renderPartialTicks());
+            Vec3 displayed = view.muzzle(kind);
+            WeaponView.remember(kind, muzzle, displayed);
+            muzzle = displayed;
+            eject = view.point(Vec3.createVectorHelper(.19, -.03, .48));
         }
         // First-person visual effects follow the camera presentation; the projectile keeps its world muzzle.
         if (flashes.size() < 128) {
@@ -300,13 +305,9 @@ public final class WeaponVisuals {
                 muzzle.xCoord,
                 muzzle.yCoord,
                 muzzle.zCoord,
-                -e.yaw);
-            flash.getEntityData()
-                .setBoolean("gtsr.smallFlash", true);
-            flash.getEntityData()
-                .setBoolean("gtsr.singularityFlash", kind == WeaponKind.SINGULARITY);
-            flash.getEntityData()
-                .setBoolean("gtsr.criticalFlash", e.ammoType == 1);
+                -e.yaw,
+                kind,
+                e.ammoType == 1);
             if (mc.theWorld.spawnEntityInWorld(flash)) flashes.add(flash);
         }
         if (kind != WeaponKind.SINGULARITY && casings.size() < 48) {
@@ -328,8 +329,8 @@ public final class WeaponVisuals {
             e.z,
             kind == WeaponKind.SINGULARITY ? "heavy_cannon_fire"
                 : kind == WeaponKind.LM12 ? "gatling_fire" : kind == WeaponKind.T20 ? "autocannon_fire" : "qlz04_fire",
-            1.4F,
-            1);
+            kind == WeaponKind.LM12 ? .68F : kind == WeaponKind.SINGULARITY ? 1.4F : .94F,
+            kind == WeaponKind.SINGULARITY ? 1F : .968F + ((e.shotSerial * 11 + e.entityId) & 15) * .004F);
     }
 
     private static void sound(double x, double y, double z, String key, float volume, float pitch) {

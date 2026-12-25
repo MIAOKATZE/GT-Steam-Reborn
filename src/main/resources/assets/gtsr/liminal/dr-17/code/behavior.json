@@ -3,7 +3,7 @@
   "code": "dr-17",
   "archetype": "rooted_whip_guard",
   "stats": {
-    "health": 45,
+    "health": 88,
     "move_speed": 0,
     "follow_range": 10
   },
@@ -21,8 +21,8 @@
       "id": "fissure_lash",
       "name": "四须裂鞭",
       "clip": "attack",
-      "duration": 40,
-      "cooldown": 58,
+      "duration": 46,
+      "cooldown": 42,
       "range": 6.5,
       "weight": 1,
       "movement_lock": true,
@@ -108,7 +108,7 @@
           "type": "damage",
           "shape": "line",
           "radius": 1.05,
-          "amount": 6,
+          "amount": 7,
           "length": 6.75,
           "effect": "slowness",
           "duration": 30
@@ -131,6 +131,16 @@
             0.47,
             0.42
           ]
+        },
+        {
+          "at": 35,
+          "warn_at": 20,
+          "type": "damage",
+          "shape": "cross",
+          "radius": 0.78,
+          "amount": 5,
+          "length": 7,
+          "anchor": "target"
         }
       ]
     }

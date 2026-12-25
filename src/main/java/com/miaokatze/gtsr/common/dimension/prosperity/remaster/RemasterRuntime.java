@@ -445,8 +445,11 @@ public final class RemasterRuntime {
                 else player.addChatMessage(
                     new net.minecraft.util.ChatComponentTranslation("lore.entry.structures." + owner.prefab + ".p0"));
             }
-            RemasterData.get(tile.getWorldObj())
-                .flag(tile.siteId, "story-read:" + tile.nodeId, true);
+            RemasterData ledger = RemasterData.get(tile.getWorldObj());
+            if (!ledger.flag(tile.siteId, "story-read:" + tile.nodeId)) {
+                ledger.flag(tile.siteId, "story-read:" + tile.nodeId, true);
+                TileEntitySealedChest.refresh(tile.getWorldObj(), tile.siteId);
+            }
             HistoryProgress.sceneStage(player, owner.id(), owner.prefab, "read:" + tile.nodeId, false);
             if (industrialBossSite(owner)) IndustrialAwakening.read((EntityPlayerMP) player, owner, tile.nodeId);
             if (player instanceof EntityPlayerMP) com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionCinematic
@@ -531,8 +534,32 @@ public final class RemasterRuntime {
         return null;
     }
 
-    public static boolean chestReady(TileEntitySealedChest tile) {
+    public static String sealKind(TileEntitySealedChest tile) {
         JsonObject n = chestNode(tile);
+        if (n == null) return "guards";
+        String mode = string(n, "unlockMode", "");
+        if ("direct".equals(mode)) return "click";
+        if (!"combat".equals(mode)) return mode;
+        RemasterSite owner = RemasterData.get(tile.getWorldObj())
+            .site(tile.getRemasterSite());
+        return ChestTier.bossReward(owner, n) || ChestTier.antimemeReward(owner, n) ? "boss" : "guards";
+    }
+
+    /** Re-evaluate an older, still sealed node against its saved geometry, never a player's opened inventory. */
+    public static int rewardTier(TileEntitySealedChest tile) {
+        JsonObject n = chestNode(tile);
+        return n == null ? 0
+            : ChestTier.resolveTier(
+                RemasterData.get(tile.getWorldObj())
+                    .site(tile.getRemasterSite()),
+                n);
+    }
+
+    public static boolean chestReady(TileEntitySealedChest tile) {
+        return chestReady(tile, chestNode(tile));
+    }
+
+    private static boolean chestReady(TileEntitySealedChest tile, JsonObject n) {
         if (n == null) return false;
         World w = tile.getWorldObj();
         RemasterData data = RemasterData.get(w);
@@ -545,7 +572,16 @@ public final class RemasterRuntime {
             String puzzle = string(n, "puzzleNode", "");
             return !puzzle.isEmpty() && data.flag(site, "puzzle:" + puzzle);
         }
-        return mode.equals("combat") && combatCleared(w, data.site(site), string(n, "combatModule", ""));
+        RemasterSite owner = data.site(site);
+        if (ChestTier.antimemeReward(owner, n)) return data.flag(site, "antimeme-victory");
+        if (!mode.equals("combat") || !combatCleared(w, owner, string(n, "combatModule", ""))) return false;
+        if (ChestTier.bossReward(owner, n)) {
+            String code = "fallen_foundry".equals(owner.prefab) ? "dc-02" : "dc-08";
+            return data.flag(site, "boss-dead:" + code);
+        }
+        if (tile.getTier() >= 4 && industrialBossSite(owner)) return bossReady(w, site);
+        return !ChestTier.captain(owner, n) || tile.getTier() < 4
+            || combatCleared(w, owner, owner.prefab + "-guard-group");
     }
 
     public static boolean chestClick(EntityPlayer player, TileEntitySealedChest tile) {
@@ -559,15 +595,23 @@ public final class RemasterRuntime {
             || player.worldObj != world
             || !player.isEntityAlive()
             || !(world.provider instanceof WorldProviderProsperityRuins)
-            || player.getDistanceSq(tile.xCoord + .5, tile.yCoord + .5, tile.zCoord + .5) > 64
-            || chestNode(tile) == null) return false;
-        boolean ready = chestReady(tile);
+            || player.getDistanceSq(tile.xCoord + .5, tile.yCoord + .5, tile.zCoord + .5) > 64) return false;
         JsonObject n = chestNode(tile);
+        if (n == null) return false;
+        boolean ready = chestReady(tile, n);
         if ("story".equals(string(n, "unlockMode", ""))) ready &= HistoryProgress
             .hasSceneStage(player, tile.getRemasterSite(), "read:" + string(n, "storyNode", ""));
         String mode = string(n, "unlockMode", "");
-        String prerequisite = string(n, "combatModule", "").endsWith("-boss-group") ? "击败此处的首领后，再右击开启。"
-            : "击败这间厂房的守卫后，再右击开启。";
+        RemasterSite owner = RemasterData.get(world)
+            .site(tile.getRemasterSite());
+        String prerequisite;
+        if (ChestTier.bossReward(owner, n)) prerequisite = "击败这座地牢的首领后，再回来开启。";
+        else if (ChestTier.antimemeReward(owner, n)) prerequisite = "圆台上仍有一段未被抹去的因果。击败逆模因实体后再来开启。";
+        else if (industrialBossSite(owner) && tile.getTier() >= 4) prerequisite = "完成首领唤醒程序，清除这一区域的守军与增援，摧毁相连的刷怪笼。";
+        else if (ChestTier.captain(owner, n))
+            prerequisite = tile.getTier() == 4 ? "击败据点精英，破坏守卫区的刷怪笼，清剿守军和笼中放出的敌人。" : "击败据点精英后，再回来开启。";
+        else if ("puzzle".equals(mode)) prerequisite = "先解开附近的机关。";
+        else prerequisite = "清除这一区域的守卫。若有相连的刷怪笼，须破笼并歼灭余敌。";
         if (mode.equals("story")) {
             String storyId = string(n, "storyNode", ""), label = "附近的剧情记录";
             for (JsonObject story : nodes(
@@ -669,6 +713,8 @@ public final class RemasterRuntime {
             if (RemasterSpawnerLedger.compact(siteState, state, cage)) data.markDirty();
             if (!RemasterSpawnerLedger.died(siteState, state, cage, nodeIndex)) return;
             data.markDirty();
+            if (data.flag(owner, "destroyed:" + cage) && state.getInteger("deadCount") >= state.getInteger("serial"))
+                TileEntitySealedChest.refresh(w, owner);
             return;
         }
         if (w.isRemote || !RemasterRollout.allowsGeneration(s)) return;
@@ -683,6 +729,7 @@ public final class RemasterRuntime {
             data.flag(id, "boss-dead", true);
             data.flag(id, "boss-dead:" + code, true);
         }
+        TileEntitySealedChest.refresh(w, id);
     }
 
     /** Match persisted generated ownership, never a predicted or merely nearby scene. */
@@ -728,6 +775,7 @@ public final class RemasterRuntime {
         }
         if (bosses.isEmpty()) return "此结构没有可召唤的首领。";
         data.flag(selected.id(), "mission-boss-ready", true);
+        TileEntitySealedChest.refresh(player.worldObj, selected.id());
         for (int i : bosses) {
             JsonObject spawn = spawns.get(i)
                 .getAsJsonObject();
@@ -833,6 +881,7 @@ public final class RemasterRuntime {
                 && oldBlock == resolve(string(node, "block", ""))
                 && oldMeta == meta(string(node, "block", ""))) {
                     data.flag(tile.siteId, "destroyed:" + tile.nodeId, true);
+                    TileEntitySealedChest.refresh(world, tile.siteId);
                     return;
                 }
     }

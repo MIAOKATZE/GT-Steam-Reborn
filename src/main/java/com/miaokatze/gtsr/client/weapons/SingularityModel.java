@@ -31,8 +31,8 @@ final class SingularityModel {
             GL11.glTranslated(barrel.xCoord, barrel.yCoord, barrel.zCoord);
             part("barrel");
 
-            double gap = .07 * charge + body.zCoord * .45;
-            double slide = body.zCoord * .36 - .035 * charge;
+            double gap = .025 * charge + body.zCoord * .12;
+            double slide = body.zCoord * .14 - .035 * charge;
             vane("crown", gap, slide);
             vane("keel", -gap, slide);
 
@@ -68,7 +68,7 @@ final class SingularityModel {
         try {
             GL11.glTranslatef(0, .076875F, -.74F);
             GL11.glRotatef(angle, 1, 0, 0);
-            GL11.glScalef(scale, scale, scale);
+            GL11.glScalef(1, scale, scale);
             GL11.glTranslatef(0, -.076875F, .74F);
             part(group);
         } finally {

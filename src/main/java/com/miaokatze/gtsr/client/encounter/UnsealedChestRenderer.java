@@ -24,13 +24,17 @@ public final class UnsealedChestRenderer extends TileEntitySpecialRenderer {
         try (GlScope scope = new GlScope()) {
             GL11.glTranslated(x + .5, y, z + .5);
             SealedChestRenderer.faceDirection(tile.getBlockMetadata());
-            renderModel(angle);
+            renderModel(angle, chest.getRewardTier());
         }
     }
 
     void renderModel(float angle) {
+        renderModel(angle, 1);
+    }
+
+    private void renderModel(float angle, int tier) {
         bindTexture(TEXTURE);
         GL11.glColor4f(1, 1, 1, 1);
-        RoyalChestModel.render(angle);
+        RoyalChestModel.render(angle, tier);
     }
 }

@@ -11,6 +11,7 @@ import net.minecraft.world.WorldServer;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EncounterNetwork;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.TileEntitySealedChest;
 
 /** The site remembers completed operations. Only the player holding the sample in place owns the continuous timer. */
 public final class IndustrialAwakening {
@@ -63,6 +64,7 @@ public final class IndustrialAwakening {
         if (remaining(site, state) == 0) return;
         if (advance(site, state, node)) {
             data.markDirty();
+            if (remaining(site, state) == 0) TileEntitySealedChest.refresh(player.worldObj, site.id());
             player.worldObj.playSoundEffect(player.posX, player.posY, player.posZ, "random.click", 1, .7F);
         } else {
             // Any other readable station can repeat the next instruction without resetting the sequence.
@@ -123,7 +125,10 @@ public final class IndustrialAwakening {
         if (!held && contact == 0) return;
         if (!held && contact >= 20) player.addChatMessage(new ChatComponentTranslation("echo.wake.release"));
         if (contactTick(state, held) == 0) return;
-        if (contact == CONTACT_TICKS) data.markDirty();
+        if (contact == CONTACT_TICKS) {
+            data.markDirty();
+            TileEntitySealedChest.refresh(player.worldObj, id);
+        }
         if (contact % 10 == 0) {
             ((WorldServer) player.worldObj)
                 .func_147487_a("happyVillager", player.posX, player.posY + .2, player.posZ, 8, .6, .2, .6, .02);

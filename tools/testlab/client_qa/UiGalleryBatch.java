@@ -404,7 +404,7 @@ public final class UiGalleryBatch {
         String visual=str(row,"visual","");
         if(visual.equals("wand_families")){call(type(G+"client.gui.mui2.tools.WandMenuScreens"),"openFamilies");return;}
         if(visual.startsWith("wand_profile")){String family=visual.endsWith("singularity")?"singularity":"construction";Object adapter=call(type(G+"common.debug.MachineDebugRegistry"),"findFamily",family),options=call(adapter,"options",(Object)null);call(type(G+"client.gui.mui2.tools.WandMenuScreens"),"openProfile",0,family,options,new int[Array.getLength(options)],true);return;}
-        if(visual.equals("journal")){Object model=construct(G+"client.gui.mui2.lore.ProsperityJournalScreen$Model",true,999,999,999);call(type("com.cleanroommc.modularui.factory.ClientGUI"),"open",construct(G+"client.gui.mui2.lore.ProsperityJournalScreen",model));return;}
+        if(visual.equals("journal")){Object model=construct(G+"client.gui.mui2.lore.ProsperityJournalScreen$Model",true,Integer.MAX_VALUE,Integer.MAX_VALUE,Integer.MAX_VALUE,true,true);call(type("com.cleanroommc.modularui.factory.ClientGUI"),"open",construct(G+"client.gui.mui2.lore.ProsperityJournalScreen",model));return;}
         Object panel;
         if(visual.equals("navigator")){Object model=construct(G+"client.gui.mui2.lore.ProsperityNavigatorScreen$Model");panel=call(model,"buildPanel");}
         else if(visual.equals("altar")){Object reading=construct(G+"common.dimension.prosperity.altar.SpacetimeAltarStoryNetwork$Reading");set(reading,"dimension",1048577);set(reading,"instance","owned-visual-only-no-authority");set(reading,"nonce",new UUID(0,0));panel=call(construct(G+"client.gui.mui2.lore.SpacetimeAltarStoryScreen$Model",reading),"buildPanel");}

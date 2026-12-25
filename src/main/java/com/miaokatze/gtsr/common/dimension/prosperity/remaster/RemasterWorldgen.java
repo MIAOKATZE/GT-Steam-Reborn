@@ -11,10 +11,13 @@ import net.minecraft.block.Block;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.miaokatze.gtsr.common.dimension.framework.structure.BlockSink;
 import com.miaokatze.gtsr.common.dimension.framework.structure.ChunkClampedSink;
+import com.miaokatze.gtsr.common.dimension.framework.structure.GTSRWorldgenHash;
+import com.miaokatze.gtsr.common.dimension.prosperity.ProsperityTerrainProfile;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
 
@@ -39,7 +42,7 @@ public final class RemasterWorldgen {
         for (RemasterSite s : data.inChunk(cx, cz))
             if (RemasterRollout.allowsGeneration(s) && !"tree-overlay".equals(s.layout)) sites.put(s.id(), s);
         for (RemasterSite s : RemasterPlanner.near(w.getSeed(), cx, cz))
-            if (allowed(w, s) && data.site(s.id()) == null) sites.put(s.id(), s);
+            if (s.intersects(cx, cz) && allowed(w, s) && data.site(s.id()) == null) sites.put(s.id(), s);
         for (RemasterSite s : sites.values()) placeChunk(w, s, cx, cz);
         return !sites.isEmpty();
     }
@@ -52,61 +55,108 @@ public final class RemasterWorldgen {
         return s.plan();
     }
 
+    /** Survey once per owner chunk. Explicit AIR below a foundation must not excavate its own support. */
+    private static final class Footings {
+
+        private static final String[] SOILS = { "gtsr:ProsperitySteppeTop", "gtsr:ProsperityForestTop",
+            "gtsr:ProsperityWastesTop", "gtsr:ProsperitySwampTop", "gtsr:ProsperitySilicaSand",
+            "gtsr:ProsperityRiverGravel" };
+        private final int[] bottom = new int[256];
+        private final boolean[] covered = new boolean[256];
+        private final int floor, ex, ez;
+        private final boolean weather;
+        private final RemasterSite site;
+
+        Footings(RemasterSite s, RemasterPrefab p, int cx, int cz) {
+            site = s;
+            JsonObject placement = RemasterCatalog.descriptor(s.prefab, s.variant)
+                .getAsJsonObject("placement")
+                .getAsJsonObject("futurePlacement");
+            JsonArray entrance = placement.getAsJsonArray("entrance");
+            floor = s.y + entrance.get(1)
+                .getAsInt();
+            ex = s.x + entrance.get(0)
+                .getAsInt();
+            ez = s.z + entrance.get(2)
+                .getAsInt();
+            String category = placement.get("category")
+                .getAsString();
+            weather = "small".equals(category) || "ruin".equals(category);
+            int support = floor + ("nature".equals(category) ? 1 : 0);
+            int x0 = (cx << 4) - s.x, z0 = (cz << 4) - s.z;
+            for (int lx = Math.floorDiv(x0, 16); lx <= Math.floorDiv(x0 + 15, 16); lx++)
+                for (int lz = Math.floorDiv(z0, 16); lz <= Math.floorDiv(z0 + 15, 16); lz++)
+                    for (RemasterPrefab.Run r : p.slice(lx, lz)) {
+                        if ("minecraft:air#0".equals(p.palette[r.paletteIndex])) continue;
+                        int y = s.y + r.y, z = s.z + r.z;
+                        for (int i = 0; i < r.length; i++) {
+                            int x = s.x + r.x + i;
+                            if (!owned(x, y, z, cx, cz)) continue;
+                            int index = index(x, z);
+                            if (y > floor) covered[index] = true;
+                            if (y <= support && (bottom[index] == 0 || bottom[index] > y)) bottom[index] = y;
+                        }
+                    }
+        }
+
+        private static int index(int x, int z) {
+            return (x & 15) + (z & 15) * 16;
+        }
+
+        private boolean entrance(int x, int z) {
+            return Math.abs(x - ex) <= 2 && Math.abs(z - ez) <= 2;
+        }
+
+        private String soil(int x, int z) {
+            int habitat = FutureStructurePlanner.habitatAt(site.seed, x, z);
+            return habitat >= 0 && habitat < SOILS.length ? SOILS[habitat] : "gtsr:ProsperityStone";
+        }
+
+        int support(BlockSink sink, int cx, int cz) {
+            int writes = 0;
+            for (int i = 0; i < bottom.length; i++) {
+                int x = (cx << 4) + (i & 15), z = (cz << 4) + (i >> 4);
+                int base = bottom[i];
+                boolean route = entrance(x, z);
+                if (base == 0 && !route) continue;
+                int ground = ProsperityTerrainProfile.heightAt(site.seed, x, z);
+                int target = base == 0 ? floor : base - 1;
+                for (int y = ground + 1; y <= target; y++) {
+                    String material = y == floor ? soil(x, z) : "gtsr:ProsperityStone";
+                    if (owned(x, y, z, cx, cz) && sink.setBlock(x, y, z, material, 0, 2)) writes++;
+                }
+                if (route && ground > floor
+                    && owned(x, floor + 1, z, cx, cz)
+                    && sink.setBlock(x, floor + 1, z, "minecraft:air", 0, 2)) writes++;
+            }
+            return writes;
+        }
+
+        boolean preserve(int x, int y, int z) {
+            int base = bottom[index(x, z)];
+            return base == 0 ? y <= floor : y < base;
+        }
+
+        boolean wornEdge(int x, int y, int z) {
+            // Weather exposed paving only. Never replace a wall, an actor's plinth or the entry walk.
+            if (!weather || y != floor || covered[index(x, z)] || entrance(x, z)) return false;
+            int edge = Math.min(Math.min(x - site.minX(), site.maxX() - x), Math.min(z - site.minZ(), site.maxZ() - z));
+            if (edge > 2) return false;
+            double patch = GTSRWorldgenHash.valueNoise(site.seed ^ 0x534F494CL, x / 4D, z / 4D);
+            return patch + GTSRWorldgenHash.unitNoise(site.seed, x, z) * .28D > edge * .38D - .26D;
+        }
+    }
+
     /** Pure production geometry entrypoint also used by the offline owner-chunk harness. */
     public static int geometry(RemasterSite s, RemasterPrefab p, BlockSink sink, int cx, int cz) {
         if (!RemasterRollout.allowsGeneration(s) || "tree-overlay".equals(s.layout)) return 0;
         int writes = 0;
         int localX0 = (cx << 4) - s.x, localZ0 = (cz << 4) - s.z;
-        // A five-square natural entry may differ by one block; support and clear it before authored runs.
-        if ("natural-prefab".equals(s.layout)) {
-            com.google.gson.JsonArray entrance = RemasterCatalog.descriptor(s.prefab, s.variant)
-                .getAsJsonObject("placement")
-                .getAsJsonObject("futurePlacement")
-                .getAsJsonArray("entrance");
-            int ex = s.x + entrance.get(0)
-                .getAsInt(), floor = s.y
-                    + entrance.get(1)
-                        .getAsInt();
-            int ez = s.z + entrance.get(2)
-                .getAsInt();
-            for (int x = ex - 2; x <= ex + 2; x++) for (int z = ez - 2; z <= ez + 2; z++) {
-                if (!owned(x, floor, z, cx, cz)) continue;
-                int ground = com.miaokatze.gtsr.common.dimension.prosperity.ProsperityTerrainProfile
-                    .heightAt(s.seed, x, z);
-                if (Math.abs(ground - floor) > 1) continue;
-                for (int y = ground + 1; y <= floor; y++)
-                    if (owned(x, y, z, cx, cz) && sink.setBlock(x, y, z, "minecraft:stone", 0, 2)) writes++;
-                for (int y = floor + 1; y <= Math.min(ground, floor + 2); y++)
-                    if (owned(x, y, z, cx, cz) && sink.setBlock(x, y, z, "minecraft:air", 0, 2)) writes++;
-            }
-        }
-        // Narrow column footings only beneath authored low structural floors, never a background pad.
-        if ("natural-prefab".equals(s.layout)) {
-            Map<Long, Integer> bottoms = new java.util.HashMap<>();
-            for (int lx = Math.floorDiv(localX0, 16); lx <= Math.floorDiv(localX0 + 15, 16); lx++)
-                for (int lz = Math.floorDiv(localZ0, 16); lz <= Math.floorDiv(localZ0 + 15, 16); lz++)
-                    for (RemasterPrefab.Run r : p.slice(lx, lz)) {
-                        String material = p.palette[r.paletteIndex];
-                        if (r.y > 3 || !(material.contains("floor") || material.contains("tiles")
-                            || material.contains("masonry")
-                            || material.contains("brick")
-                            || material.contains("paving")
-                            || material.contains("riveted_plate"))) continue;
-                        for (int i = 0; i < r.length; i++) {
-                            int x = s.x + r.x + i, z = s.z + r.z;
-                            if (!owned(x, s.y + r.y, z, cx, cz)) continue;
-                            long key = (long) x << 32 ^ (z & 0xffffffffL);
-                            bottoms.merge(key, s.y + r.y, Math::min);
-                        }
-                    }
-            for (Map.Entry<Long, Integer> e : bottoms.entrySet()) {
-                int x = (int) (e.getKey() >> 32), z = (int) (long) e.getKey();
-                int ground = com.miaokatze.gtsr.common.dimension.prosperity.ProsperityTerrainProfile
-                    .heightAt(s.seed, x, z);
-                for (int y = ground + 1; y < e.getValue(); y++)
-                    if (owned(x, y, z, cx, cz) && sink.setBlock(x, y, z, "minecraft:stone", 0, 2)) writes++;
-            }
-        }
+        // The expansion ring already has a dedicated height branch. Its AIR also shapes the dunes.
+        Footings footings = "natural-prefab".equals(s.layout) && !"fiction_expansion_project".equals(s.prefab)
+            ? new Footings(s, p, cx, cz)
+            : null;
+        if (footings != null) writes += footings.support(sink, cx, cz);
         for (int lx = Math.floorDiv(localX0, 16); lx <= Math.floorDiv(localX0 + 15, 16); lx++)
             for (int lz = Math.floorDiv(localZ0, 16); lz <= Math.floorDiv(localZ0 + 15, 16); lz++)
                 for (RemasterPrefab.Run r : p.slice(lx, lz)) {
@@ -117,7 +167,13 @@ public final class RemasterWorldgen {
                     int meta = split < 0 ? 0 : Integer.parseInt(key.substring(split + 1));
                     for (int i = 0; i < r.length; i++) {
                         int x = s.x + r.x + i, y = s.y + r.y, z = s.z + r.z;
-                        if (owned(x, y, z, cx, cz) && sink.setBlock(x, y, z, block, meta, 2)) writes++;
+                        if (!owned(x, y, z, cx, cz)) continue;
+                        if (footings != null && "minecraft:air".equals(block) && footings.preserve(x, y, z)) continue;
+                        if (footings != null && footings.wornEdge(x, y, z)
+                            && (block.equals("gtsr:ruins_masonry") || block.equals("gtsr:ruins_slag_masonry")
+                                || block.equals("gtsr:ruins_mossroot_paving"))) {
+                            if (sink.setBlock(x, y, z, footings.soil(x, z), 0, 2)) writes++;
+                        } else if (sink.setBlock(x, y, z, block, meta, 2)) writes++;
                     }
                 }
         // An old save may have generated only half a site. Keep its remaining cages on the original

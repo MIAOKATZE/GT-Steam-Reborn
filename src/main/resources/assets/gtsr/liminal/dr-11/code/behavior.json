@@ -5,10 +5,10 @@
     {
       "clip": "chant",
       "duration": 42,
-      "cooldown": 80,
+      "cooldown": 62,
       "range": 10,
       "events": [
-        {"at": 24, "type": "damage", "shape": "line", "length": 10.5, "radius": 0.82, "amount": 3}
+        {"at": 24, "type": "damage", "shape": "line", "length": 10.5, "radius": 0.82, "amount": 4, "effect": "weakness", "duration": 30}
       ]
     }
   ]

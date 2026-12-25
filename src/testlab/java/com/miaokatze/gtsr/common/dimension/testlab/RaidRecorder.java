@@ -1,0 +1,344 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.
+
+package com.miaokatze.gtsr.common.dimension.testlab;
+
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
+import java.awt.image.DataBufferInt;
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.util.UUID;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
+
+import javax.imageio.ImageIO;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.audio.ISound;
+import net.minecraft.client.audio.SoundCategory;
+import net.minecraft.client.settings.KeyBinding;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraftforge.client.event.sound.PlaySoundEvent17;
+
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL12;
+import org.lwjgl.opengl.GL15;
+import org.lwjgl.opengl.GL21;
+
+import com.miaokatze.gtsr.client.encounter.EncounterSignals;
+import com.miaokatze.gtsr.config.Config;
+import com.miaokatze.gtsr.main.GTSteamReborn;
+
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+
+/**
+ * Opt-in footage from the two private TestLab clients. Render and sound callbacks share one monotonic clock per
+ * encounter.
+ */
+@SideOnly(Side.CLIENT)
+final class RaidRecorder {
+
+    private final UUID self, partner;
+    private final boolean pilot;
+    private static final int MAX_PIXELS = 1920 * 1080;
+    private static final Pattern EVENT = Pattern.compile("(?:minecraft:|gtsr:|gtmdair:weapons\\.)[a-z0-9_./-]{1,80}");
+    private final Minecraft mc = Minecraft.getMinecraft();
+    private final Path film = RaidSync.RECEIPTS.resolve("film");
+    private final ArrayBlockingQueue<ByteBuffer> free = new ArrayBlockingQueue<>(3);
+    private ThreadPoolExecutor writer;
+    private volatile boolean failed;
+    private int clip, slot, casting, firstCast;
+    private long start;
+    private ISound battle;
+    private float fieldOfView;
+    private boolean directing;
+    private BufferedImage source, scaled;
+
+    RaidRecorder() {
+        String actor = System.getProperty(RaidSync.KEY + "actor");
+        self = RaidSync.uuid(actor);
+        pilot = RaidSync.PILOT.equals(actor);
+        partner = RaidSync.uuid(pilot ? RaidSync.WATCH : RaidSync.PILOT);
+        if (!Boolean.getBoolean(RaidSync.KEY + "record") || !RaidSync.BOSS) return;
+        writer = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(256), job -> {
+            Thread thread = new Thread(job, "Raid film");
+            thread.setDaemon(true);
+            return thread;
+        });
+        for (int i = 0; i < 3; i++) free.add(
+            ByteBuffer.allocateDirect(MAX_PIXELS * 4)
+                .order(ByteOrder.LITTLE_ENDIAN));
+        submit(() -> {
+            Files.createDirectory(film);
+            append("frames.tsv", "clip\tstep\tms\ttick\tfile\tgain");
+            append("sounds.tsv", "clip\tstep\tms\ttick\tkey\tx\ty\tz\tgain\tpitch\tloop\tlx\tly\tlz\tyaw\tlookPitch");
+        });
+    }
+
+    // Only recording clients delay their acknowledgement. Observe real attacks without changing the server clock.
+    boolean ready(int step, int ticks) {
+        if (writer == null || failed || (step != 12 && step != 22 && step != 52 && step != 57 && step != 62))
+            return true;
+        if (casting != step) {
+            casting = step;
+            firstCast = ticks;
+        }
+        return ticks - firstCast >= 174;
+    }
+
+    // Follow the body from a real player's viewpoint. Backpedal and dodge only after the first confirmed cast.
+    // Normal movement input keeps server collision, gravity and confinement in effect throughout the clip.
+    void follow(int step, int ticks) {
+        if (writer == null) return;
+        boolean boss = step == 11 || step == 12
+            || step == 21
+            || step == 22
+            || step == 51
+            || step == 52
+            || step == 56
+            || step == 57
+            || step == 61
+            || step == 62;
+        if (!boss || failed || mc.currentScreen != null || mc.thePlayer == null || mc.theWorld == null) {
+            release();
+            return;
+        }
+        var signal = EncounterSignals.scene();
+        Entity body = signal == null ? null : mc.theWorld.getEntityByID(signal.entity);
+        if (body == null || body.isDead) {
+            release();
+            return;
+        }
+        if (!directing) {
+            directing = true;
+            fieldOfView = mc.gameSettings.fovSetting;
+            mc.gameSettings.fovSetting = 85F;
+        }
+        var player = mc.thePlayer;
+        double dx = body.posX - player.posX, dz = body.posZ - player.posZ;
+        double distance = Math.hypot(dx, dz);
+        double dy = body.posY + body.height * .36 - player.posY - player.getEyeHeight();
+        float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+        player.rotationYaw += net.minecraft.util.MathHelper.wrapAngleTo180_float(yaw - player.rotationYaw);
+        player.rotationPitch = (float) Math.max(-35, Math.min(20, -Math.toDegrees(Math.atan2(dy, distance)) + 5));
+        int age = casting == step ? ticks - firstCast : -1;
+        boolean retreat = age >= 0 && age <= 57 && (step < 30 && distance < 23 || step == 52 && pilot && distance < 14);
+        boolean dodge = pilot && age >= 10 && age <= 39 && step != 57;
+        KeyBinding.setKeyBindState(mc.gameSettings.keyBindBack.getKeyCode(), retreat);
+        KeyBinding.setKeyBindState(mc.gameSettings.keyBindLeft.getKeyCode(), dodge);
+    }
+
+    void release() {
+        if (!directing) return;
+        KeyBinding.setKeyBindState(mc.gameSettings.keyBindBack.getKeyCode(), false);
+        KeyBinding.setKeyBindState(mc.gameSettings.keyBindLeft.getKeyCode(), false);
+        mc.gameSettings.fovSetting = fieldOfView;
+        directing = false;
+    }
+
+    private int elapsed(int step) {
+        int scene = switch (step) {
+            case 11, 12 -> 11;
+            case 21, 22 -> 21;
+            case 51, 52, 53 -> 51;
+            case 56, 57, 58 -> 56;
+            case 61, 62, 63 -> 61;
+            default -> 0;
+        };
+        if (scene == 0 || scene < clip
+            || mc.currentScreen != null
+            || mc.theWorld == null
+            || mc.thePlayer == null
+            || mc.thePlayer.dimension != Config.prosperityDimId
+            || !self.equals(mc.thePlayer.getUniqueID())
+            || mc.gameSettings.showDebugInfo
+            || mc.gameSettings.keyBindPlayerList.getIsKeyPressed()) return -1;
+        for (Object other : mc.theWorld.playerEntities)
+            if (other != mc.thePlayer && (!(other instanceof EntityPlayer p) || !partner.equals(p.getUniqueID())))
+                return -1;
+        long now = System.nanoTime();
+        if (clip != scene) {
+            clip = scene;
+            slot = -1;
+            start = now;
+        }
+        long ms = TimeUnit.NANOSECONDS.toMillis(now - start);
+        return ms < 45000 ? (int) ms : -1;
+    }
+
+    private String stamp(int step, int ms) {
+        return clip + "\t" + step + "\t" + ms + "\t" + mc.theWorld.getTotalWorldTime() + "\t";
+    }
+
+    void sound(PlaySoundEvent17 event) {
+        if (writer == null || failed || event.result == null || !mc.func_152345_ab()) return;
+        ISound sound = event.result;
+        String key = sound.getPositionedSoundLocation()
+            .toString();
+        if (battleClip(key) != 0) battle = sound;
+        else if (!key.equals("gtsr:scene.entry") && (event.category == null || event.category == SoundCategory.MUSIC
+            || event.category == SoundCategory.RECORDS)) return;
+        int step = RaidSync.active;
+        int ms = elapsed(step);
+        if (ms < 0 || !EVENT.matcher(key)
+            .matches()) return;
+        EntityPlayer p = mc.thePlayer;
+        String line = stamp(step, ms) + key
+            + "\t"
+            + sound.getXPosF()
+            + "\t"
+            + sound.getYPosF()
+            + "\t"
+            + sound.getZPosF()
+            + "\t"
+            + sound.getVolume()
+            + "\t"
+            + sound.getPitch()
+            + "\t"
+            + sound.canRepeat()
+            + "\t"
+            + p.posX
+            + "\t"
+            + p.posY
+            + "\t"
+            + p.posZ
+            + "\t"
+            + p.rotationYaw
+            + "\t"
+            + p.rotationPitch;
+        submit(() -> append("sounds.tsv", line));
+    }
+
+    private static int battleClip(String key) {
+        return switch (key) {
+            case "gtsr:antimeme.battle" -> 11;
+            case "gtsr:court.battle" -> 21;
+            case "gtsr:colossus.battle" -> 51;
+            case "gtsr:hive.battle" -> 56;
+            case "gtsr:silent_king.battle" -> 61;
+            default -> 0;
+        };
+    }
+
+    void render() {
+        if (writer == null || failed) return;
+        int step = RaidSync.active;
+        int ms = elapsed(step);
+        if (ms < 0 || ms * 15 / 1000 == slot) return;
+        slot = ms * 15 / 1000;
+        int w = mc.displayWidth, h = mc.displayHeight;
+        if (w < 1 || h < 1 || (long) w * h > MAX_PIXELS) return;
+        ByteBuffer pixels = free.poll();
+        if (pixels == null) return;
+        try {
+            // RenderTick.END precedes the game's framebuffer unbind. Preserve pack state, including the PBO.
+            GL11.glPushClientAttrib(GL11.GL_CLIENT_PIXEL_STORE_BIT);
+            try {
+                GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, 0);
+                GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 4);
+                GL11.glPixelStorei(GL11.GL_PACK_ROW_LENGTH, 0);
+                GL11.glPixelStorei(GL11.GL_PACK_SKIP_ROWS, 0);
+                GL11.glPixelStorei(GL11.GL_PACK_SKIP_PIXELS, 0);
+                GL11.glReadPixels(0, 0, w, h, GL12.GL_BGRA, GL11.GL_UNSIGNED_BYTE, pixels);
+            } finally {
+                GL11.glPopClientAttrib();
+            }
+            float gain = battle != null && battleClip(
+                battle.getPositionedSoundLocation()
+                    .toString())
+                == clip
+                && mc.getSoundHandler()
+                    .isSoundPlaying(battle) ? battle.getVolume() : 0;
+            String file = clip + "-" + ms + ".jpg";
+            String line = stamp(step, ms) + file + "\t" + gain;
+            submit(() -> {
+                encode(pixels, w, h, file);
+                free.add(pixels);
+                append("frames.tsv", line);
+            });
+        } catch (RuntimeException failure) {
+            fail(failure);
+        }
+    }
+
+    private void encode(ByteBuffer pixels, int w, int h, String file) throws IOException {
+        if (source == null || source.getWidth() != w || source.getHeight() != h)
+            source = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+        pixels.asIntBuffer()
+            .get(
+                ((DataBufferInt) source.getRaster()
+                    .getDataBuffer()).getData());
+        if (scaled == null) scaled = new BufferedImage(960, 540, BufferedImage.TYPE_INT_RGB);
+        Graphics2D graphics = scaled.createGraphics();
+        try {
+            graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            graphics.drawImage(source, 0, scaled.getHeight(), scaled.getWidth(), -scaled.getHeight(), null);
+        } finally {
+            graphics.dispose();
+        }
+        if (!ImageIO.write(
+            scaled,
+            "jpg",
+            film.resolve(file)
+                .toFile()))
+            throw new IOException("No JPEG encoder");
+    }
+
+    private interface Write {
+
+        void run() throws IOException;
+    }
+
+    private void submit(Write job) {
+        if (writer.getQueue()
+            .remainingCapacity() == 0) {
+            fail(new IOException("Raid film queue full"));
+            return;
+        }
+        writer.execute(() -> {
+            if (failed) return;
+            try {
+                job.run();
+            } catch (IOException | RuntimeException failure) {
+                fail(failure);
+            }
+        });
+    }
+
+    private void append(String name, String line) throws IOException {
+        Files.write(
+            film.resolve(name),
+            (line + "\n").getBytes(StandardCharsets.UTF_8),
+            StandardOpenOption.CREATE,
+            StandardOpenOption.APPEND);
+    }
+
+    private void fail(Exception failure) {
+        failed = true;
+        GTSteamReborn.LOG.error("Raid recording stopped", failure);
+    }
+
+    void close() {
+        release();
+        if (writer == null) return;
+        writer.shutdown();
+        try {
+            if (!writer.awaitTermination(5, TimeUnit.SECONDS)) GTSteamReborn.LOG.warn("Raid film still draining");
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread()
+                .interrupt();
+        }
+        writer = null;
+    }
+}

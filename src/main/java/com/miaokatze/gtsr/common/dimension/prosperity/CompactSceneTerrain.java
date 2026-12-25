@@ -49,6 +49,11 @@ public final class CompactSceneTerrain {
             return centerZ - (roster == 2 ? 78 : 60);
         }
 
+        public boolean overlaps(int x0, int z0, int x1, int z1, int margin) {
+            int radius = outer(roster) + margin;
+            return x0 <= centerX + radius && x1 >= centerX - radius && z0 <= centerZ + radius && z1 >= centerZ - radius;
+        }
+
         public boolean contains(int x, int z) {
             return Math.abs((long) x - centerX) < outer(roster) && Math.abs((long) z - centerZ) < outer(roster);
         }
@@ -274,12 +279,28 @@ public final class CompactSceneTerrain {
         return (int) Math.round(Math.max(originalHeight - 12, Math.min(originalHeight + 12, height)));
     }
 
-    public static int heightAt(long seed, int x, int z, int originalHeight) {
-        for (Branch b : cell(seed, Math.floorDiv(x, CELL_SIZE), Math.floorDiv(z, CELL_SIZE))) {
-            if (!b.contains(x, z)) continue;
-            return blendedHeight(seed, x, z, x - b.centerX, z - b.centerZ, b.surfaceY, originalHeight, b.roster);
+    // Keep the original admission survey and the whole industrial apron byte-for-byte stable. The
+    // largest branch has 128 - 114 blocks to its cell boundary, enough for a twelve-block crossfade.
+    static int heightAt(long seed, int x, int z) {
+        int gx = Math.floorDiv(x, CELL_SIZE), gz = Math.floorDiv(z, CELL_SIZE);
+        for (Branch b : branches(seed, gx, gz)) {
+            int dx = x - b.centerX, dz = z - b.centerZ;
+            int distance = Math.max(Math.abs(dx), Math.abs(dz)) - outer(b.roster);
+            if (distance >= 13) continue;
+            int original = ProsperityTerrainProfile.originalHeightAt(seed, x, z);
+            if (distance < 0) return blendedHeight(seed, x, z, dx, dz, b.surfaceY, original, b.roster);
+            if (distance <= 1) return original;
+            double t = (distance - 1) / 12D;
+            int wild = ProsperityTerrainProfile.reliefAt(seed, x, z, true);
+            return original + (int) Math.round((wild - original) * t * t * (3D - 2D * t));
         }
-        return originalHeight;
+        return ProsperityTerrainProfile.reliefAt(seed, x, z, true);
+    }
+
+    // The public API returns defensive copies. A terrain column only needs a read-only view.
+    private static synchronized Branch[] branches(long seed, int gx, int gz) {
+        Branch[] cached = CACHE.get(seed + ":" + gx + ":" + gz);
+        return cached != null ? cached : cell(seed, gx, gz);
     }
 
     /** A conservative column mask also protects explicitly authored AIR and the entry sightline. */

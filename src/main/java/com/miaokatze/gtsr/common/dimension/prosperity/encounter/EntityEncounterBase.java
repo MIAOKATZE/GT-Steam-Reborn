@@ -9,6 +9,8 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.DamageSource;
 import net.minecraft.world.World;
 
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
+
 import cpw.mods.fml.common.registry.IEntityAdditionalSpawnData;
 import io.netty.buffer.ByteBuf;
 
@@ -33,6 +35,30 @@ public abstract class EntityEncounterBase extends EntityCreature
     @Override
     public void readSpawnData(ByteBuf data) {
         if (data.readableBytes() >= 16) entityUniqueID = new java.util.UUID(data.readLong(), data.readLong());
+    }
+
+    private int lastWound = -100, lastAction = -100;
+
+    @Override
+    public void playSound(String name, float volume, float pitch) {
+        if (name != null && name.startsWith("gtsr:")) {
+            boolean hurt = name.endsWith(".hurt");
+            // Vanilla replays damage/death on status 2/3. The server already sent one positional cue to all listeners.
+            if (worldObj.isRemote && (hurt || name.endsWith(".death"))) return;
+            if (hurt) {
+                boolean boss = this instanceof EntitySilentKing
+                    || this instanceof EntityOldEcho echo && echo.isMajorBoss();
+                if (ticksExisted - lastWound < (boss ? 15 : 8)) return;
+                lastWound = ticksExisted;
+                volume *= boss ? .75F : .64F;
+            }
+            if (name.endsWith(".idle")) {
+                if (ticksExisted - lastAction < 42 || this instanceof EntityOldEcho echo && echo.getSkillId() != 0
+                    || this instanceof EntitySilentKing king && king.getSkillId() != 0) return;
+                volume *= .58F;
+            } else lastAction = ticksExisted;
+        }
+        super.playSound(name, volume, pitch);
     }
 
     private float damageFloor, projectileLoss;

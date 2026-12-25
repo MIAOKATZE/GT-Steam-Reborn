@@ -55,14 +55,27 @@ final class EchoIndustrialCombat {
         return hive() ? 3 : 0;
     }
 
+    private int lastImpact = -100, lastSummon = -100;
+
     private void sound(String event) {
+        // A sweep can touch several zones a few ticks apart. The first contact carries the full rubble tail.
+        int now = owner.ticksExisted;
+        boolean contact = "slam".equals(event) || "stomp".equals(event) || "impact".equals(event);
+        boolean rapid = contact && now - lastImpact < (hive() ? 9 : 29);
+        if (rapid && now - lastImpact < 5) return;
+        if (contact) lastImpact = now;
+        if ("summon".equals(event)) {
+            if (now - lastSummon < 35) return;
+            lastSummon = now;
+        }
+        String clip = rapid && !hive() ? "hurt" : event;
         owner.worldObj.playSoundEffect(
             owner.posX,
-            owner.posY,
+            owner.posY + owner.height * .31,
             owner.posZ,
-            "gtsr:" + (hive() ? "hive." : "colossus.") + event,
-            1,
-            .85F);
+            "gtsr:" + (hive() ? "hive." : "colossus.") + clip,
+            rapid ? .82F : contact ? 1.68F : 1.86F,
+            rapid ? 1.08F : hive() ? 1F : .94F);
     }
 
     void tickTimers() {

@@ -129,6 +129,31 @@ def resolveLocalCoreJar = { String explicitProp, String coreVersion, String clas
     return artifact.isFile() ? artifact : null
 }
 
+// Early Core 1.0.22 and the matching assembly with the shared firearm API have the same declared version.
+def coreApi = configurations.dependencyScope("gtsrCoreApi")
+configurations.api.extendsFrom(coreApi.get())
+def coreInput = configurations.resolvable("gtsrCoreInput") {
+    extendsFrom(coreApi.get())
+    transitive = false
+}
+def verifyCore = tasks.register("verifyFirearmCore") {
+    group = "verification"
+    inputs.files(coreInput)
+    doLast {
+        def artifact = inputs.files.singleFile
+        new java.util.jar.JarFile(artifact).withCloseable { jar ->
+            if (jar.manifest?.mainAttributes?.getValue("Miaokatze-Testlab-Variant") != null)
+                throw new GradleException("GTSR requires the ordinary Core dev JAR. Selected: $artifact")
+            def missing = ["FirearmCatalog", "FireMode", "Magazine", "Modifiers", "ShotClock", "ShotTimeline", "AimResponse",
+                           "Trigger"].findAll { !jar.getEntry("com/miaokatze/miaokatzecore/api/firearm/${it}.class") }
+            if (missing)
+                throw new GradleException("Missing Core firearm API $missing in $artifact. " +
+                    "Assemble the matching MIAOKATZE-Core or use -PmiaokatzeCoreDevJar=<matching-dev.jar>.")
+        }
+    }
+}
+tasks.named("compileJava") { dependsOn(verifyCore) }
+
 dependencies {
     def coreVersion = providers.gradleProperty("miaokatzeCoreVersion").getOrElse("1.0.22")
     def coreDevJar = resolveLocalCoreJar(
@@ -136,9 +161,9 @@ dependencies {
         coreVersion, "dev"
     )
     if (coreDevJar != null) {
-        api(files(coreDevJar))
+        add(coreApi.name, files(coreDevJar))
     } else {
-        api("com.miaokatze.miaokatzecore:miaokatzecore:${coreVersion}:dev") { transitive = false }
+        add(coreApi.name, "com.miaokatze.miaokatzecore:miaokatzecore:${coreVersion}:dev") { transitive = false }
     }
 
     def resolvedCoreTestlabDevJar = resolveLocalCoreJar(

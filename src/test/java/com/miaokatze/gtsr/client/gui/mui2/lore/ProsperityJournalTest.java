@@ -10,34 +10,32 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Properties;
+import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
 import com.miaokatze.gtsr.client.gui.mui2.lore.ProsperityJournalScreen.Model;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionCinematic;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.JournalChapter;
-import com.miaokatze.gtsr.common.dimension.prosperity.lore.JournalEntry;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.JournalTab;
+import com.miaokatze.gtsr.common.dimension.prosperity.lore.LoreNetwork;
+
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
 
 class ProsperityJournalTest {
 
     @Test
-    void tacticsAreReadableBeforeBattleAndNeverGrantTheRoyalPostscript() {
+    void onlyTheOriginalFourTabsRemainAndTheRoyalPostscriptStillRequiresTheKing() {
         Model reader = new Model(false, 0, 0, 0);
-        reader.selectTab(JournalTab.WEAKNESSES);
-        for (String boss : new String[] { "foundry", "hive", "king", "antimeme", "court" }) {
-            reader.selectEntry(boss);
-            assertEquals(boss, reader.selectedEntry());
-            JournalEntry entry = reader.currentEntry();
-            List<String> keys = reader.paragraphKeys();
-            assertEquals(entry.paragraphs, keys.size());
-            for (int i = 0; i < entry.paragraphs; i++) assertEquals(entry.paragraphKey(i), keys.get(i));
-        }
-        reader.selectTab(JournalTab.CHAPTERS);
+        assertEquals(Arrays.asList("biomes", "items", "structures", "chapters"), reader.tabs());
+        reader.selectTab("weaknesses");
+        assertEquals(JournalTab.CHAPTERS, reader.tab());
         reader.selectEntry(JournalChapter.HANGING_GREAT_TREE.id);
         assertEquals(Collections.singletonList("gtsr.scene.story_locked"), reader.paragraphKeys());
         reader.permissions(false, 0, 1 << 30, 0);
@@ -48,9 +46,81 @@ class ProsperityJournalTest {
             JournalChapter.KING_EPILOGUE.paragraphs,
             reader.paragraphKeys()
                 .size());
-        reader.selectTab(JournalTab.WEAKNESSES);
+        reader.selectTab(JournalTab.STRUCTURES);
         assertFalse(reader.appendix());
-        assertEquals("court", reader.selectedEntry());
+        reader.selectEntry("fallen_foundry");
+        assertEquals(Collections.singletonList("gtsr.scene.story_locked"), reader.paragraphKeys());
+        reader.permissions(false, 0, 1, 0);
+        assertTrue(
+            reader.paragraphKeys()
+                .contains("lore.entry.structures.fallen_foundry.p0"));
+        assertFalse(
+            reader.paragraphKeys()
+                .contains("lore.entry.structures.fallen_foundry.p1"));
+        reader.permissions(false, 0, 1, 1);
+        assertTrue(
+            reader.paragraphKeys()
+                .contains("lore.entry.structures.fallen_foundry.p1"));
+        assertFalse(
+            reader.paragraphKeys()
+                .contains("lore.entry.structures.fallen_foundry.record"));
+    }
+
+    @Test
+    void nuclearRetaliationCanDeliverTheLetterBeforeTheTrainArrives() {
+        Model reader = new Model(true, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE);
+        for (boolean finished : new boolean[] { false, true, false }) {
+            for (boolean defeated : new boolean[] { false, true, false }) {
+                reader.permissions(true, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, defeated, finished);
+                reader.selectEntry("sentence");
+                assertEquals(
+                    defeated || finished,
+                    reader.paragraphKeys()
+                        .contains("lore.chapter.sentence.p1"));
+                if (!defeated && !finished)
+                    assertEquals(Collections.singletonList("lore.locked.letter"), reader.paragraphKeys());
+                reader.selectEntry("homecoming");
+                assertEquals(
+                    finished,
+                    reader.paragraphKeys()
+                        .contains("lore.chapter.homecoming.p1"));
+                if (!finished) assertEquals(Collections.singletonList("lore.locked.arrival"), reader.paragraphKeys());
+            }
+        }
+    }
+
+    @Test
+    void journalSnapshotRejectsTruncationTrailingBytesAndMalformedPermissions() {
+        LoreNetwork.Snapshot source = new LoreNetwork.Snapshot();
+        source.player = new UUID(1, 2);
+        source.mimeticDefeated = true;
+        source.sceneEntries = 1 << 30;
+        ByteBuf bytes = Unpooled.buffer();
+        try {
+            source.toBytes(bytes);
+            int size = bytes.readableBytes();
+            LoreNetwork.Snapshot target = new LoreNetwork.Snapshot();
+            target.fromBytes(bytes.duplicate());
+            assertTrue(target.valid);
+            assertTrue(target.mimeticDefeated);
+            assertFalse(target.fictionFinished);
+            assertEquals(source.sceneEntries, target.sceneEntries);
+            for (int i = 0; i < size; i++) {
+                target.fromBytes(bytes.slice(0, i));
+                assertFalse(target.valid);
+            }
+            for (int i = size - 2; i < size; i++) {
+                int value = bytes.getUnsignedByte(i);
+                bytes.setByte(i, 2);
+                target.fromBytes(bytes.duplicate());
+                assertFalse(target.valid);
+                bytes.setByte(i, value);
+            }
+            target.fromBytes(bytes.writeByte(0));
+            assertFalse(target.valid);
+        } finally {
+            bytes.release();
+        }
     }
 
     @Test
@@ -63,6 +133,27 @@ class ProsperityJournalTest {
                 text.load(file);
             }
             Model reader = new Model(false, 0, 0, 0);
+            assertFalse(text.containsKey("lore.tab.weaknesses"));
+            for (String key : text.stringPropertyNames()) {
+                assertFalse(key.startsWith("lore.weakness."), key);
+                if (!key.startsWith("lore.chapter.") && !key.startsWith("lore.entry.")) continue;
+                String value = text.getProperty(key);
+                assertFalse(value.matches(".*(?:[0-9]|按 5|第十五笔|右击|Press 5|right-click).*"), key);
+                assertFalse(
+                    value.replaceAll("§n[^§]+§r", "")
+                        .contains("§"),
+                    key);
+            }
+            for (String id : Arrays.asList("prologue", "steam", "swamp", "seals", "sky_court", "antimeme")) {
+                reader.selectEntry(id);
+                assertTrue(
+                    reader.paragraphKeys()
+                        .stream()
+                        .anyMatch(
+                            key -> text.getProperty(key)
+                                .contains("§n")),
+                    id);
+            }
             reader.selectTab(JournalTab.STRUCTURES);
             StringBuilder guide = new StringBuilder();
             for (String id : reader.entries()) {
@@ -73,7 +164,7 @@ class ProsperityJournalTest {
                 String name = text.getProperty("item.prosperity." + relic + ".name");
                 assertTrue(guide.indexOf(name) >= 0, locale + " " + relic);
             }
-            reader.permissions(true, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE);
+            reader.permissions(true, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, true, true);
             for (JournalTab tab : JournalTab.values()) {
                 reader.selectTab(tab);
                 assertTrue(text.containsKey(tab.titleKey()));

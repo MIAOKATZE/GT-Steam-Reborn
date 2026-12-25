@@ -267,15 +267,10 @@ final class JournalLayout {
         int offset = 3;
         List<String> story = session.paragraphs();
         for (int i = 0; i < story.size(); i++) {
-            String paragraph = story.get(i);
-            int textHeight = textHeight(paragraph, width);
+            Paragraph paragraph = new Paragraph(story.get(i), width);
+            int textHeight = paragraph.lines.size() * lineHeight;
             paragraphs.child(
-                IKey.str(paragraph)
-                    .asWidget()
-                    .name("journal.paragraph." + i)
-                    .color(rowInk)
-                    .shadow(rowShadow)
-                    .alignment(Alignment.TopLeft)
+                paragraph.name("journal.paragraph." + i)
                     .pos(3, offset)
                     .size(width, textHeight));
             offset += textHeight + 5;
@@ -309,6 +304,35 @@ final class JournalLayout {
     private int textHeight(String text, int width) {
         return wrap.apply(text, width)
             .size() * lineHeight;
+    }
+
+    /** Use the font's formatted continuation lines for both measurement and drawing, with room below each underline. */
+    private final class Paragraph extends TextWidget<Paragraph> {
+
+        private final List<String> lines;
+
+        private Paragraph(String text, int width) {
+            super(IKey.str(text));
+            lines = wrap.apply(text, Math.max(10, width - (rowShadow ? 2 : 1)));
+        }
+
+        @Override
+        public void draw(ModularGuiContext context, WidgetThemeEntry<?> theme) {
+            int y = 0;
+            for (String line : lines) {
+                UiBehaviors.drawFittedSingleLine(
+                    line,
+                    0,
+                    y,
+                    getArea().width,
+                    lineHeight,
+                    rowInk,
+                    rowShadow,
+                    Alignment.TopLeft,
+                    false);
+                y += lineHeight;
+            }
+        }
     }
 
     private void refreshDirectory() {

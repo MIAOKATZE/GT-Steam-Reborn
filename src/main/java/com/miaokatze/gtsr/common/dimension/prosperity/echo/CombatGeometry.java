@@ -34,6 +34,10 @@ public final class CombatGeometry {
         return y;
     }
 
+    public boolean faces(double px, double pz) {
+        return (px - x) * (tx - x) + (pz - z) * (tz - z) > 0;
+    }
+
     public boolean contains(double px, double py, double pz) {
         if (Math.abs(py - y) > 5) return false;
         double dx = px - x, dz = pz - z, d2 = dx * dx + dz * dz;

@@ -5,10 +5,10 @@
     {
       "clip": "mark",
       "duration": 32,
-      "cooldown": 65,
+      "cooldown": 48,
       "range": 16,
       "events": [
-        {"at": 17, "type": "damage", "shape": "line", "radius": 0.85, "amount": 3, "effect": "weakness", "duration": 66}
+        {"at": 17, "type": "damage", "shape": "line", "radius": 0.85, "amount": 4, "effect": "weakness", "duration": 66, "length": 16.5}
       ]
     }
   ]

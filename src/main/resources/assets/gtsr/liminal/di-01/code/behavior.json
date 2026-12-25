@@ -3,7 +3,7 @@
   "code": "di-01",
   "archetype": "singularity_controller",
   "stats": {
-    "health": 300,
+    "health": 460,
     "move_speed": 0.12,
     "follow_range": 28
   },
@@ -21,8 +21,8 @@
       "id": "gravity_pulse",
       "name": "轨缚引潮",
       "clip": "attack",
-      "duration": 28,
-      "cooldown": 76,
+      "duration": 42,
+      "cooldown": 60,
       "range": 6.25,
       "weight": 1,
       "movement_lock": true,
@@ -98,7 +98,7 @@
           "type": "damage",
           "shape": "ring",
           "radius": 6.5,
-          "amount": 8,
+          "amount": 10,
           "inner": 2.4,
           "effect": "slowness",
           "duration": 24
@@ -121,6 +121,16 @@
             0.32,
             0.48
           ]
+        },
+        {
+          "at": 31,
+          "warn_at": 16,
+          "type": "damage",
+          "shape": "ring",
+          "radius": 8.25,
+          "amount": 7,
+          "inner": 5,
+          "knockback": 0.3
         }
       ]
     }

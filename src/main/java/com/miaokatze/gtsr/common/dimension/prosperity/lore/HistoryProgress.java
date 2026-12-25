@@ -346,6 +346,10 @@ public final class HistoryProgress {
         award(player, "ending.fifteen_witnesses");
     }
 
+    static boolean hasFinishedFiction(EntityPlayer player) {
+        return data(player).getBoolean("fictionFinished");
+    }
+
     public static void fictionFinished(EntityPlayer player) {
         fictionEvidence(player, "fictionArchived");
         fictionEvidence(player, "fictionFinished");
@@ -362,6 +366,7 @@ public final class HistoryProgress {
         if (n.getBoolean(key)) return;
         n.setBoolean(key, true);
         save(player, n);
+        if ("fictionFinished".equals(key)) LoreNetwork.send((EntityPlayerMP) player, false);
     }
 
     /** Caller proves an authored, unlocked source. Never call this to replenish an already claimed chest. */
@@ -416,6 +421,7 @@ public final class HistoryProgress {
     public static void bossDefeated(EntityPlayer p, EchoKind kind) {
         if (!valid(p) || kind == null) return;
         majorBossDefeated(p, kind.code);
+        if (kind == EchoKind.DO02) LoreNetwork.send((EntityPlayerMP) p, false);
         int bit = -1;
         for (int i = 0; i < BOSS_CODES.length; i++) if (BOSS_CODES[i].equals(kind.code)) bit = i;
         if (bit < 0) return;

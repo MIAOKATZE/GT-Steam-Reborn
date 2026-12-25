@@ -266,6 +266,7 @@ public final class MimeticCombat {
 
     private void strike(int index) {
         CombatGeometry zone = marks[index];
+        owner.boundarySound(zone);
         int skill = owner.getSkillId();
         CombatEffects.send(owner, serial * 32 + index, 1, 12, 3, zone, owner.getSkillId(), 0);
         for (Object raw : owner.worldObj.playerEntities) {

@@ -12,54 +12,67 @@ import java.util.Map;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.miaokatze.gtsr.common.dimension.framework.structure.GTSRWorldgenHash;
-import com.miaokatze.gtsr.common.dimension.prosperity.ChunkProviderProsperityRuins;
 import com.miaokatze.gtsr.common.dimension.prosperity.CompactSceneTerrain;
 import com.miaokatze.gtsr.common.dimension.prosperity.ProsperityTerrainProfile;
+import com.miaokatze.gtsr.common.dimension.prosperity.TerrainVariants;
+import com.miaokatze.gtsr.common.dimension.prosperity.river.GTSRVoronoiRiverField;
 
-/** Sparse authored buildings admitted on dry natural terrain, without a landscape floor. */
+/** Population and locate use the same seed-only lattice, priority and terrain admission. */
 public final class FutureStructurePlanner {
 
-    private static final Map<String, List<RemasterSite>> CACHE = new LinkedHashMap<String, List<RemasterSite>>(
-        256,
-        .75f,
-        true) {
-
-        @Override
-        protected boolean removeEldestEntry(Map.Entry<String, List<RemasterSite>> e) {
-            return size() > 1024;
-        }
-    };
-
-    // Seed-only partial cells can be shared across simultaneous lookup cursors. World predicates stay outside.
-    private static final Map<String, CellSearch> IN_PROGRESS = new LinkedHashMap<String, CellSearch>() {
-
-        @Override
-        protected boolean removeEldestEntry(Map.Entry<String, CellSearch> e) {
-            return size() > 128;
-        }
-    };
-
+    private static final int CELL = CompactSceneTerrain.CELL_SIZE;
+    private static final int LAKE = 4, RIVERBED = 5, GAP = 12;
     private static final Map<String, List<String>> POOLS = new LinkedHashMap<>();
+    private static final Map<String, Grid> BY_ID = new LinkedHashMap<>();
+    private static final Grid[] GRIDS = { new Grid("medium", 384, 90, 0x4D454449554D3832L),
+        new Grid("small", 160, 90, 0x534D414C4C38324CL), new Grid("ruin", 160, 90, 0x5255494E5338324CL),
+        new Grid("nature", 128, 65, 0x57494C4453495445L) };
+    private static final int RADIUS;
+
     static {
-        for (String category : new String[] { "expansion", "medium", "small", "ruin" })
-            for (int roster = -1; roster < 4; roster++) {
-                List<String> pool = new ArrayList<>();
-                for (String id : RemasterCatalog.ids()) if (isFuture(id)) {
-                    JsonObject p = RemasterCatalog.descriptor(id, 0)
-                        .getAsJsonObject("placement")
-                        .getAsJsonObject("futurePlacement");
-                    if (category.equals(
-                        p.get("category")
-                            .getAsString())
-                        && biome(
+        int radius = 0;
+        for (String id : RemasterCatalog.ids()) {
+            if (!isFuture(id)) continue;
+            JsonObject p = placement(id);
+            for (Grid grid : GRIDS) if (grid.name.equals(
+                p.get("category")
+                    .getAsString())) {
+                        BY_ID.put(id, grid);
+                        int roster = habitat(
                             p.get("biome")
-                                .getAsString(),
-                            roster))
-                        pool.add(id);
-                }
-                POOLS.put(category + ":" + roster, Collections.unmodifiableList(pool));
-            }
+                                .getAsString());
+                        POOLS.computeIfAbsent(grid.name + roster, unused -> new ArrayList<>())
+                            .add(id);
+                        JsonArray size = RemasterCatalog.descriptor(id, 0)
+                            .getAsJsonArray("nominal");
+                        RemasterSite footprint = new RemasterSite(
+                            id,
+                            0,
+                            0,
+                            -size.get(0)
+                                .getAsInt() / 2,
+                            0,
+                            -size.get(2)
+                                .getAsInt() / 2,
+                            "natural-prefab");
+                        radius = Math.max(
+                            radius,
+                            Math.max(
+                                Math.max(-footprint.minX(), footprint.maxX()),
+                                Math.max(-footprint.minZ(), footprint.maxZ())));
+                    }
+        }
+        RADIUS = radius;
     }
+
+    // A slot, including an empty one, is evaluated once for all intersecting owner chunks.
+    private static final Map<String, RemasterSite> CACHE = new LinkedHashMap<String, RemasterSite>(256, .75f, true) {
+
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, RemasterSite> e) {
+            return size() > 8192;
+        }
+    };
 
     private FutureStructurePlanner() {}
 
@@ -71,233 +84,257 @@ public final class FutureStructurePlanner {
                 .has("futurePlacement");
     }
 
-    public static synchronized List<RemasterSite> cell(long seed, int gx, int gz) {
+    private static JsonObject placement(String id) {
+        return RemasterCatalog.descriptor(id, 0)
+            .getAsJsonObject("placement")
+            .getAsJsonObject("futurePlacement");
+    }
+
+    private static int habitat(String biome) {
+        if (biome.startsWith("grassland") || biome.startsWith("rusted_steppe")) return 0;
+        if (biome.startsWith("forest") || biome.startsWith("gearwork_forest")) return 1;
+        if (biome.startsWith("brass_desert")) return 2;
+        if (biome.startsWith("swamp")) return 3;
+        if (biome.startsWith("lake")) return LAKE;
+        if (biome.startsWith("rivers")) return RIVERBED;
+        throw new IllegalArgumentException("Unknown structure habitat " + biome);
+    }
+
+    static int habitatAt(long seed, int x, int z) {
+        if (GTSRVoronoiRiverField.isSanzuColumn(seed, x, z)) return LAKE;
+        if (GTSRVoronoiRiverField.isDryRiverColumn(seed, x, z)) return RIVERBED;
+        return ProsperityTerrainProfile.chainRosterIndexAt(seed, x >> 2, z >> 2);
+    }
+
+    private static final class Grid {
+
+        final String name;
+        final int spacing, percent;
+        final long salt;
+
+        Grid(String name, int spacing, int percent, long salt) {
+            this.name = name;
+            this.spacing = spacing;
+            this.percent = percent;
+            this.salt = salt;
+        }
+
+        void collect(long seed, int minX, int minZ, int maxX, int maxZ, List<Candidate> result) {
+            for (int ix = Math.floorDiv(minX, spacing); ix <= Math.floorDiv(maxX, spacing); ix++)
+                for (int iz = Math.floorDiv(minZ, spacing); iz <= Math.floorDiv(maxZ, spacing); iz++) {
+                    long h = GTSRWorldgenHash.cellSeed(seed, ix, iz, salt);
+                    if ("nature".equals(name)) h = GTSRWorldgenHash.splitmix64(h);
+                    if (Math.floorMod(h, 100) >= percent) continue;
+                    int cx = ix * spacing + spacing / 2 + (int) Math.floorMod(h >>> 8, spacing / 3) - spacing / 6;
+                    int cz = iz * spacing + spacing / 2 + (int) Math.floorMod(h >>> 32, spacing / 3) - spacing / 6;
+                    if (cx >= minX && cx <= maxX && cz >= minZ && cz <= maxZ)
+                        result.add(new Candidate(this, cx, cz, h));
+                }
+        }
+    }
+
+    private static final class Candidate {
+
+        final Grid grid;
+        final int cx, cz;
+        final long rank;
+
+        Candidate(Grid grid, int cx, int cz, long rank) {
+            this.grid = grid;
+            this.cx = cx;
+            this.cz = cz;
+            this.rank = rank;
+        }
+
+        boolean nature() {
+            return "nature".equals(grid.name);
+        }
+
+        boolean winsAgainst(Candidate other) {
+            if (nature() != other.nature()) return !nature();
+            int order = Long.compareUnsigned(rank, other.rank);
+            if (order == 0) order = grid.name.compareTo(other.grid.name);
+            if (order == 0) order = Integer.compare(cx, other.cx);
+            return order < 0 || order == 0 && cz < other.cz;
+        }
+
+        RemasterSite footprint(long seed) {
+            if (GTSRVoronoiRiverField.lakeWaterAt(seed, cx, cz)) return null;
+            int habitat = habitatAt(seed, cx, cz);
+            // Larger buildings stand back from narrow channels. A bank must actually meet the
+            // channel, not just share the underlying land biome. Small finds use the exact column.
+            if (!nature() && habitat < LAKE) {
+                int reach = "medium".equals(grid.name) ? 32 : 12;
+                for (int dx = -reach; dx <= reach && habitat < LAKE; dx += reach)
+                    for (int dz = -reach; dz <= reach && habitat < LAKE; dz += reach) {
+                        if (dx == 0 && dz == 0) continue;
+                        if (GTSRVoronoiRiverField.isSanzuColumn(seed, cx + dx, cz + dz)) habitat = LAKE;
+                        else if (GTSRVoronoiRiverField.isDryRiverColumn(seed, cx + dx, cz + dz)) habitat = RIVERBED;
+                    }
+            }
+            List<String> pool = POOLS.get(grid.name + habitat);
+            if (pool == null) return null;
+            String id = pool.get((int) Math.floorMod(rank >>> 16, pool.size()));
+            JsonArray size = RemasterCatalog.descriptor(id, 0)
+                .getAsJsonArray("nominal");
+            return new RemasterSite(
+                id,
+                0,
+                seed,
+                cx - size.get(0)
+                    .getAsInt() / 2,
+                0,
+                cz - size.get(2)
+                    .getAsInt() / 2,
+                "natural-prefab");
+        }
+
+        RemasterSite resolve(long seed, String target) {
+            String key = seed + ":" + grid.name + ":" + cx + ":" + cz;
+            if (CACHE.containsKey(key)) {
+                RemasterSite saved = CACHE.get(key);
+                return saved == null || target == null || target.equals(saved.prefab) ? saved : null;
+            }
+            RemasterSite footprint = footprint(seed);
+            if (footprint != null && target != null && !target.equals(footprint.prefab)) return null;
+            RemasterSite site = footprint == null ? null : admit(seed, footprint);
+            CACHE.put(key, site);
+            return site;
+        }
+
+        private RemasterSite admit(long seed, RemasterSite s) {
+            int margin = RADIUS + GAP;
+            List<Candidate> nearby = new ArrayList<>();
+            for (Grid layer : GRIDS) {
+                if (!nature() && "nature".equals(layer.name)) continue;
+                layer.collect(seed, s.minX() - margin, s.minZ() - margin, s.maxX() + margin, s.maxZ() + margin, nearby);
+            }
+            // Compare raw footprints, never the outcomes of an earlier chunk's admission.
+            for (Candidate other : nearby) if (other.winsAgainst(this)) {
+                RemasterSite o = other.footprint(seed);
+                if (o != null && s.overlaps(o.minX(), o.minZ(), o.maxX(), o.maxZ(), GAP)) return null;
+            }
+            for (int gx = Math.floorDiv(s.minX() - 24, CELL); gx <= Math.floorDiv(s.maxX() + 24, CELL); gx++)
+                for (int gz = Math.floorDiv(s.minZ() - 24, CELL); gz <= Math.floorDiv(s.maxZ() + 24, CELL); gz++)
+                    for (CompactSceneTerrain.Branch b : CompactSceneTerrain.cell(seed, gx, gz))
+                        if (b.overlaps(s.minX(), s.minZ(), s.maxX(), s.maxZ(), 24)) return null;
+            JsonArray entry = placement(s.prefab).getAsJsonArray("entrance");
+            int ex = s.x + entry.get(0)
+                .getAsInt(), ez = s.z
+                    + entry.get(2)
+                        .getAsInt();
+            if (nature() && habitatAt(seed, ex, ez) != habitat(
+                placement(s.prefab).get("biome")
+                    .getAsString()))
+                return null;
+            int floor = ProsperityTerrainProfile.heightAt(seed, ex, ez);
+            int y = floor - entry.get(1)
+                .getAsInt();
+            if (y + s.minY() < 8 || y + s.maxY() > 250 || !drySite(seed, s, floor, ex, ez, nature())) return null;
+            return new RemasterSite(s.prefab, 0, seed, s.x, y, s.z, s.layout);
+        }
+    }
+
+    static synchronized List<RemasterSite> near(long seed, int bx, int bz) {
+        // Population only pays for slots touching this chunk. The largest radius includes entry aprons.
+        List<Candidate> local = new ArrayList<>();
+        int r = RADIUS + 8;
+        for (Grid grid : GRIDS) grid.collect(seed, bx - r, bz - r, bx + 15 + r, bz + 15 + r, local);
+        if (local.isEmpty()) return Collections.emptyList();
+        List<RemasterSite> sites = new ArrayList<>();
+        for (Candidate c : local) {
+            RemasterSite site = c.resolve(seed, null);
+            if (site != null && site.overlaps(bx, bz, bx + 15, bz + 15, 8)) sites.add(site);
+        }
+        return sites;
+    }
+
+    public static List<RemasterSite> cell(long seed, int gx, int gz) {
         CellSearch search = beginCell(seed, gx, gz);
         while (!search.done()) search.step();
         return search.result();
     }
 
-    /** Pure seed placement cursor; each step admits at most one candidate attempt. */
-    public static synchronized CellSearch beginCell(long seed, int gx, int gz) {
-        String key = seed + ":" + gx + ":" + gz;
-        CellSearch search = IN_PROGRESS.get(key);
-        if (search != null) return search;
-        search = new CellSearch(seed, gx, gz, null);
-        if (!search.done()) IN_PROGRESS.put(key, search);
-        return search;
+    public static CellSearch beginCell(long seed, int gx, int gz) {
+        return beginCell(seed, gx, gz, null);
     }
 
-    /** Target-only cursor retains all earlier attempts in any slot that can select the target. */
-    public static synchronized CellSearch beginCell(long seed, int gx, int gz, String target) {
-        String fullKey = seed + ":" + gx + ":" + gz;
-        if (CACHE.containsKey(fullKey)) return new CellSearch(seed, gx, gz, null);
-        String key = fullKey + ":" + target;
-        CellSearch search = IN_PROGRESS.get(key);
-        if (search == null) {
-            search = new CellSearch(seed, gx, gz, target);
-            if (!search.done()) IN_PROGRESS.put(key, search);
-        }
-        return search;
-    }
-
-    private static final class Candidate {
-
-        final String id;
-        final int x, z;
-        final long rank;
-
-        Candidate(String id, int x, int z, long rank) {
-            this.id = id;
-            this.x = x;
-            this.z = z;
-            this.rank = rank;
-        }
-
-        RemasterSite footprint(long seed) {
-            return new RemasterSite(id, 0, seed, x, 0, z, "natural-prefab");
-        }
-    }
-
-    /** Independent global category lattices: parent cells are only cache/lookup ownership. */
-    private static List<Candidate> candidates(long seed, int gx, int gz, int margin) {
-        List<Candidate> result = new ArrayList<>();
-        for (String category : new String[] { "medium", "small", "ruin" }) {
-            int spacing = "medium".equals(category) ? 384 : 160;
-            long salt = "medium".equals(category) ? 0x4D454449554D3832L
-                : "small".equals(category) ? 0x534D414C4C38324CL : 0x5255494E5338324CL;
-            int minX = gx * 2048 - margin, maxX = (gx + 1) * 2048 - 1 + margin;
-            int minZ = gz * 2048 - margin, maxZ = (gz + 1) * 2048 - 1 + margin;
-            for (int ix = Math.floorDiv(minX, spacing); ix <= Math.floorDiv(maxX, spacing); ix++)
-                for (int iz = Math.floorDiv(minZ, spacing); iz <= Math.floorDiv(maxZ, spacing); iz++) {
-                    long h = GTSRWorldgenHash.cellSeed(seed, ix, iz, salt);
-                    int cx = ix * spacing + spacing / 2 + (int) Math.floorMod(h >>> 8, spacing / 3) - spacing / 6;
-                    int cz = iz * spacing + spacing / 2 + (int) Math.floorMod(h >>> 32, spacing / 3) - spacing / 6;
-                    if (cx < minX || cx > maxX || cz < minZ || cz > maxZ || Math.floorMod(h, 100) >= 90) continue;
-                    int roster = ProsperityTerrainProfile.chainRosterIndexAt(seed, cx >> 2, cz >> 2);
-                    List<String> pool = POOLS.get(category + ":" + (roster >= 0 && roster < 4 ? roster : -1));
-                    if (pool == null || pool.isEmpty()) continue;
-                    String id = pool.get((int) Math.floorMod(h >>> 16, pool.size()));
-                    JsonArray size = RemasterCatalog.descriptor(id, 0)
-                        .getAsJsonArray("nominal");
-                    result.add(
-                        new Candidate(
-                            id,
-                            cx - size.get(0)
-                                .getAsInt() / 2,
-                            cz - size.get(2)
-                                .getAsInt() / 2,
-                            h));
-                }
-        }
-        return result;
+    public static CellSearch beginCell(long seed, int gx, int gz, String target) {
+        return new CellSearch(seed, gx, gz, target);
     }
 
     public static final class CellSearch {
 
         private final long seed;
-        private final String key;
-        private final int gx, gz;
-        private final List<Candidate> nearby, owned = new ArrayList<>();
+        private final String target;
+        private final List<Candidate> owned = new ArrayList<>();
         private final List<RemasterSite> sites = new ArrayList<>();
-        private volatile List<RemasterSite> result;
         private int slot;
-        private CompactSceneTerrain.CellSearch compact;
+        private final CompactSceneTerrain.CellSearch compact;
 
         private CellSearch(long seed, int gx, int gz, String target) {
             this.seed = seed;
-            this.gx = gx;
-            this.gz = gz;
-            // Full planning is authoritative for target cursors as well: all overlap competitors remain present.
-            key = seed + ":" + gx + ":" + gz;
-            result = CACHE.get(key);
-            nearby = result == null ? candidates(seed, gx, gz, 256) : Collections.emptyList();
-            for (Candidate c : nearby) {
-                JsonArray size = RemasterCatalog.descriptor(c.id, 0)
-                    .getAsJsonArray("nominal");
-                int cx = c.x + size.get(0)
-                    .getAsInt() / 2, cz = c.z
-                        + size.get(2)
-                            .getAsInt() / 2;
-                if (Math.floorDiv(cx, 2048) == gx && Math.floorDiv(cz, 2048) == gz) owned.add(c);
-            }
+            this.target = target;
+            compact = CompactSceneTerrain.beginCell(seed, gx, gz);
+            for (Grid grid : GRIDS) if (target == null || grid == BY_ID.get(target))
+                grid.collect(seed, gx * CELL, gz * CELL, (gx + 1) * CELL - 1, (gz + 1) * CELL - 1, owned);
         }
 
         public boolean done() {
-            return result != null;
+            return slot == owned.size();
         }
 
         public List<RemasterSite> result() {
-            return result;
+            return done() ? Collections.unmodifiableList(sites) : null;
         }
 
         public void step() {
             synchronized (FutureStructurePlanner.class) {
                 if (done()) return;
-                if (compact == null) compact = CompactSceneTerrain.beginCell(seed, gx, gz);
                 if (!compact.done()) {
                     compact.step();
                     return;
                 }
-                if (slot == owned.size()) {
-                    result = Collections.unmodifiableList(sites);
-                    CACHE.put(key, result);
-                    IN_PROGRESS.values()
-                        .removeIf(search -> search == this);
-                    return;
-                }
-                Candidate c = owned.get(slot++);
-                RemasterSite footprint = c.footprint(seed);
-                // Compare seed-only footprints before terrain admission. This stable priority also works across parent
-                // boundaries.
-                for (Candidate other : nearby) if (other != c && Long.compareUnsigned(other.rank, c.rank) < 0) {
-                    RemasterSite o = other.footprint(seed);
-                    if (footprint.overlaps(o.minX(), o.minZ(), o.maxX(), o.maxZ(), 12)) return;
-                }
-                JsonObject d = RemasterCatalog.descriptor(c.id, 0), placement = d.getAsJsonObject("placement")
-                    .getAsJsonObject("futurePlacement");
-                JsonArray entry = placement.getAsJsonArray("entrance");
-                int ex = c.x + entry.get(0)
-                    .getAsInt(), ez = c.z
-                        + entry.get(2)
-                            .getAsInt();
-                int floor = ProsperityTerrainProfile.heightAt(seed, ex, ez), y = floor - entry.get(1)
-                    .getAsInt();
-                if (y < 8 || y + d.get("yMax")
-                    .getAsInt() > 250) return;
-                RemasterSite site = new RemasterSite(c.id, 0, seed, c.x, y, c.z, "natural-prefab");
-                for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++)
-                    for (CompactSceneTerrain.Branch branch : CompactSceneTerrain.cell(seed, gx + dx, gz + dz))
-                        if (site.overlaps(
-                            branch.centerX - 96,
-                            branch.centerZ - 96,
-                            branch.centerX + 96,
-                            branch.centerZ + 96,
-                            24)) return;
-                if (admit(seed, site, floor, ex, ez)) sites.add(site);
+                RemasterSite site = owned.get(slot++)
+                    .resolve(seed, target);
+                if (site != null) sites.add(site);
             }
         }
     }
 
-    private static boolean biome(String biome, int roster) {
-        if (biome.startsWith("grassland") || biome.startsWith("rusted_steppe")) return roster == 0;
-        if (biome.startsWith("forest") || biome.startsWith("gearwork_forest")) return roster == 1;
-        if (biome.startsWith("brass_desert")) return roster == 2;
-        if (biome.startsWith("swamp")) return roster == 3;
-        return true; // River/lake structures use dry banks rather than their water interiors.
+    // Conservative upper bound on every natural water source. Relaxation only lowers pool tops.
+    // Avoid constructing the provider's 384 x 384 water field for a single distant locate probe.
+    private static boolean wet(long seed, int x, int z, int height) {
+        if (GTSRVoronoiRiverField.lakeWaterAt(seed, x, z)) return true;
+        if (ProsperityTerrainProfile.chainRosterIndexAt(seed, x >> 2, z >> 2) != 3
+            || height >= GTSRVoronoiRiverField.poolLevelAt(seed, x, z, 3) - 1) return false;
+        return GTSRVoronoiRiverField.swampPoolWaterAt(seed, x, z, 3) || TerrainVariants.swampTieredAt(seed, x, z, 3);
     }
 
-    private static boolean waterAtLeast(long seed, int x, int z, int threshold) {
-        int height = ProsperityTerrainProfile.heightAt(seed, x, z);
-        if (com.miaokatze.gtsr.common.dimension.prosperity.river.GTSRVoronoiRiverField.islandPillarAt(seed, x, z))
-            return -1 >= threshold;
-        int direct = com.miaokatze.gtsr.common.dimension.prosperity.river.GTSRVoronoiRiverField
-            .sanzuShoreWaterAt(seed, x, z) && height < ProsperityTerrainProfile.SEA_LEVEL
-                ? ProsperityTerrainProfile.SEA_LEVEL - 1
-                : -1;
-        if (direct >= threshold) return true;
-        int roster = ProsperityTerrainProfile.chainRosterIndexAt(seed, x >> 2, z >> 2);
-        // Only roster three creates a nominal pool top; fixed neighbors never create one here.
-        if (roster != 3) return false;
-        long nominal = (long) com.miaokatze.gtsr.common.dimension.prosperity.river.GTSRVoronoiRiverField
-            .poolLevelAt(seed, x, z, roster) - 1;
-        // Relaxation only lowers nominal tops, and the public water query emits them only above the bed.
-        if (nominal < threshold || nominal < height + 1L) return false;
-        return ChunkProviderProsperityRuins.naturalWaterTopAt(seed, x, z) >= threshold;
-    }
-
-    private static boolean admit(long seed, RemasterSite s, int floor, int ex, int ez) {
+    private static boolean drySite(long seed, RemasterSite s, int floor, int ex, int ez, boolean nature) {
         double[] lake = new double[5];
         for (int dx = -320; dx <= 320; dx += 128) for (int dz = -320; dz <= 320; dz += 128) {
-            com.miaokatze.gtsr.common.dimension.prosperity.river.GTSRVoronoiRiverField
-                .lakeCellCenterAt(seed, ex + dx, ez + dz, lake);
+            GTSRVoronoiRiverField.lakeCellCenterAt(seed, ex + dx, ez + dz, lake);
             if ((int) lake[2] == Integer.MIN_VALUE) continue;
             int ax = (int) Math.round(lake[0]), az = (int) Math.round(lake[1]);
             if (s.overlaps(ax - 176, az - 176, ax + 176, az + 176, 16)
-                && com.miaokatze.gtsr.common.dimension.prosperity.river.GTSRVoronoiRiverField.lakeAt(seed, ax, az)
-                    < com.miaokatze.gtsr.common.dimension.prosperity.river.GTSRVoronoiRiverField.LAKE_ISLAND)
-                return false;
+                && GTSRVoronoiRiverField.lakeAt(seed, ax, az) < GTSRVoronoiRiverField.LAKE_ISLAND) return false;
         }
-        for (int x = ex - 2; x <= ex + 2; x++) for (int z = ez - 2; z <= ez + 2; z++)
-            if (Math.abs(ProsperityTerrainProfile.heightAt(seed, x, z) - floor) > 1 || waterAtLeast(seed, x, z, floor))
-                return false;
-        JsonObject descriptor = RemasterCatalog.descriptor(s.prefab, s.variant);
-        int minX = s.x + descriptor.getAsJsonArray("min")
-            .get(0)
-            .getAsInt();
-        int maxX = s.x + descriptor.getAsJsonArray("max")
-            .get(0)
-            .getAsInt();
-        int minZ = s.z + descriptor.getAsJsonArray("min")
-            .get(2)
-            .getAsInt();
-        int maxZ = s.z + descriptor.getAsJsonArray("max")
-            .get(2)
-            .getAsInt();
-        // Preserve authored footprint sampling; apron ownership must not shift the eight-block probe grid.
-        for (int x = minX - 2; x <= maxX + 2; x += 8) for (int z = minZ - 2; z <= maxZ + 2; z += 8) {
-            int height = ProsperityTerrainProfile.heightAt(seed, x, z);
-            if (Math.abs(height - floor) > 5 || waterAtLeast(seed, x, z, height)) return false;
+        for (int x = ex - 2; x <= ex + 2; x++) for (int z = ez - 2; z <= ez + 2; z++) {
+            int h = ProsperityTerrainProfile.heightAt(seed, x, z);
+            if (Math.abs(h - floor) > 1 || wet(seed, x, z, h)) return false;
         }
+        int minX = s.minX() - 1, minZ = s.minZ() - 1, maxX = s.maxX() + 1, maxZ = s.maxZ() + 1;
+        int limit = nature ? 2
+            : "medium".equals(
+                placement(s.prefab).get("category")
+                    .getAsString()) ? 6 : 4;
+        // Reject steep sites cheaply before checking every column including the one-block dry rim.
+        for (int stride = 8; stride >= 1; stride /= 8)
+            for (int x = minX; x <= maxX; x += stride) for (int z = minZ; z <= maxZ; z += stride) {
+                int h = ProsperityTerrainProfile.heightAt(seed, x, z);
+                if (Math.abs(h - floor) > limit || wet(seed, x, z, h)) return false;
+            }
         return true;
     }
 }

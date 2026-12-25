@@ -4,11 +4,12 @@
   "skills": [
     {
       "clip": "crystal_lob",
-      "duration": 38,
-      "cooldown": 54,
+      "duration": 44,
+      "cooldown": 48,
       "range": 17,
       "events": [
-        {"at": 20, "type": "projectile", "anchor": "target", "speed": 0.73, "gravity": 0.015, "radius": 2.35, "amount": 5}
+        {"at": 20, "type": "projectile", "anchor": "target", "speed": 0.73, "gravity": 0.015, "radius": 2.35, "amount": 6},
+        {"at": 33, "warn_at": 18, "type": "projectile", "anchor": "target", "side": 3.25, "speed": 0.78, "gravity": 0.015, "radius": 1.85, "amount": 4}
       ]
     }
   ]

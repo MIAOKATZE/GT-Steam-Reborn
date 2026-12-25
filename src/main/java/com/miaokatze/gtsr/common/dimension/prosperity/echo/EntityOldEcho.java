@@ -75,6 +75,7 @@ public class EntityOldEcho extends EntityEncounterBase
         if (getIndustrialBossStage() == 1) {
             int ticks = Math.min(208, getRevivalTicks() + 1);
             dataWatcher.updateObject(30, ticks);
+            if (ticks == 18) playSound(combatSound("birth"), 2.1F, 1);
             restoreHealth(1 + (getMaxHealth() - 1) * ticks / 208F);
             if (ticks == 208) {
                 dataWatcher.updateObject(29, 2);
@@ -384,7 +385,7 @@ public class EntityOldEcho extends EntityEncounterBase
     @Override
     protected void applyEntityAttributes() {
         super.applyEntityAttributes();
-        getEntityAttribute(SharedMonsterAttributes.maxHealth).setBaseValue(60);
+        getEntityAttribute(SharedMonsterAttributes.maxHealth).setBaseValue(EchoKind.DR01.maxHealth);
         getEntityAttribute(SharedMonsterAttributes.movementSpeed).setBaseValue(.20);
         getEntityAttribute(SharedMonsterAttributes.knockbackResistance).setBaseValue(.4);
     }
@@ -477,8 +478,8 @@ public class EntityOldEcho extends EntityEncounterBase
                 .getAsJsonObject("stats");
             getEntityAttribute(SharedMonsterAttributes.movementSpeed)
                 .setBaseValue(AuthoredEchoAbilities.number(stats, "move_speed", .2));
-            if (kind == EchoKind.DR08)
-                getEntityAttribute(SharedMonsterAttributes.knockbackResistance).setBaseValue(.85);
+            if (kind == EchoKind.DR09)
+                getEntityAttribute(SharedMonsterAttributes.knockbackResistance).setBaseValue(.75);
         }
         boolean fixed = kind.stationary() || kind.isRitual() || kind == EchoKind.DC08 || kind == EchoKind.DO02;
         if (!fixed) {
@@ -560,14 +561,24 @@ public class EntityOldEcho extends EntityEncounterBase
         return getKind().hasBossBar() ? 48 : 24;
     }
 
+    private boolean canReachFromRoot(EntityPlayer player) {
+        EchoKind kind = getKind();
+        if (!kind.stationary()) return true;
+        double distance = Math.hypot(posX - player.posX, posZ - player.posZ);
+        return Math.abs(posY - player.posY) <= 2 && distance <= authored.range(EchoSquadCombat.select(kind, distance));
+    }
+
     private EntityPlayer acquire() {
         EntityPlayer best = null;
-        double distance = getKind().hasBossBar() ? 32 * 32 : 14 * 14;
+        EchoKind kind = getKind();
+        double radius = kind.hasBossBar() ? 32 : nightSpawn ? 14 : 18;
+        double distance = radius * radius;
         for (Object object : worldObj.playerEntities) {
             EntityPlayer player = (EntityPlayer) object;
             double d = getDistanceSqToEntity(player);
             if (valid(player) && d < distance
                 && player.getDistanceSq(anchorX, anchorY, anchorZ) < leash() * leash()
+                && canReachFromRoot(player)
                 && canEntityBeSeen(player)) {
                 best = player;
                 distance = d;
@@ -665,14 +676,19 @@ public class EntityOldEcho extends EntityEncounterBase
         if (isFinalBattle() && (worldObj.isRemote || !radiation && !MimeticCombat.attacker(this, source.getEntity())))
             return false;
         if (!worldObj.isRemote && source.getEntity() instanceof EntityPlayer
+            && (!getKind().isMinor() || getSkillId() == 0)
             && valid((EntityPlayer) source.getEntity())) {
             setAttackTarget((EntityPlayer) source.getEntity());
             if (getEncounterState() != COMBAT) state(COMBAT);
         }
-        if (getKind() == EchoKind.DI10 && squad.blocks(source.getEntity())) amount *= .35F;
         boolean ranged = rangedDamage(source);
         WeaponKind weapon = EncounterDamage.weapon(source);
         boolean explosive = EncounterDamage.explosion(source);
+        boolean hiveCounter = (getKind() == EchoKind.DC08 || hiveSummon)
+            && (weapon == WeaponKind.LM12 || weapon == WeaponKind.T20);
+        if (getKind() == EchoKind.DI10 && squad.blocks(source.getEntity())) amount *= .35F;
+        if (getKind() == EchoKind.DR09 && ranged && !explosive && !hiveCounter && squad.blocks(source.getEntity()))
+            amount *= .55F;
         if (getKind() == EchoKind.DC02) {
             if (explosive) amount *= weapon == WeaponKind.QLZ04 ? 4 : 2;
             else if (ranged) {
@@ -680,8 +696,7 @@ public class EntityOldEcho extends EntityEncounterBase
                 return false;
             }
         }
-        if ((getKind() == EchoKind.DC08 || hiveSummon) && (weapon == WeaponKind.LM12 || weapon == WeaponKind.T20))
-            amount *= 5;
+        if (hiveCounter) amount *= 5;
         if (radiation) amount *= 5;
         boolean counter = isExposed() && !EncounterDamage.infinity(source)
             && !explosive
@@ -843,7 +858,10 @@ public class EntityOldEcho extends EntityEncounterBase
         if (tickDemonstration()) return;
         if (isFinalBattle()) {
             if (awakening()) {
-                dataWatcher.updateObject(28, dataWatcher.getWatchableObjectInt(28) + 1);
+                int age = dataWatcher.getWatchableObjectInt(28) + 1;
+                dataWatcher.updateObject(28, age);
+                // Spawn runs before the arena recalls distant players. Let both clients finish the transfer.
+                if (age == 10) playSound(combatSound("birth"), 1.85F, 1);
                 return;
             }
             if (isCourtBattle()) {
@@ -858,6 +876,7 @@ public class EntityOldEcho extends EntityEncounterBase
         if (lightningCooldown > 0) lightningCooldown--;
         if (authoredKind() && dataWatcher.getWatchableObjectInt(28) < authored.spawnDuration()) {
             dataWatcher.updateObject(28, dataWatcher.getWatchableObjectInt(28) + 1);
+            if (cooldown > 0) cooldown--;
             getNavigator().clearPathEntity();
             return;
         }
@@ -928,6 +947,7 @@ public class EntityOldEcho extends EntityEncounterBase
             && getAttackTarget() == null
             && !dormant()
             && player.getDistanceSq(anchorX, anchorY, anchorZ) < leash() * leash()
+            && canReachFromRoot(player)
             && canEntityBeSeen(player);
     }
 
@@ -1033,6 +1053,22 @@ public class EntityOldEcho extends EntityEncounterBase
         return getKind() == EchoKind.DR09;
     }
 
+    private int lastBoundarySound = -10;
+
+    /** Intersecting cuts resolve together. Sound the locked impact, even when nobody was hit. */
+    void boundarySound(CombatGeometry zone) {
+        if (ticksExisted - lastBoundarySound < 6) return;
+        lastBoundarySound = ticksExisted;
+        boolean line = zone.shape == CombatGeometry.LINE || zone.shape == CombatGeometry.CHAIN;
+        worldObj.playSoundEffect(
+            line ? (zone.x + zone.tx) * .5 : zone.x,
+            zone.y + .65,
+            line ? (zone.z + zone.tz) * .5 : zone.z,
+            combatSound("impact"),
+            isCourtBattle() ? 1.65F : 1.25F,
+            .94F + .035F * getCombatPhase());
+    }
+
     private String combatSound(String event) {
         return "gtsr:" + (getKind() == EchoKind.DC02 ? "colossus."
             : getKind() == EchoKind.DC08 ? "hive." : "entity." + getKind().code + ".") + event;
@@ -1040,7 +1076,7 @@ public class EntityOldEcho extends EntityEncounterBase
 
     @Override
     protected String getLivingSound() {
-        return getKind().isRitual() ? null : combatSound("idle");
+        return getKind().isRitual() || awakening() || isMajorBoss() && getSkillId() != 0 ? null : combatSound("idle");
     }
 
     @Override
@@ -1172,8 +1208,8 @@ public class EntityOldEcho extends EntityEncounterBase
         float loadedMax = getMaxHealth(), loadedHealth = getHealth();
         configure(kind, false);
         nameEcho(kind);
-        if (retiredAlias) {
-            // Keep injury/death progress when an old body's maximum changes; never heal or keep an over-max body.
+        if (retiredAlias || kind.isMinor() && loadedMax != getMaxHealth()) {
+            // Preserve injury and death across both retired identities and changes to the active roster.
             float fraction = Float.isFinite(loadedMax) && loadedMax > 0 && Float.isFinite(loadedHealth)
                 ? Math.max(0, Math.min(1, loadedHealth / loadedMax))
                 : 0;
@@ -1195,6 +1231,7 @@ public class EntityOldEcho extends EntityEncounterBase
         summonBudget = n.hasKey("echoSummonBudget") ? Math.max(0, Math.min(8, n.getInteger("echoSummonBudget"))) : 8;
         summonedLifetime = Math.max(0, Math.min(1200, n.getInteger("echoSummonedLifetime")));
         summoner = n.getString("echoSummoner");
+        if (isSummonedEcho()) summonBudget = 0;
         hiveSummon = isSummonedEcho() && n.getBoolean("echoHiveSummon");
         broodPhase = hiveSummon ? n.getInteger("echoBroodPhase") : 0;
         summonOwner = null;

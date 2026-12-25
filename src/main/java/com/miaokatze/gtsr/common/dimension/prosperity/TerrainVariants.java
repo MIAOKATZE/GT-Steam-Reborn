@@ -882,12 +882,15 @@ public final class TerrainVariants {
      * @return 变体修正后的 h0（均匀区逐位等于入参）
      */
     public static int variantAdjustment(long worldSeed, int x, int z, int rosterIndex, int h0) {
+        return variantAdjustment(worldSeed, x, z, rosterIndex, h0, true);
+    }
+
+    static int variantAdjustment(long worldSeed, int x, int z, int rosterIndex, int h0, boolean wild) {
         if (rosterIndex < 0 || rosterIndex >= ROSTER_SLOTS) {
             return h0;
         }
-        // 湖岸局部把既有4格常量权重插值成连续面，避免窄岸恢复丘陵时显露粗格台阶。
-        // 真水核与有限衔接带外仍返回原权重本体；不扩成全维度地形改造。
-        final double[] w = lakeShoreWeightsAt(worldSeed, x, z);
+        // Smooth the four-block kernel weights between coarse cell centers, especially at mountain edges.
+        final double[] w = terrainWeightsAt(worldSeed, x, z, wild);
         double delta = 0.0D;
         // —— 丘陵族（草原 w0 / 森林 w1 共场不同档；RTG hills 模板）——
         if (w[0] > 0.0D || w[1] > 0.0D) {
@@ -1005,9 +1008,9 @@ public final class TerrainVariants {
             final double wx = x + warpAmp * GTSRWorldgenHash.valueNoise(warpSeed, x / 20.0D, z / 20.0D);
             final double st = 0.38D
                 + 0.30D * GTSRWorldgenHash.valueNoise(worldSeed ^ S_DUNE_STRENGTH, x / 224.0D, z / 224.0D);
-            // 主波波长 λ60 → 域内有效 λ120（/(60·(1+gate)) 连续过渡 ⇒ 丘距 120 格的丘链尺度）
-            final double mainWave = 60.0D * (1.0D + duneGate);
-            final double main = GTSRWorldgenHash.valueNoise(worldSeed ^ S_DUNE_MAIN, wx / mainWave, z / mainWave);
+            // Never scale absolute coordinates by a spatially varying frequency. Far from spawn this
+            // changed the phase by several dunes per block. Blend the two fixed wavelengths instead.
+            final double main = duneNoise(worldSeed ^ S_DUNE_MAIN, wx, z, duneGate, wild);
             final double gain = DUNE_MAIN_GAIN + DUNE_SEA_GAIN_BOOST * duneGate;
             final double d = main * st * gain;
             final double fold = (d - Math.abs(d)) * 0.5D;
@@ -1015,7 +1018,8 @@ public final class TerrainVariants {
             final double quad = DUNE_RIDGE_QUAD + DUNE_SEA_QUAD_BOOST * duneGate;
             final double bump = p * (p * quad + DUNE_RIDGE_LIN);
             final double ripple = GTSRWorldgenHash.valueNoise(warpSeed, wx / 17.0D, z / 17.0D) * (0.6D + st);
-            delta += w2g * (bump - 1.3D * st + ripple);
+            double crest = wild && bump > 12D ? 12D + 18D * (1D - 18D / (bump + 6D)) : bump;
+            delta += w2g * (crest - 1.3D * st + ripple);
             // —— 风蚀山体 + 风蚀柱座台（v1.20.41 需求 5；RTG terrainBryce 倒数式范式，四层求和）——
             // 四层取有符号值各一次：绝对值进 sn（柱身"细而陡"），最低频层 n₃ 另作山体门、
             // λ53 层 n₂ 另作风蚀柱落点场 ⇒ 与计划"荒漠每列 +4 次"口径一致（门/座台零额外求值）。
@@ -1061,14 +1065,22 @@ public final class TerrainVariants {
                 // 的相加穿透在构造上归零。门比较只有 swampGates 里那一份，本处不写第二遍。
                 final int tier = (int) g[SWG_TIER];
                 final double water;
-                if (tier == SWAMP_TIER_DEEP) {
+                // Fade into the deep cut continuously. The filling tier stays discrete, but crossing
+                // its threshold can no longer drop a dry bank by a full pool depth in one block.
+                double deep = wild ? g[SWG_DEEP] * s01((w[3] - SWAMP_INTERIOR_GATE_LO) / SWAMP_INTERIOR_GATE_SPAN)
+                    : g[SWG_DEEP];
+                if (wild ? deep > 0D : tier == SWAMP_TIER_DEEP) {
                     // ② 深水池：−(8.0 + 6.0·门) ⇒ 水深 8–14（与表面池 1–2 留 4 格分水岭）。
                     // P27 S 片：缓坡域 depth 参数<b>同型混合</b>（ty=0 ⇒ base/span 还原 8.0/6.0
                     // 逐位——8·1+3·0=8、6·1+9·0=6，IEEE 精确）；门 g[SWG_DEEP] 已是混合后的 g_eff。
                     final double tyG = g[SWG_TYG];
                     final double deepBase = SWAMP_DEEP_BASE * (1.0D - tyG) + GENTLE_BASE * tyG;
                     final double deepSpan = SWAMP_DEEP_SPAN * (1.0D - tyG) + GENTLE_SPAN * tyG;
-                    water = (deepBase + deepSpan * g[SWG_DEEP]) * g[SWG_DEEP];
+                    double bed = (deepBase + deepSpan * deep) * deep;
+                    double shallow = Math.max(
+                        SWAMP_POOL_DEPTH * pool * f,
+                        (SWAMP_MARSH_BASE + SWAMP_MARSH_SPAN * g[SWG_MARSH]) * g[SWG_MARSH]);
+                    water = wild ? Math.max(bed, shallow) : bed;
                 } else if (tier == SWAMP_TIER_MARSH) {
                     // ③ 水沼地：−(0.5 + 1.0·门) ⇒ 半淹（0–1 层）
                     water = (SWAMP_MARSH_BASE + SWAMP_MARSH_SPAN * g[SWG_MARSH]) * g[SWG_MARSH];
@@ -1091,7 +1103,10 @@ public final class TerrainVariants {
                 // 原 v1.20.50 P28 S 片 ③B 的唇缘环正项随沼泽瀑布全套退役删除（门关区与深腹地
                 // 列 delta 逐位不变——被删项在其门=0/tyF 退 0 区本就精确 0）。
                 double nonWater = Math.max(-SWAMP_NONWATER_DIG_MAX, dry);
-                if (tier != SWAMP_TIER_NONE) {
+                if (wild) {
+                    double wet = s01(2D * Math.max(deep, Math.max(pool, g[SWG_MARSH])));
+                    nonWater -= wet * Math.max(0D, nonWater - SWAMP_NONWATER_RISE_MAX);
+                } else if (tier != SWAMP_TIER_NONE) {
                     nonWater = Math.min(nonWater, SWAMP_NONWATER_RISE_MAX);
                 }
                 delta += w3g * ((h0 * (1.0D - f) + target * f) - h0 - water + nonWater);
@@ -1102,6 +1117,7 @@ public final class TerrainVariants {
             }
         }
         // 软削顶 A 模板（两道哨兵在观测域内逐位恒等，见类注释）：先封顶 delta，再封顶结果高度
+        if (wild) delta += landform(worldSeed, x, z, w);
         final double capped = softMin(delta, DELTA_CAP, DELTA_CAP_K);
         final double adjusted = softMin(h0 + capped, HEIGHT_SENTINEL, 4.0D);
         return (int) Math.round(adjusted);
@@ -1445,15 +1461,14 @@ public final class TerrainVariants {
     private static final ThreadLocal<double[][]> LAKE_WEIGHT_SCRATCH = ThreadLocal
         .withInitial(() -> new double[][] { new double[ROSTER_SLOTS], new double[ROSTER_SLOTS] });
 
-    private static double[] lakeShoreWeightsAt(long seed, int x, int z) {
-        final double[] raw = weightsAt(seed, x, z);
+    private static double[] terrainWeightsAt(long seed, int x, int z, boolean wild) {
         final double lake = GTSRVoronoiRiverField.lakeAt(seed, x, z);
-        if (lake < GTSRVoronoiRiverField.LAKE_WATER_LEVEL || lake >= LAKE_WEIGHT_FADE_END) {
-            return raw; // 真核与远场逐位不变，额外粗格求值仅发生在有限湖外衔接带。
+        if (lake < GTSRVoronoiRiverField.LAKE_WATER_LEVEL || !wild && lake >= LAKE_WEIGHT_FADE_END) {
+            return weightsAt(seed, x, z);
         }
         final double[][] scratch = LAKE_WEIGHT_SCRATCH.get();
         final double[] result = scratch[0], smooth = scratch[1];
-        System.arraycopy(raw, 0, result, 0, ROSTER_SLOTS);
+        if (!wild) System.arraycopy(weightsAt(seed, x, z), 0, result, 0, ROSTER_SLOTS);
         java.util.Arrays.fill(smooth, 0.0D);
         // 粗格权重以格中心为采样锚；负坐标采用floorDiv，避免零点/象限接缝。
         final int cellX = Math.floorDiv(x - 2, 4), cellZ = Math.floorDiv(z - 2, 4);
@@ -1471,6 +1486,7 @@ public final class TerrainVariants {
                 }
             }
         }
+        if (wild) return smooth;
         final double start = GTSRVoronoiRiverField.SANZU_BIOME_SHORE_MAX + SWAMP_LAKE_SHORE_BAND;
         final double fade = s01((lake - start) / (LAKE_WEIGHT_FADE_END - start));
         for (int i = 0; i < ROSTER_SLOTS; i++) {
@@ -1506,7 +1522,64 @@ public final class TerrainVariants {
         return mb + ms / 3.0D;
     }
 
-    /** smoothstep 带通（clamp 后 3t²−2t³；带外精确 0.0/1.0——软门的构造性基础）。 */
+    static double poolBankWeight(long seed, int x, int z, double radius, double river) {
+        double swamp = terrainWeightsAt(seed, x, z, true)[3];
+        double inland = s01((swamp - .50D) / .40D);
+        double channel = s01(1D - river / GTSRVoronoiRiverField.DRY_RIVERBED_CORE);
+        return s01(2D - radius) * inland * channel * lakePlaneTerrainAllowedAt(seed, x, z);
+    }
+
+    private static double duneNoise(long seed, double x, int z, double gate, boolean wild) {
+        if (!wild) {
+            double wavelength = 60D * (1D + gate);
+            return GTSRWorldgenHash.valueNoise(seed, x / wavelength, z / wavelength);
+        }
+        double shortWave = GTSRWorldgenHash.valueNoise(seed, x / 60D, z / 60D);
+        if (gate == 0D) return shortWave;
+        double longWave = GTSRWorldgenHash.valueNoise(seed, x / 120D, z / 120D);
+        return shortWave + (longWave - shortWave) * gate;
+    }
+
+    /** Mutually feathered landforms. River erosion and water surfaces still own the final column. */
+    private static double landform(long seed, int x, int z, double[] weights) {
+        double dry = lakePlaneTerrainAllowedAt(seed, x, z);
+        if (dry <= 0D) return 0D;
+        double region = GTSRWorldgenHash.valueNoise(seed ^ 0x57494C44L, x / 233D, z / 233D);
+        double amount = dry * s01((region + .14D) / .58D);
+        if (amount <= 0D) return 0D;
+        double warp = GTSRWorldgenHash.valueNoise(seed ^ 0x45524F44L, x / 47D, z / 47D);
+        double delta = 0D;
+        if (weights[0] > 0D) {
+            // Sagging iron pans, with a broken low rim. Even a warped outer lip ends inside its cell.
+            int gx = Math.floorDiv(x, 149), gz = Math.floorDiv(z, 149);
+            long hash = GTSRWorldgenHash.splitmix64(GTSRWorldgenHash.cellSeed(seed, gx, gz, 0x50414E53L));
+            double a = Math.floorMod(x, 149) - 59 - (hash & 31);
+            double b = Math.floorMod(z, 149) - 59 - (hash >>> 8 & 31);
+            double d = Math.sqrt(a * a + 1.5D * b * b) + warp * 6D;
+            double bowl = s01((35D - d) / 21D);
+            double lip = s01((12D - Math.abs(d - 38D)) / 11D);
+            delta += weights[0] * (lip * (2.8D + 2D * warp) - 5.5D * bowl);
+        }
+        if (weights[1] > 0D) {
+            // Incised, meandering ravines with a wide shelf above a second inset cut.
+            double channel = GTSRWorldgenHash.valueNoise(seed ^ 0x474C454EL, (x + 12D * warp) / 83D, z / 107D);
+            double bank = Math.abs(channel);
+            delta -= weights[1] * (6D * s01((.48D - bank) / .31D) + 5D * s01((.17D - bank) / .14D));
+        }
+        if (weights[2] > 0D) {
+            // Long, wind-aligned fins of harder strata protrude from the sand.
+            double seam = GTSRWorldgenHash
+                .valueNoise(seed ^ 0x46494E53L, (x - .39D * z + warp * 6D) / 24D, (z + .39D * x) / 102D);
+            delta += weights[2] * (3D * s01((seam - .04D) / .38D) + 4D * s01((seam - .48D) / .32D));
+        }
+        if (weights[3] > 0D) {
+            // Peat ridges follow the edge of shallow hollows without damming existing pools.
+            double peat = GTSRWorldgenHash.valueNoise(seed ^ 0x50454154L, x / 34D, (z + 5D * warp) / 21D);
+            delta += weights[3] * 2.6D * s01((.42D - Math.abs(peat)) / .36D);
+        }
+        return delta * amount;
+    }
+
     private static double s01(double t) {
         final double c = Math.max(0.0D, Math.min(1.0D, t));
         return c * c * (3.0D - 2.0D * c);

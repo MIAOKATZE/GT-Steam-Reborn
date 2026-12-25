@@ -251,6 +251,9 @@ public final class EchoWorldEvents {
                 .startsWith("echo:")) {
             RuinsEncounterData.get(echo.worldObj)
                 .died(echo.getEncounterId(), echo.getPlatformId());
+            if (echo.getPlatformId() == 0)
+                com.miaokatze.gtsr.common.dimension.prosperity.encounter.TileEntitySealedChest
+                    .refresh(echo.worldObj, echo.getEncounterId());
         }
     }
 }

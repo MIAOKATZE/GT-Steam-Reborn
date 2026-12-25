@@ -21,9 +21,13 @@ import net.minecraftforge.common.MinecraftForge;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 
+import com.miaokatze.gtsr.client.encounter.GlScope;
 import com.miaokatze.gtsr.common.weapons.PortableWeapons;
+import com.miaokatze.gtsr.common.weapons.Snapshot;
 import com.miaokatze.gtsr.common.weapons.WeaponKind;
+import com.miaokatze.gtsr.common.weapons.WeaponMode;
 import com.miaokatze.gtsr.common.weapons.WeaponPose;
+import com.miaokatze.miaokatzecore.client.camera.WorldCameraHooks;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 
@@ -45,7 +49,8 @@ public final class PortableWeaponPlayerPose {
             || mc.renderViewEntity != mc.thePlayer
             || mc.thePlayer.isPlayerSleeping()) return;
         WeaponKind kind = PortableWeapons.kind(mc.thePlayer.getHeldItem());
-        if (kind != null) PortableWeaponRenderer.renderHeld(mc.thePlayer, kind, event.partialTicks, true);
+        if (kind != null && !WorldCameraHooks.hideHand())
+            PortableWeaponRenderer.renderHeld(mc.thePlayer, kind, event.partialTicks, true);
     }
 
     @SubscribeEvent
@@ -82,11 +87,8 @@ public final class PortableWeaponPlayerPose {
         float progress = PortableWeaponClient.reloadProgress(p, partial);
         if (kind == WeaponKind.SINGULARITY)
             return WeaponPose.remoteHand(PortableWeaponClient.remoteProgress(p, partial));
-        if (progress <= 0) return Vec3.createVectorHelper(-1.05, .28, .50);
-        Vec3 feed = kind == WeaponKind.QLZ04 ? Vec3.createVectorHelper(-.27, -.23, .23)
-            : Vec3.createVectorHelper(-.19, -.05, .26);
-        Vec3 offset = WeaponPose.attachmentOffset(kind, kind == WeaponKind.QLZ04 ? "magazine" : "belt", progress);
-        return feed.addVector(offset.xCoord, offset.yCoord, offset.zCoord);
+        Snapshot state = PortableWeaponClient.snapshot(p);
+        return WeaponMotion.feedHand(kind, state != null && state.mode == WeaponMode.DRUM, progress);
     }
 
     private static void aimArm(ModelRenderer arm, EntityPlayer p, WeaponKind kind, float partial, Vec3 local) {
@@ -109,12 +111,8 @@ public final class PortableWeaponPlayerPose {
     }
 
     /** Two native skin segments per arm, with a distinct elbow and moving support/loading hand. */
-    static void renderArms(AbstractClientPlayer p, WeaponKind kind, float partial) {
-        int mode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
-        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
-        GL11.glMatrixMode(GL11.GL_MODELVIEW);
-        GL11.glPushMatrix();
-        try {
+    static void renderArms(AbstractClientPlayer p, WeaponKind kind, float partial, WeaponView view) {
+        try (GlScope scope = new GlScope()) {
             Minecraft.getMinecraft()
                 .getTextureManager()
                 .bindTexture(p.getLocationSkin());
@@ -124,32 +122,30 @@ public final class PortableWeaponPlayerPose {
             GL11.glDisable(GL11.GL_CULL_FACE);
             GL11.glColor4f(1, 1, 1, 1);
             GL11.glTranslated(-RenderManager.renderPosX, -RenderManager.renderPosY, -RenderManager.renderPosZ);
-            Vec3 eye = WeaponPose.eye(p, partial), r = WeaponPose.right(p, partial);
+            Vec3 r = view.right;
             Vec3 grip = WeaponPose.localGrip(), support = leftHand(p, kind, partial);
             if (kind == WeaponKind.SINGULARITY) {
                 Vec3 offset = WeaponPose.singularityReloadBody(PortableWeaponClient.reloadProgress(p, partial));
                 grip = grip.addVector(offset.xCoord, offset.yCoord, offset.zCoord);
             }
+            if (kind != WeaponKind.SINGULARITY) {
+                float reach = WeaponMotion.reach(PortableWeaponClient.reloadProgress(p, partial));
+                // Palm rests against the outer lower face instead of burying the feed in the sleeve.
+                support = support
+                    .addVector((kind == WeaponKind.LM12 ? -.045 : -.084) * reach, -.105 * reach, .028 * reach);
+            }
             boolean modern = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH)
                 == GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT);
             boolean loading = leftActive(p, kind, partial);
             for (int side = 0; side < (loading ? 2 : 1); side++) {
-                double sign = side == 0 ? 1 : -1;
-                Vec3 shoulder = eye.addVector(r.xCoord * .31 * sign, -.20, r.zCoord * .31 * sign);
-                Vec3 target = side == 0 ? grip : support;
-                Vec3 hand = WeaponPose.modelPoint(p, kind, partial, target.xCoord, target.yCoord, target.zCoord);
-                hand = PortableWeaponRenderer.viewPoint(p, partial, hand);
-                Vec3 elbow = Vec3.createVectorHelper(
-                    (shoulder.xCoord + hand.xCoord) / 2 + r.xCoord * .12 * sign,
-                    (shoulder.yCoord + hand.yCoord) / 2 - .16,
-                    (shoulder.zCoord + hand.zCoord) / 2 + r.zCoord * .12 * sign);
+                Vec3 shoulder = view.point(Vec3.createVectorHelper(side == 0 ? .46 : -1.28, -.10, .98));
+                Vec3 hand = view.point(side == 0 ? grip : support);
+                Vec3 elbow = view.point(
+                    side == 0 ? Vec3.createVectorHelper(.58, -.04, .395)
+                        : Vec3.createVectorHelper(support.xCoord * .5 - .83, support.yCoord - .24, .6));
                 segment(shoulder, elbow, side != 0, false, modern, r);
                 segment(elbow, hand, side != 0, true, modern, r);
             }
-        } finally {
-            GL11.glPopMatrix();
-            GL11.glMatrixMode(mode);
-            GL11.glPopAttrib();
         }
     }
 
@@ -172,7 +168,7 @@ public final class PortableWeaponPlayerPose {
         GL11.glPushMatrix();
         try {
             GL11.glMultMatrix(matrix);
-            GL11.glScaled(1D / 16, length / 6, 1D / 16);
+            GL11.glScaled(.0375, length / 6, .0375);
             skinSegment(left, lower, modern);
         } finally {
             GL11.glPopMatrix();

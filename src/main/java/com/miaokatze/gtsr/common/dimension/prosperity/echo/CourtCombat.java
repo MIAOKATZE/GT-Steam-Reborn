@@ -173,7 +173,10 @@ final class CourtCombat {
     private void impact(int age) {
         lastImpact = age;
         int skill = owner.getSkillId();
-        for (int i = 0; i < count; i++) if (times[i] == age) send(i, 1, 14);
+        for (int i = 0; i < count; i++) if (times[i] == age) {
+            owner.boundarySound(zones[i]);
+            send(i, 1, 14);
+        }
         for (Object raw : owner.worldObj.playerEntities) {
             EntityPlayer player = (EntityPlayer) raw;
             if (!targetable(owner, player)) continue;

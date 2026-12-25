@@ -29,7 +29,11 @@ public final class RenderVisualCasing extends Render {
             GL11.glTranslatef((float) x, (float) y, (float) z);
             float ry = e.prevRotationYaw + MathHelper.wrapAngleTo180_float(e.rotationYaw - e.prevRotationYaw) * partial;
             GL11.glRotatef(ry, 0, 1, 0);
-            GL11.glScalef(.5F, .5F, .5F);
+            // The side belt carries 40 and 92 model-unit diameters. Match the two spent case mouths.
+            boolean heavy = e.getEntityData()
+                .getBoolean("gtsr.heavyCasing");
+            float radiusScale = heavy ? 1.21F : .52F;
+            GL11.glScalef(radiusScale, radiusScale, heavy ? 1.44F : .92F);
             GL11.glColor4f(1, 1, 1, 1);
             GL11.glEnable(GL11.GL_TEXTURE_2D);
             net.minecraft.client.Minecraft.getMinecraft()

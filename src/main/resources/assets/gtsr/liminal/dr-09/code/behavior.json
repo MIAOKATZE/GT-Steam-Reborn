@@ -3,8 +3,8 @@
   "code": "dr-09",
   "archetype": "oath_guard",
   "stats": {
-    "health": 52,
-    "move_speed": 0.17,
+    "health": 112,
+    "move_speed": 0.26,
     "follow_range": 24
   },
   "locomotion": "ground",
@@ -22,7 +22,7 @@
       "name": "残誓盾撞",
       "clip": "attack",
       "duration": 30,
-      "cooldown": 46,
+      "cooldown": 32,
       "range": 3.3,
       "weight": 1,
       "movement_lock": true,
@@ -70,7 +70,7 @@
           "type": "damage",
           "shape": "cone",
           "radius": 3.45,
-          "amount": 6,
+          "amount": 8,
           "knockback": 0.45
         }
       ]

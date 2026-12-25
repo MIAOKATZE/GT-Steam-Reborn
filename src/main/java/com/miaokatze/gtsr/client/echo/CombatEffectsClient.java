@@ -9,6 +9,8 @@ import java.util.Map;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.WorldClient;
+import net.minecraft.client.renderer.ActiveRenderInfo;
+import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.entity.Entity;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
 import net.minecraftforge.common.MinecraftForge;
@@ -35,6 +37,8 @@ public final class CombatEffectsClient
 
     private final Map<String, Visual> active = new java.util.LinkedHashMap<>();
     private final BossFieldMesh mesh = new BossFieldMesh(this::floor);
+    private final BossFloorShader floorShader = new BossFloorShader();
+    private int probesLeft = ArenaSurface.PROBES_PER_TICK;
     private WorldClient world;
     private final Map<java.util.UUID, Integer> latest = new java.util.LinkedHashMap<>();
     private final Map<java.util.UUID, Integer> latestMeteor = new java.util.LinkedHashMap<>();
@@ -51,6 +55,7 @@ public final class CombatEffectsClient
         final CombatEffects.Signal signal;
         final Style boss;
         final int skill, duration;
+        ArenaSurface surface;
         int left;
 
         Visual(CombatEffects.Signal s, Entity source, Visual prior) {
@@ -93,11 +98,18 @@ public final class CombatEffectsClient
     }
 
     public void onResourceManagerReload(net.minecraft.client.resources.IResourceManager manager) {
+        floorShader.reset();
+        reset(null);
+    }
+
+    private void reset(WorldClient next) {
         active.clear();
         latest.clear();
         latestMeteor.clear();
         meteorStages.clear();
-        world = null;
+        probesLeft = ArenaSurface.PROBES_PER_TICK;
+        stamp++;
+        world = next;
     }
 
     public void receive(final CombatEffects.Signal s) {
@@ -115,14 +127,7 @@ public final class CombatEffectsClient
                 Entity e = received.getEntityByID(s.entity);
                 if (e == null || !e.getUniqueID()
                     .equals(s.source) || e.isDead) return;
-                if (world != received) {
-                    active.clear();
-                    latest.clear();
-                    latestMeteor.clear();
-                    meteorStages.clear();
-                    stamp++;
-                    world = received;
-                }
+                if (world != received) reset(received);
                 boolean meteor = isMeteor(s.sequence);
                 if (meteor) {
                     Integer prior = latestMeteor.get(s.source);
@@ -165,25 +170,43 @@ public final class CombatEffectsClient
                 if (s.stage == 2 && s.duration == 0) active.remove(key);
                 else {
                     if (active.size() >= 128 && !active.containsKey(key)) return;
-                    active.put(key, new Visual(s, e, old));
+                    Visual v = new Visual(s, e, old);
+                    if (v.boss != null && s.stage == 1 && s.duration > 0) {
+                        if (old != null && old.signal.stage == 1) return;
+                        capture(mc, v);
+                    }
+                    active.put(key, v);
                 }
             }
         });
     }
 
+    private void capture(Minecraft mc, Visual v) {
+        if (probesLeft == 0 || mc.gameSettings.particleSetting == 2) return;
+        int available = ArenaSurface.MAX_TILES;
+        for (Visual current : active.values()) if (current.surface != null) available -= current.surface.size;
+        if (available <= 0) return;
+        Entity eye = mc.renderViewEntity == null ? mc.thePlayer : mc.renderViewEntity;
+        ArenaSurface surface = new ArenaSurface(
+            v.boss,
+            Math.min(probesLeft, available),
+            mc.gameSettings.particleSetting);
+        surface.capture(world, eye, v.signal, v.skill);
+        probesLeft -= surface.probes;
+        if (surface.size > 0) v.surface = surface;
+    }
+
     @SubscribeEvent
     public void tick(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) return;
+        if (event.phase != TickEvent.Phase.END || world == null) return;
         Minecraft mc = Minecraft.getMinecraft();
-        if (mc.theWorld == null || world != mc.theWorld || mc.thePlayer == null) {
-            active.clear();
-            latest.clear();
-            latestMeteor.clear();
-            meteorStages.clear();
-            world = null;
+        if (world != mc.theWorld || mc.thePlayer == null) {
+            reset(null);
             return;
         }
-        if (mc.isGamePaused() || active.isEmpty()) return;
+        if (mc.isGamePaused()) return;
+        probesLeft = ArenaSurface.PROBES_PER_TICK;
+        if (active.isEmpty()) return;
         stamp++;
         int budget = 48;
         Iterator<Visual> it = active.values()
@@ -250,19 +273,23 @@ public final class CombatEffectsClient
     public void render(RenderWorldLastEvent event) {
         Minecraft mc = Minecraft.getMinecraft();
         if (active.isEmpty() || world == null || mc.theWorld != world || mc.thePlayer == null) return;
-        double p = event.partialTicks, ox = net.minecraft.client.renderer.entity.RenderManager.renderPosX,
-            oy = net.minecraft.client.renderer.entity.RenderManager.renderPosY,
-            oz = net.minecraft.client.renderer.entity.RenderManager.renderPosZ;
+        double p = event.partialTicks, ox = RenderManager.renderPosX, oy = RenderManager.renderPosY,
+            oz = RenderManager.renderPosZ;
+        mesh.eye(ox + ActiveRenderInfo.objectX, oy + ActiveRenderInfo.objectY, oz + ActiveRenderInfo.objectZ);
         verticesLeft = MAX_VERTICES;
         try (com.miaokatze.gtsr.client.encounter.GlScope scope = new com.miaokatze.gtsr.client.encounter.GlScope()) {
             com.miaokatze.gtsr.client.encounter.FineRuneRenderer.unlit();
-            GL11.glTranslated(-ox, -oy, -oz);
             GL11.glDisable(GL11.GL_TEXTURE_2D);
             GL11.glLineWidth(2F);
             // Resolve imminent zones before decorative impacts and ordinary encounters.
             GL11.glShadeModel(GL11.GL_SMOOTH);
             bosses(mc, p, true);
             bosses(mc, p, false);
+            GL11.glTranslated(-ox, -oy, -oz);
+            for (Visual v : active.values()) {
+                if (v.surface == null || verticesLeft < ArenaSurface.VERTICES) continue;
+                verticesLeft -= v.surface.draw(mc, v.duration - v.left + p, ox, oy, oz, verticesLeft);
+            }
             for (Visual v : active.values()) {
                 if (v.boss != null) continue;
                 CombatGeometry g = v.signal.geometry;
@@ -285,15 +312,16 @@ public final class CombatEffectsClient
                 outline(g, segments, Math.min(.24, g.radius * .09));
                 markings(g, v.signal.palette, age, warning, fade, segments);
                 if (warning) {
-                    tint(color, .18F);
-                    curtain(g, segments, .20, .14);
+                    curtain(g, segments, .20, color, .025F);
                 } else {
                     double rise = (v.signal.palette == 2 ? 14 : v.signal.palette == 3 ? 10 : 8)
                         * (.35 + .65 * Math.sin(Math.min(1, age / 8) * Math.PI))
                         * (flash > 0 ? 1 : .2 * fade);
-                    tint(color, (float) (.55 * flash + .12 * fade));
-                    curtain(g, segments, rise, .8);
-                    accents(g, v.signal.palette, age, flash, fade);
+                    // Stacked squad impacts must not bleach the boss telegraph behind the player.
+                    GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+                    curtain(g, segments, rise, color, (float) (.22 * flash + .06 * fade));
+                    GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE);
+                    accents(g, v.signal.palette, age, flash);
                     stamp(g, v.signal.palette, age, flash, fade);
                     // Diffusion sweeps only across the dangerous annulus or disk, never beyond its edge.
                     if (g.shape != CombatGeometry.LINE && g.shape != CombatGeometry.CHAIN
@@ -336,7 +364,19 @@ public final class CombatEffectsClient
             mesh.flight(source.posX, source.posY + source.height * .61, source.posZ, meteor, s.direction);
             if (mesh.size == 0 || mesh.size > verticesLeft) continue;
             verticesLeft -= mesh.size;
-            draw(0, mesh.solid, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            int first = 0;
+            if (warning && mc.gameSettings.particleSetting != 2
+                && mesh.fill > 0
+                && floorShader
+                    .bind(v.boss, g.x - RenderManager.renderPosX, g.z - RenderManager.renderPosZ, age, v.duration)) {
+                try {
+                    draw(0, mesh.fill, GL11.GL_ONE_MINUS_SRC_ALPHA);
+                    first = mesh.fill;
+                } finally {
+                    floorShader.unbind();
+                }
+            }
+            draw(first, mesh.solid, GL11.GL_ONE_MINUS_SRC_ALPHA);
             draw(mesh.solid, mesh.size, GL11.GL_ONE);
         }
     }
@@ -348,7 +388,11 @@ public final class CombatEffectsClient
             for (int i = first; i < end; i++) {
                 int c = mesh.rgb[i];
                 GL11.glColor4f((c >> 16) / 255F, (c >> 8 & 255) / 255F, (c & 255) / 255F, mesh.alpha[i]);
-                GL11.glVertex3d(mesh.x[i], mesh.y[i], mesh.z[i]);
+                // Subtract in doubles before the compatibility pipeline narrows vertices to floats.
+                GL11.glVertex3d(
+                    mesh.x[i] - RenderManager.renderPosX,
+                    mesh.y[i] - RenderManager.renderPosY,
+                    mesh.z[i] - RenderManager.renderPosZ);
             }
         } finally {
             GL11.glEnd();
@@ -391,7 +435,7 @@ public final class CombatEffectsClient
         GL11.glEnd();
     }
 
-    private static double[] point(CombatGeometry g, double u, double v) {
+    static double[] point(CombatGeometry g, double u, double v) {
         if (g.shape == CombatGeometry.LINE || g.shape == CombatGeometry.CHAIN) {
             double dx = g.tx - g.x, dz = g.tz - g.z, len = Math.max(.001, Math.sqrt(dx * dx + dz * dz));
             return new double[] { g.x + dx * u - dz / len * g.radius * v, g.z + dz * u + dx / len * g.radius * v };
@@ -454,11 +498,8 @@ public final class CombatEffectsClient
         if (g.inner > 0) circle(g, Math.min(g.radius, g.inner + inset), n, .01);
     }
 
-    private void curtain(CombatGeometry g, int n, double height, double strength) {
+    private void curtain(CombatGeometry g, int n, double height, float[] color, float alpha) {
         if (height <= 0) return;
-        // Separate graded strips suggest steam while preserving exact floor boundaries.
-        java.nio.FloatBuffer rgba = org.lwjgl.BufferUtils.createFloatBuffer(16);
-        GL11.glGetFloat(GL11.GL_CURRENT_COLOR, rgba);
         int edges = g.shape == CombatGeometry.LINE || g.shape == CombatGeometry.CHAIN ? 4 : n;
         for (int rim = 0; rim < (g.inner > 0 ? 2 : 1); rim++) {
             GL11.glBegin(GL11.GL_QUADS);
@@ -472,10 +513,10 @@ public final class CombatEffectsClient
                     a = point(g, i / (double) n, rim == 0 ? 1 : 0);
                     b = point(g, (i + 1) / (double) n, rim == 0 ? 1 : 0);
                 }
-                GL11.glColor4f(rgba.get(0), rgba.get(1), rgba.get(2), rgba.get(3) * (float) strength);
+                tint(color, alpha);
                 vertex(a[0], g.y, a[1], 0);
                 vertex(b[0], g.y, b[1], 0);
-                GL11.glColor4f(rgba.get(0), rgba.get(1), rgba.get(2), 0);
+                tint(color, 0);
                 vertex(b[0], g.y, b[1], height);
                 vertex(a[0], g.y, a[1], height);
             }
@@ -506,18 +547,21 @@ public final class CombatEffectsClient
         GL11.glEnd();
     }
 
-    private void accents(CombatGeometry g, int palette, double age, double flash, double fade) {
+    private void accents(CombatGeometry g, int palette, double age, double flash) {
+        double height = (palette == 2 ? 12 : palette == 3 ? 9 : 7) * flash;
+        if (height < .05) return;
         int count = palette == 2 ? 12 : 16;
         float[] c = COLORS[palette];
         for (int i = 0; i < count; i++) {
             double u = .12 + .76 * ((i * .61803398875) % 1), v = .28 + ((i * .38196601125) % 1) * .5;
             if (g.shape == CombatGeometry.LINE || g.shape == CombatGeometry.CHAIN) v = v * 2 - 1;
             double[] p = point(g, u, v);
-            double height = (palette == 2 ? 12 : palette == 3 ? 9 : 7) * flash;
-            if (height < .05) continue;
+            double top = floor(p[0], g.y, p[1]) + .13 + height;
+            double brightness = flash * mesh.airVisibility(p[0], top, p[1], 1.15);
+            if (brightness <= 0) continue;
             if (palette == 0) {
                 // Furnace vents and upward fractured copper shards.
-                tint(c, (float) (.8 * flash));
+                tint(c, (float) (.8 * brightness));
                 GL11.glBegin(GL11.GL_LINES);
                 vertex(p[0], g.y, p[1], .2);
                 vertex(p[0], g.y, p[1], height * (.5 + .5 * v));
@@ -529,14 +573,14 @@ public final class CombatEffectsClient
                 GL11.glEnd();
             } else if (palette == 3) {
                 // Hive filaments end in suspended, faceted spore bulbs.
-                tint(c, (float) (.65 * flash));
+                tint(c, (float) (.65 * brightness));
                 GL11.glBegin(GL11.GL_LINE_STRIP);
                 vertex(p[0], g.y, p[1], 0);
                 vertex(p[0] + Math.sin(age * .2 + i) * .25, g.y, p[1], height * .55);
                 vertex(p[0], g.y, p[1], height);
                 GL11.glEnd();
                 double r = .35 + .35 * flash;
-                tint(c, (float) (.6 * flash));
+                tint(c, (float) (.6 * brightness));
                 GL11.glBegin(GL11.GL_TRIANGLES);
                 for (int k = 0; k < 4; k++) {
                     double a = k * Math.PI / 2, b = (k + 1) * Math.PI / 2;
@@ -547,7 +591,7 @@ public final class CombatEffectsClient
                 GL11.glEnd();
             } else {
                 // Royal amber columns are capped by a three-point crown, patina by sparks.
-                tint(c, (float) (.85 * flash));
+                tint(c, (float) (.85 * brightness));
                 GL11.glBegin(GL11.GL_LINES);
                 vertex(p[0], g.y, p[1], .1);
                 vertex(p[0], g.y, p[1], height);

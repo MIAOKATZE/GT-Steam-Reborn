@@ -3,8 +3,8 @@
   "code": "di-07",
   "archetype": "brood_carrier",
   "stats": {
-    "health": 260,
-    "move_speed": 0.13,
+    "health": 440,
+    "move_speed": 0.24,
     "follow_range": 32
   },
   "locomotion": "ground",
@@ -22,7 +22,7 @@
       "name": "巢舱轮启·放蛆",
       "clip": "brood_release",
       "duration": 60,
-      "cooldown": 145,
+      "cooldown": 118,
       "range": 18,
       "weight": 1,
       "movement_lock": false,
@@ -116,8 +116,19 @@
           "type": "damage",
           "shape": "circle",
           "radius": 5.2,
-          "amount": 6,
+          "amount": 8,
           "knockback": 0.25
+        },
+        {
+          "at": 44,
+          "warn_at": 25,
+          "type": "damage",
+          "shape": "line",
+          "radius": 1.15,
+          "amount": 7,
+          "length": 18.5,
+          "effect": "slowness",
+          "duration": 22
         },
         {
           "at": 45,

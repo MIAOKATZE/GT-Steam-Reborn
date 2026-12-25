@@ -339,7 +339,11 @@ public final class WeaponController {
     }
 
     public static int mode(ItemStack gun, WeaponKind kind) {
-        return WeaponMode.mode(kind, data(gun).getInteger("mode"));
+        int selected = gun == null || !gun.hasTagCompound() ? 0
+            : gun.getTagCompound()
+                .getCompoundTag(KEY)
+                .getInteger("mode");
+        return WeaponMode.mode(kind, selected);
     }
 
     private static void cancelCharge(Session s) {

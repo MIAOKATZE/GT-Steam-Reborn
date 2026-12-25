@@ -265,8 +265,8 @@ public final class TestLabCommand extends CommandBase {
         reply(player, "已返回 dimension=" + dim);
     }
 
-    private static void transfer(EntityPlayerMP player, WorldServer target, final double x, final double y,
-        final double z, final float yaw, final float pitch) {
+    static void transfer(EntityPlayerMP player, WorldServer target, final double x, final double y, final double z,
+        final float yaw, final float pitch) {
         if (player.dimension != target.provider.dimensionId) {
             MinecraftServer.getServer()
                 .getConfigurationManager()

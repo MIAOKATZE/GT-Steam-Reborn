@@ -17,6 +17,7 @@ import net.minecraftforge.common.util.FakePlayer;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.MimeticCombat;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.SceneBossSignal;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterSite;
 import com.miaokatze.gtsr.common.dimension.prosperity.travel.SpacetimeTravel;
 
@@ -126,6 +127,22 @@ final class FictionBattle {
         return new ChunkCoordinates(x, y, z + 12);
     }
 
+    SceneBossSignal snapshot(EntityPlayerMP player) {
+        if (live == null || !live.isEntityAlive()
+            || !owns(live)
+            || !contains(player.posX, player.posY, player.posZ)
+            || player.worldObj.getEntityByID(live.getEntityId()) != live) return null;
+        SceneBossSignal signal = new SceneBossSignal();
+        signal.kind = court ? SceneBossSignal.COURT : SceneBossSignal.ANTIMEME;
+        signal.site = encounter();
+        signal.code = live.getKind().code;
+        signal.state = live.awakening() ? 1 : 2;
+        signal.entity = live.getEntityId();
+        signal.health = live.getHealth();
+        signal.maxHealth = live.getMaxHealth();
+        return signal;
+    }
+
     int sky() {
         return court ? 3 : 2;
     }
@@ -197,7 +214,6 @@ final class FictionBattle {
         }
         adopt(echo);
         courtAt = -1;
-        echo.playSound("gtsr:entity." + echo.getKind().code + ".birth", 1.7F, 1);
         return true;
     }
 

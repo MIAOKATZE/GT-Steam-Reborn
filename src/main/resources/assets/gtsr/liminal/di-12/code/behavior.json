@@ -3,7 +3,7 @@
   "code": "di-12",
   "archetype": "abyssal_grasping_ray",
   "stats": {
-    "health": 160,
+    "health": 300,
     "move_speed": 0.22,
     "follow_range": 28
   },
@@ -22,7 +22,7 @@
       "name": "俯冲钩坠",
       "clip": "attack",
       "duration": 72,
-      "cooldown": 88,
+      "cooldown": 63,
       "range": 8,
       "weight": 1,
       "movement_lock": true,
@@ -116,7 +116,7 @@
           "type": "damage",
           "shape": "circle",
           "radius": 2.6,
-          "amount": 8,
+          "amount": 10,
           "anchor": "target",
           "effect": "slowness",
           "duration": 16
@@ -165,7 +165,7 @@
           "type": "damage",
           "shape": "ring",
           "radius": 4.9,
-          "amount": 6,
+          "amount": 8,
           "inner": 2.75,
           "anchor": "target",
           "knockback": 0.35

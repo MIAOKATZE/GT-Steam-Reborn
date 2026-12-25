@@ -3,7 +3,7 @@
   "code": "di-11",
   "archetype": "rooted_lightning_vine",
   "stats": {
-    "health": 130,
+    "health": 260,
     "move_speed": 0,
     "follow_range": 18
   },
@@ -22,7 +22,7 @@
       "name": "接雷爪探噬",
       "clip": "attack",
       "duration": 28,
-      "cooldown": 56,
+      "cooldown": 40,
       "range": 3.6,
       "weight": 2,
       "movement_lock": true,
@@ -89,7 +89,7 @@
           "type": "damage",
           "shape": "cone",
           "radius": 3.85,
-          "amount": 8,
+          "amount": 10,
           "knockback": 0.25
         },
         {
@@ -118,7 +118,7 @@
       "name": "雷囊环震",
       "clip": "lightning",
       "duration": 44,
-      "cooldown": 96,
+      "cooldown": 68,
       "range": 6,
       "weight": 1,
       "movement_lock": true,
@@ -204,7 +204,7 @@
           "type": "damage",
           "shape": "ring",
           "radius": 6.25,
-          "amount": 9,
+          "amount": 10,
           "inner": 2.6,
           "knockback": 0.35,
           "effect": "slowness",
@@ -228,6 +228,16 @@
             0.49,
             0.43
           ]
+        },
+        {
+          "at": 36,
+          "warn_at": 22,
+          "type": "damage",
+          "shape": "cross",
+          "radius": 0.9,
+          "amount": 7,
+          "length": 8,
+          "anchor": "target"
         }
       ]
     }

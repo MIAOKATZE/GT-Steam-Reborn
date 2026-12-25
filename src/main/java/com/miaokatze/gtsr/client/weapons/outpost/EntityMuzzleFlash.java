@@ -12,6 +12,8 @@ import net.minecraft.entity.Entity;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
 
+import com.miaokatze.gtsr.common.weapons.WeaponKind;
+
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
@@ -36,6 +38,8 @@ public class EntityMuzzleFlash extends Entity {
 
     /** 已存活 tick（消散倒计时基准；渲染器读做 alpha 相位，仅 onUpdate 递增） */
     public int ageTicks = 0;
+    public final WeaponKind kind;
+    public final boolean critical;
 
     /** 寿命（tick；spawn 时 2~4 随机） */
     public final int lifeTicks;
@@ -54,7 +58,7 @@ public class EntityMuzzleFlash extends Entity {
 
     /** 反序列化占位构造（客户端实体无 NBT 路径，防御性保留，同 EntityVisualCasing） */
     public EntityMuzzleFlash(World world) {
-        this(world, 0.0D, 0.0D, 0.0D, 0.0F);
+        this(world, 0.0D, 0.0D, 0.0D, 0.0F, WeaponKind.LM12, false);
     }
 
     /**
@@ -63,7 +67,8 @@ public class EntityMuzzleFlash extends Entity {
      * @param x,     y, z 炮口世界坐标（MuzzleHelper 炮口链产出）
      * @param yawDeg 炮管朝向（deg，世界数学角 atan2(dx,dz)、+Z=0，同 aimYaw 口径）
      */
-    public EntityMuzzleFlash(World world, double x, double y, double z, float yawDeg) {
+    public EntityMuzzleFlash(World world, double x, double y, double z, float yawDeg, WeaponKind kind,
+        boolean critical) {
         super(world);
         this.setSize(0.6F, 0.6F);
         this.ignoreFrustumCheck = true;
@@ -72,6 +77,8 @@ public class EntityMuzzleFlash extends Entity {
         this.prevPosY = this.posY;
         this.prevPosZ = this.posZ;
         this.yawDeg = yawDeg;
+        this.kind = kind;
+        this.critical = critical;
         this.rollDeg = this.rand.nextFloat() * 360.0F;
         this.lifeTicks = GatlingFxProfile.FLASH_LIFE_MIN
             + this.rand.nextInt(GatlingFxProfile.FLASH_LIFE_MAX - GatlingFxProfile.FLASH_LIFE_MIN + 1);

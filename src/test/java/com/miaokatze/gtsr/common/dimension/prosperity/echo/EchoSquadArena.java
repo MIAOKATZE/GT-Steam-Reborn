@@ -18,6 +18,7 @@ import java.util.Random;
 import net.minecraft.block.Block;
 import net.minecraft.entity.DataWatcher;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.entity.player.PlayerCapabilities;
@@ -28,6 +29,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.pathfinding.PathEntity;
+import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
 import net.minecraft.profiler.Profiler;
 import net.minecraft.tileentity.TileEntity;
@@ -54,7 +56,10 @@ import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterBlocks;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterData;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterRuntime;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterSite;
+import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterSpawn;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.TileRemasterNode;
+import com.miaokatze.gtsr.common.weapons.EntityWeaponProjectile;
+import com.miaokatze.gtsr.common.weapons.WeaponKind;
 
 /** Flat test floor with native block DDA, swept movement, projectile ticks and production squad decisions. */
 final class EchoSquadArena extends WorldServer {
@@ -77,10 +82,18 @@ final class EchoSquadArena extends WorldServer {
         }
         create().healing();
         create().reload();
+        create().legacyHealth();
+        create().cages();
+        create().broodCounters();
+        create().sniper(false);
+        create().sniper(true);
+        create().lob();
         create().reflected();
         create().brood();
         create().broodHealing();
         create().formation();
+        create().overlap();
+        create().parry();
         create().rally();
         create().positioning();
         create().oathguard(false);
@@ -433,6 +446,157 @@ final class EchoSquadArena extends WorldServer {
         if (mode == 0 && kind == EchoKind.DR14) check(loadedEntityList.size() == 4, "three physical bolts");
     }
 
+    private void legacyHealth() {
+        for (EchoKind slot : EchoKind.values()) {
+            if (!slot.isMinor()) continue;
+            EchoKind kind = slot.canonical();
+            EntityOldEcho echo = spawn(slot, "site", 0);
+            check(echo.getKind() == kind && echo.getHealth() == kind.maxHealth, "initial health " + slot);
+            echo.getEntityAttribute(SharedMonsterAttributes.maxHealth)
+                .setBaseValue(40);
+            for (float fraction : new float[] { 0, .375F, 1 }) {
+                echo.setHealth(40 * fraction);
+                NBTTagCompound n = new NBTTagCompound();
+                echo.writeEntityToNBT(n);
+                n.setString("echoKind", slot.code);
+                for (int i = 0; i < 2; i++) {
+                    EntityOldEcho restored = new EntityOldEcho(this);
+                    restored.readEntityFromNBT(n);
+                    check(
+                        restored.getKind() == kind && restored.getHealth() == kind.maxHealth * fraction,
+                        "migrate injury once " + slot);
+                    restored.writeEntityToNBT(n);
+                }
+            }
+        }
+        for (int maximum : new int[] { 40, 200 }) {
+            EntityResidualOathguard guard = new EntityResidualOathguard(this);
+            guard.initialize("", 0, 0, 40, 0);
+            check(guard.getHealth() == 300, "new oathguard starts at full strength");
+            guard.getEntityAttribute(SharedMonsterAttributes.maxHealth)
+                .setBaseValue(maximum);
+            guard.setHealth(maximum / 2F);
+            NBTTagCompound n = new NBTTagCompound();
+            guard.writeEntityToNBT(n);
+            if (maximum == 40) n.removeTag("healthSchema");
+            else n.setInteger("healthSchema", 2);
+            for (int i = 0; i < 2; i++) {
+                guard = new EntityResidualOathguard(this);
+                guard.readEntityFromNBT(n);
+                check(guard.getMaxHealth() == 300 && guard.getHealth() == 150, "guard migration");
+                guard.writeEntityToNBT(n);
+            }
+        }
+        for (boolean elite : new boolean[] { false, true }) {
+            EntityResidualOathguard guard = new EntityResidualOathguard(this);
+            guard.initialize("", -1, 0, 40, 0);
+            guard.configureKingSummon(java.util.UUID.randomUUID(), !elite, elite);
+            NBTTagCompound n = new NBTTagCompound();
+            guard.writeEntityToNBT(n);
+            EntityResidualOathguard restored = new EntityResidualOathguard(this);
+            restored.readEntityFromNBT(n);
+            check(
+                restored.getHealth() == (elite ? 312 : 308) && restored.isKingSummonDormant() != elite,
+                "king guard keeps its boost and activation state");
+        }
+    }
+
+    private void cages() throws Exception {
+        set(World.class, this, "perWorldStorage", new MapStorage(null));
+        String id = "echo:r7:42:site:1:0:spawn:cage";
+        for (EchoKind kind : new EchoKind[] { EchoKind.DR04, EchoKind.DR14, EchoKind.DR15, EchoKind.DR18 }) {
+            loadedEntityList.clear();
+            EntityOldEcho echo = RemasterSpawn.spawn(this, kind, id, 0, 40, 0, -1, false);
+            check(echo != null && echo.getHealth() == kind.maxHealth, "physical cage admission " + kind);
+            echo.setNodeIndex(1234);
+            echo.getEntityData()
+                .setInteger("gtsr.spawnerTier", 3);
+            echo.addPotionEffect(new PotionEffect(Potion.damageBoost.id, 24000, 2));
+            echo.addPotionEffect(new PotionEffect(Potion.field_76434_w.id, 24000, 2));
+            echo.setHealth(echo.getMaxHealth() / 2);
+            NBTTagCompound n = new NBTTagCompound();
+            echo.writeToNBT(n);
+            EntityOldEcho restored = new EntityOldEcho(this);
+            restored.readFromNBT(n);
+            check(
+                restored.getEncounterId()
+                    .equals(id) && restored.getPlatformId() == 1234
+                    && restored.getEntityData()
+                        .getInteger("gtsr.spawnerTier") == 3
+                    && restored.getHealth() == echo.getHealth()
+                    && restored.getMaxHealth() == echo.getMaxHealth(),
+                "cage identity and boosts survive reload " + kind);
+            loadedEntityList.clear();
+            loadedEntityList.add(restored);
+            restored.setAttackTarget(victim);
+            victim.damage = 0;
+            victim.setPosition(kind == EchoKind.DR04 ? 1.5 : kind == EchoKind.DR14 ? 12 : 3, 40, 0);
+            for (int i = 0; i < 65; i++) {
+                if (i == 0 || restored.getSkillId() != 0) restored.squad.tick(victim, 0);
+                for (Entity e : loadedEntityList) if (!e.isDead && e instanceof EchoCombatProjectile) e.onUpdate();
+            }
+            check(
+                Math.abs(victim.damage - (kind == EchoKind.DR18 ? 6.5 : 5.2)) < .01,
+                "strength " + kind + " received " + victim.damage);
+        }
+    }
+
+    private void broodCounters() throws Exception {
+        EntityOldEcho hive = spawn(EchoKind.DC08, "hive", -10);
+        for (WeaponKind weapon : new WeaponKind[] { WeaponKind.LM12, WeaponKind.T20 }) {
+            EntityOldEcho child = spawn(EchoKind.DR09, "", 0);
+            child.markSummoned(hive, 1200);
+            NBTTagCompound n = new NBTTagCompound();
+            child.writeEntityToNBT(n);
+            n.setInteger("echoSummonBudget", 8);
+            loadedEntityList.remove(child);
+            child = new EntityOldEcho(this);
+            child.readEntityFromNBT(n);
+            loadedEntityList.add(child);
+            check(child.summonsRemaining() == 0 && (Boolean) invoke(child, "ownerPresent", new Class<?>[0]), "brood");
+            child.setAttackTarget(victim);
+            child.squad.tick(victim, 0);
+            check(child.squad.blocks(victim), "summoned shield faces the shot");
+            EntityWeaponProjectile shot = new EntityWeaponProjectile(this, victim, weapon, weapon.damage, 25, 0);
+            float before = child.getHealth();
+            EntityWeaponProjectile.applyDamage(child, weapon.damage, 25, 0, shot, victim);
+            check(before - child.getHealth() == weapon.damage * 5, "hive gun counter " + weapon);
+            loadedEntityList.remove(child);
+        }
+    }
+
+    private void sniper(boolean evade) {
+        EntityOldEcho echo = spawn(EchoKind.DI08, "site", 0);
+        victim.setPosition(12, 40, 0);
+        echo.squad.tick(victim, 0);
+        victim.setPosition(12, 40, 3);
+        for (int i = 1; i <= 52; i++) {
+            echo.squad.tick(victim, 0);
+            if (evade && i == 35) victim.setPosition(12, 40, 0);
+            if (i < 52) check(victim.damage == 0, "first line stays on original position");
+        }
+        check(victim.damage == (evade ? 0 : 7), "second line locks once at warning");
+    }
+
+    private void lob() {
+        EntityOldEcho echo = spawn(EchoKind.DR03, "site", 0);
+        victim.setPosition(15, 40, 0);
+        echo.squad.tick(victim, 0);
+        victim.setPosition(15, 40, 8);
+        for (int tick = 1; tick <= 65; tick++) {
+            if (tick <= 40) echo.squad.tick(victim, 0);
+            for (Entity e : loadedEntityList) if (!e.isDead && e instanceof EchoCombatProjectile) e.onUpdate();
+        }
+        check(loadedEntityList.size() == 3, "two actual lob projectiles");
+        for (int i = 1; i <= 2; i++) {
+            EchoCombatProjectile bolt = (EchoCombatProjectile) loadedEntityList.get(i);
+            check(
+                bolt.hasExploded() && Math.abs(bolt.posX - 15) < .6
+                    && Math.abs(Math.abs(bolt.posZ) - (i == 1 ? 0 : 3.25)) < .3,
+                "bomb lands on its own warning " + i);
+        }
+    }
+
     private void reload() {
         EntityOldEcho archer = spawn(EchoKind.DI08, "site", 0);
         archer.squad.tick(victim, 0);
@@ -452,7 +616,7 @@ final class EchoSquadArena extends WorldServer {
         victim.reflect = true;
         weaver.squad.tick(victim, 0);
         for (int i = 1; i <= 24; i++) weaver.squad.tick(victim, 0);
-        check(weaver.isDead && victim.damage == 5, "reactive damage can cancel a cast inside its own hit loop");
+        check(weaver.isDead && victim.damage == 6, "reactive damage can cancel a cast inside its own hit loop");
     }
 
     private void brood() throws Exception {
@@ -460,7 +624,9 @@ final class EchoSquadArena extends WorldServer {
         carrier.squad.tick(victim, 0);
         for (int i = 1; i <= 24; i++) carrier.squad.tick(victim, 0);
         EntityOldEcho child = (EntityOldEcho) loadedEntityList.get(1);
-        check(child.isSummonedBy(carrier) && child.summonsRemaining() == 0, "no recursive brood");
+        check(
+            child.isSummonedBy(carrier) && child.summonsRemaining() == 0 && child.getAttackTarget() == victim,
+            "brood inherits target but cannot summon");
         check((Boolean) invoke(child, "ownerPresent", new Class<?>[0]), "live summoner");
         loadedEntityList.remove(carrier);
         check(!(Boolean) invoke(child, "ownerPresent", new Class<?>[0]), "unloaded summoner");
@@ -478,7 +644,9 @@ final class EchoSquadArena extends WorldServer {
         ally.setHealth(15);
         outsider.setHealth(1);
         for (int tick = 0; tick <= 24; tick++) medic.squad.tick(victim, 0);
-        check(ally.getHealth() > 15 && ally.getHealth() <= 21, "mender can tend a sibling");
+        check(
+            ally.getHealth() > 15 && ally.getHealth() <= 15 + ally.getMaxHealth() * .18F,
+            "mender can tend a sibling");
         check(hive.getHealth() == hive.getMaxHealth() * .8F && outsider.getHealth() == 1, "no boss or foreign heal");
     }
 
@@ -512,6 +680,32 @@ final class EchoSquadArena extends WorldServer {
         for (int tick = 1; tick <= 11; tick++) first.squad.tick(victim, 0);
         second.squad.tick(victim, 0);
         check(second.getSkillId() == 1, "second guard may follow up");
+    }
+
+    private void overlap() {
+        for (int i = 0; i < 4; i++) {
+            EntityOldEcho guard = spawn(EchoKind.DR09, "site" + i, 0);
+            guard.squad.tick(victim, 0);
+            check(guard.getSkillId() == (i < 3 ? 1 : 0), "at most three simultaneous attack sequences");
+        }
+    }
+
+    private void parry() {
+        EntityOldEcho guard = spawn(EchoKind.DR09, "site", 0);
+        guard.squad.tick(victim, 0);
+        for (int side : new int[] { 1, -1, 1 }) {
+            victim.setPosition(side * 2, 40, 0);
+            guard.hurtResistantTime = 0;
+            float before = guard.getHealth();
+            guard.attackEntityFrom(
+                DamageSource.causePlayerDamage(victim)
+                    .setProjectile(),
+                20);
+            check(
+                before - guard.getHealth() == (side > 0 && guard.getSkillTicks() == 0 ? 11 : 20),
+                "front of braced shield only");
+            if (side < 0) for (int i = 1; i <= 15; i++) guard.squad.tick(victim, 0);
+        }
     }
 
     private void rally() {
@@ -557,7 +751,7 @@ final class EchoSquadArena extends WorldServer {
             invoke(guard, "engage", signature, victim);
             if (tick < EntityResidualOathguard.WINDUP) check(victim.damage == 0, "oathguard windup");
         }
-        check(victim.damage == (covered ? 0 : 5), "oathguard strike respects cover");
+        check(victim.damage == (covered ? 0 : 7), "oathguard strike respects cover");
     }
 
     private void guard() {
@@ -571,8 +765,12 @@ final class EchoSquadArena extends WorldServer {
         check(!mirror.squad.blocks(victim), "mirror vulnerable after strike");
     }
 
-    private void loseSight() {
+    private void loseSight() throws Exception {
         EntityOldEcho root = spawn(EchoKind.DR17, "site", -.5);
+        victim.setPosition(10, 40, 0);
+        check(invoke(root, "acquire", new Class<?>[0]) == null, "root ignores players outside its reach");
+        victim.setPosition(2, 40, 0);
+        check(invoke(root, "acquire", new Class<?>[0]) == victim, "root can acquire nearby players");
         wall = true;
         int cooldown = 0;
         for (root.ticksExisted = 1; root.ticksExisted <= 70 && root.getAttackTarget() != null; root.ticksExisted++) {
