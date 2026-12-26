@@ -94,8 +94,11 @@ public final class RoyalFilmFixture {
     private double markX, markZ;
     private long lastFrame, intervalStart;
     private WorldServer court;
-    private final FilmStage scene;
+    private volatile FilmStage scene;
+    private final boolean auditions;
     private final List<RosterTake> roster = new ArrayList<>();
+    private volatile boolean rosterActive;
+    private int rosterOffset;
     private RosterStage platform;
     private volatile String rosterProblem;
     private final List<FieldWalk> walks = new ArrayList<>();
@@ -123,6 +126,7 @@ public final class RoyalFilmFixture {
     private int kit = -1, stock, alternate;
     private volatile int stableTicks;
     private long previousTick;
+    private final ScoreCircuit circuit;
     private ISound score;
     private SoundCategory category;
     private int poll, exitTicks;
@@ -173,6 +177,8 @@ public final class RoyalFilmFixture {
         if (settings.has("boss") && "terminal".equals(
             settings.get("boss")
                 .getAsString())) {
+            circuit = null;
+            auditions = false;
             terminal = new CalibrationRun(root, hooks, report);
             scene = null;
             healthBoost = 0;
@@ -185,17 +191,30 @@ public final class RoyalFilmFixture {
         boolean ensemble = settings.has("boss") && "roster".equals(
             settings.get("boss")
                 .getAsString());
-        walking = survey;
-        scene = ensemble ? null
-            : survey ? new FilmStage("do-02")
-                : new FilmStage(
-                    settings.has("boss") ? settings.get("boss")
-                        .getAsString() : "dc-10");
+        circuit = settings.has("boss") && "score".equals(
+            settings.get("boss")
+                .getAsString()) ? new ScoreCircuit(root, wave, save, report, settings.getAsJsonArray("shots")) : null;
+        auditions = settings.has("boss") && "auditions".equals(
+            settings.get("boss")
+                .getAsString());
+        walking = survey || auditions;
+        scene = circuit != null || ensemble ? null
+            : auditions ? new FilmStage("dc-08")
+                : survey ? new FilmStage("do-02")
+                    : new FilmStage(
+                        settings.has("boss") ? settings.get("boss")
+                            .getAsString() : "dc-10");
         healthBoost = settings.has("healthBoost") ? settings.get("healthBoost")
-            .getAsInt() : !ensemble && !survey && scene.arena == RaidArena.Arena.KING ? 11 : 32;
+            .getAsInt() : scene != null && !survey && scene.arena == RaidArena.Arena.KING ? 11 : 32;
         require(healthBoost > 0 && healthBoost <= 200, "Invalid survival health boost");
         report.put("healthBoost", healthBoost);
-        if (ensemble) {
+        if (circuit != null) {
+            report.put("boss", "score");
+            report.remove("healthBoost");
+            report
+                .put("scope", "Survival, Resistance V, assisted awakening and normal damage, temporary stairs in air");
+        } else if (ensemble) {
+            rosterActive = true;
             report.put("boss", "roster");
             report.put(
                 "scope",
@@ -206,12 +225,41 @@ public final class RoyalFilmFixture {
             for (com.google.gson.JsonElement row : settings.getAsJsonArray("shots"))
                 roster.add(RosterTake.parse(row.getAsJsonObject()));
             require(!roster.isEmpty() && roster.size() <= 32, "Expected 1-32 roster takes");
+        } else if (auditions) {
+            report.put("boss", "auditions");
+            report.put(
+                "scope",
+                "Survival, assisted foundry awakening and phase hit, live guard, staged hive, throne, range and minor echoes");
+            for (com.google.gson.JsonElement entry : settings.getAsJsonArray("shots")) {
+                JsonObject row = entry.getAsJsonObject();
+                if (row.has("kind")) {
+                    roster.add(RosterTake.parse(row));
+                    continue;
+                }
+                require(roster.isEmpty(), "Minor echoes must follow the range");
+                if (row.has("site")) {
+                    require(queue.isEmpty(), "Ambient takes must precede staged attacks");
+                    walks.add(FieldWalk.listen(row));
+                } else {
+                    boolean hive = queue.size() < 2;
+                    RoyalTake shot = RoyalTake.parse(row, hive ? RaidArena.Arena.HIVE : RaidArena.Arena.KING);
+                    require(
+                        hive ? shot.skill == (queue.isEmpty() ? 6 : 9)
+                            : queue.size() < 4 ? shot.skill == 8 : shot.gun != null,
+                        "Unexpected audition");
+                    queue.add(shot);
+                }
+            }
+            require(
+                walks.size() == 2 && queue.size() > 4 && queue.size() + roster.size() <= 30,
+                "Invalid audition queue");
         } else if (survey) {
             report.put("scope", "survival entry transfer, resistance IV, native player movement and collisions");
             for (com.google.gson.JsonElement route : settings.getAsJsonArray("shots")) {
                 require(queue.isEmpty(), "The optional gaze follows the last walk");
                 JsonObject station = route.getAsJsonObject();
-                FieldWalk walk = FieldWalk.parse(station);
+                FieldWalk walk = station.has("listen") && station.get("listen")
+                    .getAsBoolean() ? FieldWalk.listen(station) : FieldWalk.parse(station);
                 walks.add(walk);
                 if (station.has("gaze")) {
                     require(walk.number == 54, "Expected the archive at the last stop");
@@ -287,6 +335,11 @@ public final class RoyalFilmFixture {
                         .toPath()
                         .toRealPath()),
                 "Roster dimension outside the owned save");
+            if (auditions) {
+                // Return to the standalone roster conditions after leaving the court naturally.
+                actor.removePotionEffect(Potion.resistance.id);
+                actor.removePotionEffect(Potion.field_76434_w.id);
+            }
             platform = new RosterStage(actor, court, report);
             x = RosterStage.X;
             deck = RosterStage.Y;
@@ -295,7 +348,7 @@ public final class RoyalFilmFixture {
         }
         int index = take == 0 ? nextTake : take;
         if (index == 0) return;
-        RosterTake shot = roster.get(index - 1);
+        RosterTake shot = roster.get(index - rosterOffset - 1);
         try {
             if (take == 0) {
                 folder = shot.open(root, index);
@@ -310,7 +363,7 @@ public final class RoyalFilmFixture {
                 rosterProblem = null;
                 markX = x + .5;
                 markZ = z + .5;
-                platform.prepare(shot, healthBoost);
+                platform.prepare(shot, auditions ? 18 : healthBoost);
                 emptySlot = platform.slot();
                 waitForEntry = 0;
                 elapsed = -shot.before;
@@ -347,9 +400,8 @@ public final class RoyalFilmFixture {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void rosterHurt(LivingHurtEvent event) {
-        if (roster.isEmpty() || take == 0
-            || event.entityLiving.worldObj.isRemote
-            || event.entityLiving.worldObj != court) return;
+        if (!rosterActive || take == 0 || event.entityLiving.worldObj.isRemote || event.entityLiving.worldObj != court)
+            return;
         if (event.entityLiving != actor && event.source.getEntity() != actor) return;
         try {
             // LOWEST observes the Forge amount before remaining reductions. Server HP deltas are the receipt.
@@ -384,7 +436,7 @@ public final class RoyalFilmFixture {
             frames = warm = inputs = 0;
             shots = rejected != 0 ? rejected : seen;
             seen = ready = rejected = 0;
-            if (shots < roster.size()) nextTake = shots + 1;
+            if (shots < rosterOffset + roster.size()) nextTake = shots + 1;
             else closing = true;
             return;
         }
@@ -392,7 +444,7 @@ public final class RoyalFilmFixture {
             || mc.thePlayer.dimension != Config.prosperityDimId
             || mc.currentScreen != null
             || rosterProblem != null) return;
-        RosterTake shot = roster.get(index - 1);
+        RosterTake shot = roster.get(index - rosterOffset - 1);
         try {
             if (seen != index) {
                 seen = index;
@@ -611,7 +663,12 @@ public final class RoyalFilmFixture {
                 "The host must own this world");
         }
         if (actor.ticksExisted < 50) return;
-        if (!roster.isEmpty()) {
+        if (circuit != null) {
+            require(actor == players.get(0), "Listener changed");
+            circuit.route.tick(actor);
+            return;
+        }
+        if (rosterActive) {
             require(actor == players.get(0), "Roster player changed");
             rosterTick();
             return;
@@ -625,6 +682,12 @@ public final class RoyalFilmFixture {
             require(actor == players.get(0), "Walker changed");
             walkTick();
             return;
+        }
+        if (auditions && arrived && take == 0 && nextTake == walks.size() + 3 && scene.hive()) {
+            scene = new FilmStage("dc-10");
+            court = null;
+            arrived = false;
+            encounterStart = serverTicks;
         }
         if (!arrived) {
             if (encounterStart == 0) {
@@ -885,6 +948,15 @@ public final class RoyalFilmFixture {
         if (closing) {
             if (opened && !returned && mc.getIntegratedServer() != null && failure == null) return;
             finished = true;
+            if (circuit != null) {
+                totalFrames = circuit.count;
+                try {
+                    circuit.close(mc.gameSettings);
+                    report.put("localMixRestored", true);
+                } catch (Exception e) {
+                    if (failure == null) failure = e;
+                }
+            }
             RoyalTake.press(mc.gameSettings, 0);
             if (terminal == null) MinecraftForge.EVENT_BUS.unregister(this);
             if (raw != null) raw.close();
@@ -906,21 +978,28 @@ public final class RoyalFilmFixture {
                 TestLabProfileSupport.launchFlatWorld(mc, 61312138L, save, "Calibration");
                 return;
             }
-            mc.gameSettings.setSoundLevel(SoundCategory.MUSIC, 0);
-            mc.gameSettings.setSoundLevel(SoundCategory.MASTER, .8F);
-            mc.gameSettings.hideGUI = false;
-            mc.gameSettings.limitFramerate = 75;
-            mc.gameSettings.enableVsync = false;
+            if (circuit != null) circuit.begin(mc.gameSettings);
+            else {
+                mc.gameSettings.setSoundLevel(SoundCategory.MUSIC, 0);
+                mc.gameSettings.setSoundLevel(SoundCategory.MASTER, .8F);
+                mc.gameSettings.hideGUI = false;
+                mc.gameSettings.limitFramerate = 75;
+                mc.gameSettings.enableVsync = false;
+            }
             MinecraftForge.EVENT_BUS.register(this);
             opened = true;
             TestLabProfileSupport.launchFlatWorld(
                 mc,
                 61312138L,
                 save,
-                !roster.isEmpty() ? "roster" : walks.isEmpty() ? scene.arena.prefab : "walk");
+                circuit != null ? "score" : rosterActive ? "roster" : walks.isEmpty() ? scene.arena.prefab : "walk");
             return;
         }
-        if (!roster.isEmpty()) {
+        if (circuit != null) {
+            if (circuit.tick(mc)) closing = true;
+            return;
+        }
+        if (rosterActive) {
             rosterClient();
             return;
         }
@@ -942,7 +1021,15 @@ public final class RoyalFilmFixture {
                     .isSoundPlaying(score));
         }
         if (leave) {
-            if (left && ++exitTicks > 90) closing = true;
+            if (left && ++exitTicks > 90) {
+                if (roster.isEmpty()) closing = true;
+                else {
+                    current = null;
+                    rosterOffset = shots;
+                    nextTake = shots + 1;
+                    rosterActive = true;
+                }
+            }
             return;
         }
         if (take == 0 && (seen != 0 || rejected != 0)) {
@@ -1139,16 +1226,17 @@ public final class RoyalFilmFixture {
                     blocked ? "blocked" : event.result == event.sound ? "allowed" : "replaced",
                     false);
                 if (battle && !blocked) {
+                    if (circuit != null) circuit.accepted(event.result);
                     score = event.result;
                     category = event.category;
                     poll = 0;
                 }
             }
             if (event.result == null || seen == 0
-                || !roster.isEmpty() && (take != seen || cast < -roster.get(seen - 1).before)) return;
+                || rosterActive && (take != seen || cast < -roster.get(seen - rosterOffset - 1).before)) return;
             String key = event.result.getPositionedSoundLocation()
                 .toString();
-            if (roster.isEmpty() && !walking
+            if (!rosterActive && !walking
                 && !key.startsWith("gtsr:king.")
                 && !key.startsWith("gtsr:colossus.")
                 && !key.startsWith("gtsr:hive.")
@@ -1195,14 +1283,46 @@ public final class RoyalFilmFixture {
         return row(surfaces, tiles, lifted, peak, surfaces == 0 ? 0 : vertices);
     }
 
+    private void readPixels(int w, int h) {
+        pixels.clear();
+        GL11.glPushClientAttrib(GL11.GL_CLIENT_PIXEL_STORE_BIT);
+        try {
+            GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, 0);
+            GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 4);
+            GL11.glPixelStorei(GL11.GL_PACK_ROW_LENGTH, 0);
+            GL11.glPixelStorei(GL11.GL_PACK_SKIP_ROWS, 0);
+            GL11.glPixelStorei(GL11.GL_PACK_SKIP_PIXELS, 0);
+            GL11.glReadPixels(0, 0, w, h, GL12.GL_BGRA, GL11.GL_UNSIGNED_BYTE, pixels);
+        } finally {
+            GL11.glPopClientAttrib();
+        }
+    }
+
     public void render(boolean before) throws Exception {
+        if (circuit != null) {
+            if (!before && !finished
+                && !closing
+                && mc != null
+                && circuit.frame()
+                && mc.thePlayer != null
+                && mc.theWorld != null
+                && mc.currentScreen == null) {
+                int w = mc.displayWidth, h = mc.displayHeight;
+                require(w >= 960 && h >= 540 && (long) w * h <= 1920 * 1080, "Unexpected viewport");
+                if (pixels == null) pixels = ByteBuffer.allocateDirect(w * h * 4);
+                require(pixels.capacity() == w * h * 4, "Unexpected score frame size");
+                readPixels(w, h);
+                circuit.capture(pixels, w, h);
+            }
+            return;
+        }
         if (finished || mc == null || seen == 0 || mc.thePlayer == null) return;
         if (eye != null) {
             mc.renderViewEntity = before ? eye : mc.thePlayer;
             mc.gameSettings.thirdPersonView = before || current != null && current.third ? 1 : 0;
         }
         if (before || closing || seen != ready || mc.currentScreen != null || mc.theWorld == null) return;
-        RosterTake member = roster.isEmpty() ? null : roster.get(seen - 1);
+        RosterTake member = !rosterActive ? null : roster.get(seen - rosterOffset - 1);
         if (member != null && (take != seen || cast < -member.before || rosterProblem != null)) return;
         long stamp = System.nanoTime();
         if (stamp - lastFrame < 26500000L) return;
@@ -1219,18 +1339,7 @@ public final class RoyalFilmFixture {
             Files.write(folder.resolve("viewport.txt"), (w + " " + h).getBytes(StandardCharsets.US_ASCII));
         }
         require(pixels.capacity() == w * h * 4 && frames < 2000, "Unexpected capture bounds");
-        pixels.clear();
-        GL11.glPushClientAttrib(GL11.GL_CLIENT_PIXEL_STORE_BIT);
-        try {
-            GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, 0);
-            GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 4);
-            GL11.glPixelStorei(GL11.GL_PACK_ROW_LENGTH, 0);
-            GL11.glPixelStorei(GL11.GL_PACK_SKIP_ROWS, 0);
-            GL11.glPixelStorei(GL11.GL_PACK_SKIP_PIXELS, 0);
-            GL11.glReadPixels(0, 0, w, h, GL12.GL_BGRA, GL11.GL_UNSIGNED_BYTE, pixels);
-        } finally {
-            GL11.glPopClientAttrib();
-        }
+        readPixels(w, h);
         long wall = System.currentTimeMillis(), count = wave.length();
         if (landmark > 0) {
             try (FileChannel still = FileChannel.open(

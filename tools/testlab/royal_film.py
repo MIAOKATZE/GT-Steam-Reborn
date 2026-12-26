@@ -1,5 +1,7 @@
 """Capture a queue of boss casts on one private, lease-owned integrated client.
 
+Use --boss auditions --shot <weapon queue> to precede the range with foundry, guard, hive and throne takes, then revisit five minor encounters.
+Use --boss score for two natural loop boundaries per arena, no --shot and sparse frame receipts.
 Use --boss roster --shot tools/testlab/roster.json for a single-player queue of live minor encounters.
 Roster ranges are from the sole player's start. The lead looks down +Z and the player looks down -Z.
 Cast is the take clock. Read server.clock or frames.clientSkillTick for the skill's actual native age.
@@ -82,6 +84,23 @@ def read_shots(paths, boss="dc-10"):
     for path in paths:
         value = read(path)
         shots.extend(value if isinstance(value, list) else [value])
+    if boss == "auditions":
+        guns = read_shots(paths, "dc-10")
+        require(1 <= len(guns) <= 21 and all(s.get("weapon") for s in guns), "Expected a weapon queue")
+        hive = read_shots([Path(__file__).with_name("hive.json")], "dc-08")
+        roster = read_shots([Path(__file__).with_name("roster.json")], "roster")
+        tail = [roster[i - 1] for i in (6, 12, 23, 28, 29)]
+        require([(s["kind"], s.get("partner")) for s in tail] == [
+            ("dr-12", None), ("di-01", None), ("di-10", None), ("dr-09", "dr-11"), ("di-10", "di-08")
+        ] and "fireAt" in tail[2] and tail[4].get("cover"), "Unexpected roster order")
+        return [dict(number=1, site="fallen_foundry", goals=["awakening"]),
+                dict(number=3, site="forgotten_lake_court", goals=["guard"]),
+                *(next(s for s in hive if s["skill"] == k) for k in (6, 9)),
+                dict(skill=8, phase=2, end=124, before=24, warm=100, pitch=-14),
+                dict(skill=8, phase=2, end=124, before=24, warm=60,
+                     eye=[-20, 7.4, 15], look=[-8, 4.5, 1], inputs=[
+                         {"key": "right", "from": 0, "until": 26, "distance": 5.45}]),
+                *guns, *tail]
     if boss == "roster":
         return roster_shots(shots)
     if boss == "walk":
@@ -140,7 +159,11 @@ def verify_helper():
 
 
 def capture(args):
-    shots = read_shots(args.shot, args.boss)
+    if args.boss == "score":
+        from score_mix import plan_scores
+        shots = plan_scores(args.scores)
+    else:
+        shots = read_shots(args.shot, args.boss)
     if args.execute:
         verify_helper()
     root = args.output.resolve()
@@ -206,6 +229,10 @@ def encode(folder, ffmpeg, frames, count, fps, width, height):
 def export(root, ffmpeg):
     source = root / "game.wav"
     rate, align, start, length = openal().wave_data(source)
+    if read(root / "plan.json").get("boss") == "score":
+        from score_mix import review
+        review(root, rate, align, start, length)
+        return
     require(align == 4 and rate in (44100, 48000), "Expected native stereo PCM")
     folders = sorted(root.glob("take-??-s??"))
     failed = []
@@ -313,7 +340,9 @@ if __name__ == "__main__":
     parser.add_argument("--bundle", type=Path)
     parser.add_argument("--health-boost", type=int, choices=range(1, 201), metavar="LEVEL",
                         help="Health Boost level for this private survival actor (1..200)")
-    parser.add_argument("--boss", choices=("dc-02", "dc-08", "dc-10", "do-02", "do-01", "terminal", "walk", "roster"), default="dc-10")
+    parser.add_argument("--boss", choices=("dc-02", "dc-08", "dc-10", "do-02", "do-01", "terminal", "walk", "roster", "score", "auditions"), default="dc-10")
+    parser.add_argument("--scores", nargs="+", choices=("dc-02", "dc-08", "dc-10", "archive"),
+                        help="Score subset. archive always includes both challenges in order.")
     parser.add_argument("--shot", action="append", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--ffmpeg", type=Path)
@@ -324,7 +353,9 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.export:
         export(args.output.resolve(strict=True), args.ffmpeg)
-    elif not args.bundle or (not args.shot and args.boss != "terminal") or not 0 <= args.review <= 180:
-        parser.error("Choose --export or give --bundle, --shot (except terminal) and 0-180 review seconds")
+    elif args.boss == "score" and (not args.bundle or args.shot or args.health_boost or args.review):
+        parser.error("Use --boss score --bundle <bundle> without shots, health or review overrides")
+    elif args.boss != "score" and (not args.bundle or (not args.shot and args.boss != "terminal") or args.scores or not 0 <= args.review <= 180):
+        parser.error("Choose --export or give --bundle, at least one --shot and 0-180 review seconds")
     else:
         capture(args)

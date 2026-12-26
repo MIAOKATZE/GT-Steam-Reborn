@@ -1,4 +1,40 @@
 {
+  "scene.cinder": {
+    "category": "ambient",
+    "sounds": [
+      {
+        "name": "gtsr:combat/scene_cinder",
+        "stream": false
+      }
+    ]
+  },
+  "scene.cistern": {
+    "category": "ambient",
+    "sounds": [
+      {
+        "name": "gtsr:combat/scene_cistern",
+        "stream": false
+      }
+    ]
+  },
+  "scene.bough": {
+    "category": "ambient",
+    "sounds": [
+      {
+        "name": "gtsr:combat/scene_bough",
+        "stream": false
+      }
+    ]
+  },
+  "scene.vault": {
+    "category": "ambient",
+    "sounds": [
+      {
+        "name": "gtsr:combat/scene_vault",
+        "stream": false
+      }
+    ]
+  },
   "scene.entry": {
     "category": "music",
     "sounds": [
@@ -1803,6 +1839,33 @@
     "sounds": [
       {
         "name": "gtsr:combat/hive_shear",
+        "stream": false
+      }
+    ]
+  },
+  "hive.backwash": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/hive_backwash",
+        "stream": false
+      }
+    ]
+  },
+  "hive.tension": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/hive_tension",
+        "stream": false
+      }
+    ]
+  },
+  "hive.snap": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/hive_snap",
         "stream": false
       }
     ]

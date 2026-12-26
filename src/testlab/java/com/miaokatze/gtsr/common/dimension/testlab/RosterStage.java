@@ -37,6 +37,7 @@ final class RosterStage {
     private boolean began, recovered, joined, mirror, broken, interrupted, healed, hurt, covered, concealed;
     private float previous;
     private int brood;
+    private boolean retriedLanding;
 
     RosterStage(EntityPlayerMP actor, WorldServer court, Map<String, Object> report) {
         player = actor;
@@ -56,7 +57,7 @@ final class RosterStage {
             require(world.setBlock(x, Y - 1, z, tile, 0, 2), "Missing deck tile");
         }
         report.put("rosterPlatform", new int[] { X, Y, Z, 32, 32 });
-        TestLabCommand.transfer(player, world, X - 11.5, Y + .05, Z + .5, -90, 0);
+        TestLabCommand.transfer(player, world, X - 11.5, Y + .5, Z + .5, -90, 0);
     }
 
     void prepare(RosterTake shot, int boost) {
@@ -91,7 +92,8 @@ final class RosterStage {
         player.removePotionEffect(Potion.moveSlowdown.id);
         player.addPotionEffect(new PotionEffect(Potion.field_76434_w.id, 36000, boost - 1, true));
         player.addPotionEffect(new PotionEffect(Potion.heal.id, 1, 8, true));
-        TestLabCommand.transfer(player, world, X + .5, Y + .04, Z + .5, 180, shot.pitch);
+        retriedLanding = false;
+        TestLabCommand.transfer(player, world, X + .5, Y + .5, Z + .5, 180, shot.pitch);
         startShots = RaidRange.serial(player);
     }
 
@@ -120,6 +122,13 @@ final class RosterStage {
     }
 
     boolean ready(RosterTake shot) {
+        // A delayed chunk packet can put the first listener just inside the new deck. Before
+        // admitting any mob, allow one more landing. Ground contact still has to be reported.
+        if (!retriedLanding && !player.onGround && player.boundingBox.minY < Y && !world.isAirBlock(X, Y - 1, Z)) {
+            retriedLanding = true;
+            TestLabCommand.transfer(player, world, X + .5, Y + .5, Z + .5, 180, shot.pitch);
+            return false;
+        }
         if (!player.onGround || player.capabilities.disableDamage
             || player.inventory.currentItem != slot
             || Math.abs(player.boundingBox.minY - Y) > .1

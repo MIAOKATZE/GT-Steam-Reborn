@@ -125,6 +125,7 @@ public final class BossFieldContracts {
                     }
                 }
             }
+        verifySquad(mesh, footprints);
         for (Style style : Style.values()) verifyContact(style, footprints[4]);
         verifyThrone(mesh);
         verifyCrush(mesh);
@@ -162,6 +163,42 @@ public final class BossFieldContracts {
         verifyCourt(mesh);
         mesh.build(Style.MIRROR, footprints[2], 2, 1, 12, 12, false, 2, 2);
         check(mesh.size == 0 && mesh.fill == 0 && mesh.solid == 0, "impact lingers beyond its server duration");
+    }
+
+    private static void verifySquad(BossFieldMesh mesh, CombatGeometry[] footprints) {
+        for (SquadMark mark : SquadMark.values()) for (CombatGeometry g : footprints) {
+            if (mark == SquadMark.MEND && g.shape != CombatGeometry.CHAIN) continue;
+            boolean aimed = g.shape == CombatGeometry.LINE || g.shape == CombatGeometry.CHAIN
+                || g.shape == CombatGeometry.CONE;
+            double u = g.x + (aimed ? (g.tx - g.x) / 2 : 0);
+            double v = g.z + (aimed ? (g.tz - g.z) / 2 : 0);
+            for (int frame = 0; frame < 32; frame++) {
+                boolean compact = (frame & 1) == 0;
+                mesh.squad(mark, g, frame / 16, (frame / 2) % 8, 8, compact);
+                check(
+                    mesh.size > 0 && mesh.size % 3 == 0
+                        && mesh.solid % 3 == 0
+                        && mesh.size <= (compact ? BossFieldMesh.COMPACT_LIMIT : SquadMark.LIMIT),
+                    "squad mesh budget");
+                check((mesh.solid == 0) == (mark == SquadMark.MEND), "healing showed a danger edge");
+                for (int i = 0; i < mesh.size; i++) {
+                    double x = mesh.x[i], z = mesh.z[i];
+                    if (!(mesh.y[i] >= g.y && mesh.y[i] <= g.y + 1.3 && mesh.alpha[i] >= 0 && mesh.alpha[i] <= 1))
+                        throw new AssertionError("squad hit curtain");
+                    if (!g.contains(x + (u - x) * 1e-7, g.y, z + (v - z) * 1e-7))
+                        throw new AssertionError("squad escaped footprint " + mark + " " + g.shape);
+                    if (g.inner == 0) continue;
+                    int j = i % 3 == 2 ? i - 2 : i + 1;
+                    double dx = (x + mesh.x[j]) / 2 - g.x, dz = (z + mesh.z[j]) / 2 - g.z;
+                    if (Math.hypot(dx, dz) < g.inner - 1e-6) throw new AssertionError("squad tinted safe centre");
+                }
+            }
+            mesh.squad(mark, g, 1, 8, 8, false);
+            check(mesh.size == 0 && mesh.solid == 0, "squad blurred the next strike");
+        }
+        BossFieldMesh upper = new BossFieldMesh((x, y, z) -> y + 2);
+        upper.squad(SquadMark.PLATE, footprints[2], 0, 5, 10, false);
+        for (int i = 0; i < upper.size; i++) check(upper.alpha[i] == 0, "squad warning jumped floors");
     }
 
     private static void verifyCourt(BossFieldMesh mesh) {

@@ -21,7 +21,7 @@ RESOURCES = Path(__file__).resolve().parents[2] / 'src/main/resources'
 BANK = 'assets/gtsr/sounds/'
 REGISTRY = BANK[:-1] + '.json'
 SCORES = {kind + '.battle' for kind in ('colossus', 'hive', 'silent_king', 'antimeme', 'court')}
-MOTORS = {'weapons.' + key for key in ('gatling_motor', 'singularity_loop', 'containment_loop', 'beam_loop')}
+MOTORS = {'weapons.' + key for key in ('gatling_motor', 'coilgun_charge', 'singularity_loop', 'containment_loop', 'beam_loop')}
 COMMANDS = {
     'silence': ('listen', 'breach', 'close'), 'meteor': ('lock', 'fall'), 'domain': ('out', 'in'),
     'pull': ('hit',), 'seal': ('first', 'second'), 'orbit': ('pass', 'cast'),
@@ -46,6 +46,10 @@ def read_bank(entries):
                 check(spec['category'] == 'master' and source.get('stream') is True,
                       event + ' must stream on the master channel')
             files.setdefault(BANK + name + '.ogg', set()).add(event)
+    for place in ('bough', 'cistern', 'cinder', 'vault'):
+        key = 'scene.' + place
+        check(entries[key]['category'] == 'ambient' and files[BANK + 'combat/scene_' + place + '.ogg'] == {key},
+              key + ' must be positional ambience, independent of the score')
     check((SCORES | MOTORS) <= entries.keys(), 'Missing a looping event')
     check({key for key in entries if key.endswith('.battle')} == SCORES, 'Unexpected battle score')
     return files
@@ -71,6 +75,7 @@ def decode(name, events):
 def verify_foundry(cues):
     """No touchdown in the warning cue. Keep the eight-tick latch and neighbouring strokes distinct."""
     lock = 8
+    check(len(cues['colossus.phase']) < 60 * 2400 * .85, 'The pressure release extends into the next phase')
     for k, windup in [('attack', 40), ('charge', 30), ('overload', 50), ('pressure', 30),
                       ('rail', 30), ('vice', 36), ('upheaval', 36)]:
         check(len(cues['colossus.' + k]) < (windup - lock) * 2400, k + ' masks the latch')
@@ -86,7 +91,8 @@ def verify_foundry(cues):
 def verify_hive(cues):
     """A silenced worker leaves a real gap. Launch and landing transients cannot share a tail."""
     for event, ticks in [('answer', 10), ('release', 10), ('spore', 5), ('impact', 12), ('hatch', 10),
-                         ('gust', 13), ('shear', 13), ('attack', 50), ('wings', 36), ('snare', 30),
+                         ('gust', 13), ('backwash', 13), ('shear', 13), ('tension', 13), ('snap', 14),
+                         ('attack', 50), ('wings', 36), ('snare', 30),
                          ('chorus', 36), ('tide', 30),
                          ('launch', 40), ('summon', 36)]:
         name = 'hive.' + event

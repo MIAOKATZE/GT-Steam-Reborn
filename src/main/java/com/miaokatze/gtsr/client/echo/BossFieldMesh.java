@@ -58,6 +58,7 @@ final class BossFieldMesh {
     private int skill, segments, beat, slot, rotation;
     private double hx, hz, angle, ux, uz, length, age, t, fade, heat, burst;
     private double eyeX, eyeY, eyeZ;
+    private double refuge;
 
     BossFieldMesh(Ground ground) {
         this.ground = ground;
@@ -78,29 +79,7 @@ final class BossFieldMesh {
         beat = (sequence & 31) / 4;
         slot = sequence & 3;
         rotation = phase == 4 ? -1 : 1;
-        this.style = style;
-        this.g = area;
-        this.skill = skill;
-        this.compact = compact;
-        this.age = age;
-        size = fill = solid = shellStart = shellEnd = 0;
-        warning = stage == 0;
-        lane = g.shape == CombatGeometry.LINE || g.shape == CombatGeometry.CHAIN;
-        cone = g.shape == CombatGeometry.CONE;
-        domain = style == Style.ROYAL && skill == 4 && g.shape == CombatGeometry.CIRCLE;
-        throne = style == Style.ROYAL && skill == EntitySilentKing.SKILL_THRONE && !lane && !cone;
-        hx = halfX;
-        hz = halfZ;
-        t = Math.min(1, Math.max(0, age / Math.max(1, duration)));
-        fade = warning ? 1 : 1 - t;
-        // Staggered hazards brighten on the last ten ticks of their own clock, never the entity's next cast.
-        heat = warning ? Math.min(1, Math.max(0, 1 - (duration - age) / 10)) : fade;
-        burst = warning ? 0 : Math.sin(Math.PI * Math.sqrt(t));
-        angle = Math.atan2(g.tz - g.z, g.tx - g.x);
-        length = Math.hypot(g.tx - g.x, g.tz - g.z);
-        ux = Math.cos(angle);
-        uz = Math.sin(angle);
-        segments = compact ? 16 : lane || cone ? 32 : 48;
+        begin(style, area, skill, stage, age, duration, compact, halfX, halfZ);
         if (g.radius <= 0 || g.inner >= g.radius && !lane || fade <= 0) return;
         if (style == Style.COURT) {
             fracture(sequence & 31, duration);
@@ -185,6 +164,44 @@ final class BossFieldMesh {
         crown();
     }
 
+    /** The squad uses the same footprint, clipping and camera attenuation, without a boss shader. */
+    void squad(SquadMark mark, CombatGeometry area, int stage, double age, int duration, boolean compact) {
+        begin(null, area, 0, stage, age, duration, compact, 0, 0);
+        if (area.radius <= 0 || area.inner >= area.radius && !lane || fade <= 0) return;
+        segments = lane || cone ? compact ? 6 : 14 : compact ? 16 : 32;
+        refuge = lane ? 0 : innerChord();
+        if (refuge >= 1) return;
+        mark.paint(this, area, lane, cone, warning, segments, t, heat, burst);
+        clipSurface(1);
+    }
+
+    private void begin(Style style, CombatGeometry area, int skill, int stage, double age, int duration,
+        boolean compact, double halfX, double halfZ) {
+        this.style = style;
+        this.g = area;
+        this.skill = skill;
+        this.compact = compact;
+        this.age = age;
+        size = fill = solid = shellStart = shellEnd = 0;
+        warning = stage == 0;
+        lane = g.shape == CombatGeometry.LINE || g.shape == CombatGeometry.CHAIN;
+        cone = g.shape == CombatGeometry.CONE;
+        domain = style == Style.ROYAL && skill == 4 && g.shape == CombatGeometry.CIRCLE;
+        throne = style == Style.ROYAL && skill == EntitySilentKing.SKILL_THRONE && !lane && !cone;
+        hx = halfX;
+        hz = halfZ;
+        t = Math.min(1, Math.max(0, age / Math.max(1, duration)));
+        fade = warning ? 1 : 1 - t;
+        // Staggered hazards brighten on the last ten ticks of their own clock, never the entity's next cast.
+        heat = warning ? Math.min(1, Math.max(0, 1 - (duration - age) / 10)) : fade;
+        burst = warning ? 0 : Math.sin(Math.PI * Math.sqrt(t));
+        angle = Math.atan2(g.tz - g.z, g.tx - g.x);
+        length = Math.hypot(g.tx - g.x, g.tz - g.z);
+        ux = Math.cos(angle);
+        uz = Math.sin(angle);
+        segments = compact ? 16 : lane || cone ? 32 : 48;
+    }
+
     /** Return the first drawable vertex. Leave the additive strike and wood splinters on their own clock. */
     int releaseFloor(double age) {
         if (throne || age >= 3) return solid;
@@ -202,7 +219,7 @@ final class BossFieldMesh {
         return top;
     }
 
-    private void point(double u, double v, double h, int color, double opacity) {
+    void point(double u, double v, double h, int color, double opacity) {
         double px, pz;
         if (lane) {
             double w = (v * 2 - 1) * g.radius;
@@ -210,6 +227,8 @@ final class BossFieldMesh {
             pz = g.z + (g.tz - g.z) * u + ux * w;
         } else {
             double a = cone ? angle + (u - .5) * Math.PI / 2 : u * TAU;
+            // Map the entire squad band away from the safe inner circle, including the midpoints of its chords.
+            if (style == null) v += (1 - v) * refuge;
             double r = g.inner + (g.radius - g.inner) * v;
             // One extra interval per quadrant joins the curved corners with a straight edge.
             int corner = 0;
@@ -238,7 +257,7 @@ final class BossFieldMesh {
             double near = airVisibility(px, y[size], pz, Math.min(1.4, h));
             opacity *= 1 - Math.min(1, (h - .12) * 2.5) * (.79 - .64 * near);
         }
-        boolean clipped = (style == Style.HIVE || style == Style.COURT) && Math.abs(support - g.y) > 1
+        boolean clipped = (style == null || style == Style.HIVE || style == Style.COURT) && Math.abs(support - g.y) > 1
             || style == Style.MIRROR && Math.abs(support - g.y) > 5;
         alpha[size++] = clipped ? -1 : (float) Math.min(1, opacity * fade);
     }
@@ -251,8 +270,7 @@ final class BossFieldMesh {
         alpha[size++] = alpha[i];
     }
 
-    private void strip(double a, double b, double v0, double v1, double h0, double h1, int color, double low,
-        double high) {
+    void strip(double a, double b, double v0, double v1, double h0, double h1, int color, double low, double high) {
         int i = size;
         point(a, v0, h0, color, low);
         point(b, v0, h0, color, low);
@@ -262,7 +280,7 @@ final class BossFieldMesh {
         point(a, v1, h1, color, high);
     }
 
-    private void band(double a, double b, double v0, double v1, int color, double opacity) {
+    void band(double a, double b, double v0, double v1, int color, double opacity) {
         strip(a, b, v0, v1, .025, .025, color, opacity, opacity);
     }
 

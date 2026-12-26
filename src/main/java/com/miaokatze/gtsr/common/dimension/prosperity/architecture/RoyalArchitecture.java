@@ -137,6 +137,13 @@ public final class RoyalArchitecture {
         }
 
         @Override
+        @cpw.mods.fml.relauncher.SideOnly(cpw.mods.fml.relauncher.Side.CLIENT)
+        public void randomDisplayTick(World w, int x, int y, int z, java.util.Random rand) {
+            if (this == RoyalArchitecture.get("crownwood"))
+                com.miaokatze.gtsr.client.encounter.RuinAmbience.sample(w, x, y, z, rand, "crown");
+        }
+
+        @Override
         public float getBlockHardness(World w, int x, int y, int z) {
             return isSealed(this, w, x, y, z) ? -1F : super.getBlockHardness(w, x, y, z);
         }

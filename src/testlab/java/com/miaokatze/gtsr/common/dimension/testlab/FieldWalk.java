@@ -43,7 +43,18 @@ final class FieldWalk {
     String site;
     String[] goals;
     boolean hatch, guardTrial, clearPit;
+    private CombatAudition audition;
     private List<String> pitHits;
+
+    static FieldWalk listen(JsonObject json) {
+        FieldWalk walk = parse(json);
+        boolean foundry = walk.number == 1 && "fallen_foundry".equals(walk.site);
+        require(foundry || walk.number == 3 && "forgotten_lake_court".equals(walk.site), "Unexpected audition");
+        walk.audition = new CombatAudition(foundry);
+        walk.capture = foundry ? 320 : 150;
+        return walk;
+    }
+
     private int groundedSneakTicks;
     private transient volatile boolean crouched;
     private transient int unacknowledged;
@@ -117,6 +128,10 @@ final class FieldWalk {
 
     boolean locate(WorldServer world, Map<String, Object> report) {
         require(++searchTicks <= 1600, "Site lookup timeout");
+        if (audition != null) {
+            start = audition.start(world, report);
+            return start != null;
+        }
         if (site.equals("forgotten_lake_court")) {
             if (lake == null) {
                 lake = new RaidArena();
@@ -244,6 +259,12 @@ final class FieldWalk {
 
     void transfer(EntityPlayerMP actor, WorldServer w) {
         double x = start[0] + .5, z = start[2] + .5;
+        // The first listener may still be in the overworld. Establish the correct world and load
+        // the entry column before using its native block and entity collision checks.
+        if (audition != null) {
+            if (actor.worldObj != w) TestLabCommand.transfer(actor, w, x + 8, start[1] + 1, z, 0, 0);
+            RaidServer.load(w, start[0] >> 4, start[2] >> 4);
+        }
         for (double dy : new double[] { 0, -.5, .5, -1, 1, -1.5, 1.5, -2, 2 }) {
             double y = start[1] + dy;
             if (!supported(w, actor, x, y, z)) continue;
@@ -270,6 +291,12 @@ final class FieldWalk {
     }
 
     boolean step(EntityPlayerMP actor, WorldServer w) {
+        if (audition != null) {
+            clip++;
+            if (clip >= capture) return arrived = true;
+            audition.sample(actor, w, clip);
+            return false;
+        }
         if (clip >= 0) clip++;
         if (arrived) {
             require(capture == 0 || clip >= 0, "Missing arrival clip " + site);
@@ -458,6 +485,7 @@ final class FieldWalk {
     int keys(Minecraft mc) {
         EntityPlayer p = mc.thePlayer;
         if (p == null) return 0;
+        if (audition != null) return audition.aim(p);
         Stop to = next;
         // On key conflicts use the normal client start/stop-sneaking messages. The server still
         // owns the stance, foot contact and every tick of the actual wake timer.
@@ -492,7 +520,7 @@ final class FieldWalk {
     }
 
     String goal() {
-        return arrived ? "arrived" : stops.get(index).name;
+        return arrived ? "arrived" : audition != null ? goals[0] : stops.get(index).name;
     }
 
     int landmark() {

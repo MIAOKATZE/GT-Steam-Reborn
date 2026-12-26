@@ -143,8 +143,14 @@ final class EchoIndustrialCombat {
             }
         }
         String cue = switch (id) {
-            case 6 -> "gust";
-            case 9 -> "shear";
+            // Wing sweep, reverse stroke, inward blow and a final collapse at the mark.
+            case 6 -> switch (beat) {
+                    case 0 -> "gust";
+                    case 1 -> "backwash";
+                    case 2 -> "impact";
+                    default -> "snap";
+                };
+            case 9 -> beat == 4 ? "snap" : (beat & 1) == 0 ? "shear" : "tension";
             default -> "impact";
         };
         float pitch = switch (id) {

@@ -318,7 +318,7 @@ public final class WeaponVisuals {
             e.z,
             kind == WeaponKind.SINGULARITY ? "heavy_cannon_fire"
                 : kind == WeaponKind.LM12 ? "gatling_fire" : kind == WeaponKind.T20 ? "autocannon_fire" : "qlz04_fire",
-            kind == WeaponKind.LM12 ? .68F : kind == WeaponKind.SINGULARITY ? 1.4F : .94F,
+            kind == WeaponKind.LM12 ? .82F : kind == WeaponKind.SINGULARITY ? 1.4F : .94F,
             kind == WeaponKind.SINGULARITY ? 1F : .968F + ((e.shotSerial * 11 + e.entityId) & 15) * .004F);
     }
 
