@@ -41,6 +41,7 @@ public final class RigAsset {
     static void light(int packed, boolean large) {
         int sky = packed >>> 16;
         int ambient = (large ? 12 : 8) * 16 - (sky * 3 >> 2);
+        if (large) ambient = Math.max(160, ambient);
         OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, Math.max(ambient, packed & 65535), sky);
     }
 

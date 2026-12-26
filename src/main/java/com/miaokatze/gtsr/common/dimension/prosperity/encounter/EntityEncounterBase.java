@@ -5,6 +5,7 @@ package com.miaokatze.gtsr.common.dimension.prosperity.encounter;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityCreature;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.DamageSource;
 import net.minecraft.world.World;
@@ -18,6 +19,12 @@ public abstract class EntityEncounterBase extends EntityCreature
     implements com.miaokatze.gtsr.common.dimension.prosperity.entity.ProsperityDeathVisual, IEntityAdditionalSpawnData {
 
     protected double anchorX, anchorY, anchorZ;
+    Battlefield battlefield;
+    private int battleRound;
+    private int serverCastAge;
+    private int clientStamp, clientAge;
+    private long resetAt = -1;
+    private boolean roundAttached, resumeRound;
     private int deathExperience;
     private boolean deathExperienceReleased;
 
@@ -25,6 +32,92 @@ public abstract class EntityEncounterBase extends EntityCreature
         super(w);
         func_110163_bv();
     }
+
+    public boolean hasBattlefield() {
+        return battlefield != null;
+    }
+
+    public final double battlefieldX() {
+        return battlefield == null ? anchorX : battlefield.x;
+    }
+
+    /** Standing feet on the main floor, independent of the flying body's current height. */
+    public final double battlefieldY() {
+        return battlefield == null ? anchorY : battlefield.y;
+    }
+
+    public final double battlefieldZ() {
+        return battlefield == null ? anchorZ : battlefield.z;
+    }
+
+    public final double battlefieldRadius() {
+        return battlefield == null ? 48 : battlefield.radius;
+    }
+
+    protected final void bindBattlefield(double x, double y, double z, int radius) {
+        if (battlefield != null && battlefield.x == x
+            && battlefield.y == y
+            && battlefield.z == z
+            && battlefield.radius == radius) return;
+        battlefield = new Battlefield(x, y, z, radius);
+        resumeRound |= roundAttached;
+        roundAttached = false;
+    }
+
+    public final boolean battlefieldContains(double x, double feetY, double z) {
+        return battlefield == null || battlefield.contains(x, feetY, z);
+    }
+
+    public boolean inBattlefield(EntityPlayer player) {
+        return Battlefield.eligible(worldObj, player) && battlefieldContains(player.posX, player.posY, player.posZ);
+    }
+
+    public final int battleRound() {
+        return battleRound;
+    }
+
+    /** A wounded boss from before battlefield tracking still needs its first end-of-tick occupancy check. */
+    protected final void resumeLegacyRound(NBTTagCompound n) {
+        if (!n.hasKey("battleActive") && getHealth() > 0 && getHealth() < getMaxHealth()) resumeRound = true;
+    }
+
+    /** A summoned body shares its owner's launch boundary and reset time. Null means its wave has expired. */
+    public EntityEncounterBase battleOwner() {
+        return this;
+    }
+
+    /** Delayed player shots use world time because one shot may touch several independent encounters. */
+    public final boolean acceptsShot(EntityPlayer player, double x, double feetY, double z, long firedAt) {
+        EntityEncounterBase boss = battleOwner();
+        return boss != null && boss.inBattlefield(player)
+            && boss.battlefieldContains(x, feetY, z)
+            && (!boss.resumeRound || boss.prepareRound())
+            && firedAt > boss.resetAt;
+    }
+
+    /** Open on first participation. A queued reset must win even if the returning player can strike immediately. */
+    protected final boolean prepareRound() {
+        if (battlefield == null || roundAttached || worldObj.isRemote) return true;
+        if (!resumeRound && !battlefield.occupied(worldObj, this)) return false;
+        resumeRound = false;
+        roundAttached = BattleRounds.attach(this);
+        return roundAttached;
+    }
+
+    final void abandonRound() {
+        roundAttached = resumeRound = false;
+        if (!isEntityAlive() || dead) return;
+        extinguish();
+        clearActivePotions();
+        setAbsorptionAmount(0);
+        attackingPlayer = null;
+        recentlyHit = 0;
+        resetBattle();
+        resetAt = worldObj.getTotalWorldTime();
+        battleRound = battleRound == Integer.MAX_VALUE ? 1 : battleRound + 1;
+    }
+
+    protected void resetBattle() {}
 
     @Override
     public void writeSpawnData(ByteBuf data) {
@@ -203,6 +296,41 @@ public abstract class EntityEncounterBase extends EntityCreature
         return dataWatcher.getWatchableObjectInt(22);
     }
 
+    /** Reuse the existing watcher. Only a discontinuity or a one-second checkpoint changes its bytes. */
+    protected final void castClock(int watcher, int age, boolean playing) {
+        if (!playing || age < 0 || age > 4095) {
+            dataWatcher.updateObject(watcher, age);
+        } else if (age == 0 || age != serverCastAge + 1 || age % 20 == 0) {
+            dataWatcher.updateObject(watcher, encodeClock(worldObj.getTotalWorldTime(), age));
+        }
+        serverCastAge = age;
+    }
+
+    protected final int castAge(int watcher) {
+        int stamp = dataWatcher.getWatchableObjectInt(watcher);
+        if (!worldObj.isRemote) return stamp < 0 ? serverCastAge : stamp;
+        clientAge = advanceClock(clientStamp, clientAge, stamp, worldObj.getTotalWorldTime());
+        clientStamp = stamp;
+        return clientAge;
+    }
+
+    /** A delayed world-time packet can roll the local clock back. Only a new server cue may rewind an action. */
+    static int advanceClock(int previous, int age, int stamp, long now) {
+        if (stamp >= 0) return stamp;
+        int next = readClock(stamp, now);
+        return stamp == previous ? Math.max(age, next) : next;
+    }
+
+    static int encodeClock(long tick, int age) {
+        return Integer.MIN_VALUE | ((int) tick << 12) | age;
+    }
+
+    static int readClock(int stamp, long now) {
+        int elapsed = (int) (now - (stamp >>> 12)) & 0x7ffff;
+        // A joining client may still be awaiting the first world clock. Never advance beyond the next checkpoint.
+        return (stamp & 4095) + (elapsed > 0x3ffff ? 0 : Math.min(20, elapsed));
+    }
+
     public int getPlatformId() {
         return dataWatcher.getWatchableObjectInt(23);
     }
@@ -255,6 +383,12 @@ public abstract class EntityEncounterBase extends EntityCreature
         n.setDouble("ax", anchorX);
         n.setDouble("ay", anchorY);
         n.setDouble("az", anchorZ);
+        if (battlefield != null) {
+            n.setTag("battlefield", battlefield.save());
+            n.setInteger("battleRound", battleRound);
+            n.setLong("battleResetAt", resetAt);
+            n.setBoolean("battleActive", roundAttached || resumeRound);
+        }
         n.setFloat("homeYaw", getHomeYaw());
         n.setInteger("corpseTicks", deathTime);
         n.setInteger("encounterDeathXP", deathExperience);
@@ -269,6 +403,11 @@ public abstract class EntityEncounterBase extends EntityCreature
             n.getDouble("ax"),
             n.getDouble("ay"),
             n.getDouble("az"));
+        battlefield = n.hasKey("battlefield", 10) ? Battlefield.read(n.getCompoundTag("battlefield")) : null;
+        battleRound = Math.max(0, n.getInteger("battleRound"));
+        resetAt = n.hasKey("battleResetAt") ? Math.min(n.getLong("battleResetAt"), worldObj.getTotalWorldTime()) : -1;
+        roundAttached = false;
+        resumeRound = n.getBoolean("battleActive");
         // Entity.readFromNBT already restored the real position in the owning chunk.
         // Only partial encounter snapshots without native coordinates need the spawn fallback.
         if (!n.hasKey("Pos", 9)) setPosition(anchorX, anchorY, anchorZ);

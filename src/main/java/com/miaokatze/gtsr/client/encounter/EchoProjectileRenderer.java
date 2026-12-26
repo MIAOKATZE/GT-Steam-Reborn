@@ -10,11 +10,13 @@ import net.minecraft.util.ResourceLocation;
 
 import org.lwjgl.opengl.GL11;
 
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoCombatProjectile;
 
 /** Solid voxel core with translucent rotating satellites; no frame-owned particle emissions. */
 public final class EchoProjectileRenderer extends Render {
 
+    private static final HiveMortar MORTAR = new HiveMortar();
     private static final float[][] COLORS = { { .95F, .48F, .16F }, { .7F, .3F, .95F }, { 1F, .7F, .2F },
         { .7F, .25F, .95F } };
 
@@ -27,7 +29,9 @@ public final class EchoProjectileRenderer extends Render {
             double age = entity.ticksExisted + partial;
             if (((EchoCombatProjectile) entity).isHiveSpore()) {
                 spore(
-                    entity,
+                    entity.motionX,
+                    entity.motionY,
+                    entity.motionZ,
                     x - ActiveRenderInfo.objectX,
                     y - ActiveRenderInfo.objectY,
                     z - ActiveRenderInfo.objectZ,
@@ -42,16 +46,20 @@ public final class EchoProjectileRenderer extends Render {
         }
     }
 
-    /** The mouth, tracked entity and collision use the same velocity. No guessed arc to the locked target. */
-    private static void spore(Entity bolt, double x, double y, double z, double age) {
+    /** The telegraph owns the parabolic flight. Only a confirmed impact releases the shell. */
+    public static int mortar(CombatGeometry g, int beat, double tick, boolean impact, boolean compact, int budget) {
+        return MORTAR.draw(g, beat, tick, impact, compact, budget);
+    }
+
+    private static void spore(double mx, double my, double mz, double x, double y, double z, double age) {
         double distance = Math.sqrt(x * x + y * y + z * z);
         double alpha = Math.min(1, (distance - .45) / 1.35);
         if (alpha <= 0) return;
-        double horizontal = Math.hypot(bolt.motionX, bolt.motionZ);
-        double speed = Math.hypot(horizontal, bolt.motionY);
+        double horizontal = Math.hypot(mx, mz);
+        double speed = Math.hypot(horizontal, my);
         double trail = speed * Math.min(1.6, age);
-        GL11.glRotated(Math.toDegrees(Math.atan2(bolt.motionX, bolt.motionZ)), 0, 1, 0);
-        GL11.glRotated(-Math.toDegrees(Math.atan2(bolt.motionY, horizontal)), 1, 0, 0);
+        GL11.glRotated(Math.toDegrees(Math.atan2(mx, mz)), 0, 1, 0);
+        GL11.glRotated(-Math.toDegrees(Math.atan2(my, horizontal)), 1, 0, 0);
         GL11.glRotated(age * 12, 0, 0, 1);
         GL11.glDisable(GL11.GL_TEXTURE_2D);
         GL11.glBegin(GL11.GL_TRIANGLES);

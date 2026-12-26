@@ -22,6 +22,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalGravity;
 import com.miaokatze.gtsr.common.weapons.WeaponPose;
 import com.miaokatze.gtsr.config.Config;
 import com.miaokatze.miaokatzecore.client.camera.WorldCameraHooks;
+import com.miaokatze.miaokatzecore.client.camera.WorldCameras;
 
 /** Only the server's catch can turn a player. A floor warning or nearby impact never grants camera control. */
 public final class GravityView {
@@ -29,14 +30,22 @@ public final class GravityView {
     private static final Map<EntityPlayer, GravityView> HELD = new IdentityHashMap<>();
     private final ClientRecipientIdentity.Audience audience;
     private final EntitySilentKing king;
-    private final int sequence, start;
+    private final int sequence, skill, start, release, end;
+    private final ThroneLight light;
+    private boolean released;
     private int watchedTick = -1, stalled;
 
-    private GravityView(ClientRecipientIdentity.Audience audience, EntitySilentKing king, int sequence) {
+    private GravityView(ClientRecipientIdentity.Audience audience, EntitySilentKing king, int sequence,
+        EntityPlayer p) {
         this.audience = audience;
         this.king = king;
         this.sequence = sequence;
-        start = RoyalGravity.contact((sequence & 31) / 4);
+        boolean prison = (sequence & 31) == RoyalGravity.PRISON_SLOT;
+        skill = prison ? EntitySilentKing.SKILL_VERDICT : EntitySilentKing.SKILL_THRONE;
+        start = prison ? RoyalGravity.GATHER : RoyalGravity.FIRST;
+        release = prison ? RoyalGravity.RELEASE : RoyalGravity.contact(1);
+        end = prison ? release : start + RoyalGravity.UPRIGHT;
+        light = prison ? null : new ThroneLight(p, HELD.size() < 8 || p == Minecraft.getMinecraft().thePlayer);
     }
 
     static void receive(CombatEffects.GravitySignal s, INetHandler connection) {
@@ -57,9 +66,10 @@ public final class GravityView {
                 if (old != null && old.sequence == s.sequence
                     && old.king.getUniqueID()
                         .equals(s.source)) {
-                    if (local)
-                        GripInterpolation.release(p, old.king.getSkillTicks() >= old.start + RoyalGravity.HOLD - 1);
-                    HELD.remove(p);
+                    boolean contact = old.king.getSkillTicks() >= old.release - 2;
+                    if (local) GripInterpolation.release(p, contact);
+                    old.released = true;
+                    if (!contact || old.end == old.release) HELD.remove(p);
                 }
                 return;
             }
@@ -67,27 +77,59 @@ public final class GravityView {
             if (!(caster instanceof EntitySilentKing king) || !king.getUniqueID()
                 .equals(s.source) || !king.isEntityAlive() || !p.isEntityAlive()) return;
             if (old != null && old.king == king && old.sequence == s.sequence) return;
-            HELD.put(p, new GravityView(audience, king, s.sequence));
+            HELD.put(p, new GravityView(audience, king, s.sequence, p));
         });
     }
 
     private boolean expired() {
         int now = king.getSkillTicks();
-        // A slow fight may legitimately take much longer than 32 local ticks. Time out only a stuck watcher.
+        // A slow fight may legitimately take much longer than the local timer. Time out only a stuck watcher.
         stalled = now == watchedTick ? stalled + 1 : 0;
         watchedTick = now;
-        return stalled > RoyalGravity.HOLD || now >= start + RoyalGravity.HOLD;
+        return stalled > RoyalGravity.HOLD || progress() >= end;
+    }
+
+    /** Prediction can reach a release several ticks before the server lands a victim. Wait for its release edge. */
+    static int progress(int predicted, int release, boolean released) {
+        return released || predicted >= release + 20 ? predicted : Math.min(predicted, release - 1);
+    }
+
+    private int progress() {
+        return progress(king.getSkillTicks(), release, released);
     }
 
     public static boolean held(EntityPlayer p) {
+        if (!posing(p)) return false;
+        GravityView grip = HELD.get(p);
+        return !grip.released && grip.progress() < grip.release;
+    }
+
+    /** The released victim can already walk while their armour, cape and held item are still righting. */
+    public static boolean posing(EntityPlayer p) {
         if (HELD.isEmpty()) return false;
         GravityView grip = HELD.get(p);
         return grip != null && p.isEntityAlive()
             && !p.isPlayerSleeping()
             && p.worldObj == Minecraft.getMinecraft().theWorld
             && grip.king.isEntityAlive()
-            && grip.king.getSkillId() == EntitySilentKing.SKILL_THRONE
-            && grip.king.getSkillTicks() < grip.start + RoyalGravity.HOLD;
+            && grip.king.getSkillId() == grip.skill
+            && grip.progress() < grip.end;
+    }
+
+    static boolean gathered(EntityPlayer p) {
+        return posing(p) && HELD.get(p).skill == EntitySilentKing.SKILL_VERDICT;
+    }
+
+    /** The body inside the falling shell can still be well above the disk when its impact packet arrives. */
+    static boolean captiveImpact(EntityPlayer p, CombatEffects.Signal signal) {
+        if (HELD.isEmpty()) return false;
+        GravityView grip = HELD.get(p);
+        return grip != null && grip.skill == signal.skill
+            && grip.king.getEntityId() == signal.entity
+            && grip.king.getUniqueID()
+                .equals(signal.source)
+            && signal.sequence == grip.sequence + 4
+            && posing(p);
     }
 
     /** Let ordinary swept player travel carry the horizontal input and clip the descent against real blocks. */
@@ -110,21 +152,24 @@ public final class GravityView {
                 GravityView grip = entry.getValue();
                 EntityPlayer p = entry.getKey();
                 EntitySilentKing king = grip.king;
+                if (grip.light != null) grip.light.sample(p);
                 return !grip.audience.current() || !p.isEntityAlive()
                     || !king.isEntityAlive()
                     || mc.theWorld.getEntityByID(p.getEntityId()) != p
                     || mc.theWorld.getEntityByID(king.getEntityId()) != king
-                    || king.getSkillId() != EntitySilentKing.SKILL_THRONE
+                    || king.getSkillId() != grip.skill
                     || grip.expired();
             });
     }
 
     private static float roll(EntityPlayer p, float partial) {
-        if (!held(p)) return 0;
+        if (!posing(p)) return 0;
         GravityView grip = HELD.get(p);
-        return BattlePulse.inversion(
-            grip.king.getSkillTicks() - grip.start + (grip.stalled == 0 ? partial : 1),
-            grip.start != RoyalGravity.FIRST);
+        double t = grip.progress() + (grip.stalled == 0 ? partial : 1);
+        if (grip.skill == EntitySilentKing.SKILL_VERDICT)
+            return (float) (RoyalGravity.gather(t) * Math.min(1, (RoyalGravity.RELEASE - t) / 9)
+                * (5 + 8 * Math.sin((t - RoyalGravity.GATHER) * .1)));
+        return BattlePulse.inversion(t - grip.start);
     }
 
     static float camera(Minecraft mc, float partial) {
@@ -134,8 +179,17 @@ public final class GravityView {
             || mc.gameSettings.thirdPersonView != 0
             || mc.renderViewEntity != mc.thePlayer
             || mc.currentScreen != null
+            || mc.gameSettings.debugCamEnable
+            || WorldCameras.currentOwnerId() != null
+            || WorldCameraHooks.orthographicActive()
             || WorldCameraHooks.frame() != null) return 0;
         return roll(mc.thePlayer, partial);
+    }
+
+    /** Rotate the eye about the same mid-body pivot as the armour, keeping the near plane above the paving. */
+    public static float eyeDescent(EntityPlayer p, float turn) {
+        if (turn == 0 || p == null) return 0;
+        return (float) Math.min(1.36, Math.max(0, 1.62 - p.height * .5) * (1 - Math.cos(Math.toRadians(turn))));
     }
 
     /** Inside vanilla's body-yaw matrix and its push/pop pair. Armor, held items and cape share this pivot. */
@@ -146,6 +200,15 @@ public final class GravityView {
             return;
         }
         float degrees = roll(p, partial);
+        if (!HELD.isEmpty() && posing(p)) {
+            GravityView grip = HELD.get(p);
+            if (grip.light != null) {
+                double age = grip.progress() - grip.start + (grip.stalled == 0 ? partial : 1);
+                grip.light.prepare(p, age, degrees, grip.released);
+                double correction = grip.light.descent(p, partial);
+                if (correction < 0) GL11.glTranslated(0, correction, 0);
+            }
+        }
         if (degrees == 0) return;
         float centre = p.height * .5F;
         GL11.glTranslatef(0, centre, 0);
@@ -159,6 +222,19 @@ public final class GravityView {
 
     /** Guns draw after RenderPlayer has popped the body matrix. Keep their visual sockets in the same frame. */
     public static Vec3 weaponOrigin(EntityPlayer p, Vec3 origin, float partial, boolean first) {
+        if (!first && posing(p)) {
+            ThroneLight light = HELD.get(p).light;
+            if (light != null) {
+                double correction = light.descent(p, partial);
+                if (correction < 0) {
+                    // WeaponView rotates this point about the unadjusted player. Convert world down into
+                    // the socket's frame first, otherwise a fully inverted gun would travel upward.
+                    double turn = Math.toRadians(roll(p, partial)), yaw = Math.toRadians(WeaponPose.yaw(p, partial));
+                    double side = correction * Math.sin(turn);
+                    return origin.addVector(side * Math.cos(yaw), correction * Math.cos(turn), side * Math.sin(yaw));
+                }
+            }
+        }
         float w = CrushFeedback.weight(p, partial);
         if (w <= 0) return origin;
         if (first) {
@@ -180,13 +256,15 @@ public final class GravityView {
     /** An uneven bend at the hips keeps suspended players from running in mid-air. Never touch weapon aim. */
     public static void pose(ModelBiped model, Entity actor, float age) {
         if (age == 0 || !(actor instanceof EntityPlayer p)) return;
-        if (!held(p)) {
+        if (!posing(p)) {
             CrushFeedback.brace(model, p, CrushFeedback.weight(p, age - p.ticksExisted));
             return;
         }
         GravityView grip = HELD.get(p);
-        double t = grip.king.getSkillTicks() - grip.start + Math.max(0, Math.min(1, age - p.ticksExisted));
-        float weight = (float) RoyalGravity.rise(t);
+        double t = grip.progress() - grip.start + Math.max(0, Math.min(1, age - p.ticksExisted));
+        float weight = grip.skill == EntitySilentKing.SKILL_VERDICT
+            ? (float) (RoyalGravity.gather(t + grip.start) * Math.min(1, (grip.end - grip.start - t) / 5))
+            : (float) Math.max(RoyalGravity.rise(t), RoyalGravity.inversion(t));
         float swing = (float) Math.sin(t * .32);
         model.bipedLeftLeg.rotateAngleX += weight * (.27F + .08F * swing - model.bipedLeftLeg.rotateAngleX);
         model.bipedRightLeg.rotateAngleX += weight * (-.44F - .10F * swing - model.bipedRightLeg.rotateAngleX);
@@ -194,5 +272,6 @@ public final class GravityView {
             model.bipedLeftArm.rotateAngleZ -= weight * (.58F - .13F * swing);
             model.bipedRightArm.rotateAngleZ += weight * (.79F + .11F * swing);
         }
+        if (grip.light != null) grip.light.underlay(p, model, HELD.size());
     }
 }

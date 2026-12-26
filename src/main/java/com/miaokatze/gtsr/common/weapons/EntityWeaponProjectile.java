@@ -203,6 +203,11 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
 
     @Override
     public void onUpdate() {
+        if (com.miaokatze.gtsr.common.dimension.prosperity.echo.CourtStasis.paused(this)) {
+            // World.updateEntity increments ticksExisted before invoking onUpdate.
+            if (ticksExisted > 0) ticksExisted--;
+            return;
+        }
         super.onUpdate();
         if (ticksExisted > (fragment ? 10 : weapon == WeaponKind.SINGULARITY ? 400 : 100)) {
             setDead();

@@ -29,6 +29,7 @@ import net.minecraftforge.common.MinecraftForge;
 import com.miaokatze.gtsr.client.encounter.BattleCamera;
 import com.miaokatze.gtsr.client.encounter.EncounterSignals;
 import com.miaokatze.gtsr.client.lore.FictionSky;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.CourtClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossVitality;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.SceneBossSignal;
@@ -53,6 +54,8 @@ public final class RaidClient {
     private final Minecraft mc = Minecraft.getMinecraft();
     private final RaidCourtClient court = new RaidCourtClient();
     private final RaidRecorder recorder = new RaidRecorder();
+    private final RaidTechniquesClient techniques = RaidSync.TECHNIQUES ? new RaidTechniquesClient() : null;
+    private final RaidVerdictClient verdict = RaidSync.VERDICT ? new RaidVerdictClient() : null;
     private final RaidRangeClient range = new RaidRangeClient();
     private final RaidArenaClient arena = new RaidArenaClient();
     private final String actor = System.getProperty(RaidSync.KEY + "actor");
@@ -128,6 +131,7 @@ public final class RaidClient {
         try {
             if (Files.isRegularFile(RaidSync.RECEIPTS.resolve("stop.json"))) {
                 if (RaidSync.TREE) court.stop();
+                if (techniques != null) techniques.release();
                 recorder.close();
                 mc.shutdown();
                 return;
@@ -152,11 +156,13 @@ public final class RaidClient {
                 "Disconnected: " + TestLabReflect.field(mc.currentScreen, "field_146304_f|reason"));
             observeMusic();
             if (mc.theWorld == null || mc.thePlayer == null) return;
+            if (techniques != null) techniques.menu();
             require(
                 !mc.isIntegratedServerRunning() && RaidSync.uuid(actor)
                     .equals(mc.thePlayer.getUniqueID()),
                 "Wrong client identity");
             if (!mc.thePlayer.isEntityAlive() || mc.currentScreen instanceof GuiGameOver) {
+                if (verdict != null) verdict.death(step, pilot, sample);
                 if (corpse != mc.thePlayer && ++deathTicks >= 22) {
                     corpse = mc.thePlayer;
                     frame("death-" + (respawns + 1));
@@ -168,10 +174,14 @@ public final class RaidClient {
                 return;
             }
             SceneBossSignal visible = EncounterSignals.scene();
-            if (visible != null && visible.score() > 0) {
+            if (techniques == null && visible != null && visible.score() > 0) {
                 int track = visible.score();
                 float delta = BattleCamera.worldFov(70, .5F) - 70;
-                require(Float.isFinite(delta) && delta >= 0 && delta < 3.8F, "Unsafe camera envelope");
+                // A verdict deliberately narrows the lens (BattlePulse.IN, at most 2.1 degrees).
+                float minimum = verdict != null && visible.kind == SceneBossSignal.COURT ? -2.101F : 0;
+                require(Float.isFinite(delta) && delta >= minimum && delta < 3.8F, "Unsafe camera envelope " + delta);
+                if (verdict != null && delta < 0) report
+                    .put("inwardLens", Math.min(delta, ((Number) report.getOrDefault("inwardLens", 0F)).floatValue()));
                 if (delta > .001F) lensTicks[track]++;
                 lensPeak[track] = Math.max(lensPeak[track], delta);
             }
@@ -188,7 +198,7 @@ public final class RaidClient {
                 sample = new LinkedHashMap<>();
                 report.put("step-" + step, sample);
                 RaidSync.progress(report, step);
-                if (RaidSync.TREE && step == RaidSync.TREE_REJOIN && !pilot) {
+                if (RaidSync.rejoin(step) && !pilot) {
                     // Follow the multiplayer menu's real logout path. Keep this observer JVM and its receipts.
                     court.stop();
                     mc.theWorld.sendQuittingDisconnectingPacket();
@@ -216,7 +226,16 @@ public final class RaidClient {
             }
             if (ticks % 100 == 0) RaidSync.progress(report, step);
             if (step >= 100) {
-                if (range.tick(step, pilot, sample)) complete();
+                if (verdict != null) {
+                    if (mc.currentScreen == null && verdict.tick(step, ticks, pilot, sample, respawns, corpse)) {
+                        if (step == RaidVerdict.RETURN - 2 || step == RaidVerdict.RETURN) {
+                            pending = step;
+                            frames = 0;
+                        } else complete();
+                    }
+                } else if (techniques != null) {
+                    if (mc.currentScreen == null && techniques.tick(step, ticks, pilot, sample, recorder)) complete();
+                } else if (range.tick(step, pilot, sample)) complete();
                 return;
             }
             if (mc.currentScreen != null) return;
@@ -224,12 +243,12 @@ public final class RaidClient {
                 : RaidSync.TREE && step >= 70 ? court.tick(step, ticks, pilot, sample)
                     : step >= 50 ? arena.tick(step, pilot, sample)
                         : step == 1 ? ticks > 10 && range.arrived(pilot, sample) : verify();
-            if (!RaidSync.TREE) recorder.follow(step, ticks);
+            if (!RaidSync.TREE && techniques == null) recorder.follow(step, ticks);
             if (RaidSync.TREE_FOCUS && (step == 70 || step == 81 || step == RaidSync.TREE_REVISIT)) {
                 litTicks = pass && lightingReady() ? litTicks + 1 : 0;
                 if (litTicks < 8) return;
             }
-            if (pass && recorder.ready(step, ticks)) {
+            if (pass && (techniques != null || recorder.ready(step, ticks))) {
                 pending = step;
                 frames = 0;
             }
@@ -279,6 +298,7 @@ public final class RaidClient {
 
     private void complete() {
         if (RaidSync.TREE) court.stop();
+        if (techniques != null) techniques.release();
         recorder.release();
         sample.put("ticks", ticks);
         sample.put(
@@ -295,6 +315,7 @@ public final class RaidClient {
     private void finish(Throwable failure) {
         finished = true;
         if (RaidSync.TREE) court.stop();
+        if (techniques != null) techniques.release();
         String recording = recorder.close();
         if (recording != null) report.put("recording", recording);
         range.restore();
@@ -379,10 +400,27 @@ public final class RaidClient {
 
     @SubscribeEvent
     public void render(TickEvent.RenderTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || finished) return;
+        if (finished) return;
+        if (techniques != null && step >= RaidTechniques.FILM) {
+            if (event.phase == TickEvent.Phase.START) {
+                techniques.view(true);
+                recorder.beginFrame();
+            } else try {
+                recorder.render();
+            } finally {
+                techniques.view(false);
+            }
+            return;
+        }
+        if (event.phase != TickEvent.Phase.END) return;
         recorder.render();
-        if (pending == 0 || ++frames < 3) return;
         try {
+            // The death screen receipt is taken a second later, after the last seal has already faded.
+            if (verdict != null && pilot
+                && step == RaidVerdict.RETURN - 1
+                && FictionSky.courtHits(mc.theWorld) == CourtClock.LIMIT
+                && sample.putIfAbsent("lastSeal", true) == null) frame("last-seal");
+            if (pending == 0 || ++frames < 3) return;
             frame("step-" + pending);
             complete();
         } catch (Throwable failure) {

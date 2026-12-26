@@ -52,9 +52,9 @@
     },
     {
       "id": "unremembered_bolt",
-      "name": "未曾抵达",
+      "name": "未拔之刃",
       "clip": "unremembered_bolt",
-      "duration": 100,
+      "duration": 105,
       "cooldown": 170,
       "range": 44,
       "weight": 1,

@@ -39,7 +39,7 @@ public final class EncounterEntityRenderer extends Render {
             EntitySilentKing king = (EntitySilentKing) entity;
             form = BossRigMotion.formTick(king.getCombatPhase(), king.getLockTicks(), partial);
             int state = king.getEncounterState();
-            time = king.getVisualPhaseTicks() + partial;
+            if (state == EntitySilentKing.AWAKENING) time = king.getVisualPhaseTicks() + partial;
             if (king.awaitingChallenge()) {
                 clip = "spawn";
                 time = 0;
@@ -93,8 +93,7 @@ public final class EncounterEntityRenderer extends Render {
                         : yaw;
             GL11.glRotatef(180 - facing, 0, 1, 0);
             GL11.glEnable(GL11.GL_NORMALIZE);
-            // RenderManager already supplied the throne's world lightmap, including nearby lamps.
-            if (!(entity instanceof EntitySilentKing)) RigAsset.light(entity.getBrightnessForRender(partial), false);
+            RigAsset.light(entity.getBrightnessForRender(partial), entity instanceof EntitySilentKing);
             BossPose pose = entity instanceof EntitySilentKing king
                 ? BossPose.of(king, code, clip, time, action, facing, partial)
                 : null;

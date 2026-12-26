@@ -27,8 +27,8 @@ public final class BossSkillVisuals {
 
     private static final class Casts {
 
-        final int[] kingCounters = new int[10];
-        final int[] remaining = new int[10];
+        final int[] kingCounters = new int[EntitySilentKing.CAST_SLOTS];
+        final int[] remaining = new int[EntitySilentKing.CAST_SLOTS];
         int serial, active;
         boolean seen;
 

@@ -10,7 +10,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalGravity;
 public final class RoyalSkillVisual {
 
     // The throne keeps the original layer visibility and emissive keys. Its joints use server time directly.
-    private static final int[][] POSES = { { 24, 48, 24, 48, 44 }, { 32, 52, 32, 52, 72 }, { 42, 58, 74, 90, 74, 78 } };
+    private static final int[][] POSES = { { 24, 48, 44 }, { 32, 52, 32, 52, 72 }, { 42, 58, 74, 90, 74, 78 } };
 
     private RoyalSkillVisual() {}
 
@@ -21,8 +21,11 @@ public final class RoyalSkillVisual {
         int start = 0, from = 0;
         for (int beat = 0; beat < poses.length; beat++) {
             boolean recovery = beat == poses.length - 1;
-            int end = id == EntitySilentKing.SKILL_THRONE ? recovery ? RoyalGravity.END : RoyalGravity.contact(beat)
-                : recovery ? start + 12 : EntitySilentKing.royalImpact(id, beat);
+            int end = recovery ? switch (id) {
+                case EntitySilentKing.SKILL_THRONE -> RoyalGravity.END;
+                case EntitySilentKing.SKILL_VERDICT -> RoyalGravity.VERDICT_END;
+                default -> start + 12;
+            } : EntitySilentKing.royalImpact(id, beat);
             if (tick <= end) return from + (poses[beat] - from) * (tick - start) / (end - start);
             from = poses[beat];
             start = end;

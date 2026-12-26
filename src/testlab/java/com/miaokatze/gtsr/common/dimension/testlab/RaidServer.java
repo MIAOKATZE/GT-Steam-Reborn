@@ -55,6 +55,7 @@ public final class RaidServer {
     private final RaidArena arena = new RaidArena();
     private final RaidCourt court = new RaidCourt();
     private final RaidRange range = new RaidRange();
+    private final RaidTechniques techniques = RaidSync.TECHNIQUES || RaidSync.VERDICT ? new RaidTechniques() : null;
     private WorldServer earth, ruins;
     private RemasterSite site;
     private int[] center, pedestal;
@@ -66,10 +67,8 @@ public final class RaidServer {
 
     @SubscribeEvent
     public void logout(PlayerEvent.PlayerLoggedOutEvent event) {
-        if (RaidSync.TREE && step == RaidSync.TREE_REJOIN
-            && RaidSync.uuid(RaidSync.WATCH)
-                .equals(event.player.getUniqueID()))
-            evidence.put("disconnected", true);
+        if (RaidSync.rejoin(step) && RaidSync.uuid(RaidSync.WATCH)
+            .equals(event.player.getUniqueID())) evidence.put("disconnected", true);
     }
 
     @SubscribeEvent
@@ -84,7 +83,11 @@ public final class RaidServer {
 
     @SubscribeEvent
     public void tick(TickEvent.ServerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || finished) return;
+        if (finished) return;
+        if (event.phase == TickEvent.Phase.START) {
+            if (techniques != null) techniques.startTick();
+            return;
+        }
         try {
             MinecraftServer server = MinecraftServer.getServer();
             if (earth == null) {
@@ -97,12 +100,13 @@ public final class RaidServer {
             }
             var sessions = server.getConfigurationManager();
             // Exactly one expected disconnect. The original pilot stays online throughout the FML handshake.
-            if (RaidSync.TREE && step == RaidSync.TREE_REJOIN && sessions.playerEntityList.size() <= 2) {
+            if (RaidSync.rejoin(step) && sessions.playerEntityList.size() <= 2) {
                 EntityPlayerMP observer = sessions.func_152612_a(RaidSync.WATCH);
                 check(sessions.func_152612_a(RaidSync.PILOT), RaidSync.PILOT);
                 if (observer == null || !observer.playerNetServerHandler.netManager.isChannelOpen()) {
                     require(System.nanoTime() - since < TimeUnit.SECONDS.toNanos(240), "Observer failed to rejoin");
                     if (observer == null) evidence.put("disconnected", true);
+                    if (RaidSync.VERDICT) techniques.awaitReconnect();
                     return;
                 }
             }
@@ -126,7 +130,8 @@ public final class RaidServer {
             }
             ticks++;
             require(
-                System.nanoTime() - since < TimeUnit.SECONDS.toNanos(step == 1 || RaidSync.TREE ? 240 : 95),
+                System.nanoTime() - since
+                    < TimeUnit.SECONDS.toNanos(step == 1 || RaidSync.TREE || techniques != null ? 240 : 95),
                 "Barrier " + step + " ticks=" + ticks + " both=" + RaidSync.both() + " evidence=" + evidence);
             if (step == RaidSync.FINISH) {
                 if (!RaidSync.both()) return;
@@ -134,14 +139,15 @@ public final class RaidServer {
                 RaidSync.finish(report, null);
                 return;
             }
-            boolean ready = RaidSync.TREE && step == RaidSync.TREE_DEATH ? respawnInCourtTest(pilot)
-                : RaidSync.TREE && step >= 70 ? court.tick(step, ticks, pilot, watch, evidence)
-                    : step >= 100 ? range.ready(step, pilot, watch, evidence)
-                        : step == 1 ? ticks >= 10 : verify(pilot, watch);
+            boolean ready = techniques != null && step >= 100 ? techniques.ready(step, ticks, pilot, watch, evidence)
+                : RaidSync.TREE && step == RaidSync.TREE_DEATH ? respawnInCourtTest(pilot)
+                    : RaidSync.TREE && step >= 70 ? court.tick(step, ticks, pilot, watch, evidence)
+                        : step >= 100 ? range.ready(step, pilot, watch, evidence)
+                            : step == 1 ? ticks >= 10 : verify(pilot, watch);
+            if (RaidSync.VERDICT && ticks % 100 == 0) RaidSync.progress(report, step);
             if (!ready || !RaidSync.both()) return;
             if (RaidSync.TREE_FOCUS) court.recordLight(step, pilot, watch, evidence);
-            if (RaidSync.TREE && step == RaidSync.TREE_REJOIN)
-                require(evidence.containsKey("disconnected"), "Missing actual disconnect");
+            if (RaidSync.rejoin(step)) require(evidence.containsKey("disconnected"), "Missing actual disconnect");
             if (step == RaidArena.LAST) arena.inspectBranchCages(evidence);
             evidence.put("serverTicks", ticks);
             evidence.put("pilot", position(pilot));
@@ -174,6 +180,7 @@ public final class RaidServer {
     }
 
     private int next() {
+        if (techniques != null) return RaidTechniques.next(step);
         if (RaidSync.TREE_FOCUS && step == 70) return 81;
         if (RaidSync.TREE_FOCUS && step == 86) return RaidSync.TREE_REVISIT;
         if (RaidSync.TREE) return step == 1 ? 70 : step == RaidSync.TREE_REVISIT ? RaidSync.FINISH : step + 1;
@@ -204,7 +211,10 @@ public final class RaidServer {
         evidence = new LinkedHashMap<>();
         report.put("step-" + step, evidence);
         RaidSync.progress(report, step);
-        if (RaidSync.TREE && step == RaidSync.TREE_DEATH) {
+        if (techniques != null && step >= 100) {
+            techniques.begin(step, pilot, watch, evidence);
+            if (RaidTechniques.preparing(step)) return; // Send the barrier only after the real site is ready.
+        } else if (RaidSync.TREE && step == RaidSync.TREE_DEATH) {
             pilot.worldObj.getGameRules()
                 .setOrCreateGameRule("keepInventory", "true");
             killActor(pilot);

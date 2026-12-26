@@ -6,6 +6,7 @@ package com.miaokatze.gtsr.mixin;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.EntityRenderer;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.util.Vec3;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -21,33 +22,44 @@ import com.miaokatze.gtsr.client.encounter.GripInterpolation;
 @Mixin(EntityRenderer.class)
 public abstract class EncounterCameraMixin {
 
-    // Camera and pick use prevPosY, while world and entity origins use lastTickPosY. Restore both even on render
-    // errors.
+    // Camera and pick use prevPos, while world and entity origins use lastTickPos. Restore both on render errors.
     @WrapOperation(
         method = "updateCameraAndRender(F)V",
         at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/EntityRenderer;renderWorld(FJ)V"),
         require = 1)
     private void gtsr$gripFrame(EntityRenderer renderer, float partial, long time, Operation<Void> original) {
         Minecraft mc = Minecraft.getMinecraft();
-        double from = GripInterpolation.previousY(mc);
-        if (Double.isNaN(from)) {
+        Vec3 from = GripInterpolation.previous(mc);
+        if (from == null) {
             original.call(renderer, partial, time);
             return;
         }
         EntityPlayer p = mc.thePlayer;
-        double prev = p.prevPosY, last = p.lastTickPosY;
+        double px = p.prevPosX, py = p.prevPosY, pz = p.prevPosZ;
+        double lx = p.lastTickPosX, ly = p.lastTickPosY, lz = p.lastTickPosZ;
         try {
-            p.prevPosY = p.lastTickPosY = from;
+            p.prevPosX = p.lastTickPosX = from.xCoord;
+            p.prevPosY = p.lastTickPosY = from.yCoord;
+            p.prevPosZ = p.lastTickPosZ = from.zCoord;
             original.call(renderer, partial, time);
         } finally {
-            p.prevPosY = prev;
-            p.lastTickPosY = last;
+            p.prevPosX = px;
+            p.prevPosY = py;
+            p.prevPosZ = pz;
+            p.lastTickPosX = lx;
+            p.lastTickPosY = ly;
+            p.lastTickPosZ = lz;
         }
     }
 
     @Inject(method = "orientCamera(F)V", at = @At("HEAD"), require = 1)
     private void gtsr$battleImpulse(float partial, CallbackInfo ci) {
         BattleCamera.orient(partial);
+    }
+
+    @Inject(method = "orientCamera(F)V", at = @At("RETURN"), require = 1)
+    private void gtsr$gravityEye(float partial, CallbackInfo ci) {
+        BattleCamera.finishOrientation();
     }
 
     // Read GTMD's finished world angle before Angelica captures the projection. Never cancel another return hook.

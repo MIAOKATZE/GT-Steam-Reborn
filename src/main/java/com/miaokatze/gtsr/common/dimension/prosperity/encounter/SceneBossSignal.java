@@ -6,6 +6,8 @@ package com.miaokatze.gtsr.common.dimension.prosperity.encounter;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.TechniqueSlots;
+
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
 import io.netty.buffer.ByteBuf;
 
@@ -26,9 +28,7 @@ public final class SceneBossSignal implements IMessage {
         FRACTURED("", 0xE49742),
         CONVULSION("convulsion", 0xB04384),
         RESISTANCE("resistance", 0x4077A4),
-        SCAR("scar", 0x967C40),
-        PROVOKED("provoked", 0xCC6233),
-        TRACKING("tracking", 0xC53947);
+        SCAR("scar", 0x967C40);
 
         public final String key;
         public final int fill;
@@ -55,9 +55,9 @@ public final class SceneBossSignal implements IMessage {
             && kind < CODES.length
             && condition != null
             && skill >= 0
-            && skill <= 32
+            && skill <= TechniqueSlots.capacity(kind)
             && secondary >= 0
-            && secondary <= 32
+            && secondary <= TechniqueSlots.capacity(kind)
             && state >= 0
             && state <= 3
             && total >= 0
@@ -96,6 +96,8 @@ public final class SceneBossSignal implements IMessage {
         health = b.readFloat();
         maxHealth = b.readFloat();
         int index = b.readUnsignedByte();
+        // Wire IDs 10 and 11 were retired. Keep existing state and skill IDs intact.
+        if (index == 10 || index == 11) index = State.NORMAL.ordinal();
         if (index >= STATES.length) return;
         condition = STATES[index];
         skill = b.readUnsignedByte();

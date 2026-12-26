@@ -149,7 +149,7 @@ final class ContainmentBeam {
             dz = target.zCoord - muzzle.zCoord;
         double length = Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (length < .01) return;
-        double time = (player == null ? age : player.ticksExisted) + partial;
+        double time = player == null ? age + partial : PortableWeaponClient.modelTime(player, partial);
         try (GlScope scope = new GlScope()) {
             FieldMesh mesh = new FieldMesh(
                 muzzle.xCoord - RenderManager.renderPosX,

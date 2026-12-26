@@ -17,39 +17,58 @@ import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
 final class ThroneGrip {
 
     final int sequence;
-    private double x, y, z;
+    private double x, y, z, toX, toZ, floor, lastX, lastY, lastZ;
 
     ThroneGrip(EntityPlayer player, int sequence) {
         this.sequence = sequence;
-        x = player.posX;
-        y = player.posY;
-        z = player.posZ;
+        lastX = toX = x = player.posX;
+        lastY = floor = y = player.posY;
+        lastZ = toZ = z = player.posZ;
     }
 
-    void relocate(EntityPlayer player) {
-        x = player.posX;
-        z = player.posZ;
-        // A horizontal blink at the apex must not stack a second lift on top of the first one.
-        y = CombatGeometry.groundY(player.worldObj, x, player.posY, z);
+    /** Keep a little of each player's initial separation inside the hollow core. */
+    void gatherAt(CombatGeometry disk) {
+        toX = disk.x + (x - disk.x) * .16;
+        toZ = disk.z + (z - disk.z) * .16;
+        floor = disk.y;
     }
 
-    // Allow the full vertical trajectory plus ordinary input. A blink across the court changes the column.
-    boolean nearby(EntityPlayer player) {
-        double dx = player.posX - x, dz = player.posZ - z;
-        return dx * dx + dz * dz <= 4 && Math.abs(player.posY - y) <= 6;
+    void relocate(EntityPlayer player, double ground) {
+        lastX = toX = x = player.posX;
+        lastY = player.posY;
+        lastZ = toZ = z = player.posZ;
+        floor = y = ground;
     }
 
-    void move(EntityPlayer player, double lift, boolean release) {
+    boolean sameColumn(EntityPlayer player) {
+        double dx = player.posX - lastX, dz = player.posZ - lastZ;
+        return dx * dx + dz * dz <= 4;
+    }
+
+    /** Compare against the last collision-resolved feet, including a hold clipped by a low ceiling. */
+    boolean atHeight(EntityPlayer player) {
+        return Math.abs(player.posY - lastY) <= 1;
+    }
+
+    void move(EntityPlayer player, int tick, boolean release) {
+        boolean prison = (sequence & 31) == RoyalGravity.PRISON_SLOT;
+        double progress = prison ? RoyalGravity.gather(tick) : 0;
+        double centre = player.height * .5;
+        double aimY = prison ? floor + RoyalGravity.verdictHeight(tick, centre) - centre + (y - floor) * (1 - progress)
+            : y + RoyalGravity.lift(tick - RoyalGravity.FIRST);
         boolean connected = player instanceof EntityPlayerMP
             && ((EntityPlayerMP) player).playerNetServerHandler != null;
         if (player.ridingEntity != null && connected) player.mountEntity(null);
         ArenaFlight.ground(player.capabilities);
+        if (!release && connected) ArenaFlight.suspended(player);
         player.motionX = player.motionY = player.motionZ = 0;
         player.fallDistance = 0;
-        if (release || lift == 0) player.velocityChanged = true;
+        if (release || tick == (prison ? RoyalGravity.GATHER : RoyalGravity.FIRST)) player.velocityChanged = true;
 
-        double dx = x - player.posX, dz = z - player.posZ;
-        double dy = Math.min(y + lift - player.posY, player.worldObj.getActualHeight() - player.boundingBox.maxY);
+        double dx = release ? 0 : x + (toX - x) * progress - player.posX;
+        double dz = release ? 0 : z + (toZ - z) * progress - player.posZ;
+        double dy = Math
+            .min((release ? floor : aimY) - player.posY, player.worldObj.getActualHeight() - player.boundingBox.maxY);
         if (!release && dx * dx + dy * dy + dz * dz < 1e-12) return;
 
         // Resolve horizontal corrections first, then sweep the whole body up or down in that column.
@@ -67,5 +86,8 @@ final class ThroneGrip {
         if (dx * dx + clipped * clipped + dz * dz < 1e-12) return;
         if (connected) player.setPositionAndUpdate(player.posX + dx, player.posY + clipped, player.posZ + dz);
         else player.setPosition(player.posX + dx, player.posY + clipped, player.posZ + dz);
+        lastX = player.posX;
+        lastY = player.posY;
+        lastZ = player.posZ;
     }
 }

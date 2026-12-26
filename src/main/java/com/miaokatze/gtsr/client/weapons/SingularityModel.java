@@ -21,7 +21,7 @@ final class SingularityModel {
         float age = PortableWeaponClient.shotAge(player, partial);
         float impulse = 1 - WeaponMotion.ease(age / 16);
         boolean critical = state != null && state.ammoType == 1;
-        float cycle = player == null ? 0 : (player.ticksExisted % 360 + partial);
+        float cycle = player == null ? 0 : PortableWeaponClient.modelTime(player, partial) % 360;
         // The support hand stays on the insulated rail. Only the pressure jacket travels.
         part("body");
         part("barrel");

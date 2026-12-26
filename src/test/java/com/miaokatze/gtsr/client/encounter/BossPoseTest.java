@@ -85,28 +85,16 @@ class BossPoseTest {
     }
 
     @Test
-    void courtLatchesEachRiftToothBeforeTheCutAndExecutesBothFinalPlanesTogether() throws IOException {
-        RigAsset rig = rig("do-01");
+    void foldLeadsWithBothFlanksAndVerdictExecutesBothFinalPlanesTogether() {
         BossPose pose = new BossPose();
-        for (int i = 0; i < CourtClock.count(4); i++) {
-            String tooth = "archon_" + i;
-            int lock = CourtClock.freeze(4, i), at = CourtClock.contact(4, i);
-            Matrix4d held = null;
-            for (int t = lock; t <= at; t++) {
-                pose.begin("rift_storm", t, t, CourtClock.contact(4, 0), 0);
-                pose.sampleCourt(4, t, 60, 23, true, false);
-                Matrix4d blade = new Matrix4d().set(pose.matrix(rig, tooth, t, 60));
-                if (t == lock) {
-                    assertTrue(pose.radiance("do-01", tooth + "__glow") > .75F);
-                    held = blade;
-                }
-                if (t <= at - 2) assertTrue(held.equals(blade, 1e-7));
-                if (t == at) assertTrue(pose.radiance("do-01", tooth + "__glow") > .98F);
-            }
-        }
+        int fold = CourtClock.FOLD_START;
+        pose.begin("rift_storm", fold, fold, fold, 0);
+        pose.sampleCourt(CourtClock.FOLD, fold, 60);
+        for (int i = 0; i < 8; i++)
+            assertEquals(i != 2 && i != 6, pose.radiance("do-01", "archon_" + i + "__glow") > .85F);
         int t = CourtClock.contact(8, 2);
         pose.begin("court_verdict", 200, t, CourtClock.contact(8, 0), 0);
-        pose.sampleCourt(8, t, 180, 0, false, false);
+        pose.sampleCourt(8, t, 180);
         for (int i = 0; i < 8; i++) assertEquals((i & 1) == 0, pose.radiance("do-01", "archon_" + i + "__glow") > .9F);
     }
 
@@ -117,14 +105,14 @@ class BossPoseTest {
         // Normals of the original inclined planes, measured before the phase and action transforms.
         Vector3d[] normals = { new Vector3d(.342, 0, -.94), new Vector3d(-.332, .866, -.375),
             new Vector3d(.872, -.334, .359) };
-        for (int skill = 1; skill <= 8; skill++) {
+        for (int skill : new int[] { 1, 2, 3, 5, 6, 7, 8 }) {
             int first = CourtClock.contact(skill, 0);
             assertEquals(first, BossRigMotion.contact("do-01", skill));
             BossPose pose = new BossPose();
             for (int form = 0; form <= 180; form += 60) {
                 for (int t = 0; t <= CourtClock.end(skill); t++) {
                     pose.begin("attack", t, t, first, 0);
-                    pose.sampleCourt(skill, t, form, 41, false, false);
+                    pose.sampleCourt(skill, t, form);
                     Matrix4d seal = new Matrix4d().set(pose.matrix(rig, "reliquary", t, form));
                     assertEquals(Math.cos(Math.toRadians(8)), seal.m11(), 1e-7);
                     Matrix4d centre = new Matrix4d().set(pose.matrix(rig, "root", t, form))
@@ -141,17 +129,21 @@ class BossPoseTest {
     }
 
     @Test
-    void courtOnlyBowsInPursuitAndLosesTheCommonAxisAtDeath() throws IOException {
+    void courtTiltsForFoldAndStasisAndLosesItsCommonAxisAtDeath() throws IOException {
         RigAsset rig = rig("do-01");
         BossPose pose = new BossPose();
-        for (int i = 0; i < 3; i++) {
-            pose.begin("boundary_erasure", i * 100, 38, 64, 0);
-            pose.sampleCourt(1, 38, 180, 40, i == 1, i == 0);
-            Matrix4d seal = new Matrix4d().set(pose.matrix(rig, "reliquary", 38, 180));
-            assertEquals(Math.cos(Math.toRadians(i == 1 ? 36 : 8)), seal.m11(), 1e-7);
+        for (int skill : new int[] { CourtClock.FOLD, CourtClock.STASIS }) {
+            int contact = CourtClock.contact(skill, 0);
+            int tilt = skill == CourtClock.FOLD ? 26 : 22;
+            for (int t : new int[] { 0, contact, CourtClock.end(skill) }) {
+                pose.begin("attack", t, t, contact, 0);
+                pose.sampleCourt(skill, t, 180);
+                Matrix4d seal = new Matrix4d().set(pose.matrix(rig, "reliquary", t, 180));
+                assertEquals(Math.cos(Math.toRadians(t == contact ? tilt : 8)), seal.m11(), 1e-7);
+            }
         }
         pose.begin("death", 400, 96, 0, 0);
-        pose.sampleCourt(0, 96, 180, 0, false, false);
+        pose.sampleCourt(0, 96, 180);
         Vector3d a = new Matrix4d().set(pose.matrix(rig, "meridian", 96, 180))
             .transformPosition(new Vector3d(0, 22.75, 0));
         Vector3d b = new Matrix4d().set(pose.matrix(rig, "horizon", 96, 180))
@@ -305,16 +297,16 @@ class BossPoseTest {
     @Test
     void pressureMovesWithTheActiveToolAndOnlyTheOpenCellBurnsBright() {
         FoundryMotion rig = new FoundryMotion();
-        rig.sample(1, 31, 4, false, -1);
+        rig.sample(1, 31, 4, -1);
         assertTrue(FoundryMotion.light(rig, "shoulder_r__glow") > .9F);
         assertTrue(FoundryMotion.light(rig, "shoulder_l__glow") < .2F);
-        rig.sample(1, 53, 4, false, -1);
-        assertTrue(FoundryMotion.light(rig, "shoulder_l__glow") > .9F);
-        assertTrue(FoundryMotion.light(rig, "shoulder_r__glow") < .2F);
-        rig.sample(2, 64, 4, false, 10);
+        rig.sample(1, 53, 4, -1);
+        assertTrue(FoundryMotion.light(rig, "shoulder_l__glow") < .2F);
+        assertTrue(FoundryMotion.light(rig, "shoulder_r__glow") > .6F);
+        rig.sample(2, 80, 4, 10);
         assertEquals(1F, FoundryMotion.light(rig, "furnace__glow"));
         assertTrue(FoundryMotion.light(rig, "shoulder_r__glow") < .2F);
-        rig.sample(-1, 80, 4, false, -1);
+        rig.sample(-1, 80, 4, -1);
         assertEquals(0F, FoundryMotion.light(rig, "head__glow"));
         assertEquals(0F, FoundryMotion.light(rig, "furnace__glow"));
     }
@@ -324,16 +316,17 @@ class BossPoseTest {
         RigAsset rig = rig("dc-02");
         for (int phase = 1; phase <= 4; phase++) {
             double form = BossRigMotion.formTick(phase, 0, 0);
-            for (int skill = 1; skill <= 10; skill++) {
+            for (int skill = 1; skill <= FoundryClock.SUNDER; skill++) {
                 BossPose pose = new BossPose();
                 int first = FoundryClock.contact(skill, 0);
                 assertEquals(first, BossRigMotion.contact("dc-02", skill));
                 for (int t = 0; t <= FoundryClock.end(skill); t++) {
                     pose.begin(BossRigMotion.industrialClip(true, skill), t, t, first, 0);
-                    pose.sampleFoundry(skill, t, phase, true, -1);
+                    pose.sampleFoundry(skill, t, phase, -1);
                     Matrix4d r = new Matrix4d().set(pose.matrix(rig, "foot_r", t, form));
                     Matrix4d l = new Matrix4d().set(pose.matrix(rig, "foot_l", t, form));
-                    assertEquals(0, Math.min(r.m31(), l.m31()), 1e-8);
+                    assertTrue(r.m31() >= 0 && l.m31() >= 0);
+                    if (skill != 1 && skill != FoundryClock.SUNDER) assertEquals(0, Math.min(r.m31(), l.m31()), 1e-8);
                     if (skill == 2 && t >= first && t <= first + FoundryClock.CHARGE_STEPS) {
                         int step = (t - first) % 8;
                         if (step <= 4) assertEquals((step - 2) * FoundryClock.CHARGE_STEP, r.m32(), 1e-8);
@@ -345,9 +338,12 @@ class BossPoseTest {
                         assertEquals(1, hammer.determinant(), 1e-7);
                         if (skill == 1 && bone.equals("breaker_r")) {
                             if (t == first - 5) assertTrue(hammer.transformPosition(-5, .60, -1, new Vector3d()).y > 6);
-                            if (t == first) {
+                            if (t >= first && t <= 61) {
                                 assertEquals(1, hammer.m11(), 1e-7);
                                 assertEquals(.025, hammer.m31() + .60, 1e-7);
+                                Vector3d face = hammer.transformPosition(-5.03, .60, -1.75, new Vector3d());
+                                assertEquals(0, face.x, .01);
+                                assertEquals(-9, face.z, .01);
                             }
                         }
                     }
@@ -357,12 +353,40 @@ class BossPoseTest {
     }
 
     @Test
+    void girderSocketCableAndTheOriginalBrokenArmShareOneClock() throws IOException {
+        RigAsset rig = rig("dc-02");
+        BossPose pose = new BossPose();
+        Vector3d stump = new Vector3d(), elbow = new Vector3d();
+        for (double t : new double[] { 25, 35, 55, 62.5, 82, 98.5, 108, 123, 143, 168 }) {
+            pose.begin(BossRigMotion.industrialClip(true, 11), t, t, 108, 0);
+            pose.sampleFoundry(11, t, 4, -1);
+            SunderPose beam = SunderPose.at(t);
+            FoundryMotion.tether(beam, t, stump, elbow);
+            Vector3d a = new Matrix4d().set(pose.matrix(rig, "arm_l", t, 180))
+                .transformPosition(4.78, 7.25, .2225, new Vector3d())
+                .mul(-1, 1, -1);
+            Vector3d b = new Matrix4d().set(pose.matrix(rig, "forearm_l", t, 180))
+                .transformPosition(4.78, 7.25, .2225, new Vector3d())
+                .mul(-1, 1, -1);
+            assertTrue(a.equals(stump, 1e-6), "upper cable " + t);
+            assertTrue(b.equals(elbow, 1e-6), "lower cable " + t);
+            if (t < 55 || t > 123) continue;
+            Vector3d hand = new Matrix4d().set(pose.matrix(rig, "hand_r", t, 180))
+                .transformPosition(-4.91, 3.45, .0225, new Vector3d())
+                .mul(-1, 1, -1);
+            assertEquals(beam.pickX + .37 + 1.11 * beam.swing, hand.x, 1e-6);
+            assertEquals(Math.max(3.055, beam.pickY - .08 + 1.29 * beam.swing), hand.y, 1e-6);
+            assertEquals(beam.pickZ - .75, hand.z, 1e-6);
+        }
+    }
+
+    @Test
     void foundryDoorsOnlyOpenDuringTheMissAndDeathDoesNotMoveTheFeet() throws IOException {
         RigAsset rig = rig("dc-02");
         for (int time : new int[] { -1, 0, 10, FoundryClock.EXPOSED }) {
             BossPose pose = new BossPose();
             pose.begin("exposed", 0, 0, 0, 0);
-            pose.sampleFoundry(2, 54, 4, false, time);
+            pose.sampleFoundry(2, 70, 4, time);
             Matrix4d frame = new Matrix4d().set(pose.matrix(rig, "furnace", 0, 180))
                 .invertAffine();
             Matrix4d door = frame.mul(new Matrix4d().set(pose.matrix(rig, "door_r", 0, 180)));
@@ -371,7 +395,7 @@ class BossPoseTest {
         BossPose pose = new BossPose();
         for (int t = 0; t <= 96; t++) {
             pose.begin("death", t, t, 0, 0);
-            pose.sampleFoundry(-1, t, 4, false, -1);
+            pose.sampleFoundry(-1, t, 4, -1);
             assertTrue(
                 new Matrix4d().set(pose.matrix(rig, "foot_l", t, 180))
                     .equals(new Matrix4d(), 1e-8));
@@ -627,30 +651,32 @@ class BossPoseTest {
     }
 
     @Test
-    void verdictAlternatesFourStampsAndPlantsBothHandsBeforeTheCrownBows() throws IOException {
+    void verdictMatchesThreeColumnsThenRaisesAndClosesBothPalms() throws IOException {
         RigAsset rig = rig("dc-10");
         BossPose pose = new BossPose();
         int skill = EntitySilentKing.SKILL_VERDICT;
-        for (int t = 0; t <= 104; t++) {
+        for (int t = 0; t <= 296; t++) {
             command(pose, rig, skill, t, 4, 0, 0);
             for (int side = -1; side <= 1; side += 2) {
                 Matrix4d hand = commandBone(pose, rig, "palm_" + side, 4, t);
+                assertEquals(1, hand.determinant(), 1e-7);
                 Vector3d tip = hand.transformPosition(new Vector3d(side * 1.58381926, 3.36, -2.32446757));
-                if (t >= 92) assertEquals(3.5, tip.y, .001);
-                for (int i = 0; i < 4; i++) {
+                if (t >= 216) assertEquals(3.5, tip.y, .001);
+                for (int i = 0; i < 3; i++) {
                     if (t != EntitySilentKing.royalImpact(skill, i) - 5) continue;
-                    if ((i % 2 == 0 ? -1 : 1) == side) assertTrue(tip.y > 6);
+                    if (i == 2 || (i == 0 ? 1 : -1) == side) assertTrue(tip.y > 6);
                     else assertTrue(tip.y < 5);
                 }
+                if (t == 166 || t == 196) assertTrue(tip.y > 5);
             }
             Matrix4d head = commandBone(pose, rig, "head", 4, t);
-            if (t == 94) assertTrue(head.m12() < -.2);
-            if (t == 104) assertTrue(head.equals(new Matrix4d(), 1e-7));
+            if (t == 218) assertTrue(head.m12() < -.2);
+            if (t == 296) assertTrue(head.equals(new Matrix4d(), 1e-7));
         }
     }
 
     @Test
-    void gravityTurnsOneHandThenBothAndPlantsTheSameFingertipsInEveryCombatForm() throws IOException {
+    void gravityTurnsOneHandWhileTheOtherBracesForTheSinglePressInEveryForm() throws IOException {
         RigAsset rig = rig("dc-10");
         int skill = EntitySilentKing.SKILL_THRONE;
         for (int phase = 2; phase <= 4; phase++) {
@@ -669,17 +695,16 @@ class BossPoseTest {
                 }
                 assertTrue(currentSeat.equals(seat, 1e-9));
                 assertTrue(currentLap.equals(lap, 1e-9));
-                boolean second = tick >= RoyalGravity.contact(2);
-                double age = tick - RoyalGravity.contact(second ? 2 : 0);
+                double age = tick - RoyalGravity.FIRST;
                 for (int side = -1; side <= 1; side += 2) {
                     Matrix4d hand = new Matrix4d().set(pose.matrix(rig, "palm_" + side, time, form));
                     assertEquals(1, hand.determinant(), 1e-7);
-                    boolean active = second || side == 1;
-                    if (RoyalGravity.inversion(age) == 1) assertTrue(active ? hand.m11() < -.9 : hand.m11() > .95);
+                    boolean active = side == 1;
+                    if (age >= 34 && age <= 40 && active) assertTrue(hand.m11() < -.9);
                     // Innermost fingertip on the authored palm. At rest on the support, its back faces up.
                     Vector3d tip = hand.transformPosition(new Vector3d(side * 1.58381926, 3.36, -2.32446757));
                     assertTrue(tip.y >= 3.499);
-                    if (active && age >= RoyalGravity.HOLD && age <= RoyalGravity.HOLD + 2) {
+                    if (age >= RoyalGravity.HOLD && age <= RoyalGravity.HOLD + 2) {
                         assertTrue(hand.m11() > .97);
                         assertEquals(2.148 * side, tip.x, .001);
                         assertEquals(3.5, tip.y, .001);

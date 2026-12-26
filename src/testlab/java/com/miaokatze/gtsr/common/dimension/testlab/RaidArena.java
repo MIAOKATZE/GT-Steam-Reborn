@@ -29,6 +29,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEnc
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.SceneBossSignal;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.TileEntitySealedChest;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.BranchBeeSpawner;
+import com.miaokatze.gtsr.common.dimension.prosperity.remaster.ExpandedPlaza;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterBlocks;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterPlanner;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterRuntime;
@@ -183,12 +184,23 @@ final class RaidArena {
             require(owner != null, "No authored spawn for " + arena.code);
         }
         // One chunk per tick. Loading neighbours lets vanilla population create the native court and its ledger.
-        if (loaded < 25) {
-            int cx = (x >> 4) + loaded % 5 - 2, cz = (z >> 4) + loaded / 5 - 2;
+        boolean wide = arena.archive() && site.planRevision == 2;
+        int span = wide ? 7 : 5;
+        if (loaded < span * span) {
+            int cx = ((wide ? site.x + 78 : x) >> 4) + loaded % span - span / 2;
+            int cz = ((wide ? site.z + 78 : z) >> 4) + loaded / span - span / 2;
             RaidServer.load(world, cx, cz);
             if (site != null) RemasterWorldgen.placeChunk(world, site, cx, cz);
             report.put("chunks", ++loaded);
             return false;
+        }
+        if (wide) {
+            if (!ExpandedPlaza.verify(world, site)) {
+                String detail = ExpandedPlaza.diagnose(world, site);
+                report.put("expandedPlazaFailure", detail);
+                throw new IllegalStateException("Incomplete expanded archive " + detail);
+            }
+            report.put("expandedPlaza", true);
         }
         if (site != null && !arena.archive()) RemasterWorldgen.completeBossChunk(world, site, x >> 4, z >> 4);
         report.put("anchor", anchor());

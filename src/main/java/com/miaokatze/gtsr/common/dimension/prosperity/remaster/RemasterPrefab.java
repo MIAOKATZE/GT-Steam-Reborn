@@ -23,6 +23,7 @@ public final class RemasterPrefab {
     public final String[] palette;
     public final int[] min, max, extent, nominal;
     private final Map<Long, String> files = new HashMap<>();
+    private Map<Long, List<Run>> generated;
     private static final Map<String, List<Run>> SLICE_CACHE = new LinkedHashMap<String, List<Run>>(64, .75f, true) {
 
         @Override
@@ -34,6 +35,14 @@ public final class RemasterPrefab {
     public static final class Run {
 
         public final int x, y, z, length, paletteIndex;
+
+        Run(int x, int y, int z, int length, int paletteIndex) {
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.length = length;
+            this.paletteIndex = paletteIndex;
+        }
 
         Run(JsonArray row) {
             x = row.get(0)
@@ -83,12 +92,32 @@ public final class RemasterPrefab {
         return values;
     }
 
+    /** A derived plan still goes through the same owner-clamped run writer and the same node installer. */
+    RemasterPrefab(RemasterPrefab source, JsonObject metadata, int lift, List<Run> runs) {
+        id = source.id;
+        variant = source.variant;
+        this.metadata = metadata;
+        palette = source.palette;
+        min = source.min;
+        max = source.max.clone();
+        max[1] += lift;
+        extent = source.extent.clone();
+        extent[1] += lift;
+        nominal = source.nominal.clone();
+        nominal[1] += lift;
+        generated = new HashMap<>();
+        for (Run run : runs) generated.computeIfAbsent(key(run.x >> 4, run.z >> 4), k -> new ArrayList<>())
+            .add(run);
+        generated.replaceAll((k, values) -> Collections.unmodifiableList(values));
+    }
+
     private static long key(int x, int z) {
         return (long) x << 32 ^ (z & 0xffffffffL);
     }
 
     /** Query one local 16x16 column. Returned lists are immutable; absent slices are empty. */
     public List<Run> slice(int localCx, int localCz) {
+        if (generated != null) return generated.getOrDefault(key(localCx, localCz), Collections.emptyList());
         String file = files.get(key(localCx, localCz));
         if (file == null) return Collections.emptyList();
         synchronized (SLICE_CACHE) {

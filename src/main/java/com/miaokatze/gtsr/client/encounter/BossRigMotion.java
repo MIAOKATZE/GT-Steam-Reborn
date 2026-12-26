@@ -17,9 +17,9 @@ import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalSilence;
 public final class BossRigMotion {
 
     // Indices match the synchronized server skill IDs. Every action is authored in server ticks.
-    private static final String[] FOUNDRY = { "idle", "seismic_impact", "gravity_salvo", "fault_chain", "fault_line",
-        "terminal_quake", "pincer", "overload", "pincer", "terminal_quake", "overload" };
-    private static final String[] HIVE = { "idle", "summon_brood", "command_pulse", "brood_ring", "brood_mortar",
+    private static final String[] FOUNDRY = { "idle", "seismic_impact", "walk", "fault_chain", "fault_line",
+        "terminal_quake", "pincer", "overload", "pincer", "terminal_quake", "overload", "terminal_quake" };
+    private static final String[] HIVE = { "idle", "summon_brood", "brood_mortar", "brood_ring", "command_pulse",
         "recall", "wing_wheel", "split_eggs", "split_eggs", "brood_mortar", "recall" };
     private static final String[] KING = { "idle", "silent_edict", "sound_vacuum", "crown_gaze", "royal_shock",
         "royal_sweep", "seal_slash", "crown_orbit", "royal_shock", "seal_slash", "crown_orbit" };
@@ -42,9 +42,9 @@ public final class BossRigMotion {
         return skill > 0 && skill < KING.length ? KING[skill] : "idle";
     }
 
-    // Contacts in clip time, except the two gravity cycles which use the unwrapped server clock.
+    // Contacts in clip time, except the gravity casts which use the unwrapped server clock.
     private static final int[] KING_CONTACT = { 0, RoyalCrush.FIRST, RoyalSilence.FIRST,
-        EntitySilentKing.METEOR_IMPACT_TICKS, 24, 14, 32, 42, RoyalGravity.FIRST, 19, 28 };
+        EntitySilentKing.METEOR_IMPACT_TICKS, 24, 14, 32, 42, RoyalGravity.FIRST, 19, RoyalGravity.verdict(0) };
 
     static int contact(String code, int skill) {
         if (code.equals("dc-02")) return Math.max(0, FoundryClock.contact(skill, 0));
@@ -188,46 +188,59 @@ public final class BossRigMotion {
         }
 
         private void verdict(double tick) {
-            double last = EntitySilentKing.royalImpact(EntitySilentKing.SKILL_VERDICT, 4);
-            for (int i = 0; i < 4; i++) {
-                double t = tick - EntitySilentKing.royalImpact(EntitySilentKing.SKILL_VERDICT, i);
-                double up = smooth((t + (i == 0 ? 25 : 13)) / (i == 0 ? 19 : 8)) * smooth((13 - t) / 10);
+            // Cast down each column with the matching hand, then drive the middle one with both wrists.
+            for (int i = 0; i < 3; i++) {
+                double t = tick - RoyalGravity.verdict(i);
+                double up = smooth((t + (i == 0 ? 42 : 16)) / (i == 0 ? 32 : 10)) * smooth((10 - t) / 8);
                 if (up == 0) continue;
-                int side = i % 2 == 0 ? -1 : 1;
-                double down = smooth((t + 4) / 4) * up;
-                double angle = i * Math.PI / 6;
+                double down = smooth((t + 5) / 5) * up;
+                for (int side = -1; side <= 1; side += 2) {
+                    // The authored rig looks along -Z, so its +X hand is on the viewer's left.
+                    if (i != 2 && side != 1 - 2 * i) continue;
+                    Arm hand = side < 0 ? left : right;
+                    hand.set(
+                        .25 * up - .45 * down,
+                        side * (i == 2 ? -9 : 14) * up,
+                        74 * up - 42 * down,
+                        -side * 5 * up,
+                        side * 15 * up,
+                        78 * up - 68 * down,
+                        side * (22 * up - 28 * down));
+                    if (i != 2) {
+                        twist -= side * (6 * up - 3 * down);
+                        gaze -= side * 6 * up;
+                    }
+                }
+                bend = 2 * up - 6 * down;
+                nod = -4 * down;
+                seal = 30 * down;
+                return;
+            }
+            if (tick < RoyalGravity.verdict(2)) return;
+            // Scoop from below, close the palms around the prisoner, and pitch both wrists down with the sphere.
+            double t = tick - RoyalGravity.IMPACT;
+            double settle = smooth((37 - t) / 30);
+            double lift = RoyalGravity.gather(tick);
+            double close = smooth((tick - RoyalGravity.HIGH) / (RoyalGravity.SEALED - RoyalGravity.HIGH));
+            double drop = Math.pow(Math.max(0, Math.min(1, (tick - RoyalGravity.SEALED) / 20)), 2.8);
+            double cup = smooth((tick - 114) / 12) * (1 - drop);
+            double press = drop * settle;
+            for (int side = -1; side <= 1; side += 2) {
                 Arm hand = side < 0 ? left : right;
                 hand.set(
-                    .25 * up - .45 * down,
-                    side * (6 + 18 * Math.sin(angle)) * up,
-                    (68 + 7 * Math.cos(angle)) * up - 42 * down,
-                    -side * 5 * up,
-                    side * 15 * up,
-                    78 * up - 68 * down,
-                    side * (22 * up - 28 * down));
-                twist -= side * (6 * up - 3 * down);
-                gaze -= side * 6 * up;
-                bend += 2 * up - 6 * down;
-                nod -= 4 * down;
-                seal += 30 * down;
+                    (.13 + .35 * lift) * cup,
+                    side * (16 - 31 * close) * cup,
+                    (29 + 49 * lift) * cup,
+                    side * 9 * cup,
+                    -side * 19 * close * cup,
+                    (53 + 25 * lift) * cup,
+                    side * (108 - 63 * close) * cup);
             }
-            // The last stamp is the throne itself. Both wrists stop, then the crown sinks and recovers last.
-            double t = tick - last;
-            double gather = smooth((t + 9) / 5) * smooth(-t / 4);
-            double press = smooth((t + 4) / 4) * smooth((12 - t) / 9);
-            double bow = smooth((t + 1) / 3) * smooth((12 - t) / 8);
-            if (gather > 0) {
-                for (int side = -1; side <= 1; side += 2) {
-                    Arm hand = side < 0 ? left : right;
-                    hand.lift += .24 * gather;
-                    hand.pitch += 19 * gather;
-                    hand.palmPitch += 27 * gather;
-                }
-            }
-            bend += 3 * gather - 6 * press;
-            nod += 3 * gather - 10 * bow;
-            crest = -3 * bow;
-            seal += 45 * press;
+            bend = 4 * lift * cup - 6 * press;
+            nod = 9 * lift * cup - 10 * smooth((t + 3) / 5) * settle;
+            crest = -3 * press;
+            seal = 70 * close * cup + 116 * press;
+            mantle = 6 * lift * cup;
         }
 
         private void edict(double tick, int gap) {
@@ -384,24 +397,21 @@ public final class BossRigMotion {
     /** Sample both hands from the unwrapped server clock, including a late join during suspension. */
     static final class Throne {
 
-        private static final double[] FORCE = { .67, .78, .89, 1 };
+        private static final double[] FORCE = { .72, 1 };
         double focus, high, strike, breath, swing;
-        private double arm, flip, follow, first, both;
+        private double arm, flip, follow, contact;
 
         void sample(double tick) {
             double lift = RoyalGravity.contact(0), drop = RoyalGravity.contact(1);
-            double reprise = RoyalGravity.contact(2), slam = RoyalGravity.contact(3);
-            boolean second = tick >= reprise;
-            double age = tick - (second ? reprise : lift);
+            double age = tick - lift;
             high = RoyalGravity.rise(age);
-            flip = RoyalGravity.inversion(age);
+            flip = RoyalGravity.inversion(age) * smooth((drop - tick) / 8);
 
-            // The first hand gathers alone. Bring both elbows forward during the second warning.
-            follow = smooth((tick - drop - 2) / 7);
-            double gather = .24 * smooth(tick / lift) * (1 - smooth((tick - drop + 8) / 8))
-                + .30 * smooth((tick - drop - 3) / (reprise - drop - 3)) * (1 - smooth((tick - slam + 8) / 8));
+            // The far hand braces only for the descent. The near hand owns the full turn.
+            follow = smooth((age - RoyalGravity.INVERTED + 3) / 9);
+            double gather = .28 * smooth(tick / lift) * (1 - smooth((tick - drop + 8) / 8));
             double tension = smooth((age - RoyalGravity.FALL + 7) / 7);
-            double reach = second ? .96 + .04 * tension : .72 + .05 * tension;
+            double reach = .96 + .04 * tension;
             arm = gather + high * (reach - gather);
             focus = smooth((tick - 3) / 14) - smooth((tick - drop + 1) / 9);
             breath = Math.sin(tick * .125);
@@ -409,9 +419,8 @@ public final class BossRigMotion {
 
             // The chest commits first. The palm lands squarely and stays planted as the torso recovers.
             strike = smooth((age - RoyalGravity.FALL) / (RoyalGravity.HOLD - RoyalGravity.FALL))
-                * (1 - smooth((age - RoyalGravity.HOLD - 1) / (second ? 10 : 7)));
-            first = smooth((tick - drop + 4) / 4) - smooth((tick - drop - 2) / 6);
-            both = smooth((tick - slam + 4) / 4) - smooth((tick - slam - 3) / (RoyalGravity.END - slam - 3));
+                * (1 - smooth((age - RoyalGravity.HOLD - 1) / 10));
+            contact = smooth((tick - drop + 4) / 4) - smooth((tick - drop - 4) / 12);
         }
 
         double arm(int side) {
@@ -419,11 +428,11 @@ public final class BossRigMotion {
         }
 
         double flip(int side) {
-            return side > 0 ? flip : flip * follow;
+            return side > 0 ? flip : 0;
         }
 
         double planted(int side) {
-            return side > 0 ? first + both : both;
+            return contact;
         }
 
         double follow(int side) {

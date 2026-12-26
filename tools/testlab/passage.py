@@ -42,6 +42,48 @@ def clip(root, frames, rate, align, start, length, size, ffmpeg, encode):
                 peak=max(map(abs, array.array("h", data))), spreadMs=round(max(origins) - min(origins), 2))
 
 
+def verdict(native, result, check):
+    """A single uninterrupted natural cooldown followed by nine shortened waits, never synthetic hits."""
+    events = collections.defaultdict(list)
+    for row in native:
+        events[row["event"]].append(row)
+
+    def ticks(name):
+        return [int(row["tick"]) for row in events[name]]
+
+    counts = {int(row["sentences"]) for row in native}
+    starts = ticks("stasis-cast")
+    result.update(beforeVerdict=max(counts), stasisCasts=len(starts))
+    check(counts == set(range(10)), "Missing a judgment or its automatic reset")
+    check(len(starts) == 10 and len(ticks("ready-4")) == 1, "Expected ten native stasis casts")
+    if len(starts) != 10 or len(ticks("ready-4")) != 1:
+        return
+    first = starts[0]
+    ready = ticks("ready-4")[0] + 1
+    due = ticks("stasis-due")
+    result.update(firstCooldownTicks=due[0] - ready if len(due) == 1 else None,
+                  waitForFreeCast=first - due[0] if len(due) == 1 else None,
+                  acceleratedWaits=len(ticks("stasis-ready")))
+    check(due == [ready + 1200] and 0 <= first - due[0] < 141, "Initial stasis cooldown")
+    check(starts == [first + 168 * i for i in range(10)], "Stasis recovery was truncated or delayed")
+    check(ticks("stasis-lock") == [t + 48 for t in starts], "Stasis lock targets")
+    check(ticks("stasis-ready") == [t + 108 for t in starts[:-1]], "Premature or missing accelerated wait")
+    final = starts[-1] + 108
+    check(ticks("gtsr.verdict") == ticks("verdict") == [final]
+          and events["verdict"][0]["sentences"] == "0", "Tenth judgment was not lethal or did not reset")
+    trace = [r for r in events["-"] if first <= int(r["tick"]) < final]
+    check([int(r["tick"]) for r in trace] == list(range(first, final)), "Incomplete stasis trace")
+    check(all(r["skill"] == "11" and int(r["cast"]) == elapsed % 168
+              and int(r["sentences"]) == (elapsed + 60) // 168
+              for elapsed, r in enumerate(trace)), "Unexpected attack, clock or mark during stasis")
+    check(all(len(events[key]) == 1 for key in ("new-player", "respawn", "resumed"))
+          and all(row["phase"] == "1" and row["sentences"] == "0" and float(row["hp"]) == float(row["max"])
+                  for key in ("respawn", "resumed") for row in events[key]),
+          "Solo wipe did not restore phase one and clear personal marks")
+    check(all(len(events[f"retry-cast-{phase}"]) == 1 for phase in range(1, 5)),
+          "Missing a phase after the solo wipe")
+
+
 def inspect(code, native, client, result, sentences, windows):
     events = {r["event"]: r for r in native if r["event"] != "-"}
     issues = result["issues"] = []
@@ -126,13 +168,8 @@ def inspect(code, native, client, result, sentences, windows):
               "Stale confinement or lost rewards")
         result["sentenceCheck"] = sentences
         if sentences:
-            result["beforeVerdict"] = max(int(r["sentences"]) for r in native)
-            check(result["beforeVerdict"] == 14 and all(key in events for key in
-                  ("gtsr.verdict", "verdict", "new-player", "respawn", "resumed")), "Missing native verdict or return")
+            verdict(native, result, check)
             check(snap("verdict") and snap("respawn"), "Missing judgment or return film")
-            counts = {int(row["sentences"]) for row in native}
-            check(counts == set(range(15)) and "verdict" in events and events["verdict"]["sentences"] == "0",
-                  "Missing a judgment or its automatic reset")
             check("respawn" in events and events["respawn"]["inside"] == events["respawn"]["bound"] == "true"
                   and events["respawn"]["body"] == first["body"] and any(r["alive"] == "false" for r in client),
                   "No bound player return")

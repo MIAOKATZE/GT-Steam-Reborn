@@ -66,7 +66,7 @@ public final class WeaponView {
     }
 
     static boolean displayed(EntityPlayer player) {
-        return local(player) || GravityView.held(player) || GravityView.bracing(player);
+        return local(player) || GravityView.posing(player) || GravityView.bracing(player);
     }
 
     static WeaponView held(EntityPlayer player, WeaponKind kind, float partial) {
@@ -84,7 +84,7 @@ public final class WeaponView {
             float age = ContainmentModel.cellAge(player, partial);
             if (age < 16) rest = new WeaponView(rest, WeaponMotion.cellReach(age));
         }
-        return GravityView.held(player) ? new WeaponView(rest, player, partial, first) : rest;
+        return GravityView.posing(player) ? new WeaponView(rest, player, partial, first) : rest;
     }
 
     // Expose the side carrier below the sight. The barrel tip stays fixed through the entire paid beam.
@@ -129,16 +129,17 @@ public final class WeaponView {
             pivot.yCoord = p.prevPosY + (p.posY - p.prevPosY) * partial - p.yOffset + p.height * .5;
             if (p.isSneaking() && !(p instanceof EntityPlayerSP)) pivot.yCoord -= .125;
         }
-        double angle = Math.toRadians(GravityView.weaponRoll(p, partial, first));
-        turn = new Turn(axis, angle);
+        float degrees = GravityView.weaponRoll(p, partial, first);
+        turn = new Turn(axis, Math.toRadians(degrees));
         // The first-frame flash is placed before renderWorld temporarily restores the same camera sample.
-        double from = first ? GripInterpolation.previousY(Minecraft.getMinecraft()) : Double.NaN;
-        if (Double.isNaN(from)) from = p.lastTickPosY;
+        Vec3 from = p == Minecraft.getMinecraft().thePlayer ? GripInterpolation.previous(Minecraft.getMinecraft())
+            : null;
+        double drop = first ? GravityView.eyeDescent(p, degrees) : 0;
         Vec3 offset = turn.rotate(pivot.subtract(rest.origin));
         origin = pivot.addVector(
-            offset.xCoord + (p.lastTickPosX - p.prevPosX) * (1 - partial),
-            offset.yCoord + (from - p.prevPosY) * (1 - partial),
-            offset.zCoord + (p.lastTickPosZ - p.prevPosZ) * (1 - partial));
+            offset.xCoord + ((from == null ? p.lastTickPosX : from.xCoord) - p.prevPosX) * (1 - partial),
+            offset.yCoord + ((from == null ? p.lastTickPosY : from.yCoord) - p.prevPosY) * (1 - partial) - drop,
+            offset.zCoord + ((from == null ? p.lastTickPosZ : from.zCoord) - p.prevPosZ) * (1 - partial));
         right = turn.rotate(rest.right);
         up = turn.rotate(rest.up);
         forward = turn.rotate(rest.forward);

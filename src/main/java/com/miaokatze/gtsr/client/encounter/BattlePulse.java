@@ -90,7 +90,7 @@ final class BattlePulse {
 
     // A hit and the stomp that caused it share one impulse, even when the hurt packet arrives first.
     void throne(double proximity, double bearing, int beat) {
-        if (beat < 0 || beat >= 4 || proximity <= 0) return;
+        if (beat < 0 || beat >= 2 || proximity <= 0) return;
         double force = BossRigMotion.throneForce(beat);
         ground((float) (proximity * force * force), bearing, (beat & 1) == 0 ? Accent.LIFT : Accent.DROP);
     }
@@ -131,6 +131,7 @@ final class BattlePulse {
             case EntitySilentKing.SKILL_SEAL -> Accent.CUT;
             case EntitySilentKing.SKILL_ORBIT -> Accent.ORBIT;
             case EntitySilentKing.SKILL_EDICT -> Accent.WALL;
+            case EntitySilentKing.SKILL_VERDICT -> beat == 3 ? Accent.LIFT : Accent.FINAL;
             default -> Accent.FINAL;
         };
         ground(impulse, axis * 3.125, accent);
@@ -330,8 +331,8 @@ final class BattlePulse {
         return strength(percent, aim) * (1 - Math.max(0, aim)) * optics;
     }
 
-    static float inversion(double age, boolean second) {
-        return (float) (RoyalGravity.inversion(age) * (second ? -180 : 180));
+    static float inversion(double age) {
+        return (float) (RoyalGravity.inversion(age) * 180);
     }
 
     /** Distance to the impact footprint. Camera roll is driven only by the capture signal. */

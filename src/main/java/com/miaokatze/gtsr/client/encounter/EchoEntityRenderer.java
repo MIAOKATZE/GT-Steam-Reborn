@@ -36,7 +36,7 @@ public final class EchoEntityRenderer extends Render {
             boolean observer = echo.isObserverBattle();
             boolean court = echo.isCourtBattle();
             float facing = echo.getEncounterState() == EntityOldEcho.IDLE ? echo.getHomeYaw() : yaw;
-            // Both bosses use the server's head bearing. The court holds its opening axis except on pursuit.
+            // Both bosses use the server's head bearing.
             if (observer || court)
                 facing = BossRigMotion.facing(echo.prevRotationYawHead, echo.rotationYawHead, partial);
             else if (echo.isMajorBoss() && echo.getEncounterState() != EntityOldEcho.IDLE)

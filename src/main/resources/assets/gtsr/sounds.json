@@ -3118,5 +3118,77 @@
         "stream": false
       }
     ]
+  },
+  "colossus.bedrock": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/colossus_bedrock",
+        "stream": false
+      }
+    ]
+  },
+  "colossus.buckle": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/colossus_buckle",
+        "stream": false
+      }
+    ]
+  },
+  "king.weight": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_weight",
+        "stream": false
+      }
+    ]
+  },
+  "king.plunge": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_plunge",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-01.shale": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-01_shale",
+        "stream": false
+      }
+    ]
+  },
+  "hive.vesicle": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/hive_vesicle",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-02.blade": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-02_blade",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-01.hush": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-01_hush",
+        "stream": false
+      }
+    ]
   }
 }

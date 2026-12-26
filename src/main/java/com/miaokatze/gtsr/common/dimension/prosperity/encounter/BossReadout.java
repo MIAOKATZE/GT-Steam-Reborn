@@ -24,8 +24,6 @@ public final class BossReadout {
         } else if (subject instanceof EntityOldEcho) {
             EntityOldEcho echo = (EntityOldEcho) subject;
             if (echo.getPhaseLockTicks() > 0) return State.SHIFT;
-            if (echo.isTrackingStrike()) return State.TRACKING;
-            if (echo.isProvoked()) return State.PROVOKED;
             if (echo.isConvulsing()) return State.CONVULSION;
             if (echo.resistsConvulsion()) return State.RESISTANCE;
             if (echo.hasReinforcedBones()) return State.ARMOR;

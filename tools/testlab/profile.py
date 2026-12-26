@@ -1,6 +1,7 @@
 """GTSR fixture budgets and native gallery selection."""
 from pathlib import Path
 import json
+import os
 import re
 CONFIG = ('config/gtsr/gtsr.cfg', 'testlab', 'enabled', 1048577)
 CLIENT_RUNNER = 'tools/testlab/client_qa/run.py'
@@ -10,6 +11,11 @@ PHYSICAL_CHUNKS = 169
 
 
 def extra_changes(root, client, physical):
+    # The shared host journals and restores this file alongside the usual GTSR settings.
+    hud = Path(root) / 'config/InGameInfoXML.cfg'
+    if client and not physical and os.environ.get('GTSR_TECHNIQUE_FILM') == '1' and hud.is_file():
+        return [{'path': str(hud), 'category': 'general', 'properties': {'ShowHUD': ('B', 'false')},
+                 'reason': 'Keep the diagnostic overlay out of first-person technique footage'}]
     if not physical:
         return []
     return [{'path': str(Path(root) / 'config/forgeChunkLoading.cfg'), 'category': 'gtsr',

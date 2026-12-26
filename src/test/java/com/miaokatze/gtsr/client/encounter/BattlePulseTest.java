@@ -267,55 +267,42 @@ class BattlePulseTest {
     }
 
     @Test
-    void delayedServerTicksKeepBothWarningsAndFallingBoardsOnTheWristClock() {
-        for (int cycle = 0; cycle < 2; cycle++) {
-            int grab = cycle == 0 ? 22 : 70;
-            int sequence = 96 + cycle * 8;
-            int windup = cycle == 0 ? 22 : 16;
-            int sampled = 0;
-            int previous = windup;
-            for (int local = 0; local <= 360; local++) {
-                int cast = local / 3;
-                int warning = RoyalGravity.remaining(sequence, true, windup, cast);
-                if (previous > 8 && warning <= 8) sampled++;
-                previous = warning;
-                assertEquals(Math.max(0, Math.min(windup, grab - cast)), warning);
-                assertEquals(
-                    Math.max(0, Math.min(37, grab + 37 - cast)),
-                    RoyalGravity.remaining(sequence, false, 37, cast));
-                assertEquals(
-                    Math.max(0, Math.min(12, grab + 44 - cast)),
-                    RoyalGravity.remaining(sequence + 4, false, 12, cast));
-            }
-            assertEquals(1, sampled);
+    void delayedServerTicksKeepTheWarningAndFallingBoardsOnTheWristClock() {
+        int sampled = 0, previous = 40;
+        for (int local = 0; local <= 480; local++) {
+            int cast = local / 3;
+            int warning = RoyalGravity.remaining(96, true, 40, cast);
+            if (previous > 8 && warning <= 8) sampled++;
+            previous = warning;
+            assertEquals(Math.max(0, 40 - cast), warning);
+            assertEquals(Math.max(0, Math.min(53, 93 - cast)), RoyalGravity.remaining(96, false, 53, cast));
+            assertEquals(Math.max(0, Math.min(12, 100 - cast)), RoyalGravity.remaining(100, false, 12, cast));
         }
+        assertEquals(1, sampled);
     }
 
     @Test
-    void riseAndRollHoldStillThenAccelerateToContact() {
-        for (int i = 0; i < 2; i++) {
-            boolean second = i != 0;
-            double peak = second ? 4.8 : 3.6;
-            float sign = second ? -1 : 1;
-            double last = 0, speed = 0;
-            for (int frame = -8; frame <= 136; frame++) {
-                double age = frame / 4D;
-                double y = RoyalGravity.lift(age, second);
-                float roll = sign * BattlePulse.inversion(age, second);
-                assertTrue(y >= 0 && y <= peak && roll >= 0 && roll <= 180);
-                if (age <= 0 || age >= 32) {
-                    assertEquals(0, y, 0);
-                    assertEquals(0, roll, 0);
-                }
-                if (age >= 10 && age <= 24) assertEquals(peak, y, 1e-8);
-                if (age >= 12 && age <= 24) assertEquals(180, roll);
-                if (age > 24 && age <= 32) {
-                    assertTrue(last - y > speed);
-                    speed = last - y;
-                }
-                if (age > 0 && age <= 10) assertTrue(y > last);
-                last = y;
+    void turnOnlyAtApexAndStayInvertedThroughTheEntireDescentAndImpact() {
+        double last = 0, speed = 0;
+        float turn = 0;
+        for (int frame = -8; frame <= 300; frame++) {
+            double age = frame / 4D;
+            double y = RoyalGravity.lift(age);
+            float roll = BattlePulse.inversion(age);
+            assertTrue(y >= 0 && y <= 7.5 && roll >= 0 && roll <= 180);
+            if (age <= 0 || age >= 48) assertEquals(0, y, 0);
+            if (age <= 10 || age >= 65) assertEquals(0, roll, 0);
+            if (age >= 10 && age <= 40) assertEquals(7.5, y, 1e-8);
+            if (age > 10 && age <= 34) assertTrue(roll > turn);
+            if (age >= 34 && age <= 51) assertEquals(180, roll);
+            if (age > 51 && age <= 65) assertTrue(roll < turn);
+            if (age > 40 && age <= 48) {
+                assertTrue(last - y > speed);
+                speed = last - y;
             }
+            if (age > 0 && age <= 10) assertTrue(y > last);
+            last = y;
+            turn = roll;
         }
     }
 
@@ -327,7 +314,7 @@ class BattlePulseTest {
         pulse.throne(1, -3, 1);
         pulse.tick(scene);
         float strike = pulse.lift(.85F);
-        assertEquals(.107F * .78F * .78F, strike, 1e-6F);
+        assertEquals(.107F, strike, 1e-6F);
         pulse.queue(.94, 1);
         pulse.tick(scene);
         assertTrue(pulse.roll(.1F) < 0);
@@ -342,22 +329,14 @@ class BattlePulseTest {
     @Test
     void pullAndImpactApplyOppositeStrokesToTheSameDisk() {
         begin();
-        int[] contacts = { 22, 54, 70, 102 };
-        double[] force = { .67, .78, .89, 1 };
+        int[] contacts = { 40, 88 };
+        double[] force = { .72, 1 };
         int beat = 0;
         for (int tick = 0; tick <= RoyalGravity.END; tick++) {
             boolean contact = beat < contacts.length && tick == contacts[beat];
             if (contact) {
                 assertEquals(tick, RoyalGravity.contact(beat));
-                CombatGeometry disk = new CombatGeometry(
-                    CombatGeometry.POINT,
-                    12,
-                    60,
-                    -9,
-                    0,
-                    0,
-                    beat < 2 ? 4.25 : 4.75,
-                    0);
+                CombatGeometry disk = new CombatGeometry(CombatGeometry.POINT, 12, 60, -9, 0, 0, 4.25, 0);
                 pulse.queue(1, 1);
                 pulse.throne(BattlePulse.proximity(disk, 12, 60, -9), -3, beat);
                 pulse.throne(.5, 3, beat);
@@ -375,7 +354,7 @@ class BattlePulseTest {
                 assertEquals(0, pulse.lift(0), 1e-7);
             }
         }
-        assertEquals(4, beat);
+        assertEquals(2, beat);
     }
 
     @Test
@@ -395,6 +374,18 @@ class BattlePulseTest {
             for (int i = 0; i < 8; i++) pulse.tick(scene);
             assertEquals(0F, pulse.lift(0));
         }
+    }
+
+    @Test
+    void theShellPullsUpBeforeItsSingleImpact() {
+        begin();
+        pulse.royal(EntitySilentKing.SKILL_VERDICT, 3, 1, 0);
+        pulse.tick(scene);
+        assertTrue(pulse.lift(.85F) < 0);
+        for (int i = 0; i < 8; i++) pulse.tick(scene);
+        pulse.royal(EntitySilentKing.SKILL_VERDICT, 4, 1, 0);
+        pulse.tick(scene);
+        assertEquals(.14F, pulse.lift(.85F), 1e-6);
     }
 
     @Test

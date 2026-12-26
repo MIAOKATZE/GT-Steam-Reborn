@@ -38,6 +38,12 @@ public final class HistoryEvents {
     private static final int MAX_PARTICIPANTS = 64;
     private static final String PARTICIPANTS = "gtsr.encounterParticipants";
 
+    /** Reset a single attempt, without touching any player's completed history. */
+    public static void clearParticipation(EntityOldEcho echo) {
+        echo.getEntityData()
+            .removeTag(PARTICIPANTS);
+    }
+
     /** Forge serializes this bounded ledger with the boss, including on chunk unload. */
     private static void participated(EntityOldEcho echo, UUID id) {
         NBTTagCompound data = echo.getEntityData();

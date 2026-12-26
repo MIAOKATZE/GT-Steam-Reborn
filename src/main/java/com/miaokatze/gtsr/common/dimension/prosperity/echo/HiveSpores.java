@@ -3,7 +3,10 @@
 
 package com.miaokatze.gtsr.common.dimension.prosperity.echo;
 
-/** One hive's live projectiles share cancellation and a two-point sound budget. Damage is per projectile. */
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.util.Vec3;
+
+/** The split sac travels on the cast clock. Other volleys remain independent tracked projectiles. */
 final class HiveSpores {
 
     private final EntityOldEcho hive;
@@ -25,7 +28,28 @@ final class HiveSpores {
             && hive.worldObj.getEntityByID(hive.getEntityId()) == hive;
     }
 
-    void fire(int skill, int step, double forwardX, double forwardZ, double tx, double ty, double tz) {
+    /** Sweep one locked arc segment. The disk, never the projectile, owns the only damage event. */
+    static boolean clear(EntityOldEcho hive, CombatGeometry g, int beat, int tick) {
+        double u = HiveClock.flight(beat, tick);
+        if (u <= 0) return true;
+        double v = HiveClock.flight(beat, tick - 1);
+        double dx = g.x - g.tx, dz = g.z - g.tz;
+        double x = g.tx + dx * u, z = g.tz + dz * u;
+        if (hive.hasBattlefield() && !hive.battlefieldContains(x, hive.battlefieldY(), z)) return false;
+        return EchoCombatProjectile.loaded(hive.worldObj, g.tx + dx * v, g.tz + dz * v, x, z)
+            && hive.worldObj.rayTraceBlocks(
+                Vec3.createVectorHelper(g.tx + dx * v, g.y + HiveClock.height(beat, v), g.tz + dz * v),
+                Vec3.createVectorHelper(x, g.y + HiveClock.height(beat, u), z)) == null;
+    }
+
+    static boolean reaches(EntityOldEcho hive, CombatGeometry g, EntityPlayer player) {
+        return EchoCombatProjectile.loaded(hive.worldObj, g.x, g.z, player.posX, player.posZ)
+            && hive.worldObj.rayTraceBlocks(
+                Vec3.createVectorHelper(g.x, g.y + .42, g.z),
+                Vec3.createVectorHelper(player.posX, player.posY + player.getEyeHeight(), player.posZ)) == null;
+    }
+
+    void fire(int skill, int step, double forwardX, double forwardZ) {
         // The DC-08 launcher face is on local -Z. Rotation is committed at windup, not retargeted on release.
         double mx = hive.posX + forwardX * HiveClock.MOUTH_FORWARD;
         double my = hive.posY + HiveClock.MOUTH_Y;
@@ -34,10 +58,7 @@ final class HiveSpores {
         boolean released = false;
         for (int i = 0; i < count && active(); i++) {
             double x, z;
-            if (skill == 2) {
-                x = tx + (i % 2 == 0 ? -1.5 : 1.5);
-                z = tz + (i < 2 ? -1.5 : 1.5);
-            } else if (skill == 3) {
+            if (skill == 3) {
                 double angle = (i + .5 * step) * Math.PI * 2 / count;
                 double radius = 4 + step * 4;
                 x = hive.posX + Math.cos(angle) * radius;
@@ -51,7 +72,7 @@ final class HiveSpores {
             }
             if (!hive.worldObj.getChunkProvider()
                 .chunkExists(((int) Math.floor(x)) >> 4, ((int) Math.floor(z)) >> 4)) continue;
-            double y = skill == 2 ? ty : hive.posY;
+            double y = hive.posY;
             if (EchoCombatProjectile
                 .fire(hive, mx, my, mz, x, y + .2, z, 1.05, 8 + hive.getCombatPhase(), 2, 0, 3, this) && !released) {
                 released = true;

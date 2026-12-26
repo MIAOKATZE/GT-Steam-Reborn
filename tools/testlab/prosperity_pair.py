@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 from array import array
 from contextlib import ExitStack, contextmanager
+import csv
 from functools import cache
 import hashlib
 import importlib.util
@@ -157,7 +158,21 @@ STARTUP = 600
 TREE_STEPS = {"tree": range(70, 91), "tree-focus": (70, *range(81, 87), 90)}
 FIRE_STEPS = (101, 103, 105, 108, 111, 113, 115)
 WAVE_HELPER = WORKSPACE / "GT-Monolithic-Dominion/tools/test-client/av_capture/wave_output.py"
-PAIR_LANES = ("all", "guns", "boss", *TREE_STEPS)
+PAIR_LANES = ("all", "guns", "boss", "techniques", "verdict", *TREE_STEPS)
+# Independent live contract: slot, phase, mandatory pilot hits and identifying heard cues.
+TECHNIQUES = (
+    ("F1", "dc-02", 1, 1, ((40, 40, 39), (60, 60, 4), (80, 80, 4), (100, 100, 4)),
+     ("colossus.lock", "colossus.bedrock")),
+    ("F3", "dc-02", 2, 1, ((40, 70, 48),), ("colossus.charge", "colossus.jet")),
+    ("F11", "dc-02", 11, 4, ((108, 108, 82),), ("colossus.upheaval", "colossus.bedrock")),
+    ("H2", "dc-08", 2, 1, ((40, 40, 30),), ("hive.release", "hive.vesicle")),
+    ("K3", "dc-10", 8, 2, ((40, 40, 24), (88, 88, 20)), ("king.weight", "king.throne.hit_4")),
+    ("K11", "dc-10", 10, 4, ((104, 104, 24), (216, 216, 62)), ("king.verdict.stamp", "king.verdict.final")),
+    ("M4", "do-02", 4, 1, ((48, 48, 64),), ("entity.do-02.impact", "entity.do-02.blade")),
+    ("C4", "do-01", 4, 2, ((58, 92, 144),), ("entity.do-01.rift_storm", "entity.do-01.shale")),
+    ("C11", "do-01", 11, 4, ((108, 108, 180),), ("entity.do-01.hush", "entity.do-01.sentence")),
+    ("C11-side", "do-01", 11, 4, ((108, 108, 180),), ("entity.do-01.hush", "entity.do-01.sentence")),
+)
 # Reproduces late GT ore generation at the 37-block radiation target on an ordinary stone floor.
 RANGE_SEED = "-2335762560064843289"
 
@@ -445,6 +460,130 @@ def check_tree_server(case):
             "Expected a cleared court with both flank lanes: " + str(case)[:1400])
 
 
+def check_verdict(receipts):
+    """Both real players and the dedicated server must agree throughout a full ten-cast fight."""
+    server = receipts["server"]
+    first, previous, serials = server["step-140"], None, set()
+    for i in range(1, 11):
+        step = f"step-{139 + i}"
+        cast = server[step]
+        require(cast["index"] == i and cast["phase"] == 4 and cast["skill"] == 11
+                and all(cast[k] == first[k] for k in ("entity", "uuid", "round"))
+                and cast["serial"] not in serials, f"{step}: duplicate or unrelated verdict")
+        serials.add(cast["serial"])
+        require(0 <= cast["start"] - cast["announced"] <= 1
+                and cast["nextReady"] == cast["announced"] + 1200
+                and cast["readyAt"] <= cast["announced"] <= cast["readyAt"] + (200 if i == 7 else 0),
+                f"{step}: cooldown or priority violated")
+        if previous is not None:
+            require(cast["readyAt"] == server[f"step-{138 + i}"]["nextReady"], f"{step}: deadline moved")
+        if i == 7:
+            require(cast["foldStart"] < cast["readyAt"] < cast["foldEnd"] == cast["start"]
+                    and cast["foldEnd"] - cast["foldStart"] == 141 and cast["foldAtReady"] > 0,
+                    "Stasis must wait for the active fold and then take priority")
+        previous = cast["start"]
+        require(cast["stop"] - previous == 48 and cast["hit"] - previous == 108
+                and cast["heldTicks"] == 60, f"{step}: stasis timing changed")
+        before = [i - 1, i - 1 - int(i > 5)]
+        after = [i % 10, i - int(i >= 5)]
+        require(cast["marksBefore"] == before and cast["marksOnHit"] == after
+                and cast["inside"] == [True, i != 5] and cast["pilotDead"] is (i == 10),
+                f"{step}: individual life/absence handling failed")
+        if i == 5:
+            require(cast["marksOutside"] == cast["marksReturned"] == before
+                    and cast["leftAt"] < cast["stop"] < cast["returnedAt"] < cast["hit"],
+                    "Watch replacement lost a prior verdict or joined the wrong stasis")
+        if i == 2:
+            require(cast["disconnected"] and cast["rejoined"] and cast["rejoinedMarks"] == [1, 1]
+                    and receipts["GtsrWatch"][step].get("rejoined"), "One-life reconnect did not restore the HUD")
+        if i == 3:
+            require(cast["untracked"] == 60 and cast["tracked"] == 72
+                    and 60 <= receipts["GtsrWatch"][step].get("restoredAt", -1) < 108,
+                    "Tracking restart failed to replay an active hold")
+        for n, actor in enumerate(ACTORS):
+            client = receipts[actor][step]
+            require(client["index"] == i and client["respawns"] == int(n == 0 and i == 10)
+                    and (i == 5 and n == 1 or client["marks"] == after[n]), f"{step}: HUD mismatch on {actor}")
+    home, empty = server["step-150"], server["step-151"]
+    require(server["step-149"]["deathSource"] == "gtsr.verdict" and home["newPlayer"] is True
+            and home["marks"] == [0, 9] and home["round"] == first["round"], "Wrong life after respawn")
+    require(empty["oneLeft"] == [0, 9] and empty["marks"] == [0, 0] and empty["phase"] == 1
+            and empty["roundBefore"] == first["round"] and empty["roundAfter"] == first["round"] + 1
+            and empty["fullHealth"] == 999000, "Last exit failed to reset the Court exactly once")
+    for actor, count in zip(ACTORS, (0, 9)):
+        require(receipts[actor]["step-150"]["marks"] == count and receipts[actor]["step-151"]["marks"] == 0,
+                f"Wrong HUD marks on return or exit for {actor}")
+
+
+def check_techniques(receipts):
+    server = receipts["server"]
+    for i, (key, code, slot, phase, impacts, _) in enumerate(TECHNIQUES):
+        prep, shot = f"step-{120 + i}", f"step-{100 + i}"
+        row = server[shot]
+        require((row["key"], row["code"], row["skill"], row["phase"]) == (key, code, slot, phase),
+                f"{key}: wrong live action")
+        full = {"F11": 160000, "H2": 100000, "K11": 240000, "M4": 500000, "C11-side": 999000}.get(key)
+        if full:
+            require(0 < row["beforeExit"] == row["oneSurvivor"] < row["fullHealth"] == full
+                    and row["roundAfter"] == row["roundBefore"] + 1
+                    and row["resetAfter"] == 1 and row["emptyTicks"] >= 4,
+                    f"{key}: battlefield did not reset exactly once after the last departure")
+            if key == "C11-side":
+                require(row["marksAfterReset"] == [0, 0], "C11: private marks left after team reset")
+        ticks, first = row["tickMicros"], row["firstSampleAge"]
+        require(first < 0 and len(ticks) == row["end"] - first + 1
+                and all(type(us) is int and us >= 0 for us in ticks), f"{key}: incomplete server timing")
+        require(row["entity"] > 0 and row["site"] and row["uuid"]
+                and all(row[k] == server[prep][k] for k in ("key", "entity", "uuid", "site", "phase", "code")),
+                f"{key}: body changed during rendezvous")
+        if key in ("M4", "C4"):
+            require(server[prep].get("expandedPlaza") is True, f"{key}: missing expanded site verification")
+        for hit in row["damage"]:
+            require(hit["actor"] in ("pilot", "watch") and 0 < hit["after"] < hit["before"]
+                    and math.isclose(hit["before"] - hit["after"], hit["amount"], abs_tol=.001)
+                    and hit["tick"] == row["start"] + hit["age"], f"{key}: inconsistent life sample {hit}")
+        stasis = key in ("C11", "C11-side")
+        secondary = impacts if stasis else {"H2": ((72, 72, 20),), "K11": ((52, 52, 24),)}.get(key, ())
+        for role, expected_hits in (("pilot", impacts), ("watch", secondary)):
+            hits = [hit for hit in row["damage"] if hit["actor"] == role]
+            for lo, hi, expected in expected_hits:
+                taken = [h for h in hits if lo <= h["age"] <= hi]
+                require(len(taken) == 1 and math.isclose(taken[0]["amount"], expected, abs_tol=.01),
+                        f"{key}: expected {expected} HP at {lo}..{hi} on {role}, got {hits}")
+            require(len(hits) == len(expected_hits), f"{key}: unexpected repeat hit on {role}")
+            if key == "K11":
+                require(all(h["age"] != 126 for h in hits), "K11: gather dealt damage")
+        if stasis:
+            require((row.get("stop"), row.get("resume"), row.get("heldTicks")) == (48, 108, 60)
+                    and row.get("pilotLock") != row.get("watchLock"), "C11: incomplete or duplicate lock")
+            before = int(key == "C11-side")
+            require(row.get("marksBefore") == [before] * 2 and row.get("marksOnHit") == [before + 1] * 2
+                    and row.get("marksAtEnd") == [before + 1] * 2, "C11: both victims must receive exactly one mark")
+            if before:
+                previous = server[f"step-{99 + i}"]
+                require(row.get("naturalSelection") is True and row["readyAt"] - previous["start"] == 1200
+                        and 0 <= row["start"] - row["readyAt"] <= 1
+                        and row["uuid"] == previous["uuid"] and row["serial"] != previous["serial"],
+                        "C11: no new automatic cast at the first idle opportunity")
+        if key == "M4":
+            a, b = row["pilotMark"], row["pilotEnd"]
+            require(math.hypot(a[0] - b[0], a[2] - b[2]) > 1, "M4: pilot never moved")
+        for name, identity in ACTORS.items():
+            seen = receipts[name][shot]
+            self_view = name == "GtsrPilot" or key == "C11"
+            require(seen.get("serial") == row["serial"], f"{key}: cast serial changed for {name}")
+            last_cast_hit = impacts[0][0] if key == "F1" else impacts[-1][0]
+            require(receipts[name][prep]["recipient"] == identity and seen["respawns"] == 0
+                    and seen["camera"] == ("self" if self_view else "other")
+                    and 0 <= seen["firstCast"] < impacts[0][0] and seen["lastCast"] >= last_cast_hit,
+                    f"{key}: wrong cast or perspective for {name}")
+            if self_view or secondary:
+                require(seen["minimumHp"] < seen["hp"], f"{key}: {name} did not observe its own injury")
+            if stasis:
+                require(seen.get("heldTicks", 0) > 0 and seen["stop"] < seen["resume"],
+                        f"C11: missing local hold/release for {name}")
+
+
 def check_pair(receipts, run, lane):
     """Compare independent observations after collection. RaidSync carries only the step number."""
     require(lane in PAIR_LANES, f"Unexpected pair lane {lane}")
@@ -464,6 +603,13 @@ def check_pair(receipts, run, lane):
             fields[step] = "stage entity kind layers departedEntity scene" if step % 5 == 4 else (
                 "stage entity kind site uuid state phase max" + ("" if step % 5 == 1 else " hp layers"))
 
+    if lane == "techniques":
+        for i in range(len(TECHNIQUES)):
+            fields[120 + i] = "key code entity site uuid phase"
+            fields[100 + i] = fields[120 + i] + " skill"
+    if lane == "verdict":
+        fields[128] = "key code entity site uuid phase"
+        fields.update({step: "" for step in range(140, 152)})
     if lane in TREE_STEPS:
         for step in TREE_STEPS[lane]:
             fields[step] = "phase layers" if 82 <= step <= 85 else ""
@@ -588,6 +734,10 @@ def check_pair(receipts, run, lane):
         require(revisit.get("emptyVault") == 9 and revisit.get("credited") == vault["credited"]
                 and type(revisit.get("crowns")) is int and revisit["crowns"] == vault["crowns"],
                 "step-90: vault contents, credit or crown count changed on return")
+    if lane == "techniques":
+        check_techniques(receipts)
+    if lane == "verdict":
+        check_verdict(receipts)
     return server["tgregworks.ids"]
 
 
@@ -601,11 +751,14 @@ def openal():
     return module
 
 
-def check_gun_audio(folder, frames):
+def check_gun_audio(folder, frames, techniques=False):
     """Read the finalized OpenAL mix. Byte cursors can lag rendered frames by one output buffer."""
     wave = host.unredirected(folder / "game.wav")
     rate, align, start, size = openal().wave_data(wave)
-    require(rate == 48000 and align == 4 and size, f"{folder.name}: expected 48 kHz stereo PCM16")
+    # OpenAL can honour the game's 44.1 kHz context over the device preference. Read source frames at native rate.
+    rates = (44100, 48000) if techniques else (48000,)
+    require(rate in rates and align == 4 and size and size % align == 0,
+            f"{folder.name}: expected stereo PCM16 at {rates} Hz, received {rate} Hz")
     windows = {}
     with host.unredirected(folder / "film/audio.tsv").open(encoding="utf-8") as stream:
         require(stream.readline().rstrip("\n") == "file\twallMs\twaveBytes", "Unexpected audio.tsv header")
@@ -617,7 +770,7 @@ def check_gun_audio(folder, frames):
             require((name, int(wall)) == (filename, timestamp) and previous <= pos <= start + size,
                     f"{folder.name}: invalid sound clock at {filename}")
             previous = pos
-            if step in FIRE_STEPS:
+            if techniques or step in FIRE_STEPS:
                 require(pos > start and (pos - start) % align == 0, f"{folder.name}: no PCM cursor at {filename}")
                 windows.setdefault(step, [pos, pos])[1] = pos
     shots = {}
@@ -632,8 +785,81 @@ def check_gun_audio(folder, frames):
             shots[step] = {"fromMs": (first - start) * 1000 // bps, "toMs": (last - start) * 1000 // bps,
                            "peak": max(map(abs, samples))}
     # Dither alone can produce nonzero samples. A peak is not proof of a specific sound event.
-    require(any(row["peak"] > 32 for row in shots.values()), f"{folder.name}: silent firing windows")
+    if techniques:
+        require(len(shots) == len(TECHNIQUES) and all(row["peak"] > 32 for row in shots.values()),
+                f"{folder.name}: missing or silent takes")
+    else:
+        require(any(row["peak"] > 32 for row in shots.values()), f"{folder.name}: silent firing windows")
     return {"rate": rate, "seconds": size / bps, "frames": len(frames), "shots": shots}
+
+
+def index_techniques(folder, receipts, actor):
+    """Join only successful framebuffer reads. Diagnostics also include unsaved render callbacks."""
+    film = folder / "film"
+
+    def rows(name):
+        with host.unredirected(film / name).open(encoding="utf-8", newline="") as stream:
+            yield from csv.DictReader(stream, delimiter="\t")
+
+    heard = {}
+    for row in rows("sounds.tsv"):
+        if row["key"].startswith("gtsr:") and float(row["gain"]) > 0:
+            heard.setdefault(int(row["step"]), {}).setdefault(row["key"][5:], []).append(int(row["ms"]))
+    saved = (row for row in rows("diagnostics.tsv") if int(row["readNs"]) > 0)
+    clips = {}
+    with (film / "techniques-frames.tsv").open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream, delimiter="\t", lineterminator="\n")
+        writer.writerow(("key", "step", "frame", "sequence", "ms", "tick", "cast", "skill", "file", "hp", "camera"))
+        for sequence, (frame, diag) in enumerate(zip(rows("frames.tsv"), saved, strict=True), 1):
+            step = int(frame["step"])
+            server = receipts["server"][f"step-{step}"]
+            camera = receipts[actor][f"step-{step}"]["camera"]
+            skill = int(diag["skill"])
+            require(all(diag[k] == frame[k] for k in ("step", "clip", "ms", "tick"))
+                    and int(diag["boss"]) == server["entity"] and skill in (0, server["skill"])
+                    and diag["camera"] == camera and int(diag["view"]) == int(camera == "other"),
+                    f"{actor}: wrong frame, body or viewpoint {frame['file']}")
+            clip = clips.setdefault(step, [])
+            n = len(clip) + 1
+            cast = int(diag["cast"]) if skill else -1
+            clip.append(dict(frame=n, sequence=sequence, ms=int(frame["ms"]), tick=int(frame["tick"]),
+                             cast=cast, file=frame["file"], hp=float(diag["hp"])))
+            writer.writerow((server["key"], step, n, sequence, frame["ms"], frame["tick"], cast,
+                             skill, frame["file"], diag["hp"], camera))
+
+    result = {}
+    for i, (key, _, _, _, _, cues) in enumerate(TECHNIQUES):
+        step = 100 + i
+        server = receipts["server"][f"step-{step}"]
+        frames = clips[step]
+        active = [p for p in frames if p["cast"] >= 0]
+        require(active and frames[0]["cast"] == frames[-1]["cast"] == -1, f"{actor} {key}: clipped cast")
+        sounds = heard.get(step, {})
+        require(all(tag in sounds for tag in cues), f"{actor} {key}: missing {set(cues) - sounds.keys()}")
+        if key == "M4":
+            require(sounds[cues[0]][0] < sounds[cues[1]][0], f"{actor}: M4 cut sounded before the wound")
+        ages = {h["age"] for h in server["damage"]}
+        if key in ("C11", "C11-side"):
+            ages.update((48, 108))
+        if key == "M4":
+            ages.add(60)
+        # F1 has a real burn pulse after the watched cast has returned to idle.
+        end = active[-1]
+        marks = {}
+        for age in sorted(ages):
+            if age <= end["cast"]:
+                point = min(active, key=lambda p: abs(p["cast"] - age))
+                marks[age] = dict(point, delta=point["cast"] - age)
+            else:
+                tick = end["tick"] + age - end["cast"]
+                point = min(frames[end["frame"] - 1:], key=lambda p: abs(p["tick"] - tick))
+                marks[age] = dict(point, delta=point["tick"] - tick)
+        require(all(abs(point["delta"]) <= 6 for point in marks.values()),
+                f"{actor} {key}: footage missing near server damage {marks}")
+        result[key] = dict(camera=receipts[actor][f"step-{step}"]["camera"], frames=len(frames),
+                           first=frames[0], last=frames[-1], opening=active[0], contacts=marks,
+                           cues={tag: sounds[tag] for tag in cues})
+    host.write(folder / "techniques.json", result)
 
 
 def check_film(output, receipts, lane):
@@ -641,7 +867,9 @@ def check_film(output, receipts, lane):
     from PIL import Image
 
     guns = lane == "guns"
-    steps = set(range(100, 117)) if guns else {step for step in TREE_STEPS[lane] if step <= 87}
+    techniques = lane == "techniques"
+    steps = (set(range(100, 100 + len(TECHNIQUES))) if techniques else
+             set(range(100, 117)) if guns else {step for step in TREE_STEPS[lane] if step <= 87})
     audio = {}
     for actor in ACTORS:
         status = receipts[actor].get("recording")
@@ -650,6 +878,7 @@ def check_film(output, receipts, lane):
         missing = set(FIRE_STEPS) if guns else steps.copy()
         frames = []
         previous = (-1, -1)
+        dimensions = None
         last_wall = step_start = 0
         with index.open(encoding="utf-8") as stream:
             require(stream.readline().rstrip("\n") == "clip\tstep\tms\ttick\tfile\tgain\twallMs",
@@ -671,17 +900,23 @@ def check_film(output, receipts, lane):
                         f"{actor}: missing or empty frame {name}")
                 try:
                     with Image.open(jpg, formats=["JPEG"]) as image:
-                        require(image.size == (960, 540), f"{actor}: unexpected frame dimensions {name}")
+                        if techniques and dimensions is None:
+                            dimensions = image.size
+                            require(dimensions in ((960, 540), (1280, 720), (1920, 1080)), f"Bad resolution {dimensions}")
+                        require(image.size == (dimensions or (960, 540)), f"{actor}: unexpected frame dimensions {name}")
                         image.load()
                 except OSError as exc:
                     raise ValueError(f"{actor}: unreadable frame {name}") from exc
                 missing.discard(key[0])
-                if guns:
+                if guns or techniques:
                     frames.append((key[0], name, now))
                 previous = key
         require(not missing, f"{actor}: no frames for steps {sorted(missing)}")
-        if guns:
-            audio[actor] = check_gun_audio(output / actor, frames)
+        if guns or techniques:
+            audio[actor] = check_gun_audio(output / actor, frames, techniques)
+        if techniques:
+            audio[actor]["dimensions"] = dimensions
+            index_techniques(output / actor, receipts, actor)
     return audio
 
 
@@ -711,12 +946,29 @@ def check_results(args, output, state):
     state["materialIds"] = check_pair(receipts, args.run, args.lane)
     if args.lane in TREE_STEPS:
         state["aimSha256"] = check_aim_frame(output / "GtsrWatch")
-    if getattr(args, "record", False) and (args.lane in TREE_STEPS or args.lane == "guns"):
+    if getattr(args, "record", False) and (args.lane in TREE_STEPS or args.lane in ("guns", "techniques")):
         state.update(business="PASS", recording="ERROR")
         audio = check_film(output, receipts, args.lane)
         if audio:
             state["audio"] = audio
         state["recording"] = "PASS"
+    if args.lane == "techniques":
+        if getattr(args, "watch_shader", None):
+            pilot, watch = receipts["GtsrPilot"], receipts["GtsrWatch"]
+            for i in range(len(TECHNIQUES)):
+                step = f"step-{100+i}"
+                require(pilot[step].get("shaderPack") is False and watch[step].get("shaderPack") is True,
+                        f"{step}: the observer's shader pack must actually be active")
+            prison, still = pilot["step-105"], pilot["step-108"]
+            require(154 <= prison["reload"] < prison["restored"] < 216 and 55 <= still["menu"] < 75
+                    and still["attackPresses"] >= 15, "Missing in-cast reload, menu or sustained attack probe")
+        actors = {name: host.read(output / name / "techniques.json") for name in ACTORS} if getattr(args, "record", False) else {}
+        joined = {}
+        for i, (key, *_) in enumerate(TECHNIQUES):
+            server = receipts["server"][f"step-{100 + i}"]
+            joined[key] = dict(server=server, clients={name: data[key] for name, data in actors.items()})
+        host.write(output / "techniques.json", joined)
+        state["techniques"] = "techniques.json"
 
 
 def wait_ready(box, lock):
@@ -763,6 +1015,13 @@ def dedicated(args, output, lock, state):
     try:
         print("Staging exact Linux bundle", flush=True)
         remote.stage_bundle(connection, directory, args.bundle, "gtsr")
+        if args.lane in ("techniques", "verdict"):
+            check = connection.ssh([*remote.native_command(connection, "doctor", "gtsr", args.run),
+                                    "--prepare", "--bundle", directory / "bundle.json"], check=False)
+            plan = json.loads(check.stdout)
+            host.write(output / "dedicated-doctor.json", plan)
+            require(check.returncode == 0 and not plan.get("blockers"),
+                    "Dedicated preflight failed: " + str(plan.get("blockers", []))[:600])
         worker = directory / SCRIPT.name
         connection.upload(SCRIPT, worker)
         require(connection.ssh(["sha256sum", "--", worker]).stdout.split()[0] == host.sha(SCRIPT),
@@ -824,11 +1083,13 @@ def client_command(args, spec, actor, profile, output, port):
                 f"-Dmiaotest.host.port={port}"]
     if getattr(args, "record", False):
         cmd.insert(1, "-Dgtsr.testlab.raid.record=true")
+    if getattr(args, "watch_shader", None) and actor == "GtsrPilot":
+        cmd.insert(1, "-Dgtsr.testlab.raid.recovery=true")
     return cmd
 
 
-def start_client(stack, args, spec, actor, profile, output, port, children, cleanup):
-    command = client_command(args, spec, actor, profile, output, port)
+def start_client(stack, args, spec, actor, profile, output, port, children, cleanup, *, command_for=client_command):
+    command = command_for(args, spec, actor, profile, output, port)
     desktop = f"MiaoHost-{actor}-{args.run}"
     env = dict(os.environ, APPDATA=str(profile / "AppData/Roaming"), LOCALAPPDATA=str(profile / "AppData/Local"),
                USERPROFILE=str(profile), TEMP=str(profile / "tmp"), TMP=str(profile / "tmp"), ALSOFT_DRIVERS="null")
@@ -903,10 +1164,28 @@ def client_memory(box=None, lock=None):
     return host.require_memory(2)
 
 
-def clients(args, output, box, port, materials, spec, copies, children, lock, state):
+def watch_shader(profile, path):
+    """Override only the disposable observer. No pack or settings are written to either original profile."""
+    source = host.unredirected(path.absolute())
+    require(source.is_file() and source.suffix.lower() == ".zip" and zipfile.is_zipfile(source)
+            and re.fullmatch(r"[-a-zA-Z0-9. _+()]+", source.name), "Expected an unmodified shader pack ZIP")
+    target = host.unredirected(profile / "shaderpacks" / source.name)
+    target.parent.mkdir(exist_ok=True)
+    shutil.copyfile(source, target)
+    config = host.unredirected(profile / "config/shaders.properties")
+    original = config.read_bytes().splitlines() if config.is_file() else []
+    lines = [line for line in original if not re.match(rb"\s*(enableShaders|shaderPack)\s*[=:]", line)]
+    lines.extend((b"enableShaders=true", b"shaderPack=" + source.name.encode("ascii")))
+    config.write_bytes(b"\n".join(lines) + b"\n")
+    return {"name": source.name, "sha256": host.sha(target)}
+
+
+def clients(args, output, box, port, materials, spec, copies, children, lock, state, *, command_for=client_command):
     for name, profile in copies.items():
         align_materials(profile / TGREG, materials, output / name)
-        if args.lane in TREE_STEPS and getattr(args, "record", False):
+        if name == "GtsrWatch" and getattr(args, "watch_shader", None):
+            state["watchShader"] = watch_shader(profile, args.watch_shader)
+        if (args.lane in TREE_STEPS or args.lane == "techniques") and getattr(args, "record", False):
             hud = host.unredirected(profile / "config/InGameInfoXML.cfg")
             if hud.is_file():
                 preparation.apply_config(hud, {"category": "general", "properties": {"ShowHUD": ("B", "false")}},
@@ -916,7 +1195,8 @@ def clients(args, output, box, port, materials, spec, copies, children, lock, st
         try:
             for name, profile in copies.items():
                 print("Starting private client", name, flush=True)
-                start_client(stack, args, spec, name, profile, output / name, port, children, state["cleanup"])
+                start_client(stack, args, spec, name, profile, output / name, port, children, state["cleanup"],
+                             command_for=command_for)
             monitor(args, output, box, lock, children)
         finally:
             for name in children:
@@ -969,6 +1249,7 @@ def main(argv=None):
     parser.add_argument("--lane", choices=(*PAIR_LANES, "tree-server"), default="all")
     parser.add_argument("--timeout", type=int, default=1200, help="Client and fixture deadline in seconds")
     parser.add_argument("--record", action="store_true", help="Record bounded battle clips on both private clients")
+    parser.add_argument("--watch-shader", type=Path, help="Test a local shader pack ZIP on the private observer only")
     parser.add_argument("--execute", action="store_true", help="Launch the registered TestLab pair")
     parser.add_argument("--serve", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
@@ -979,6 +1260,10 @@ def main(argv=None):
         return serve(args)
     if not args.bundle or not args.evidence:
         parser.error("--bundle and --evidence are required")
+    if args.watch_shader and args.lane != "techniques":
+        parser.error("--watch-shader requires the techniques lane")
+    if args.record and args.lane == "verdict":
+        parser.error("The ten-minute verdict lane saves only the key stills")
     if args.record and args.lane != "tree-server":
         openal()
     require(os.name == "nt", "Private Windows desktops required")

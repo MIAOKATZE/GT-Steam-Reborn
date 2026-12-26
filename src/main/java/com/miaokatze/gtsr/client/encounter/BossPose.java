@@ -19,9 +19,11 @@ import org.joml.Vector3d;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.FoundryClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.HiveClock;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossVitality;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 
@@ -76,15 +78,14 @@ final class BossPose {
             : BossRigMotion.smooth(age / 2) * (1 - BossRigMotion.smooth((age - 2) / 7));
         if (code.equals("dc-02") && entity instanceof EntityOldEcho echo) {
             int remaining = echo.foundryExposureTicks();
-            if (clip.startsWith("death")) pose.sampleFoundry(-1, tick, 0, false, -1);
+            if (clip.startsWith("death")) pose.sampleFoundry(-1, tick, 0, -1);
             else if (skill > 0 || remaining > 0) pose.sampleFoundry(
                 echo.getSkillId(),
                 echo.getSkillTicks() + (double) partial,
                 echo.getCombatPhase(),
-                echo.hasFoundryAftershock(),
                 remaining > 0 ? FoundryClock.EXPOSED - remaining + partial : -1);
             else pose.foundry = null;
-            if (skill >= 8 && pose.foundry != null)
+            if (skill >= 8 && skill <= 10 && pose.foundry != null)
                 pose.foundry.follow(tick - contact, echo.posX - echo.prevPosX, echo.posZ - echo.prevPosZ, facing);
         } else if (code.equals("dc-08") && entity instanceof EntityOldEcho echo) {
             int remaining = echo.hiveExposureTicks();
@@ -104,21 +105,34 @@ final class BossPose {
                 Math.max(0, echo.getPhaseLockTicks() - partial),
                 echo.prevRotationPitch + (echo.rotationPitch - echo.prevRotationPitch) * partial,
                 echo.isConvulsing());
+            if (cast == ObserverClock.BLADE) {
+                CombatGeometry cut = CausalBlade.wound(echo);
+                if (cut != null) {
+                    double yaw = Math.toRadians(180 - facing);
+                    double scale = echo.height / 40.0;
+                    double x = cut.x - (echo.lastTickPosX + partial * (echo.posX - echo.lastTickPosX));
+                    double y = cut.y - (echo.lastTickPosY + partial * (echo.posY - echo.lastTickPosY));
+                    double z = cut.z - (echo.lastTickPosZ + partial * (echo.posZ - echo.lastTickPosZ));
+                    pose.eye.draw(
+                        echo.getSkillTicks() + (double) partial,
+                        (x * Math.cos(yaw) - z * Math.sin(yaw)) / scale,
+                        y / scale,
+                        (x * Math.sin(yaw) + z * Math.cos(yaw)) / scale,
+                        scale);
+                }
+            }
         } else if (code.equals("do-01") && entity instanceof EntityOldEcho echo && echo.isCourtBattle()) {
             pose.sampleCourt(
                 skill,
                 skill > 0 ? echo.getSkillTicks() + (double) partial : tick,
-                BossRigMotion.formTick(echo.getCombatPhase(), echo.getPhaseLockTicks(), partial),
-                echo.prevRotationPitch + (echo.rotationPitch - echo.prevRotationPitch) * partial,
-                echo.isTrackingStrike(),
-                echo.isProvoked());
+                BossRigMotion.formTick(echo.getCombatPhase(), echo.getPhaseLockTicks(), partial));
         }
         return pose;
     }
 
-    void sampleCourt(int skill, double tick, double form, double pitch, boolean tracking, boolean provoked) {
+    void sampleCourt(int skill, double tick, double form) {
         if (court == null) court = new CourtMotion();
-        court.sample(clip, skill, tick, form, last, pitch, tracking, provoked);
+        court.sample(clip, skill, tick, form, last);
     }
 
     void sampleObserver(int skill, double tick, int phase, double phaseLeft, double pitch, boolean confused) {
@@ -138,9 +152,9 @@ final class BossPose {
         return "dc-02".equals(code) ? FoundryMotion.light(foundry, bone) : 1;
     }
 
-    void sampleFoundry(int skill, double tick, int phase, boolean aftershock, double exposure) {
+    void sampleFoundry(int skill, double tick, int phase, double exposure) {
         if (foundry == null) foundry = new FoundryMotion();
-        foundry.sample(skill, tick, phase, aftershock, exposure);
+        foundry.sample(skill, tick, phase, exposure);
     }
 
     private void sampleKing(EntitySilentKing king, int skill, float partial) {
@@ -649,6 +663,22 @@ final class BossPose {
 
     float facing() {
         return facing;
+    }
+
+    /** Transform points from the eye rig to world coordinates using the frame actually drawn. */
+    public static boolean optic(EntityOldEcho echo, double partial, Vector3d point) {
+        BossPose pose = recent(echo, partial);
+        if (pose == null) return false;
+        Joint pupil = pose.joints.get("pupil");
+        if (pupil == null || pupil.sampled != pose.frame) return false;
+        pupil.world.transformPosition(point.set(0, 20, -17.5));
+        point.mul(echo.height / 40.0)
+            .rotateY(Math.toRadians(180 - pose.facing));
+        point.add(
+            echo.lastTickPosX + partial * (echo.posX - echo.lastTickPosX),
+            echo.lastTickPosY + partial * (echo.posY - echo.lastTickPosY),
+            echo.lastTickPosZ + partial * (echo.posZ - echo.lastTickPosZ));
+        return true;
     }
 
     Matrix4d core(int kind) {

@@ -35,7 +35,7 @@ final class SingularityWeaponFx {
                 if (charge > 0) {
                     chargeStreams(
                         pose,
-                        p.ticksExisted + (double) partial,
+                        PortableWeaponClient.modelTime(p, partial),
                         snapshot != null && snapshot.ammoType == 1,
                         charge);
                 } else {

@@ -9,6 +9,8 @@ import static java.lang.Math.toRadians;
 import java.util.Arrays;
 
 import org.joml.Matrix4d;
+import org.joml.Quaterniond;
+import org.joml.Vector3d;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossVitality;
@@ -17,6 +19,8 @@ import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossVitality;
 final class ObserverMotion {
 
     private final double[] page = new double[5];
+    private Flight blades;
+    private boolean released;
     private double last = Double.NaN, drag, bank, spasm;
     private float heading;
     private boolean authored;
@@ -61,6 +65,7 @@ final class ObserverMotion {
         hover = .49 * Math.sin(now * .077);
         boolean death = clip.startsWith("death");
         authored = death || "spawn".equals(clip);
+        released = false;
         if (authored) {
             if (death) {
                 boolean scar = "death_b".equals(clip);
@@ -90,6 +95,16 @@ final class ObserverMotion {
                 int start = ObserverClock.lock(skill, i);
                 if (i > 0) start = Math.max(start, ObserverClock.contact(skill, i - 1) + 1);
                 if (tick >= start) beat(skill, i, tick - ObserverClock.contact(skill, i), tick - start);
+            }
+            if (skill == ObserverClock.BLADE) {
+                double t = tick - ObserverClock.DRAW;
+                double tense = smooth((tick - 8) / 34) * (1 - smooth(t / 7));
+                double throwBlade = pulse(t - 5, 5, 14);
+                iris += 26 * tense - 44 * throwBlade;
+                shear -= 10 * tense - 18 * throwBlade;
+                depth += 1.7 * tense - 3.2 * throwBlade;
+                flash += .75 * throwBlade;
+                for (int k = 0; k < page.length; k++) page[k] += pulse(t - 3 - k, 3, 17);
             }
             if ("exposed".equals(clip)) {
                 double exposed = smooth((tick - ObserverClock.contact(skill, count - 1)) / 6);
@@ -128,11 +143,6 @@ final class ObserverMotion {
                 roll += side * 12 * hit;
                 iris += side * 89 * (prime - hit);
                 depth -= 1.6 * hit;
-            }
-            case 4 -> { // Each bolt has an independent short recoil, without a ground-impact windup.
-                depth += -2.3 * hit + 1.4 * tail;
-                iris += 16 * catchUp - 24 * hit;
-                shear += (i - 1) * 8 * hit;
             }
             case 5 -> {
                 double mirror = i == 2 ? 0 : side;
@@ -178,6 +188,8 @@ final class ObserverMotion {
             // Park all eight leaves outside the 7.2 bore during transit. Their unrotated tips point outwards.
             double spread = 49 + dilate + 2 * shakeY;
             out.rotateZ(toRadians(180 - spread * (1 - smooth((lid - .7) / .3))));
+            if (released && (name.equals("shutter_2") || name.equals("shutter_6")))
+                blades.move(name.charAt(8) == '2' ? 1 : -1, parent, out);
         } else {
             if (authored) rig.transform(out, name, clip, time);
             if (name.equals("root")) {
@@ -202,6 +214,52 @@ final class ObserverMotion {
                 }
             }
         }
+    }
+
+    /** Bring the two actual leaves out of their parent rig, then seat both back in their own pivots. */
+    void draw(double tick, double x, double y, double z, double scale) {
+        double t = tick - ObserverClock.DRAW;
+        if (t <= 0 || t >= 34) return;
+        if (blades == null) blades = new Flight();
+        released = true;
+        blades.target.set(x, y, z);
+        blades.travel = smooth(t / 6) * (1 - smooth((t - 16) / 18));
+        blades.swing = smooth((t - 4) / 6);
+        blades.scale = scale;
+    }
+
+    private static final class Flight {
+
+        private final Vector3d target = new Vector3d(), position = new Vector3d();
+        private final Matrix4d origin = new Matrix4d(), destination = new Matrix4d();
+        private final Quaterniond rotation = new Quaterniond(), turn = new Quaterniond();
+        double travel, swing, scale;
+
+        void move(int side, Matrix4d parent, Matrix4d local) {
+            // Root-space travel keeps the tip on the already resolved wound while the eye recoils.
+            parent.mul(local, origin);
+            double wind = 1 - swing;
+            double span = side * (6.85 * wind + 2.62);
+            double rise = 1.96 + 4.7 * wind + 3.1 * Math.sin(Math.PI * travel);
+            position.set(span, rise, .33 * side - .42)
+                .div(scale)
+                .add(target);
+            origin.getTranslation(targetTemp)
+                .lerp(position, travel, position);
+            double tilt = side * (.29 + swing * .09);
+            turn.rotationY(side * .12)
+                .rotateZ(Math.PI + tilt);
+            origin.getNormalizedRotation(rotation)
+                .slerp(turn, travel)
+                .normalize();
+            destination.translation(position)
+                .rotate(rotation)
+                .scale(1 + travel * (.5 / scale - 1));
+            parent.invertAffine(local)
+                .mul(destination);
+        }
+
+        private final Vector3d targetTemp = new Vector3d();
     }
 
     private void pupil(Matrix4d parent, Matrix4d out) {

@@ -21,7 +21,9 @@ import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.Display;
 
+import com.miaokatze.gtsr.client.encounter.CourtStasisView;
 import com.miaokatze.gtsr.client.weapons.outpost.GatlingFxProfile;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.CourtStasis;
 import com.miaokatze.gtsr.common.weapons.Effect;
 import com.miaokatze.gtsr.common.weapons.PortableWeapons;
 import com.miaokatze.gtsr.common.weapons.Snapshot;
@@ -81,6 +83,7 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
     private static Object world;
     private static EntityPlayer owner;
     private static long clock;
+    private static long handTick;
     private static final long TICK_NANOS = 50_000_000L;
     private static final AimResponse AIM = new AimResponse(.40, .94, .12);
     private static float focus;
@@ -115,7 +118,8 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
     }
 
     private static boolean canControl(Minecraft mc) {
-        return handView(mc) && mc.inGameHasFocus
+        return handView(mc) && !CourtStasis.held(mc.thePlayer)
+            && mc.inGameHasFocus
             && Display.isActive()
             && mc.thePlayer.openContainer == mc.thePlayer.inventoryContainer
             && !WorldCameraHooks.pointerCaptured()
@@ -176,8 +180,11 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
         if (event.gui != null) buttons.interrupt();
     }
 
-    private static final class State {
+    static final class State {
 
+        final int entity;
+        private long paused;
+        private long heldAt = -1;
         Snapshot snapshot;
         long received;
         final ShotTimeline shots = new ShotTimeline();
@@ -188,6 +195,25 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
         long seated = -2;
         float releasePower;
         long releaseStart;
+
+        State(int entity) {
+            this.entity = entity;
+        }
+
+        // A snapshot, recoil event and the regular update can all land on the same stopped tick.
+        void hold(long now) {
+            if (heldAt == now) return;
+            heldAt = now;
+            paused++;
+        }
+
+        long tick(long now) {
+            return now - paused;
+        }
+
+        long frame(long now, float partial) {
+            return tick(now) * TICK_NANOS + (heldAt == now ? 0 : (long) (partial * TICK_NANOS));
+        }
     }
 
     public static void register() {
@@ -220,30 +246,38 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
         return held != null && held.id == state.snapshot.kind ? state.snapshot : null;
     }
 
+    static float sample(EntityPlayer player, float partial) {
+        return CourtStasis.held(player) ? 0 : partial;
+    }
+
+    static float modelTime(EntityPlayer player, float partial) {
+        return CourtStasisView.sample(player) + sample(player, partial);
+    }
+
     public static float reloadProgress(EntityPlayer player, float partial) {
+        partial = sample(player, partial);
         State state = player == null ? null : STATES.get(player.getEntityId());
         Snapshot s = snapshot(player);
         if (state == null || s == null || s.reloadTicks <= 0) return 0;
-        return clamp(1 - (s.reloadTicks - (clock - state.received) - partial) / Math.max(1F, s.reloadDuration));
+        long elapsed = state.tick(clock) - state.received;
+        return clamp(1 - (s.reloadTicks - elapsed - partial) / Math.max(1F, s.reloadDuration));
     }
 
     public static float shotAge(EntityPlayer player, float partial) {
+        partial = sample(player, partial);
         State state = player == null ? null : STATES.get(player.getEntityId());
         Snapshot s = snapshot(player);
         if (state == null || s == null) return 1000;
-        float latest = state.shotKind == s.kind ? state.shots.latestAge(frameTime(partial)) * 20 : 1000;
-        return Math.min(latest, s.shotAge + clock - state.received + partial);
-    }
-
-    private static long frameTime(float partial) {
-        return clock * TICK_NANOS + (long) (partial * TICK_NANOS);
+        float latest = state.shotKind == s.kind ? state.shots.latestAge(state.frame(clock, partial)) * 20 : 1000;
+        return Math.min(latest, s.shotAge + state.tick(clock) - state.received + partial);
     }
 
     static float drumAngle(EntityPlayer player, float partial) {
+        partial = sample(player, partial);
         State state = player == null ? null : STATES.get(player.getEntityId());
         Snapshot s = snapshot(player);
         if (state == null || s == null) return 0;
-        float elapsed = clock - state.seated + partial;
+        float elapsed = state.tick(clock) - state.seated + partial;
         return elapsed < 2 ? WeaponMotion.seatDrum(state.previousDrum, s.magazine, elapsed)
             : WeaponMotion.drum(s.magazine, shotAge(player, partial));
     }
@@ -272,6 +306,7 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
     }
 
     public static float spinAngle(EntityPlayer player, float partial) {
+        partial = sample(player, partial);
         State state = player == null ? null : STATES.get(player.getEntityId());
         return state == null ? 0 : state.previousSpinAngle + (state.spinAngle - state.previousSpinAngle) * partial;
     }
@@ -284,6 +319,11 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
     public void tick(TickEvent.ClientTickEvent event) {
         Minecraft mc = Minecraft.getMinecraft();
         if (event.phase == TickEvent.Phase.START) {
+            if (CourtStasis.held(mc.thePlayer)) {
+                buttons.interrupt();
+                actions = 0;
+                return;
+            }
             // Vanilla checks heldStack == itemInUse. Inventory NBT sync replaces that stack object.
             // Rebind before the entity tick, retaining remaining time; focus is independent of Use/acks.
             if (mc.thePlayer != null) {
@@ -334,7 +374,7 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
                     && s.magazine > prior.magazine) {
                         // Only the server knows how many rounds the selected pack actually supplied.
                         state.previousDrum = prior.magazine;
-                        state.seated = clock;
+                        state.seated = state.tick(clock);
                     }
                 if (s.kind == WeaponKind.SINGULARITY.id && prior != null
                     && prior.kind == s.kind
@@ -346,7 +386,7 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
                     state.releasePower = prior.shotSerial == s.shotSerial && prior.mode == WeaponMode.ALTERNATE
                         ? clamp(prior.chargeTicks / (float) prior.chargeDuration)
                         : 0;
-                    state.releaseStart = clock;
+                    state.releaseStart = state.tick(clock);
                 } else if (prior == null || s.kind != prior.kind
                     || s.mode != prior.mode
                     || s.ammoType != prior.ammoType
@@ -354,7 +394,7 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
                     || s.inFlight
                     || s.remoteTicks > 0) state.releasePower = 0;
                 state.snapshot = s;
-                state.received = clock;
+                state.received = state.tick(clock);
                 VISUALS.state(s, prior);
             } else {
                 Effect e = (Effect) message;
@@ -370,7 +410,7 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
                     state.serial = e.shotSerial;
                     if (state.shotKind != kind.id) state.shots.clear();
                     state.shotKind = kind.id;
-                    state.shots.add(frameTime(0), 0, false);
+                    state.shots.add(state.frame(clock, 0), 0, false);
                     if (e.entityId == mc.thePlayer.getEntityId()
                         && !(kind == WeaponKind.CONTAINMENT && e.mode == WeaponMode.ALTERNATE)
                         && selected(mc)
@@ -389,7 +429,12 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
             .iterator();
         while (states.hasNext()) {
             State state = states.next();
-            if (clock - state.received > 100 && state.shots.latestAge(frameTime(0)) > 5) {
+            if (CourtStasisView.held(state.entity)) {
+                state.hold(clock);
+                state.previousSpinAngle = state.spinAngle;
+                continue;
+            }
+            if (state.tick(clock) - state.received > 100 && state.shots.latestAge(state.frame(clock, 0)) > 5) {
                 states.remove();
                 continue;
             }
@@ -403,6 +448,17 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
         }
         EntityPlayer player = mc.thePlayer;
         WeaponKind kind = PortableWeapons.kind(player.getHeldItem());
+        if (CourtStasis.held(player)) {
+            // Lose input ownership, not the pose. A fresh physical press is required after release.
+            buttons.interrupt();
+            buttons.active = false;
+            actions = 0;
+            previousFocus = focus;
+            VISUALS.controls(player, false, false, kind);
+            VISUALS.tick();
+            return;
+        }
+        handTick++;
         int slot = player.inventory.currentItem;
         boolean switched = lastSlot >= 0 && (slot != lastSlot || kind != lastKind);
         boolean active = buttons.end(
@@ -438,19 +494,21 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
         lastSlot = kind == null ? -1 : slot;
         lastKind = kind;
         previousFocus = focus;
-        if (active) focus = clamp(AIM.sample(frameTime(0), focus, focusing ? 1 : 0));
+        if (active) focus = clamp(AIM.sample(handTick * TICK_NANOS, focus, focusing ? 1 : 0));
         else {
             AIM.clear();
             focus = previousFocus = 0;
         }
         if (!focusing && PortableWeapons.kind(player.getItemInUse()) != null) player.stopUsingItem();
-        if (kind != null && handView(mc) && FirearmHud.visible(mc)) hud.update(player, kind, snapshot(player), clock);
+        if (kind != null && handView(mc) && FirearmHud.visible(mc))
+            hud.update(player, kind, snapshot(player), handTick);
         else hud.clear();
         VISUALS.controls(player, active, firing, kind);
         VISUALS.tick();
     }
 
     public static float chargeProgress(EntityPlayer player, float partial) {
+        partial = sample(player, partial);
         State state = player == null ? null : STATES.get(player.getEntityId());
         Snapshot s = snapshot(player);
         if (state == null || s == null
@@ -458,28 +516,30 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
             || s.chargeDuration <= 0
             || s.mode == WeaponMode.ALTERNATE && player == Minecraft.getMinecraft().thePlayer && !buttons.firing)
             return 0;
-        return clamp((s.chargeTicks + clock - state.received + partial) / s.chargeDuration);
+        return clamp((s.chargeTicks + state.tick(clock) - state.received + partial) / s.chargeDuration);
     }
 
     static float corePower(EntityPlayer p, float partial) {
+        partial = sample(p, partial);
         Snapshot s = snapshot(p);
         if (s == null || s.kind != WeaponKind.SINGULARITY.id || s.inFlight || s.remoteTicks > 0) return 0;
         State state = STATES.get(p.getEntityId());
         float draw = clamp((s.drawTicks + partial) / WeaponMode.DRAW_TICKS);
-        float decay = Math.max(0, state.releasePower - (clock - state.releaseStart + partial) / 12F);
+        float decay = Math.max(0, state.releasePower - (state.tick(clock) - state.releaseStart + partial) / 12F);
         if (s.drawTicks <= 0) return decay;
         float charge = s.mode == WeaponMode.ALTERNATE && s.chargeTicks > 0
-            ? clamp((s.chargeTicks + clock - state.received + partial) / WeaponMode.UNSTABLE_TICKS)
+            ? clamp((s.chargeTicks + state.tick(clock) - state.received + partial) / WeaponMode.UNSTABLE_TICKS)
             : 0;
         float ready = draw * (.42F + .25F * (float) Math.sin(Math.PI * draw));
         return ready + (1 - ready) * Math.max(charge, decay);
     }
 
     public static float remoteProgress(EntityPlayer player, float partial) {
+        partial = sample(player, partial);
         State state = player == null ? null : STATES.get(player.getEntityId());
         Snapshot s = snapshot(player);
         if (state == null || s == null || s.remoteTicks <= 0) return 0;
-        return clamp(1 - (s.remoteTicks - (clock - state.received) - partial) / 50F);
+        return clamp(1 - (s.remoteTicks - (state.tick(clock) - state.received) - partial) / 50F);
     }
 
     private static State getState(int id) {
@@ -489,9 +549,10 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
                 STATES.keySet()
                     .iterator()
                     .next());
-            state = new State();
+            state = new State(id);
             STATES.put(id, state);
         }
+        if (CourtStasisView.held(id)) state.hold(clock);
         return state;
     }
 
@@ -542,8 +603,8 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
             state,
             focusProgress(),
             shotAge(mc.thePlayer, event.partialTicks),
-            clock,
-            event.partialTicks);
+            handTick,
+            sample(mc.thePlayer, event.partialTicks));
     }
 
     @SubscribeEvent
@@ -553,12 +614,13 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
         if (!showingWeapon(mc) || !FirearmHud.visible(mc)) return;
         State state = STATES.get(mc.thePlayer.getEntityId());
         if (state == null || snapshot(mc.thePlayer) == null) return;
+        float partial = sample(mc.thePlayer, event.partialTicks);
         hud.draw(
             mc,
             event.resolution.getScaledWidth(),
             event.resolution.getScaledHeight(),
             state.snapshot,
-            clock - state.received + event.partialTicks,
-            event.partialTicks);
+            state.tick(clock) - state.received + partial,
+            partial);
     }
 }

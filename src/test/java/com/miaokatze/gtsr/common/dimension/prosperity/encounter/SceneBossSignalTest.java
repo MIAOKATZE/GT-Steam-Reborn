@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import com.miaokatze.gtsr.client.encounter.SceneBossCache;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.TechniqueSlots;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.SceneBossSignal.State;
 
 import io.netty.buffer.ByteBuf;
@@ -31,7 +32,7 @@ class SceneBossSignalTest {
 
     private static final UUID PLAYER = new UUID(23, -617);
     private static final String[] CODES = { "", "dc-10", "dc-08", "dc-02", "do-02", "do-01" };
-    private static final int[] LAYERS = { 0, 240, 160, 100, 500, 999 };
+    private static final int[] LAYERS = { 0, 240, 100, 160, 500, 999 };
 
     private static SceneBossSignal scene(int kind) {
         SceneBossSignal s = new SceneBossSignal();
@@ -61,6 +62,21 @@ class SceneBossSignalTest {
             return decoded;
         } finally {
             wire.release();
+        }
+    }
+
+    @Test
+    void everyReservedNumberSurvivesItsOwnBossHeaderWithoutClamping() {
+        for (int kind = 0; kind < CODES.length; kind++) {
+            SceneBossSignal s = scene(kind);
+            int capacity = TechniqueSlots.capacity(kind);
+            s.skill = s.secondary = capacity;
+            assertEquals(capacity, roundTrip(s).skill);
+            s.secondary++;
+            assertFalse(s.sane());
+            s.secondary = 0;
+            s.skill++;
+            assertFalse(s.sane());
         }
     }
 
@@ -110,6 +126,27 @@ class SceneBossSignalTest {
         s.secondary = 0;
         s.health--;
         assertFalse(roundTrip(s).sameReading(baseline));
+    }
+
+    @Test
+    void oldCourtStatesLeaveTheCurrentCastVisible() {
+        assertEquals(9, State.SCAR.ordinal());
+        SceneBossSignal court = scene(SceneBossSignal.COURT);
+        court.skill = 11;
+        ByteBuf wire = Unpooled.buffer();
+        try {
+            court.toBytes(wire);
+            for (int old : new int[] { 10, 11 }) {
+                wire.setByte(46, old);
+                SceneBossSignal decoded = new SceneBossSignal();
+                decoded.fromBytes(wire.duplicate());
+                assertTrue(decoded.valid);
+                assertEquals(State.NORMAL, decoded.condition);
+                assertEquals(court.skill, decoded.skill);
+            }
+        } finally {
+            wire.release();
+        }
     }
 
     @Test
@@ -171,12 +208,12 @@ class SceneBossSignalTest {
         court.site = "court:fixture";
         DataWatcher strike = watch(echo, court);
         strike.updateObject(25, EchoKind.DO01.ordinal());
-        strike.updateObject(26, 8);
-        strike.updateObject(16, 8 | 16); // provoked and tracking
+        strike.updateObject(26, 11);
+        strike.updateObject(16, 8 | 16); // Retired watcher flags cannot override the current cast.
         BossReadout.capture(court, echo);
-        assertEquals(State.TRACKING, BossReadout.state(echo));
+        assertEquals(State.NORMAL, BossReadout.state(echo));
         assertEquals(BossReadout.state(echo), roundTrip(court).condition);
-        assertEquals(8, court.skill);
+        assertEquals(11, court.skill);
         SceneBossSignal wrongBoss = scene(SceneBossSignal.CAUSAL_OBSERVER);
         wrongBoss.site = court.site;
         BossReadout.capture(wrongBoss, echo);
@@ -198,7 +235,7 @@ class SceneBossSignalTest {
         SceneBossSignal s = scene(SceneBossSignal.HIVE);
         s.site = String.join("", Collections.nCopies(192, "a"));
         s.remaining = s.total = 4096;
-        s.skill = s.secondary = 32;
+        s.skill = s.secondary = TechniqueSlots.capacity(s.kind);
         s.revivalTicks = 208;
         SceneBossSignal decoded = roundTrip(s);
         ByteBuf wire = Unpooled.buffer();

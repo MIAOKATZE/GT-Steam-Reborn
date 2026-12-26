@@ -5,6 +5,7 @@ package com.miaokatze.gtsr.client.encounter;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalGravity;
@@ -15,17 +16,21 @@ import com.miaokatze.miaokatzecore.client.camera.WorldCameras;
 public final class GripInterpolation {
 
     private static final double EPS = 1e-6;
-    private static final double UP = RoyalGravity.lift(1, true), DOWN = RoyalGravity.lift(RoyalGravity.HOLD - 1, true);
+    private static final double UP = RoyalGravity.lift(5) - RoyalGravity.lift(4);
+    private static final double DOWN = RoyalGravity.lift(RoyalGravity.HOLD - 1);
     private static EntityPlayer owner;
     private static World world;
-    private static double x, y, z, previous = Double.NaN;
-    private static boolean landing;
+    private static double x, y, z;
+    private static Vec3 previous;
+    private static boolean landing, prison;
 
     private GripInterpolation() {}
 
-    static boolean step(double dx, double dy, double dz, boolean impact) {
-        return Math.abs(dx) <= EPS && Math.abs(dz) <= EPS
-            && (dy < -EPS && dy >= -DOWN - EPS || !impact && dy > EPS && dy <= UP + EPS);
+    static boolean step(double dx, double dy, double dz, boolean impact, boolean gathering) {
+        double horizontal = dx * dx + dz * dz;
+        if (!(horizontal <= (gathering ? .25 * .25 : EPS * EPS))) return false;
+        return dy < -EPS && dy >= -DOWN - EPS
+            || !impact && dy <= UP + EPS && (dy > EPS || gathering && horizontal > EPS * EPS && dy >= -EPS);
     }
 
     static void release(EntityPlayer player, boolean impact) {
@@ -37,8 +42,8 @@ public final class GripInterpolation {
     private static void clear() {
         owner = null;
         world = null;
-        previous = Double.NaN;
-        landing = false;
+        previous = null;
+        landing = prison = false;
     }
 
     static void tick(Minecraft mc) {
@@ -47,16 +52,17 @@ public final class GripInterpolation {
             if (owner != null) clear();
             return;
         }
-        previous = Double.NaN;
+        previous = null;
+        if (!landing) prison = GravityView.gathered(p);
         if (p == owner && world == mc.theWorld
             && p.worldObj == world
-            && step(p.posX - x, p.posY - y, p.posZ - z, landing)
+            && step(p.posX - x, p.posY - y, p.posZ - z, landing, prison)
             && world.getCollidingBoundingBoxes(
                 p,
-                p.boundingBox.addCoord(0, y - p.posY, 0)
+                p.boundingBox.addCoord(x - p.posX, y - p.posY, z - p.posZ)
                     .contract(EPS, EPS, EPS))
                 .isEmpty())
-            previous = y;
+            previous = Vec3.createVectorHelper(x, y, z);
         landing = false;
         owner = p;
         world = mc.theWorld;
@@ -65,9 +71,9 @@ public final class GripInterpolation {
         z = p.posZ;
     }
 
-    /** Only the matching vanilla first-person render may use this tick's pair of actual positions. */
-    public static double previousY(Minecraft mc) {
-        if (Double.isNaN(previous) || owner != mc.thePlayer
+    /** Use the same sample for the first person, F5 body and the world. Leave detached cameras alone. */
+    public static Vec3 previous(Minecraft mc) {
+        if (previous == null || owner != mc.thePlayer
             || owner != mc.renderViewEntity
             || world != mc.theWorld
             || !owner.isEntityAlive()
@@ -75,11 +81,10 @@ public final class GripInterpolation {
             || owner.posX != x
             || owner.posY != y
             || owner.posZ != z
-            || mc.gameSettings.thirdPersonView != 0
             || mc.gameSettings.debugCamEnable
             || WorldCameras.currentOwnerId() != null
             || WorldCameraHooks.orthographicActive()
-            || WorldCameraHooks.frame() != null) return Double.NaN;
+            || WorldCameraHooks.frame() != null) return null;
         return previous;
     }
 }

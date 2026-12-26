@@ -139,10 +139,11 @@ class Wave3FTileAndEventZeroIdlePropertyTest {
     @Property(tries = 200)
     void fictionCinematicZeroIdleAndCompletionTransitionEquivalence(
         @ForAll @LongRange(min = 0, max = 100_000L) long worldTime, @ForAll boolean sitesEmpty,
-        @ForAll boolean worldCompleted, @ForAll boolean allSitesComplete, @ForAll boolean hasPlayers) {
+        @ForAll boolean worldCompleted, @ForAll boolean allSitesComplete, @ForAll boolean hasPlayers,
+        @ForAll boolean fighting) {
         boolean runFull = FictionCinematic.FastPath
             .shouldRunFullTick(sitesEmpty, worldCompleted, allSitesComplete, worldTime);
-        boolean syncPeriodic = FictionCinematic.FastPath.shouldSyncPeriodic(hasPlayers, worldTime);
+        boolean syncPeriodic = FictionCinematic.FastPath.shouldSyncPeriodic(hasPlayers, fighting, worldTime);
 
         if (sitesEmpty) {
             assertFalse(runFull, "Empty FictionTimeline must never run full per-site tick");
@@ -158,9 +159,9 @@ class Wave3FTileAndEventZeroIdlePropertyTest {
         }
 
         assertEquals(
-            hasPlayers && (worldTime % FictionCinematic.FastPath.SYNC_INTERVAL_TICKS) == 0L,
+            hasPlayers && fighting && (worldTime % FictionCinematic.FastPath.SYNC_INTERVAL_TICKS) == 0L,
             syncPeriodic,
-            "Periodic FictionNetwork sync must only fire on 20-tick boundaries with players present");
+            "Only a live finale with players present needs a purple-sky lease");
     }
 
     @Property(tries = 200)

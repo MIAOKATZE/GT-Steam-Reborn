@@ -156,9 +156,58 @@ class PairTest(unittest.TestCase):
         (film / "audio.tsv").write_text(cursors, encoding="utf-8")
         for rate in (48000, 44100):
             audio(wav, 1, rate)
-            with self.assertRaisesRegex(ValueError, "silent|48 kHz"):
+            with self.assertRaisesRegex(ValueError, "silent|stereo PCM16"):
                 pair.check_results(self.args, self.root, state)
             self.assertEqual((state["business"], state["recording"]), ("PASS", "ERROR"))
+
+    @unittest.skipUnless(pair.WAVE_HELPER.is_file(), "optional GTMD OpenAL capture helper unavailable")
+    def test_technique_audio_times_use_native_pcm_rate(self):
+        import wave
+        (self.root / "film").mkdir()
+        for rate in (44100, 48000, 22050):
+            with wave.open(str(self.root / "game.wav"), "wb") as stream:
+                stream.setparams((2, 2, rate, 0, "NONE", "not compressed"))
+                stream.writeframes(b"\x90\x00" * (rate * 2))
+            frames = [(i, f"{i}.jpg", i * 10) for i in range(100, 100 + len(pair.TECHNIQUES))]
+            (self.root / "film/audio.tsv").write_text("file\twallMs\twaveBytes\n"
+                + "".join(f"{file}\t{wall}\t{44 + rate * 2}\n" for _, file, wall in frames), encoding="utf8")
+            if rate == 22050:
+                with self.assertRaisesRegex(ValueError, "stereo PCM16"):
+                    pair.check_gun_audio(self.root, frames, True)
+            else:
+                result = pair.check_gun_audio(self.root, frames, True)
+                self.assertEqual(result["rate"], rate)
+                self.assertEqual(result["shots"][100]["fromMs"], 500)
+
+    def test_watch_shader_changes_only_the_private_profile(self):
+        import zipfile
+        source = self.root / "test pack.zip"
+        with zipfile.ZipFile(source, "w") as pack:
+            pack.writestr("shaders/readme.txt", "fixture")
+        profile = self.root / "private"
+        (profile / "config").mkdir(parents=True)
+        cfg = profile / "config/shaders.properties"
+        cfg.write_bytes(b"unrelated=kept\r\nenableShaders=false\nshaderPack=old\n")
+        result = pair.watch_shader(profile, source)
+        self.assertEqual(result["sha256"], pair.host.sha(source))
+        self.assertEqual(cfg.read_bytes(), b"unrelated=kept\nenableShaders=true\nshaderPack=test pack.zip\n")
+        self.assertEqual((profile / "shaderpacks" / source.name).read_bytes(), source.read_bytes())
+
+    def test_integrated_techniques_hide_info_through_the_host_restore_journal(self):
+        path = self.root / "config/InGameInfoXML.cfg"
+        path.parent.mkdir()
+        before = b"general {\n    B:ShowHUD=true\n    B:replaceDebug=false\n}\n"
+        path.write_bytes(before)
+        with patch.dict("os.environ", {"GTSR_TECHNIQUE_FILM": "1"}):
+            entries = pair.preparation.changes(self.root, "gtsr", client=True)
+            self.assertEqual(len(entries), 2)
+            self.assertEqual(Path(entries[1]["path"]), path)
+            self.assertEqual(pair.preparation.forge_bytes(before, "general", entries[1]["properties"]),
+                             before.replace(b"ShowHUD=true", b"ShowHUD=false"))
+            self.assertEqual(len(pair.preparation.changes(self.root, "gtsr", client=False)), 1)
+        with patch.dict("os.environ", {"GTSR_TECHNIQUE_FILM": ""}):
+            self.assertEqual(len(pair.preparation.changes(self.root, "gtsr", client=True)), 1)
+        self.assertEqual(path.read_bytes(), before)
 
     def test_only_recorded_private_tree_clients_hide_ingameinfo(self):
         config = Path("config/InGameInfoXML.cfg")
@@ -251,7 +300,8 @@ class PairTest(unittest.TestCase):
         children = {}
         copies = {name: self.root / name for name in pair.ACTORS}
 
-        def launch(stack, args, spec, actor, profile, output, port, processes, cleanup):
+        def launch(stack, args, spec, actor, profile, output, port, processes, cleanup, *, command_for):
+            self.assertIs(command_for, pair.client_command)
             processes[actor] = Mock()
             processes[actor].poll.return_value = None
             pair.host.write(output / "report.json", {"runId": args.run, "ok": False, "error": "mock failure"})

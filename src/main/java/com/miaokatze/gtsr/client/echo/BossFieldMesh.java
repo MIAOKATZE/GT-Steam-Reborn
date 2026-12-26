@@ -52,6 +52,7 @@ final class BossFieldMesh {
     int size, fill, solid;
     int shellStart, shellEnd;
     private final Ground ground;
+    private final FoundryContact contact = new FoundryContact(this);
     private CombatGeometry g;
     private Style style;
     private boolean lane, cone, domain, warning, compact, throne;
@@ -64,9 +65,9 @@ final class BossFieldMesh {
         this.ground = ground;
     }
 
-    /** Four field slots per beat. Only the first beat of each pair can catch a new player. */
+    /** The second beat is contact only. It must never catch another player. */
     static boolean throneSlam(Style style, int skill, int sequence) {
-        return style == Style.ROYAL && skill == EntitySilentKing.SKILL_THRONE && (sequence & 4) != 0;
+        return style == Style.ROYAL && skill == EntitySilentKing.SKILL_THRONE && (sequence & 31) / 4 == 1;
     }
 
     void build(Style style, CombatGeometry area, int skill, int stage, double age, int duration, boolean compact,
@@ -210,7 +211,7 @@ final class BossFieldMesh {
         return 0;
     }
 
-    private double floor(double px, double pz) {
+    double floor(double px, double pz) {
         double top = ground.floor(px, g.y, pz);
         // V3 terraces rise two blocks. Only a column continuing above that surface would pull the
         // neighbouring strip up the wall. An unloaded column also returns the rising probe ceiling.
@@ -290,18 +291,17 @@ final class BossFieldMesh {
         point((a + b) * .5, tip, h, style.light, intensity * .88);
     }
 
-    /** The two grips share a footprint. Only the catch paints a rim. Flecks and dust use ordinary alpha. */
+    /** The catch paints a rim. The landing only throws loose leaves and dust. */
     void gravity(CombatGeometry area, int sequence, int stage, double clock, int duration, boolean compact,
         int particles) {
         boolean slam = throneSlam(Style.ROYAL, EntitySilentKing.SKILL_THRONE, sequence);
-        boolean second = (sequence & 8) != 0;
         if (slam) {
             size = fill = solid = shellStart = shellEnd = 0;
             style = Style.ROYAL;
             throne = true;
         } else build(Style.ROYAL, area, EntitySilentKing.SKILL_THRONE, stage, clock, duration, compact, 0, 0);
         if (particles >= 2 || area.inner > 0 || stage > 1 || slam && stage == 0) return;
-        int count = (compact ? 24 : second ? 112 : 88) >> particles;
+        int count = (compact ? 24 : 88) >> particles;
         double elapsed = stage == 0 ? clock - duration : clock;
         if (elapsed < -14 || elapsed >= (slam ? 10 : RoyalGravity.HOLD + 4)) return;
         fade = 1;
@@ -313,12 +313,12 @@ final class BossFieldMesh {
             double dx = Math.cos(a), dz = Math.sin(a);
             double r = (key & 255) / 255D, u = (key >>> 8 & 255) / 255D, w = (key >>> 16 & 255) / 255D;
             if (slam) pressure(elapsed, dx, dz, r, u, w);
-            else leaf(elapsed, dx, dz, r, u, w, second, (i & 3) == 0);
+            else leaf(elapsed, dx, dz, r, u, w, (i & 3) == 0);
         }
     }
 
     /** Light material lifts before the boards. Momentum carries it past the grip, then it hangs on the same beat. */
-    private void leaf(double time, double dx, double dz, double r, double u, double w, boolean second, boolean broad) {
+    private void leaf(double time, double dx, double dz, double r, double u, double w, boolean broad) {
         double begin = -14 + 10 * w, end = RoyalGravity.HOLD + u * .6;
         if (time <= begin || time >= end + 3) return;
         double lift = Math.min(1, (time - begin) / (6 + 3 * r - begin));
@@ -327,7 +327,7 @@ final class BossFieldMesh {
         double radial = g.radius * (.45 + .52 * r) - .31 * rise * (1 - fall);
         double sweep = .21 * Math.sin(6 * u + rise * 3) * rise;
         double px = g.x + dx * radial - dz * sweep, pz = g.z + dz * radial + dx * sweep;
-        double height = (.42 + u * u * (second ? 5.1 : 3.96)) * rise * (1 - fall * fall);
+        double height = (.42 + u * u * 3.96) * rise * (1 - fall * fall);
         double hop = Math.max(0, (time - end) / 3);
         double py = floor(px, pz) + .05 + height + .34 * hop * (1 - hop) + .049 * Math.sin(8 * w + time * .32) * rise;
         double alpha = Math.min(1, lift * 6) * (1 - hop) * airVisibility(px, py, pz, 1.25, 2.9);
@@ -378,74 +378,25 @@ final class BossFieldMesh {
         return g.inner * (1 / Math.cos(Math.PI / segments) - 1) / (g.radius - g.inner);
     }
 
-    // Eight cuts turn through the end-grain. The outer frame leaves a broad circular opening.
-    private static final double[] STAMP = { .12, .14, .12, .82, .63, .82, .82, .63, .82, .14, .36, .14, .36, .57, .58,
-        .57, .58, .36 };
-    private static final double[] CORNER = { .15, .94, .61, .94, .94, .61, .94, .15, .72, .15, .72, .48, .48, .72, .15,
-        .72, .15, .94 };
-
-    /** The four petals land in succession. The whole sign comes down flat on the last beat. */
+    /** Under the falling bricks only the actual hit edges survive. Beat three is a grab, not a strike. */
     private void verdict() {
         if (!warning && age >= 5) return;
-        boundary(0x9C7663);
-        boolean finalBeat = beat == 4;
-        double strike = warning ? Math.min(1, (1 - heat) * 3) : 0;
-        double weight = warning ? .64 + .36 * heat : 1 - age / 5;
+        boolean gather = beat == 3;
+        int color = gather ? 0x8BD1AF : 0xF3BE79;
+        boundary(color);
+        double strength = warning ? .45 + .45 * heat : .86 * (1 - age / 5);
+        double inner = lane ? 0 : innerChord();
+        double width = Math.min(.08, (warning ? .13 : .28) / (lane ? 2 * g.radius : g.radius - g.inner));
+        if (!compact || !warning) for (int i = 0; i < segments; i++) {
+            double a = (double) i / segments, b = (i + 1D) / segments;
+            band(a, b, 1 - width, 1, color, strength);
+            if (lane || g.inner > 0) band(a, b, inner, inner + width, color, strength);
+        }
         if (lane) {
-            // Opposed bevels point down the real cut. Leave the centre clear for the stamp.
-            double gap = finalBeat ? .34 * strike : .08;
-            for (int i = 0; i < segments; i++) {
-                if (Math.abs((i + .5) / segments - .5) < .055) continue;
-                double a = (i + .08) / segments, b = (i + .92) / segments;
-                double tip = i < segments / 2 ? b : a;
-                for (int sign = -1; sign <= 1; sign += 2) {
-                    double edge = .5 + sign * gap;
-                    double back = tip == b ? a : b;
-                    point(back, edge + sign * .14, -.04, 0x522832, .25 * weight);
-                    point(back, edge, -.04, 0x72918B, .62 * weight);
-                    point(tip, edge, .02 + .23 * strike, 0xD5A15E, .91 * weight);
-                    if (finalBeat) {
-                        point(tip, edge, .02 + .23 * strike, 0xC9854C, .94 * weight);
-                        point(back, edge, -.04, KEYLINE, .49 * weight);
-                        point(tip, .5, -.04, KEYLINE, .17 * weight);
-                    }
-                }
-            }
-            return;
+            double cap = Math.min(.04, .14 / Math.max(.01, length));
+            band(0, cap, 0, 1, color, strength);
+            band(1 - cap, 1, 0, 1, color, strength);
         }
-        boolean outer = g.inner > 0;
-        double[] glyph = outer ? CORNER : STAMP;
-        double extent = (outer ? Math.min(.78 * g.radius, g.inner + 5.6) : .87 * g.radius) * (1 - .1 * strike);
-        double lift = warning ? (finalBeat ? .78 : .31) * strike * Math.min(1, t * 4) : 0;
-        for (int q = finalBeat ? 0 : beat; q <= (finalBeat ? 3 : beat); q++) {
-            for (int i = 0; i < 16; i += 2) {
-                double x0 = glyph[i], z0 = glyph[i + 1], x1 = glyph[i + 2], z1 = glyph[i + 3];
-                double angle = Math.atan2(z1 - z0, x1 - x0);
-                double dx = Math.cos(angle), dz = Math.sin(angle);
-                int face = i == 4 ? 0xE5B675 : i < 8 ? 0xC48B50 : outer ? 0x8AA59C : 0xA7553E;
-                // A broad dark emboss, a cut shoulder and the raised inlay collapse to one print.
-                for (int layer = compact ? 2 : 0; layer < 3; layer++) {
-                    double width = layer == 0 ? .092 : layer == 1 ? .074 : compact ? .067 : .046;
-                    double h = layer == 0 ? -.039 : layer == 1 ? .72 * lift - .022 : lift + .012;
-                    int color = layer == 0 ? KEYLINE : layer == 1 ? 0x692C31 : face;
-                    int start = size;
-                    double ex = dx * .038, ez = dz * .038;
-                    double nx = -dz * width, nz = dx * width;
-                    printCorner(q, x0 - ex - nx, z0 - ez - nz, extent, h, color, weight * .82);
-                    printCorner(q, x1 + ex - nx, z1 + ez - nz, extent, h, color, weight);
-                    printCorner(q, x1 + ex + nx, z1 + ez + nz, extent, h, color, weight * .77);
-                    copy(start);
-                    copy(start + 2);
-                    printCorner(q, x0 - ex + nx, z0 - ez + nz, extent, h, color, weight * .58);
-                }
-            }
-        }
-    }
-
-    private void printCorner(int quadrant, double x, double z, double extent, double h, int color, double alpha) {
-        // Keep even the straight chords between corners on the hazardous side of the inner edge.
-        double r = Math.min(g.radius, Math.max(g.inner * 1.11, extent * Math.hypot(x, z)));
-        point(quadrant * .25 + Math.atan2(z, x) / TAU, (r - g.inner) / (g.radius - g.inner), h, color, alpha);
     }
 
     /** Two banks of buttressed panels. The leading faces stop at the exact sides of the 2.2-block aisle. */
@@ -972,13 +923,16 @@ final class BossFieldMesh {
     private void forge(int index) {
         boolean rail = lane && skill == 8;
         boolean sweep = lane && skill == 2 && !warning;
+        boolean impact = !warning && FoundryContact.accepts(skill, g);
+        if (impact && compact && lane) segments = 8;
         boolean opposed = lane || g.inner > 0;
         double width = lane ? 2 * g.radius : g.radius - g.inner;
         double lip = Math.min(.064, .16 / width);
         double inner = g.inner == 0 ? 0 : Math.min(.2, g.inner * (1 / Math.cos(Math.PI / segments) - 1) / width);
         if (sweep) fade = 1;
         double hot = warning || sweep ? 1 : Math.max(0, 1 - age / (rail ? 1.75 : 3.5));
-        double shoe = Math.min(.18, lip * 2.6);
+        double shoe = warning && !compact && FoundryContact.accepts(skill, g) ? Math.min(.27, .93 / width)
+            : Math.min(.18, lip * 2.6);
         for (int i = 0; i < segments; i++) {
             double a = i / (double) segments, b = (i + 1D) / segments;
             strip(a, b, 1 - shoe, 1, 0, 0, style.base, .2, .88);
@@ -1011,6 +965,10 @@ final class BossFieldMesh {
             }
         }
         solid = size;
+        if (impact) {
+            contact.draw(g, skill, age, compact, ux, uz, length, eyeX, eyeY, eyeZ);
+            return;
+        }
         int count = compact ? 4 : lane ? 12 : 16;
         for (int i = 0; i < count; i++) {
             double a = (i + .13) / count, b = (i + .78) / count;
@@ -1113,7 +1071,7 @@ final class BossFieldMesh {
         double width = lane ? 2 * g.radius : g.radius - g.inner;
         double seam = Math.min(.075, (voice > 0 ? .27 : .19) / width);
         double inner = g.inner == 0 ? 0 : Math.min(.2, g.inner * (1 / Math.cos(Math.PI / segments) - 1) / width);
-        double lip = 2.9 * seam;
+        double lip = warning && !compact && skill == HiveClock.SPORE ? Math.min(.31, .88 / width) : 2.9 * seam;
         double load = warning ? 1 : Math.max(0, 1 - age / 3);
         for (int i = 0; i < segments; i++) {
             double a = i / (double) segments, b = (i + 1D) / segments;
@@ -1251,11 +1209,7 @@ final class BossFieldMesh {
 
     /** Discard whole triangles over a drop, never interpolate down to a lower floor. */
     private void clipSurface(double reach) {
-        clipSurface(reach, 0);
-    }
-
-    private void clipSurface(double reach, int first) {
-        for (int i = first; i < size; i += 3) {
+        for (int i = 0; i < size; i += 3) {
             boolean clipped = alpha[i] < 0 || alpha[i + 1] < 0 || alpha[i + 2] < 0;
             if (!clipped && (lane || g.radius > 10)) {
                 double px = (x[i] + x[i + 1] + x[i + 2]) / 3, pz = (z[i] + z[i + 1] + z[i + 2]) / 3;
@@ -1405,13 +1359,16 @@ final class BossFieldMesh {
         double inner = g.inner == 0 ? 0 : Math.min(.2, g.inner * (1 / Math.cos(Math.PI / segments) - 1) / width);
         double left = warning ? duration - age : 0;
         double execution = Math.min(1, Math.max(0, 1 - left / CourtClock.FREEZE));
-        double load = !warning ? Math.max(0, 1 - age / 2) : lead ? 1 : .39;
+        boolean folding = skill == CourtClock.FOLD && lane;
+        if (folding && !warning) fade = 1;
+        double load = !warning ? folding ? 1 : Math.max(0, 1 - age / 2) : lead ? 1 : .39;
         double fall = warning ? Math.min(1, Math.max(0, left / 1.5)) : 0;
         double edge = lead ? .68 + .32 * execution : .37;
+        double bevel = folding && warning && !compact ? Math.min(.14, 1.3 / width) : 2.7 * lip;
         for (int i = 0; i < segments; i++) {
             double a = i / (double) segments, b = (i + 1D) / segments;
-            strip(a, b, 1 - 2.7 * lip, 1, 0, 0, style.base, .17 * load, .92 * load);
-            if (paired) strip(a, b, inner, inner + 2.7 * lip, 0, 0, style.base, .92 * load, .17 * load);
+            strip(a, b, 1 - bevel, 1, 0, 0, style.base, .17 * load, .92 * load);
+            if (paired) strip(a, b, inner, inner + bevel, 0, 0, style.base, .92 * load, .17 * load);
         }
         fill = size;
         int span = segments / 4;
@@ -1429,6 +1386,14 @@ final class BossFieldMesh {
             band(1 - cap, 1, 0, 1, style.edge, .67 * load);
         } else if (!compact && lead && !paired && (skill == 1 || warning && (skill == 3 || skill == 8))) strikeSeal();
         solid = size;
+        if (folding) {
+            // A running glint on each side indicates travel before the first slab lifts.
+            double sweep = warning ? age % 22 / 22 : .82;
+            double head = Math.max(0, sweep - .048), tail = Math.min(1, sweep + .048);
+            strip(head, tail, 0, 1.16 * lip, .016, .021, style.light, .25, .92);
+            strip(head, tail, 1 - 1.16 * lip, 1, .016, .021, style.light, .92, .25);
+            return;
+        }
         if (lane) courtAxis(zone, fall, load, execution);
         else courtFold(zone, fall, load, execution);
     }
@@ -1669,7 +1634,7 @@ final class BossFieldMesh {
         }
     }
 
-    private void air(double px, double py, double pz, int color, double opacity) {
+    void air(double px, double py, double pz, int color, double opacity) {
         x[size] = px;
         y[size] = py;
         z[size] = pz;
@@ -1697,34 +1662,6 @@ final class BossFieldMesh {
         if (d2 >= full * full) return 1;
         double a = (Math.sqrt(d2) - near) / (full - near);
         return a * a * (3 - 2 * a);
-    }
-
-    /** Only a provoked cast has pursuing metal clasps. Position stays on the packet plane even between updates. */
-    void flight(int direction) {
-        if (style != Style.COURT || !warning || direction != 1 || size == 0) return;
-        int brake = CourtClock.brake(skill, slot), freeze = CourtClock.freeze(skill, slot);
-        if (brake < 0 || freeze <= brake) return;
-        int begin = size;
-        boolean locked = age >= freeze;
-        double brakePhase = Math.max(0, Math.min(1, (age - brake) / (freeze - brake)));
-        double travel = (1 - brakePhase) * (1 - brakePhase);
-        double shut = Math.min(1, Math.max(0, (freeze + CourtClock.FREEZE - age) / 1.5));
-        double value = courtLead(skill, slot, age) ? .93 : .42;
-        for (int i = 0; i < 4; i++) {
-            double side = (i & 1) == 0 ? -1 : 1;
-            double u = lane ? .5 + (i < 2 ? -1 : 1) * (.064 + .05 * travel) : (i + .5) * .25;
-            double v = lane ? .5 + side * (.42 - .21 * travel) : .9 - .23 * travel;
-            double w = lane ? .012 : .035;
-            double peak = .15 + shut * (locked ? .37 : .82 + .3 * Math.sin(age * .48) * travel);
-            double tip = v - (lane ? side : 1) * .12;
-            point(u - w, v, peak, style.edge, value);
-            point(u + w, v, peak, locked ? style.light : style.edge, value);
-            point(u, tip, .15, locked ? style.light : 0x78DED2, value);
-            point(u - w, v, peak, 0x477076, value);
-            point(u + w, v, peak, style.edge, value);
-            point(u, v, peak + .28 * shut, style.edge, value);
-        }
-        clipSurface(1, begin);
     }
 
     private void arrows(double[] d) {

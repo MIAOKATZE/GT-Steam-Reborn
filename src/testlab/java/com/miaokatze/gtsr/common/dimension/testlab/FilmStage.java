@@ -12,9 +12,11 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.WorldServer;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.CourtClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverCombat;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntityEncounterBase;
@@ -22,6 +24,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterData;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterStructure;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionCinematic;
+import com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionTimeline;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterRuntime;
 
 /** Select the next cast on an authored, naturally ticking boss. Never drive AI, damage or animation ticks. */
@@ -148,6 +151,20 @@ final class FilmStage {
         return arena == RaidArena.Arena.HIVE;
     }
 
+    /** Remove unrelated roaming mobs on the test marks only. Keep the owner, guards and summoned brood. */
+    int clearRoamers(double x, double y, double z) {
+        AxisAlignedBB area = AxisAlignedBB.getBoundingBox(x - 36, y - 4, z - 36, x + 36, y + 7, z + 36);
+        int cleared = 0;
+        for (Object raw : boss.worldObj.getEntitiesWithinAABB(EntityOldEcho.class, area)) {
+            if (raw instanceof EntityOldEcho mob && mob.getKind()
+                .isMinor() && !mob.isSummonedEcho()) {
+                mob.setDead();
+                cleared++;
+            }
+        }
+        return cleared;
+    }
+
     void reset(RoyalTake shot) throws Exception {
         convulsed = false;
         target = -1;
@@ -168,10 +185,11 @@ final class FilmStage {
             king.readEntityFromNBT(state);
         } else if (arena.archive()) {
             require(echo.isEntityAlive(), "Missing archive boss");
-            // Do not reset a judge between takes. Its sentence count and one-shot provocation must survive.
+            // Reset only the current action. A player's marks persist for this life.
+            TestLabReflect.invoke(combat, "cancel", new Class<?>[0]);
+            echo.setPositionAndUpdate(originX, originY, originZ);
             if (!tribunal()) {
-                TestLabReflect.invoke(combat, "cancel", new Class<?>[0]);
-                echo.setPositionAndUpdate(originX, originY, originZ);
+                TestLabReflect.set(echo, "resistanceClock", 0);
             }
             TestLabReflect.invoke(
                 echo,
@@ -212,6 +230,14 @@ final class FilmStage {
         require(phase() == shot.phase, "Wrong staged phase");
     }
 
+    /** Live encounter footprints, read only by the server recorder. No transmission to the observers. */
+    CombatGeometry[] footprints() throws Exception {
+        if (king != null) return (CombatGeometry[]) TestLabReflect
+            .field(king, skill() == EntitySilentKing.SKILL_VERDICT ? "verdictFields" : "fields");
+        return (CombatGeometry[]) TestLabReflect
+            .field(combat, tribunal() ? "zones" : observer() ? "marks" : "warnings");
+    }
+
     void cast(RoyalTake shot, EntityPlayer actor) throws Exception {
         require(boss.canEntityBeSeen(actor) && phase() == shot.phase, "Unready boss or obstructed mark");
         if (king != null) {
@@ -224,16 +250,21 @@ final class FilmStage {
             TestLabReflect
                 .invoke(king, "beginSkill", new Class<?>[] { int.class, EntityPlayer.class }, shot.skill, actor);
         } else if (arena.archive()) {
-            if (tribunal()) require(echo.isProvoked() == shot.chase, "Unexpected provocation latch");
             int[] rotation = ((int[][]) TestLabReflect.field(combat, tribunal() ? "ORDER" : "ROTATIONS"))[shot.phase
                 - 1];
             int index = 0;
             while (index < rotation.length && rotation[index] != shot.skill) index++;
-            require(index < rotation.length, "Skill not in this phase");
+            boolean stasis = tribunal() && shot.skill == CourtClock.STASIS && shot.phase == 4;
+            require(stasis || index < rotation.length, "Skill not in this phase");
             TestLabReflect.set(combat, "lastPhase", shot.phase);
-            TestLabReflect.set(combat, "cursor", index);
-            TestLabReflect.set(combat, "focus", actor);
-            TestLabReflect.invoke(combat, "begin", new Class<?>[0]);
+            TestLabReflect.set(combat, "cursor", stasis ? 0 : index);
+            if (tribunal()) {
+                TestLabReflect
+                    .invoke(combat, "begin", new Class<?>[] { EntityPlayer.class, boolean.class }, actor, stasis);
+            } else {
+                TestLabReflect.set(combat, "focus", actor);
+                TestLabReflect.invoke(combat, "begin", new Class<?>[0]);
+            }
         } else {
             if (hive() && (shot.skill == 5 || shot.skill == 10)) {
                 // Start at the last wave of the call. Real placement and ownership rules apply, including spawn caps.
@@ -259,13 +290,29 @@ final class FilmStage {
                 .invoke(combat, "prepare", new Class<?>[] { int.class, EntityPlayer.class }, shot.skill, actor);
         }
         require(skill() == shot.skill, "Skill did not start");
-        if (tribunal()) require(echo.isTrackingStrike() == shot.chase && !echo.isProvoked(), "Unconsumed pursuit");
         if (shot.breakVoice > 0) {
             Object choir = TestLabReflect.field(combat, "choir");
             selected = (EntityOldEcho) TestLabReflect
                 .invoke(choir, "voice", new Class<?>[] { int.class }, shot.breakVoice);
             require(selected != null, "Requested voice missing");
             target = selected.getEntityId();
+        }
+    }
+
+    /** Only for moving between TestLab sets. Never fabricate a kill or loot to leave the project plaza. */
+    void retire() throws Exception {
+        if (boss == null) return;
+        if (king != null) {
+            TestLabReflect.invoke(king, "cancelAttacks", new Class<?>[0]);
+        } else {
+            TestLabReflect.invoke(echo, "stopEffects", new Class<?>[0]);
+            if (arena.archive()) {
+                FictionTimeline timeline = FictionTimeline.get(echo.worldObj);
+                require(timeline.fighting(), "Lost the live archive fight");
+                TestLabReflect.set(timeline, "battle", null);
+                timeline.markDirty();
+                echo.setDead();
+            }
         }
     }
 
@@ -318,11 +365,7 @@ final class FilmStage {
         }
         return tick + "\t"
             + echo.getVisualClip()
-            + "\t"
-            + echo.isProvoked()
-            + "\t"
-            + echo.isTrackingStrike()
-            + "\t"
+            + "\tfalse\tfalse\t" // Keep the historical column positions.
             + echo.courtSentences(actor)
             + "\t"
             + count

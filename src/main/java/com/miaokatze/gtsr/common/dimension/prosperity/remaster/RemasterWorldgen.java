@@ -322,6 +322,7 @@ public final class RemasterWorldgen {
             if (!owned(x, y, z, cx, cz) || !w.blockExists(x, y, z)) continue;
             if (RemasterRuntime.installNode(w, s, n)) d.flag(s.id(), "node:" + id, true);
         }
+        if (!bossOnly && ExpandedPlaza.applies(s)) ExpandedPlaza.checkChunk(w, s, cx, cz);
         int index = 0;
         for (JsonElement e : RemasterRuntime.array(s.plan().metadata, "spawns")) {
             JsonObject spawn = e.getAsJsonObject();

@@ -7,9 +7,10 @@ package com.miaokatze.gtsr.common.dimension.prosperity.echo;
 public final class ObserverClock {
 
     public static final int AFTER = 12, LEAD = 18, STEP = 10;
-    private static final int[][] BEATS = { {}, { 30, 53 }, { 32, 46, 62 }, { 43, 66, 88 }, { 40, 52, 64 },
-        { 38, 58, 78 }, { 54, 78 }, { 29, 41, 53, 65, 77 }, { 29, 45, 61, 78, 98 } };
-    private static final int[] END = { 0, 88, 96, 112, 100, 108, 116, 100, 120 };
+    public static final int BLADE = 4, WOUND = 48, DRAW = 60, BLADE_DAMAGE = 64;
+    private static final int[][] BEATS = { {}, { 30, 53 }, { 32, 46, 62 }, { 43, 66, 88 }, { WOUND }, { 38, 58, 78 },
+        { 54, 78 }, { 29, 41, 53, 65, 77 }, { 29, 45, 61, 78, 98 } };
+    private static final int[] END = { 0, 88, 96, 112, 105, 108, 116, 100, 120 };
 
     private ObserverClock() {}
 

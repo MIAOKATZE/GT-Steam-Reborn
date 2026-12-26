@@ -45,11 +45,6 @@ public final class FictionTimeline extends WorldSavedData {
             && get(world).fighting();
     }
 
-    /** One trigger per paid shot. Misses still count. Field pulses and shrapnel do not re-arm pursuit. */
-    public static void firedInArena(World world) {
-        if (confined(world)) get(world).battle.provoke();
-    }
-
     public static void recordStrike(com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho echo) {
         if (confined(echo.worldObj)) get(echo.worldObj).battle.recordStrike(echo);
     }

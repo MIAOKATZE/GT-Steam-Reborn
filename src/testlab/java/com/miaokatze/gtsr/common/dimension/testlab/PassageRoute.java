@@ -27,6 +27,8 @@ import net.minecraft.world.WorldSettings;
 import net.minecraftforge.common.DimensionManager;
 
 import com.google.gson.JsonObject;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.CourtClock;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.CourtStasis;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossVitality;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntityEncounterBase;
@@ -42,7 +44,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterSite;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterWorldgen;
 import com.miaokatze.gtsr.config.Config;
 
-/** No synthetic casts, phase edits or manipulation of the live boss's timers. */
+/** Only shorten the next readiness deadline after observing one complete natural cooldown and hit. */
 final class PassageRoute {
 
     enum Step {
@@ -74,7 +76,8 @@ final class PassageRoute {
     private EntityEncounterBase boss;
     private int[] anchor;
     private int index, age, castAge, recovery, priorHits;
-    private long shifted, victory;
+    private int stasisCasts, trialRound;
+    private long shifted, victory, stasisStart, stasisReady, firstFree;
     private String contract, death = "-", archiveOutcome = "-";
     private boolean scar, returned, recalled;
     private int phase, vaults = -1;
@@ -232,7 +235,12 @@ final class PassageRoute {
         }
         if (!actor.isEntityAlive()) {
             require(
-                step == Step.SENTENCES && priorHits == 14 && "gtsr.verdict".equals(death),
+                step == Step.SENTENCES && priorHits == CourtClock.LIMIT - 1
+                    && stasisCasts == CourtClock.LIMIT
+                    && world.getTotalWorldTime() == stasisStart + CourtClock.RESUME
+                    && "gtsr.verdict".equals(death)
+                    && !CourtStasis.held(actor)
+                    && hits() == 0,
                 "Unexpected death " + code + " " + death + " hits=" + priorHits);
             record(death);
             mark("verdict");
@@ -408,6 +416,12 @@ final class PassageRoute {
         }
     }
 
+    private void phaseEvent(String event, boolean film) throws Exception {
+        if (recovery > 0 && "do-01".equals(code)) record("retry-" + event);
+        else if (film) mark(event);
+        else record(event);
+    }
+
     private void strike() throws Exception {
         require(boss.isEntityAlive() && lock() == 0 && actual() == phase, "Lost the active phase");
         if (boss instanceof EntitySilentKing king && king.getGuardCount() > 0) {
@@ -415,7 +429,7 @@ final class PassageRoute {
             return;
         }
         if (actor.capabilities.disableDamage || !scene.site.inside(actor)
-            || boss.getDistanceSqToEntity(actor) > 30 * 30
+            || ("do-01".equals(code) ? !boss.inBattlefield(actor) : boss.getDistanceSqToEntity(actor) > 30 * 30)
             || !boss.canEntityBeSeen(actor)) {
             if (age % 25 == 0) position();
             return;
@@ -423,7 +437,7 @@ final class PassageRoute {
         if (castAge < 0) {
             if (RaidArena.skill(boss) <= 0) return;
             castAge = age;
-            mark("cast-" + phase);
+            phaseEvent("cast-" + phase, true);
         }
         if (age - castAge < 22 || boss.hurtResistantTime > 0) return;
         if ("do-02".equals(code) && !scar) {
@@ -433,6 +447,10 @@ final class PassageRoute {
         if (scar && "do-02".equals(code) && age - castAge < 56) return;
         if (sentences && "do-01".equals(code) && phase == 4 && recovery == 0) {
             priorHits = hits();
+            trialRound = boss.battleRound();
+            stasisReady = (long) TestLabReflect.field(TestLabReflect.field(boss, "court"), "stasisReady");
+            long firstTick = shifted + BossVitality.SHIFT_TICKS + 1L;
+            require(priorHits == 0 && stasisReady == firstTick + CourtClock.COOLDOWN, "Initial stasis deadline");
             mark("sentence-start");
             next(Step.SENTENCES);
             return;
@@ -445,7 +463,7 @@ final class PassageRoute {
         if (phase < 4) {
             require(actual() == phase + 1 && lock() == BossVitality.SHIFT_TICKS && boss.isEntityAlive(), "No shift");
             shifted = world.getTotalWorldTime();
-            mark("shift-" + phase);
+            phaseEvent("shift-" + phase, true);
             next(Step.LOCK);
         } else finish();
     }
@@ -462,13 +480,13 @@ final class PassageRoute {
             require(
                 !boss.attackEntityFrom(DamageSource.causePlayerDamage(actor), 8E7F) && boss.getHealth() == before,
                 "Damage leaked through phase lock");
-            record("immune-" + phase);
+            phaseEvent("immune-" + phase, false);
         }
         if (lock() > 0) return;
         require(elapsed == BossVitality.SHIFT_TICKS, "Unexpected lock duration " + elapsed);
         phase++;
         castAge = -1;
-        mark("ready-" + phase);
+        phaseEvent("ready-" + phase, true);
         next(Step.STRIKE);
     }
 
@@ -590,24 +608,51 @@ final class PassageRoute {
     }
 
     private void sentences() throws Exception {
-        require(boss.isEntityAlive() && actual() == 4, "Missing final judge");
-        int count = hits();
-        if (count > priorHits) {
-            priorHits = count;
-            if (count >= 13) mark("sentence-" + count);
-            else record("sentence");
+        require(boss.isEntityAlive() && actual() == 4 && boss.battleRound() == trialRound, "Missing final judge");
+        EntityOldEcho echo = (EntityOldEcho) boss;
+        long now = world.getTotalWorldTime();
+        if (now == stasisReady - 1) {
+            int remaining = CourtClock.end(echo.getSkillId()) - echo.getSkillTicks();
+            firstFree = now + Math.max(1, remaining);
         }
-        if (age == 2400) {
-            // Preserve the four-phase evidence and check release even if a foreign mod intercepted a sentence.
-            mark("sentence-timeout");
-            recovery = 1;
-            next(Step.STRIKE);
+        if (now == stasisReady) record("stasis-due");
+        if (echo.getSkillId() != CourtClock.STASIS) {
+            require(stasisCasts == 0 && hits() == 0 && !CourtStasis.held(actor), "Judgment outside stasis");
+            return;
         }
+        int cast = echo.getSkillTicks();
+        if (cast == 0) {
+            require(
+                stasisCasts == priorHits
+                    && (stasisCasts == 0 ? now == firstFree : now == stasisStart + CourtClock.end(CourtClock.STASIS)),
+                "Stasis did not take the first free cast");
+            stasisStart = now;
+            stasisCasts++;
+            long deadline = (long) TestLabReflect.field(TestLabReflect.field(boss, "court"), "stasisReady");
+            require(deadline == now + CourtClock.COOLDOWN, "Cooldown not tied to the actual cast");
+            record("stasis-cast");
+        }
+        require(cast == now - stasisStart && CourtStasis.held(actor) == CourtClock.stopped(cast), "Stasis clock");
+        if (cast == CourtClock.STOP) record("stasis-lock");
+        if (cast != CourtClock.RESUME) {
+            require(hits() == priorHits, "Judgment outside release");
+            return;
+        }
+        require(stasisCasts < CourtClock.LIMIT && hits() == priorHits + 1, "Missing individual judgment");
+        priorHits++;
+        if (priorHits >= CourtClock.LIMIT - 2) mark("sentence-" + priorHits);
+        else record("sentence");
+        // Only arm the next cast. Its recovery, priority, target selection and hit all run on the live boss.
+        TestLabReflect.set(TestLabReflect.field(boss, "court"), "stasisReady", now);
+        record("stasis-ready");
     }
 
     private void respawn() throws Exception {
-        require(confined() && boss.isEntityAlive() && actual() == 4, "Court lost during death");
+        require(confined() && boss.isEntityAlive(), "Court lost during death");
         if (!returned || actor.worldObj != world || !actor.isEntityAlive()) return;
+        require(
+            boss.battleRound() != trialRound && actual() == 1 && boss.getHealth() == boss.getMaxHealth() && hits() == 0,
+            "Solo wipe did not reset the encounter");
         sustain();
         if (!scene.site.inside(actor) || !contract.equals(binding()) || actor.ticksExisted < 5) return;
         if (recovery == 0) {
@@ -621,6 +666,8 @@ final class PassageRoute {
         }
         require(!actor.capabilities.isFlying && !actor.capabilities.allowFlying, "Airborne after respawn");
         if (++recovery < 30) return;
+        phase = 1;
+        castAge = -1;
         mark("resumed");
         next(Step.STRIKE);
     }

@@ -84,17 +84,16 @@ final class ArenaSurface {
         Tile read(int x, double y, int z);
     }
 
-    /** Project actual movement onto the locked axis, including a glancing slide against a pillar. */
+    /** Only the 7x3 shoulder is live. The pre-clipped warning starts 1.5 blocks in front of the chassis. */
     static CombatGeometry sweep(CombatGeometry lane, double x0, double z0, double x, double z) {
         double dx = lane.tx - lane.x, dz = lane.tz - lane.z;
         double length = Math.hypot(dx, dz);
         if (length < .001) return null;
         dx /= length;
         dz /= length;
-        double back = Math.max(0, (x0 - lane.x) * dx + (z0 - lane.z) * dz);
-        double moved = (x - lane.x) * dx + (z - lane.z) * dz;
-        if (moved <= back + 1E-6) return null;
-        double front = Math.min(length, FoundryClock.SHOULDER + moved);
+        if ((x - x0) * dx + (z - z0) * dz < -1E-6) return null;
+        double back = Math.max(0, (x - lane.x) * dx + (z - lane.z) * dz + FoundryClock.BACK);
+        double front = Math.min(length, back + FoundryClock.FRONT - FoundryClock.BACK);
         if (front <= back) return null;
         return new CombatGeometry(
             CombatGeometry.LINE,
@@ -215,14 +214,13 @@ final class ArenaSurface {
                         v = (.75 + noise * 1.9) / (2 * g.radius);
                         if (left) v = 1 - v;
                     } else if (lane && skill == 7) v = .5 + ((i & 1) == 0 ? -.17 : .17);
-                    else if (!lane && g.inner == 0 && skill == 1) v = .15 + .49 * noise;
+                    else if (!lane && g.inner == 0 && skill == 1) v = .44 + .50 * noise;
                 } else if (verdict) {
                     if (lane) {
                         u = .5 + ((i & 2) == 0 ? -1 : 1) * (.057 + .074 * (i / 4));
                         if (u <= 0 || u >= 1) continue;
                         v = (i & 1) == 0 ? .225 : .775;
                     } else {
-                        if (beat < 4) u = (beat + .14 + .72 * u) * .25;
                         v = g.inner > 0 ? .07 + .18 * noise : .32 + .34 * noise;
                     }
                 } else if (edict) {
@@ -303,7 +301,11 @@ final class ArenaSurface {
                 double front = lane ? Math.abs(v - .5) * 2 : skill == 5 ? 1 - v : v;
                 tile.start = 1 + 2 * front;
                 tile.end = tile.start + (silk ? 3 : clutch ? 6 : 5);
-                tile.height = (silk ? .14 : clutch ? .45 : skill == 6 ? .39 : lane ? .19 : .28) * (.67 + .33 * noise);
+                double loft = silk ? .14
+                    : clutch ? .45
+                        : skill == 6 ? .39
+                            : lane ? .19 : skill == 2 ? (g.radius >= 4 ? .72 : .48) * (1.21 - .66 * v) : .28;
+                tile.height = loft * (.67 + .33 * noise);
                 tile.angle = tile.height * 26;
             } else if (forge) {
                 tile.forged = true;
@@ -331,7 +333,7 @@ final class ArenaSurface {
                 double weight = RIDGES[i][2];
                 tile.start = RIDGES[i][3];
                 tile.end = RoyalGravity.HOLD + 3;
-                tile.height = ((sequence & 8) == 0 ? .72 : 1.03) + .74 * weight;
+                tile.height = .72 + .74 * weight;
                 tile.angle = 8 + 10 * weight + 6 * tile.start;
                 tile.throne = true;
             } else if (verdict) {

@@ -29,16 +29,17 @@ public final class BattleCamera extends Gui {
     private static WorldClient world;
     private static EntityClientPlayerMP player;
     private static SceneBossSignal boss;
-    private static int hurt;
-    private static float viewImpulse, inversion, compression, eyeDrop;
+    private static int hurt, stasisImpactUntil;
+    private static float viewImpulse, inversion, compression, eyeDrop, descent;
 
     private BattleCamera() {}
 
     static void clear() {
+        stasisImpactUntil = 0;
         player = null;
         world = null;
         boss = null;
-        viewImpulse = inversion = compression = eyeDrop = 0;
+        viewImpulse = inversion = compression = eyeDrop = descent = 0;
     }
 
     static float eyeDrop(EntityPlayer owner) {
@@ -60,17 +61,27 @@ public final class BattleCamera extends Gui {
             hurt = player.hurtTime;
             MOTION.begin(s);
         } else if (!mc.isGamePaused()) {
-            if (player.hurtTime > hurt) MOTION.queue(.94, player.attackedAtYaw);
+            if (player.hurtTime > hurt && player.ticksExisted >= stasisImpactUntil)
+                MOTION.queue(.94, player.attackedAtYaw);
             hurt = player.hurtTime;
             MOTION.tick(s);
         }
         boss = s;
     }
 
+    static void stasis(EntityPlayer victim) {
+        if (player != victim || boss == null || boss.kind != SceneBossSignal.COURT) return;
+        stasisImpactUntil = player.ticksExisted + 4;
+        MOTION.court(11, 0, 1, .27);
+    }
+
     public static void strike(Minecraft mc, CombatEffects.Signal s) {
+        if (s.palette == 4 && s.skill == 11) return;
         if (boss == null || boss.entity != s.entity || !live(mc) || s.stage != 1) return;
         boolean throne = boss.kind == SceneBossSignal.KING && s.skill == EntitySilentKing.SKILL_THRONE;
-        double proximity = BattlePulse.proximity(s.geometry, player.posX, player.boundingBox.minY, player.posZ);
+        boolean captive = boss.kind == SceneBossSignal.KING && GravityView.captiveImpact(player, s);
+        double proximity = captive ? 1
+            : BattlePulse.proximity(s.geometry, player.posX, player.boundingBox.minY, player.posZ);
         if (proximity <= 0) return;
         if (boss.kind == SceneBossSignal.KING && s.skill == EntitySilentKing.SKILL_ECHO) {
             boolean inside = s.geometry.contains(player.posX, player.boundingBox.minY, player.posZ);
@@ -101,7 +112,7 @@ public final class BattleCamera extends Gui {
                 default -> 0;
             };
             boolean inside = s.geometry.contains(player.posX, player.boundingBox.minY, player.posZ);
-            MOTION.royal(s.skill, beat, proximity * (inside ? 1 : .23), axis);
+            MOTION.royal(s.skill, beat, proximity * (inside || captive ? 1 : .23), axis);
             return;
         }
         if (boss.kind == SceneBossSignal.FOUNDRY) {
@@ -161,14 +172,22 @@ public final class BattleCamera extends Gui {
     }
 
     public static void orient(float partial) {
+        CourtStasisView.restrain(Minecraft.getMinecraft().thePlayer);
         // Consume only the preceding projection for this world pass. Hand and secondary views stay still.
         float scaled = viewImpulse, turn = inversion, pressure = compression;
         viewImpulse = inversion = compression = 0;
+        descent = GravityView.eyeDescent(Minecraft.getMinecraft().thePlayer, turn);
         if (turn != 0) GL11.glRotatef(turn, 0, 0, 1);
         if (pressure != 0) GL11.glTranslatef(0, eyeDrop, 0);
         if (scaled == 0 || MOTION.impact(partial) == 0) return;
         GL11.glRotatef(scaled * MOTION.roll(partial), 0, 0, 1);
         GL11.glTranslatef(0, scaled * MOTION.lift(partial), 0);
+    }
+
+    /** Apply after the view rotations so that down is world-down even at 180 degrees or when looking skyward. */
+    public static void finishOrientation() {
+        if (descent != 0) GL11.glTranslatef(0, descent, 0);
+        descent = 0;
     }
 
     public static float worldFov(float incoming, float partial) {

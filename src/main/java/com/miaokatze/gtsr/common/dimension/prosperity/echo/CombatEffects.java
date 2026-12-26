@@ -3,13 +3,20 @@
 
 package com.miaokatze.gtsr.common.dimension.prosperity.echo;
 
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityTracker;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.network.INetHandler;
+import net.minecraft.world.WorldServer;
+
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ArenaFlight;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalGravity;
 
 import cpw.mods.fml.common.network.NetworkRegistry;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
@@ -40,14 +47,46 @@ public final class CombatEffects {
         NETWORK.registerMessage(GravityHandler.class, GravitySignal.class, 1, Side.CLIENT);
     }
 
-    /** Two edges per victim. Motion is vanilla player movement. The floor remains entirely local. */
+    /** Two edges per victim. Late trackers can replay just the active edge. Motion is vanilla player movement. */
     public static void gravity(Entity caster, EntityPlayer victim, int sequence, boolean caught) {
         if (caster.worldObj == null || caster.worldObj.isRemote) return;
-        for (Object object : caster.worldObj.playerEntities) {
+        EntityTracker tracker = caster.worldObj instanceof WorldServer world ? world.getEntityTracker() : null;
+        Set<EntityPlayer> actors = tracker != null ? tracker.getTrackingPlayers(victim) : null;
+        Iterable<?> viewers = tracker != null ? tracker.getTrackingPlayers(caster) : caster.worldObj.playerEntities;
+        // A player never tracks themselves. Deliver their control edge even across a view-distance change.
+        if (victim instanceof EntityPlayerMP target && target.worldObj == caster.worldObj
+            && ArenaFlight.connected(target))
+            NETWORK.sendTo(new GravitySignal(target, caster, victim, sequence, caught), target);
+        for (Object object : viewers) {
             if (!(object instanceof EntityPlayerMP p) || p.playerNetServerHandler == null
-                || p != victim && p.getDistanceSqToEntity(caster) > RANGE_SQUARED) continue;
+                || p == victim
+                || actors != null && !actors.contains(p)
+                || p.getDistanceSqToEntity(caster) > RANGE_SQUARED) continue;
             NETWORK.sendTo(new GravitySignal(p, caster, victim, sequence, caught), p);
         }
+    }
+
+    public static void gravitySnapshot(EntityPlayerMP viewer, Entity caster, EntityPlayer victim, int sequence) {
+        if (viewer.playerNetServerHandler == null || viewer.worldObj != caster.worldObj
+            || viewer.worldObj.isRemote
+            || victim.worldObj != viewer.worldObj
+            || viewer.getDistanceSqToEntity(caster) > RANGE_SQUARED) return;
+        // Forge fires StartTracking independently for the two actors. Only the second spawn completes this pair.
+        if (viewer != victim && viewer.worldObj instanceof WorldServer world) {
+            EntityTracker tracker = world.getEntityTracker();
+            if (tracker != null && (!tracker.getTrackingPlayers(caster)
+                .contains(viewer)
+                || !tracker.getTrackingPlayers(victim)
+                    .contains(viewer)))
+                return;
+        }
+        NETWORK.sendTo(new GravitySignal(viewer, caster, victim, sequence, true), viewer);
+    }
+
+    public static void gravityWarning(EntityPlayerMP viewer, Entity caster, int sequence, int remaining,
+        CombatGeometry area, int skill) {
+        if (!viewer.worldObj.isRemote && area != null && remaining > 0)
+            sendTo(viewer, caster, sequence, 0, remaining, 2, area, skill, 0);
     }
 
     public static final class GravitySignal implements IMessage {
@@ -102,7 +141,7 @@ public final class CombatEffects {
                 && entity != target
                 && sequence >= 0
                 && sequence < 32000000
-                && (sequence & 23) == 0;
+                && ((sequence & 31) == 0 || (sequence & 31) == RoyalGravity.PRISON_SLOT);
         }
     }
 
@@ -123,16 +162,42 @@ public final class CombatEffects {
 
     public static void send(Entity source, int sequence, int stage, int duration, int palette, CombatGeometry geometry,
         int skill, int direction) {
+        send(source, sequence, stage, duration, palette, geometry, skill, direction, null);
+    }
+
+    /** A marker can follow one life without publishing its position every tick. */
+    static void send(Entity source, int sequence, int stage, int duration, int palette, CombatGeometry geometry,
+        int skill, int direction, EntityPlayer locked) {
         for (Object o : source.worldObj.playerEntities) if (o instanceof EntityPlayerMP) {
             EntityPlayerMP p = (EntityPlayerMP) o;
-            if (p.getDistanceSqToEntity(source) > RANGE_SQUARED || p.playerNetServerHandler == null) continue;
-            NETWORK.sendTo(new Signal(p, source, sequence, stage, duration, palette, geometry, skill, direction), p);
+            sendTo(p, source, sequence, stage, duration, palette, geometry, skill, direction, locked);
         }
+    }
+
+    public static void sendTo(EntityPlayerMP p, Entity source, int sequence, int stage, int duration, int palette,
+        CombatGeometry geometry, int skill, int direction) {
+        sendTo(p, source, sequence, stage, duration, palette, geometry, skill, direction, null);
+    }
+
+    static void sendTo(EntityPlayerMP p, Entity source, int sequence, int stage, int duration, int palette,
+        CombatGeometry geometry, int skill, int direction, EntityPlayer locked) {
+        if (p.worldObj != source.worldObj || p.getDistanceSqToEntity(source) > RANGE_SQUARED
+            || p.playerNetServerHandler == null
+            || !TechniqueSlots.fits(palette, skill, duration)
+            || !TechniqueSlots.matches(source, skill)) return;
+        Signal signal = new Signal(p, source, sequence, stage, duration, palette, geometry, skill, direction);
+        if (locked != null) {
+            signal.target = locked.getEntityId();
+            signal.victim = locked.getUniqueID();
+        }
+        NETWORK.sendTo(signal, p);
     }
 
     public static final class Signal implements IMessage {
 
         public int dimension, entity, sequence, stage, duration, palette, skill, direction;
+        public int target = -1;
+        public UUID victim;
         public UUID player, source;
         public CombatGeometry geometry;
         public boolean valid;
@@ -180,12 +245,19 @@ public final class CombatEffects {
             b.writeDouble(geometry.inner);
             b.writeByte(skill);
             b.writeByte(direction);
+            if (victim != null) {
+                b.writeInt(target);
+                b.writeLong(victim.getMostSignificantBits());
+                b.writeLong(victim.getLeastSignificantBits());
+            }
         }
 
         public void fromBytes(ByteBuf b) {
             valid = false;
             int length = b.readableBytes();
-            if (length != 105 && length != 107) return;
+            target = -1;
+            victim = null;
+            if (length != 105 && length != 107 && length != 127) return;
             skill = direction = 0;
             dimension = b.readInt();
             entity = b.readInt();
@@ -205,9 +277,25 @@ public final class CombatEffects {
                 b.readDouble(),
                 b.readDouble(),
                 b.readDouble());
-            if (length == 107) {
+            if (length >= 107) {
                 skill = b.readUnsignedByte();
                 direction = b.readUnsignedByte();
+            }
+            if (palette == 2 && (skill == EntitySilentKing.SKILL_THRONE || skill == EntitySilentKing.SKILL_VERDICT)) {
+                // Only one footprint per beat. No unused slot may select a nonexistent clock on the client.
+                int slot = sequence & 31;
+                if (sequence >= 32000000 || (slot & 3) != 0 || slot > (skill == EntitySilentKing.SKILL_THRONE ? 4 : 16))
+                    return;
+            }
+            if (length == 127) {
+                target = b.readInt();
+                victim = new UUID(b.readLong(), b.readLong());
+                if (palette != 3 || skill != ObserverClock.BLADE
+                    || direction != 0
+                    || stage > 1
+                    || target < 0
+                    || target == entity
+                    || victim.equals(source)) return;
             }
             double[] values = { geometry.x, geometry.y, geometry.z, geometry.tx, geometry.tz, geometry.radius,
                 geometry.inner };
@@ -216,11 +304,9 @@ public final class CombatEffects {
             if ((shape == CombatGeometry.LINE || shape == CombatGeometry.CHAIN)
                 && spanX * spanX + spanZ * spanZ > 128 * 128) return;
             valid = entity >= 0 && sequence >= 0
-                && skill <= 10
+                && TechniqueSlots.fits(palette, skill, duration)
                 && direction <= 5
                 && stage <= 2
-                && duration <= 240
-                && palette <= 4
                 && shape <= 5
                 && geometry.radius >= 0
                 && geometry.radius <= 64

@@ -84,6 +84,7 @@ public class RemasterAdmissionContracts extends BaseSparseWorld {
                 world.init(id);
                 sites++;
                 actors += world.admissions();
+                if (ExpandedPlaza.applies(world.site)) world.verifyPlaza();
                 for (JsonObject n : RemasterRuntime.nodes(world.site)) if ("spawner".equals(string(n, "role", ""))) {
                     world.cage(n);
                     cages++;
@@ -136,6 +137,54 @@ public class RemasterAdmissionContracts extends BaseSparseWorld {
         owner = site.id();
         data = RemasterData.get(this);
         data.register(site);
+    }
+
+    private void verifyPlaza() {
+        check(ExpandedPlaza.verify(this, site), "new expanded site must be admitted");
+        int x = site.x + ExpandedPlaza.CENTER, z = site.z + ExpandedPlaza.CENTER;
+        String chunk = (x >> 4) + ":" + (z >> 4);
+        data.flag(owner, ExpandedPlaza.FLAG, false);
+        data.flag(owner, "plazaChecked:" + chunk, false);
+        data.flag(owner, "geom:" + chunk, false);
+        check(!ExpandedPlaza.verify(this, site), "unadmitted geometry");
+        ChunkPosition ground = new ChunkPosition(x, site.y, z);
+        Block floor = blocks.put(ground, Blocks.air);
+        check(
+            ExpandedPlaza.diagnose(this, site)
+                .contains("missing-geom= [" + chunk.replace(':', ',') + "]"),
+            "missed the owner of unadmitted geometry");
+        data.flag(owner, "geom:" + chunk, true);
+        rejectPlaza("floor top=");
+        blocks.put(ground, floor);
+        ChunkPosition head = new ChunkPosition(x, site.y + 46, z);
+        Block above = blocks.put(head, Blocks.stone);
+        rejectPlaza("blocked clearance");
+        blocks.put(head, above);
+        ChunkPosition starter = new ChunkPosition(x, site.y + 1, z);
+        TileEntity tile = tiles.remove(starter);
+        rejectPlaza("node=core-story-reading");
+        tiles.put(starter, tile);
+        for (JsonObject node : RemasterRuntime.nodes(site)) {
+            if (!ChestTier.observerReward(site, node)) continue;
+            int[] p = RemasterRuntime.nodePosition(this, site, node);
+            String stamp = "plazaChecked:" + (p[0] >> 4) + ":" + (p[2] >> 4);
+            data.flag(owner, stamp, false);
+            TileEntity chest = getTileEntity(p[0], p[1], p[2]);
+            int meta = chest.blockMetadata;
+            chest.blockMetadata = meta == 2 ? 3 : 2;
+            rejectPlaza("node=" + string(node, "id", ""));
+            chest.blockMetadata = meta;
+        }
+        check(ExpandedPlaza.verify(this, site), "restored plaza must pass again");
+    }
+
+    private void rejectPlaza(String reason) {
+        check(!ExpandedPlaza.verify(this, site), "accepted " + reason);
+        check(
+            ExpandedPlaza.diagnose(this, site)
+                .contains(reason),
+            "missing plaza detail " + reason);
+        check(!data.flag(owner, ExpandedPlaza.FLAG), "diagnosis admitted damaged plaza");
     }
 
     private void reload() {

@@ -48,10 +48,11 @@ import org.lwjgl.opengl.GL21;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.miaokatze.gtsr.client.echo.CombatEffectsClient;
+import com.miaokatze.gtsr.client.encounter.TechniqueMaterial;
 import com.miaokatze.gtsr.client.weapons.PortableWeaponClient;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatEffects;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
-import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterData;
@@ -70,6 +71,13 @@ import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 
 /** A bounded queue of live takes in the host's generated arena. No production tick is invoked by the recorder. */
 public final class RoyalFilmFixture {
+
+    static void press(net.minecraft.client.settings.GameSettings s, int mask) {
+        net.minecraft.client.settings.KeyBinding[] keys = { s.keyBindForward, s.keyBindBack, s.keyBindLeft,
+            s.keyBindRight, s.keyBindJump, s.keyBindSneak };
+        for (int i = 0; i < keys.length; i++)
+            net.minecraft.client.settings.KeyBinding.setKeyBindState(keys[i].getKeyCode(), (mask & (1 << i)) != 0);
+    }
 
     public interface Hooks {
 
@@ -97,6 +105,7 @@ public final class RoyalFilmFixture {
     private WorldServer court;
     private volatile FilmStage scene;
     private final boolean auditions;
+    private boolean techniques;
     private final List<RosterTake> roster = new ArrayList<>();
     private volatile boolean rosterActive;
     private int rosterOffset;
@@ -122,6 +131,7 @@ public final class RoyalFilmFixture {
     private volatile int inputs;
     private final int healthBoost;
     private int serial;
+    private float observerStart, shooterStart;
     private boolean focus, scripted;
     private CourtFirearms firearms;
     private int kit = -1, stock, alternate;
@@ -203,13 +213,21 @@ public final class RoyalFilmFixture {
         auditions = settings.has("boss") && "auditions".equals(
             settings.get("boss")
                 .getAsString());
+        techniques = settings.has("boss") && "techniques".equals(
+            settings.get("boss")
+                .getAsString());
+        if (techniques) {
+            for (var row : settings.getAsJsonArray("shots")) queue.add(TechniqueTakes.take(row.getAsJsonObject()));
+            require(!queue.isEmpty() && queue.size() <= 32, "Expected 1-32 techniques");
+        }
         walking = survey || auditions;
         scene = circuit != null || passage != null || ensemble ? null
-            : auditions ? new FilmStage("dc-08")
-                : survey ? new FilmStage("do-02")
-                    : new FilmStage(
-                        settings.has("boss") ? settings.get("boss")
-                            .getAsString() : "dc-10");
+            : techniques ? new FilmStage(queue.get(0).arenaCode)
+                : auditions ? new FilmStage("dc-08")
+                    : survey ? new FilmStage("do-02")
+                        : new FilmStage(
+                            settings.has("boss") ? settings.get("boss")
+                                .getAsString() : "dc-10");
         healthBoost = settings.has("healthBoost") ? settings.get("healthBoost")
             .getAsInt() : scene != null && !survey && scene.arena == RaidArena.Arena.KING ? 11 : 32;
         require(healthBoost > 0 && healthBoost <= 200, "Invalid survival health boost");
@@ -264,6 +282,11 @@ public final class RoyalFilmFixture {
             require(
                 walks.size() == 2 && queue.size() > 4 && queue.size() + roster.size() <= 30,
                 "Invalid audition queue");
+        } else if (techniques) {
+            report.put("boss", "techniques");
+            report.put(
+                "scope",
+                "Generated arenas, assisted phase and skill choice, survival with Resistance IV and Health Boost");
         } else if (survey) {
             report.put("scope", "survival entry transfer, resistance IV, native player movement and collisions");
             for (com.google.gson.JsonElement route : settings.getAsJsonArray("shots")) {
@@ -307,7 +330,8 @@ public final class RoyalFilmFixture {
         append(
             "frames",
             "take\tcast\twallMs\twaveBytes\tframe\tclientSkillTick\tview\tkeys\tplayerY"
-                + "\tsurfaces\ttiles\tlifted\tmaxLift\tblockVertices");
+                + "\tsurfaces\ttiles\tlifted\tmaxLift\tblockVertices"
+                + (techniques ? "\tsceneDraws\tvertices\tculled\tsceneTiles\tstoneGL\tglassGL\tsteelGL" : ""));
         append(
             "server",
             "take\tcast\twallMs\tskill\tclock\tx\ty\tz\thp\tweight\tground\tmeteor\tphase"
@@ -436,7 +460,7 @@ public final class RoyalFilmFixture {
         int index = take;
         if (index == 0) {
             if (seen == 0 && rejected == 0) return;
-            RoyalTake.press(mc.gameSettings, 0);
+            RoyalFilmFixture.press(mc.gameSettings, 0);
             if (raw != null) raw.close();
             raw = null;
             if (rejected == 0 && frames < 2) {
@@ -483,7 +507,7 @@ public final class RoyalFilmFixture {
             EntityOldEcho lead = shot.observed(mc);
             if (lead != null && (shot.cutAt >= 0 || shot.fireAt >= 0)) aim(lead);
             inputs = shot.input(mc, lead, cast);
-            RoyalTake.press(mc.gameSettings, inputs);
+            RoyalFilmFixture.press(mc.gameSettings, inputs);
             if (firearms != null) firearms.input(inputs);
         } catch (Exception problem) {
             rosterProblem = problem.toString();
@@ -565,7 +589,7 @@ public final class RoyalFilmFixture {
     private void walkClient() throws Exception {
         int index = take;
         if (index == 0) {
-            RoyalTake.press(mc.gameSettings, 0);
+            RoyalFilmFixture.press(mc.gameSettings, 0);
             if (seen == 0 && rejected == 0) return;
             if (raw != null) raw.close();
             raw = null;
@@ -590,7 +614,7 @@ public final class RoyalFilmFixture {
             return;
         }
         inputs = activeWalk.keys(mc);
-        RoyalTake.press(mc.gameSettings, inputs);
+        RoyalFilmFixture.press(mc.gameSettings, inputs);
     }
 
     private void arrive() throws Exception {
@@ -704,6 +728,16 @@ public final class RoyalFilmFixture {
             arrived = false;
             encounterStart = serverTicks;
         }
+        if (techniques && arrived && take == 0 && nextTake > 0) {
+            String code = queue.get(nextTake - 1).arenaCode;
+            if (!code.equals(scene.arena.code)) {
+                scene.retire();
+                scene = new FilmStage(code);
+                court = null;
+                arrived = false;
+                encounterStart = serverTicks;
+            }
+        }
         if (!arrived) {
             if (encounterStart == 0) {
                 encounterStart = serverTicks;
@@ -720,6 +754,9 @@ public final class RoyalFilmFixture {
                 if (serverTicks % 80 == 0) System.out.println("ROYAL WAIT " + report + location());
                 return;
             }
+            if (techniques) report.put(
+                scene.arena.code + "Origin",
+                new double[] { x, deck, z, scene.boss.posX, scene.boss.posY, scene.boss.posZ });
         }
         scene.idle();
         if (leave) {
@@ -795,12 +832,35 @@ public final class RoyalFilmFixture {
                     : PortableWeapons.kind(actor.getHeldItem()) == current.weapon(),
                 "Wrong held item");
             require(Math.abs(actor.boundingBox.minY - surface()) < .125, "Not standing on the deck " + location());
+            if (current.fieldAt >= 0) {
+                observerStart = scene.boss.getHealth();
+                shooterStart = actor.getHealth();
+            }
             if (current.gun == null) scene.cast(current, actor);
             System.out
                 .println("ROYAL LIVE " + take + " skill=" + current.skill + " phase=" + current.phase + location());
         }
+        if (current.armed && cast >= 0 && cast <= 124) {
+            require(RaidRange.serial(actor) == serial, "Shot escaped the stasis input gate");
+            if (cast == 0 || cast == 119) {
+                ItemStack held = actor.getHeldItem();
+                require(
+                    held != null && held.hasTagCompound()
+                        && !held.getTagCompound()
+                            .getCompoundTag("gtsr.weapon")
+                            .getString("loadedPack")
+                            .isEmpty(),
+                    "The weapon probe needs a loaded T20");
+            }
+        }
         if (scene.tribunal()) append("judgment", scene.judgment(cast, actor));
         if (scene.observer()) append("archive", scene.archive(cast, current));
+        if (techniques && current.eye == null && scene.tribunal() && cast >= 0 && cast < 43)
+            mc.thePlayer.rotationPitch = TechniqueTakes.lookDown(current, cast);
+        if (techniques && current.eye != null && eye != null) {
+            eye.prevRotationPitch = eye.rotationPitch;
+            eye.rotationPitch = TechniqueTakes.spectatorPitch(current, cast);
+        }
         if (current.turn) {
             for (int beat = 0; beat < 2; beat++) if (cast == ObserverClock.contact(6, beat)) {
                 Object owner = TestLabReflect.field(scene.boss, "observer");
@@ -850,8 +910,14 @@ public final class RoyalFilmFixture {
                 current.gun != null ? TestLabReflect.field(scene.boss, "singularityWindow") : 0));
         if (++elapsed > current.end) {
             require(scene.skill() == 0 && scene.meteor() < 0 && !weight, "Capture ended during an attack");
-            if (current.weapon() != null) require(RaidRange.serial(actor) > serial, "Weapon did not fire");
-            if (current.fieldAt >= 0) require(scene.convulsed, "No non-nuclear 1225 convulsion");
+            if (current.armed && !stasisTake()) require(RaidRange.serial(actor) == serial, "Unexpected shot");
+            else if (current.weapon() != null) require(RaidRange.serial(actor) > serial, "Weapon did not fire");
+            if (current.fieldAt >= 0) {
+                require(scene.boss.getHealth() < observerStart, "1225 did not hit the observer");
+                require(scene.convulsed == (current.phase == 3), "Unexpected 1225 convulsion");
+                if (techniques && current.skill == ObserverClock.BLADE)
+                    require((actor.getHealth() < shooterStart) == (current.phase == 4), "Unexpected blade damage");
+            }
             if (current.breakVoice != 0) require(scene.targetHealth() <= 0, "Singer survived");
             System.out.println("ROYAL END " + take);
             take = 0;
@@ -871,10 +937,15 @@ public final class RoyalFilmFixture {
         if (kit < 0) return;
         actor.inventory.setInventorySlotContents(kit, null);
         actor.inventory.setInventorySlotContents(stock, null);
-        actor.inventory.setInventorySlotContents(alternate, null);
+        if (alternate >= 0) actor.inventory.setInventorySlotContents(alternate, null);
         if (current.third) actor.setCurrentItemOrArmor(3, null);
         actor.inventoryContainer.detectAndSendChanges();
         kit = -1;
+    }
+
+    private boolean stasisTake() {
+        return scene.tribunal()
+            && current.skill == com.miaokatze.gtsr.common.dimension.prosperity.echo.CourtClock.STASIS;
     }
 
     private void stage(int index) throws Exception {
@@ -885,18 +956,8 @@ public final class RoyalFilmFixture {
         double y = surface();
         require(y >= deck - 1 && y <= deck + 1, "Missing court floor " + location());
         scene.reset(current);
-        // A roaming DR-01 can knock the actor off the mark during warmup. Leave summoned units and the fight intact.
         if (scene.arena == RaidArena.Arena.FOUNDRY || scene.hive()) {
-            AxisAlignedBB area = AxisAlignedBB
-                .getBoundingBox(markX - 22, y - 3, markZ - 22, markX + 22, y + 4, markZ + 22);
-            int cleared = 0;
-            for (Object entity : court.getEntitiesWithinAABB(EntityOldEcho.class, area)) {
-                if (entity instanceof EntityOldEcho mob && mob.getKind() == EchoKind.DR01 && !mob.isSummonedEcho()) {
-                    mob.setDead();
-                    cleared++;
-                }
-            }
-            report.put("roamersCleared" + index, cleared);
+            report.put("roamersCleared" + index, scene.clearRoamers(markX, y, markZ));
         }
         emptySlot = -1;
         for (int slot = 8; slot >= 0; slot--) if (actor.inventory.getStackInSlot(slot) == null) {
@@ -927,6 +988,11 @@ public final class RoyalFilmFixture {
             while (ammo < 36 && actor.inventory.getStackInSlot(ammo) != null) ammo++;
             require(ammo < 36, "Need an empty ammunition slot");
             int id = current.weapon().id;
+            if (current.armed) {
+                kit = emptySlot;
+                stock = ammo;
+                alternate = -1;
+            }
             actor.inventory.setInventorySlotContents(ammo, new ItemStack(PortableWeapons.ammo[id]));
             actor.inventory.setInventorySlotContents(emptySlot, new ItemStack(PortableWeapons.weapons[id]));
             actor.inventoryContainer.detectAndSendChanges();
@@ -981,7 +1047,7 @@ public final class RoyalFilmFixture {
                     if (failure == null) failure = e;
                 }
             }
-            RoyalTake.press(mc.gameSettings, 0);
+            RoyalFilmFixture.press(mc.gameSettings, 0);
             if (terminal == null) MinecraftForge.EVENT_BUS.unregister(this);
             if (raw != null) raw.close();
             report.put("takes", shots);
@@ -1068,7 +1134,7 @@ public final class RoyalFilmFixture {
                 mc.inGameHasFocus = focus;
                 scripted = false;
             }
-            RoyalTake.press(mc.gameSettings, 0);
+            RoyalFilmFixture.press(mc.gameSettings, 0);
             inputs = 0;
             require(rejected != 0 || raw != null && frames > 0, "No completed frames");
             if (raw != null) raw.close();
@@ -1118,8 +1184,9 @@ public final class RoyalFilmFixture {
                 boolean reload = ready != seen && warm % 30 == 8 && (snapshot == null || snapshot.magazine == 0);
                 WeaponNetwork.sendControls(
                     emptySlot,
-                    current.fieldAt >= 0 ? fieldAim()
-                        : current.breakVoice > 0 ? singerAim() : cast >= current.qlzAt && cast < current.qlzAt + 3,
+                    current.armed ? stasisTake() && (cast >= 66 && cast < 90 || cast >= 128 && cast < 132)
+                        : current.fieldAt >= 0 ? fieldAim()
+                            : current.breakVoice > 0 ? singerAim() : cast >= current.qlzAt && cast < current.qlzAt + 3,
                     false,
                     reload,
                     false,
@@ -1148,7 +1215,7 @@ public final class RoyalFilmFixture {
             mc.thePlayer.rotationYaw = current.yaw + 15F * Math.min(12, Math.max(0, elapsedTurn));
         }
         inputs = current.keys(cast, Math.hypot(mc.thePlayer.posX - markX, mc.thePlayer.posZ - markZ));
-        RoyalTake.press(mc.gameSettings, inputs);
+        RoyalFilmFixture.press(mc.gameSettings, inputs);
         if (firearms != null) {
             firearms.input(inputs);
             Snapshot s = PortableWeaponClient.snapshot(mc.thePlayer);
@@ -1196,6 +1263,7 @@ public final class RoyalFilmFixture {
         if (cast < current.fieldAt - 8 || cast >= current.fieldAt + 45) return false;
         if (!(mc.theWorld.getEntityByID(scene.boss.getEntityId()) instanceof EntityOldEcho body)) return false;
         aim(body);
+        if (current.phase == 4) return cast >= current.fieldAt && cast < current.fieldAt + 18;
         return cast >= current.fieldAt && !body.resistsConvulsion() && !body.isConvulsing();
     }
 
@@ -1326,7 +1394,17 @@ public final class RoyalFilmFixture {
                 peak = Math.max(peak, height);
             }
         }
-        return row(surfaces, tiles, lifted, peak, surfaces == 0 ? 0 : vertices);
+        String stats = row(surfaces, tiles, lifted, peak, surfaces == 0 ? 0 : vertices);
+        if (!techniques) return stats;
+        return stats + "\t"
+            + row(
+                CombatEffectsClient.sceneDraws(),
+                CombatEffectsClient.sceneVertices(),
+                CombatEffectsClient.sceneDropped(),
+                CombatEffectsClient.sceneTiles(),
+                CombatEffectsClient.shadedDraws(),
+                TechniqueMaterial.GLASS.uses(),
+                TechniqueMaterial.STEEL.uses());
     }
 
     private void readPixels(int w, int h) {

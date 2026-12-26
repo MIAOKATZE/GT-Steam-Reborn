@@ -6,6 +6,9 @@ package com.miaokatze.gtsr.common.dimension.prosperity.encounter;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.DamageSource;
+import net.minecraft.util.EntityDamageSource;
+import net.minecraft.util.EntityDamageSourceIndirect;
+import net.minecraft.world.EnumDifficulty;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
 
@@ -19,14 +22,53 @@ public final class BossCombatEffects {
         return attacker instanceof EntityOldEcho && ((EntityOldEcho) attacker).isMajorBoss();
     }
 
+    // EntityDamageSource normally scales all mob hits again in EntityPlayer#attackEntityFrom.
+    // The formula book already specifies incoming HP. Preserve vanilla's peaceful suppression.
+    private static boolean peaceful(Entity attacker) {
+        return attacker.worldObj != null && attacker.worldObj.difficultySetting == EnumDifficulty.PEACEFUL;
+    }
+
+    public static DamageSource physical(Entity attacker) {
+        return new EntityDamageSource("mob", attacker) {
+
+            @Override
+            public boolean isDifficultyScaled() {
+                return peaceful(attacker);
+            }
+        };
+    }
+
+    public static DamageSource indirectMagic(Entity attacker) {
+        return new EntityDamageSourceIndirect("indirectMagic", attacker, attacker) {
+
+            @Override
+            public boolean isDifficultyScaled() {
+                return peaceful(attacker);
+            }
+        }.setDamageBypassesArmor()
+            .setMagicDamage();
+    }
+
     /** Keep vanilla's accepted-hit result for the caller's knockback and mixed-damage follow-up. */
     public static boolean hit(Entity attacker, EntityPlayer target, DamageSource source, float amount) {
-        boolean boss = isBoss(attacker);
+        return hitFinal(
+            attacker,
+            target,
+            source,
+            isBoss(attacker) ? amount * (source.isMagicDamage() ? 2F : 3F) : amount);
+    }
+
+    /** Authored encounters specify final pre-mitigation damage. Keep Forge, armour and absorption in the path. */
+    public static boolean hitFinal(Entity attacker, EntityPlayer target, DamageSource source, float amount) {
+        if (attacker instanceof EntityEncounterBase actor) {
+            EntityEncounterBase owner = actor.battleOwner();
+            if (owner == null || owner.hasBattlefield() && !owner.inBattlefield(target)) return false;
+        }
         float before = target.getHealth();
-        boolean accepted = target.attackEntityFrom(source, boss ? amount * (source.isMagicDamage() ? 2F : 3F) : amount);
+        boolean accepted = target.attackEntityFrom(source, amount);
         float after = target.getHealth();
         // Absorption, cancellation and invulnerability can accept a hit without costing any actual HP.
-        if (boss && !target.worldObj.isRemote && after < before && after > 0 && target.isEntityAlive()) {
+        if (isBoss(attacker) && !target.worldObj.isRemote && after < before && after > 0 && target.isEntityAlive()) {
             LifeDisintegrationPotion potion = LifeDisintegrationPotion.instance();
             if (potion == null) throw new IllegalStateException("Life disintegration potion was not registered");
             potion.lock(target);

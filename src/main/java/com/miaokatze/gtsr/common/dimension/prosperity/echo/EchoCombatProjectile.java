@@ -20,6 +20,7 @@ public final class EchoCombatProjectile extends Entity
     // A DR-11 bolt shares palette 3. Preserve the palette in NBT and use one watcher bit only in flight.
     private static final int HIVE_SPORE = 1 << 8;
     private EntityOldEcho owner;
+    private int round;
     private HiveSpores spores;
     private float damage;
     private double blastRadius, gravity;
@@ -42,6 +43,7 @@ public final class EchoCombatProjectile extends Entity
         EchoCombatProjectile bolt = new EchoCombatProjectile(owner.worldObj);
         bolt.spores = spores;
         bolt.owner = owner;
+        bolt.round = owner.battleRound();
         bolt.damage = damage;
         bolt.blastRadius = Math.max(.5, Math.min(6, radius));
         bolt.gravity = Math.max(0, Math.min(.1, gravity));
@@ -93,6 +95,15 @@ public final class EchoCombatProjectile extends Entity
         return false;
     }
 
+    /** Native DDA may cross a third chunk when both endpoints straddle a chunk corner. */
+    public static boolean loaded(World world, double x0, double z0, double x1, double z1) {
+        int left = (int) Math.floor(Math.min(x0, x1)) >> 4, right = (int) Math.floor(Math.max(x0, x1)) >> 4;
+        int near = (int) Math.floor(Math.min(z0, z1)) >> 4, far = (int) Math.floor(Math.max(z0, z1)) >> 4;
+        for (int cx = left; cx <= right; cx++) for (int cz = near; cz <= far; cz++) if (!world.getChunkProvider()
+            .chunkExists(cx, cz)) return false;
+        return true;
+    }
+
     public void onUpdate() {
         super.onUpdate();
         if (hasExploded()) {
@@ -104,17 +115,38 @@ public final class EchoCombatProjectile extends Entity
             return;
         }
         if (--life <= 0 || owner == null
+            || owner.worldObj != worldObj
+            || owner.battleRound() != round
             || !owner.isEntityAlive()
+            || owner.hasBattlefield()
+                && (worldObj.getEntityByID(owner.getEntityId()) != owner || owner.battleOwner() == null)
             || owner.getPhaseLockTicks() > 0
             || owner.getKind() == EchoKind.DO02
-            || spores != null && (!spores.active() || owner.worldObj != worldObj)) {
+            || spores != null && !spores.active()) {
             setDead();
             return;
         }
         double fraction = Math.min(1, lineTicks);
         double nx = posX + motionX * fraction, ny = posY + motionY * fraction, nz = posZ + motionZ * fraction;
-        if (!worldObj.getChunkProvider()
-            .chunkExists(((int) Math.floor(nx)) >> 4, ((int) Math.floor(nz)) >> 4)) {
+        boolean exits = false;
+        if (owner.hasBattlefield()) {
+            if (!owner.battlefieldContains(posX, owner.battlefieldY(), posZ)) {
+                setDead();
+                return;
+            }
+            if (!owner.battlefieldContains(nx, owner.battlefieldY(), nz)) {
+                // Sweep up to the circular rim. Only the part beyond it may be discarded.
+                double x = posX - owner.battlefieldX(), z = posZ - owner.battlefieldZ();
+                double r = owner.battlefieldRadius(), a = motionX * motionX + motionZ * motionZ;
+                double b = x * motionX + z * motionZ, inside = Math.max(0, r * r - (x * x + z * z));
+                fraction = Math.min(fraction, (Math.sqrt(b * b + a * inside) - b) / a);
+                nx = Math.nextAfter(posX + motionX * fraction, posX);
+                ny = posY + motionY * fraction;
+                nz = Math.nextAfter(posZ + motionZ * fraction, posZ);
+                exits = true;
+            }
+        }
+        if (!loaded(worldObj, posX, posZ, nx, nz)) {
             setDead();
             return;
         }
@@ -145,12 +177,12 @@ public final class EchoCombatProjectile extends Entity
             return;
         }
         setPosition(nx, ny, nz);
-        if ((lineTicks -= fraction) <= 0) setDead();
+        if (exits || (lineTicks -= fraction) <= 0) setDead();
         motionY -= gravity;
     }
 
     private boolean valid(EntityPlayer p) {
-        return p.isEntityAlive() && !p.capabilities.isCreativeMode && !p.capabilities.disableDamage;
+        return owner.battleRound() == round && owner.inBattlefield(p);
     }
 
     private void detonate() {
@@ -186,7 +218,8 @@ public final class EchoCombatProjectile extends Entity
             Vec3 head = Vec3.createVectorHelper(p.posX, p.posY + p.getEyeHeight(), p.posZ);
             // Nudge the blast point out of its impact surface before testing line of sight.
             Vec3 origin = Vec3.createVectorHelper(posX - motionX * .1, posY - motionY * .1, posZ - motionZ * .1);
-            if (worldObj.rayTraceBlocks(origin, head) != null) continue;
+            if (!loaded(worldObj, origin.xCoord, origin.zCoord, p.posX, p.posZ)
+                || worldObj.rayTraceBlocks(origin, head) != null) continue;
             boolean accepted = BossCombatEffects
                 .hit(owner, p, DamageSource.causeIndirectMagicDamage(this, owner), damage);
             if (!owner.isEntityAlive() || owner.getPhaseLockTicks() > 0 || spores != null && !spores.active()) break;

@@ -18,9 +18,11 @@ import net.minecraftforge.common.MinecraftForge;
 
 import org.lwjgl.opengl.GL11;
 
+import com.gtnewhorizon.gtnhlib.client.renderer.shader.ShaderProgram;
 import com.miaokatze.gtsr.client.echo.BossFieldMesh.Style;
 import com.miaokatze.gtsr.client.encounter.CubeRuneParticle;
 import com.miaokatze.gtsr.client.encounter.RoyalCue;
+import com.miaokatze.gtsr.client.encounter.TechniqueMaterial;
 import com.miaokatze.gtsr.client.network.ClientRecipientIdentity;
 import com.miaokatze.gtsr.client.weapons.PortableWeaponClient;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatEffects;
@@ -32,6 +34,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.FoundryClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.HiveClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverClock;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.TechniqueSlots;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalCrush;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalGravity;
@@ -50,7 +53,6 @@ public final class CombatEffectsClient
 
     private final Map<String, Visual> active = new java.util.LinkedHashMap<>();
     private final BossFieldMesh mesh = new BossFieldMesh(this::floor);
-    private final BossFloorShader floorShader = new BossFloorShader();
     private final BlockMotionRenderer blocks = new BlockMotionRenderer();
     private int probesLeft = ArenaSurface.PROBES_PER_TICK;
     private WorldClient world;
@@ -58,7 +60,37 @@ public final class CombatEffectsClient
     private final Map<java.util.UUID, Integer> latest = new java.util.LinkedHashMap<>();
     private final Map<java.util.UUID, Integer> latestMeteor = new java.util.LinkedHashMap<>();
     private final Map<java.util.UUID, Integer> meteorStages = new HashMap<>();
+    private static final java.util.List<BattlefieldLayer> LAYERS = new java.util.ArrayList<>();
+    private final BattlefieldScenes scenery = new BattlefieldScenes();
     private static boolean registered;
+    private static int sceneDraws, sceneVertices, sceneDropped, sceneTiles;
+
+    /** Last world pass. These do not include the independent attack telegraphs or Core's contact tiles. */
+    public static int sceneDraws() {
+        return sceneDraws;
+    }
+
+    public static int shadedDraws() {
+        return TechniqueMaterial.RUIN.uses();
+    }
+
+    public static int sceneVertices() {
+        return sceneVertices;
+    }
+
+    public static int sceneDropped() {
+        return sceneDropped;
+    }
+
+    public static int sceneTiles() {
+        return sceneTiles;
+    }
+
+    /** Called during client setup only. Each accepted edge is dispatched independently of render frequency. */
+    public static void layer(BattlefieldLayer layer) {
+        if (!LAYERS.contains(layer)) LAYERS.add(layer);
+    }
+
     private static final int METEOR_SIGNAL = 1900000000;
     /** Fixed singer slots 1..5 correspond to chambers 0_5, 0_1, 1_5, 1_1, 0_0. */
     private static final int[] WAX = { 0xFFC46B, 0xFF8664, 0xFFEBA3, 0xEF86A8, 0x79DFDF };
@@ -67,17 +99,41 @@ public final class CombatEffectsClient
         return slot < 1 || slot > WAX.length ? WAX[0] : WAX[slot - 1];
     }
 
+    /** Replayed edges carry the remainder only. Normalise the clock span without changing their remaining time. */
+    static int span(Style boss, int skill, CombatEffects.Signal s, int left) {
+        if (boss == Style.MIRROR && skill == ObserverClock.BLADE)
+            return s.stage == 0 ? ObserverClock.WOUND : ObserverClock.end(skill) - ObserverClock.WOUND;
+        if (boss == Style.COURT) {
+            if (skill == CourtClock.FOLD)
+                return s.stage == 0 ? CourtClock.FOLD_START : CourtClock.end(CourtClock.FOLD) - CourtClock.FOLD_START;
+            if (s.stage == 0) return Math.max(left, CourtClock.zoneContact(skill, s.sequence & 31));
+        }
+        if (boss == Style.HIVE && skill == HiveClock.SPORE) return s.stage == 0 ? HiveClock.WARNING : 10;
+        if (boss == Style.FOUNDRY && (skill == 1 || skill == 2 || skill == FoundryClock.SUNDER)) {
+            if (s.stage == 0) return FoundryClock.contact(skill, 0);
+            return skill == 2 ? FoundryClock.CHARGE_STEPS + 1 : 10;
+        }
+        if (s.stage == 0) {
+            if (boss == Style.ROYAL && skill == EntitySilentKing.SKILL_THRONE) return RoyalGravity.FIRST;
+            if (boss == Style.ROYAL && skill == EntitySilentKing.SKILL_VERDICT) {
+                int beat = (s.sequence & 31) / 4;
+                return RoyalGravity.verdict(beat) - RoyalGravity.warning(beat);
+            }
+        }
+        return left;
+    }
+
     private static final class Visual {
 
-        CombatEffects.Signal signal;
+        final CombatEffects.Signal signal;
         final Style boss;
         final SquadMark mark;
         final int skill, duration, windup;
-        final boolean silence, meteor, spore;
+        final boolean silence, meteor, spore, external;
         EntityOldEcho singer;
         ArenaSurface surface;
         CombatGeometry swept;
-        boolean passed, averted, sampled;
+        boolean passed, averted, sampled, resample, touching;
         int settling = -1;
         int left;
         int releaseAge = Integer.MAX_VALUE;
@@ -104,10 +160,11 @@ public final class CombatEffectsClient
                 source instanceof EntityOldEcho mob ? mob.getKind() : null,
                 s.geometry,
                 source instanceof EchoCombatProjectile) : null;
-            // Joining during pursuit must not restart the cast from the latest projected position.
-            duration = boss == Style.COURT && s.stage == 0
-                ? Math.max(left, CourtClock.zoneContact(skill, s.sequence & 31))
-                : left;
+            external = boss == Style.MIRROR && skill == ObserverClock.BLADE
+                || boss == Style.COURT && skill == CourtClock.STASIS;
+            boolean folded = boss == Style.COURT && skill == CourtClock.FOLD && s.stage == 0;
+            if (folded) left = Math.min(left, CourtClock.FOLD_START);
+            duration = span(boss, skill, s, left);
             silence = boss == Style.ROYAL && skill == EntitySilentKing.SKILL_PULSE;
             meteor = boss == Style.ROYAL && isMeteor(s.sequence);
             windup = boss == Style.COURT ? CourtClock.FREEZE
@@ -167,7 +224,7 @@ public final class CombatEffectsClient
             int contact = HiveClock.contact(skill, tick);
             if (contact < 0) return;
             int elapsed = echo.getSkillTicks() - contact;
-            left = Math.min(duration, signal.stage == 0 ? -elapsed : duration - Math.max(0, elapsed));
+            left = Math.min(signal.duration, signal.stage == 0 ? -elapsed : duration - Math.max(0, elapsed));
             if (skill != HiveClock.CHORUS || signal.stage != 0
                 || tick < 1
                 || tick > HiveClock.VOICES
@@ -185,11 +242,18 @@ public final class CombatEffectsClient
         }
 
         void foundry(EntityOldEcho echo) {
+            touching = false;
             if (settling >= 0 || echo.getSkillId() != skill) return;
             int contact = FoundryClock.contact(skill, signal.direction);
             if (contact < 0) return;
             int elapsed = echo.getSkillTicks() - contact;
-            left = Math.min(duration, signal.stage == 0 ? -elapsed : duration - Math.max(0, elapsed));
+            left = Math.min(signal.duration, signal.stage == 0 ? -elapsed : duration - Math.max(0, elapsed));
+            // The watcher can reach contact one frame before the impact packet. These two hits keep their
+            // original footprint. Never substitute the long warning lane for the moving shoulder.
+            if (signal.stage == 0 && elapsed == 0 && skill != 2 && FoundryContact.accepts(skill, signal.geometry)) {
+                touching = true;
+                left = 1;
+            }
             if (skill != 2 || signal.stage != 1) return;
             if (elapsed >= duration) return;
             swept = ArenaSurface.sweep(signal.geometry, echo.lastTickPosX, echo.lastTickPosZ, echo.posX, echo.posZ);
@@ -221,12 +285,36 @@ public final class CombatEffectsClient
     }
 
     public void onResourceManagerReload(net.minecraft.client.resources.IResourceManager manager) {
-        floorShader.reset();
-        reset(null);
+        Minecraft mc = Minecraft.getMinecraft();
+        // A loader may notify from a worker. Program deletion and live surface replacement both own GL state.
+        if (!mc.func_152345_ab()) {
+            mc.func_152344_a(() -> reloadEffects(mc));
+            return;
+        }
+        reloadEffects(mc);
+    }
+
+    private void reloadEffects(Minecraft mc) {
+        TechniqueMaterial.reload();
+        if (world == null || world != mc.theWorld || mc.thePlayer == null || audience != null && !audience.current()) {
+            reset(null);
+            return;
+        }
+        // In-world resource changes replace icons, not the cast, its sounds, or its last accepted sequence.
+        scenery.reload(world);
+        for (Visual v : active.values()) {
+            if (v.surface != null) {
+                v.surface = null;
+                v.resample = true;
+            }
+        }
     }
 
     private void reset(WorldClient next) {
         active.clear();
+        scenery.clear();
+        sceneDraws = sceneVertices = sceneDropped = sceneTiles = 0;
+        for (BattlefieldLayer layer : LAYERS) layer.reset();
         latest.clear();
         latestMeteor.clear();
         meteorStages.clear();
@@ -249,11 +337,13 @@ public final class CombatEffectsClient
                 WorldClient received = mc.theWorld;
                 Entity e = received.getEntityByID(s.entity);
                 if (e == null || !e.getUniqueID()
-                    .equals(s.source) || e.isDead) return;
+                    .equals(s.source) || e.isDead || !TechniqueSlots.matches(e, s.skill)) return;
                 if (audience == null || !audience.current()) {
                     reset(received);
                     audience = recipient;
                 }
+                if (e instanceof EntitySilentKing && s.skill == EntitySilentKing.SKILL_VERDICT
+                    && (s.sequence & 31) / 4 >= 5) return;
                 boolean meteor = isMeteor(s.sequence);
                 if (meteor) {
                     Integer prior = latestMeteor.get(s.source);
@@ -298,27 +388,21 @@ public final class CombatEffectsClient
                     if (e instanceof EntitySilentKing) RoyalCue.receive(mc, s);
                 } else {
                     if (active.size() >= 128 && !active.containsKey(key)) return;
-                    if (s.stage == 0 && old != null && old.boss == Style.COURT) {
-                        // A moving plane has one identity. Never re-arm a frozen zone on a stale projection.
-                        if (!old.sampled && s.direction == 1
-                            && old.signal.direction == 1
-                            && s.duration < old.signal.duration
-                            && s.duration > CourtClock.FREEZE) {
-                            old.signal = s;
-                            old.left = Math.min(old.left, s.duration);
-                        }
-                        return;
-                    }
+                    if (s.stage == 0 && old != null && old.boss == Style.COURT) return;
                     Visual v = new Visual(s, e);
                     boolean slam = BossFieldMesh.throneSlam(v.boss, v.skill, s.sequence);
                     if (slam && s.stage == 0) return;
                     if (v.boss == Style.ROYAL && !meteor && s.stage < 2 && !linkRoyalBeat(v)) return;
                     if (s.stage == 1 && old != null && old.signal.stage == 1) return;
                     if (v.boss == Style.ROYAL) RoyalCue.receive(mc, s);
-                    if (v.boss != null && !v.spore && s.stage == 1 && s.duration > 0) {
+                    if (v.boss != null && !v.spore && !v.external && s.stage == 1 && s.duration > 0) {
                         if (v.boss == Style.MIRROR && v.skill == 6) v.averted = !ObserverClock
                             .facing(e.posX - mc.thePlayer.posX, e.posZ - mc.thePlayer.posZ, mc.thePlayer.rotationYaw);
-                        if (!v.averted) com.miaokatze.gtsr.client.encounter.BattleCamera.strike(mc, s);
+                        // Replaying an already-running strike should not shake a newly arrived viewer.
+                        if (!v.averted && s.duration == v.duration
+                            && !(v.boss == Style.ROYAL && v.skill == EntitySilentKing.SKILL_VERDICT
+                                && (s.sequence & 31) == RoyalGravity.PRISON_SLOT))
+                            com.miaokatze.gtsr.client.encounter.BattleCamera.strike(mc, s);
                         if (!slam && !v.silence && !(v.boss == Style.MIRROR && v.skill == 6)) {
                             if (old != null && (old.surface != null || old.sampled)) v.surface = old.surface;
                             else capture(mc, v);
@@ -326,12 +410,16 @@ public final class CombatEffectsClient
                     }
                     active.put(key, v);
                 }
+                scenery.receive(e, s);
+                for (BattlefieldLayer layer : LAYERS) layer.receive(e, s);
             }
         });
     }
 
     /** EntitySilentKing.effects reserves 32 slots per cast and four simultaneous fields per beat. */
     private boolean linkRoyalBeat(Visual incoming) {
+        // Three brick curtains and the gather mark overlap by design. Each retires on its own hit.
+        if (incoming.skill == EntitySilentKing.SKILL_VERDICT) return true;
         CombatEffects.Signal s = incoming.signal;
         Iterator<Visual> it = active.values()
             .iterator();
@@ -357,7 +445,12 @@ public final class CombatEffectsClient
 
     private void capture(Minecraft mc, Visual v) {
         // A moving tile is part of the contact. ArenaSurface quarters its budget on minimal particles.
-        if (probesLeft == 0) return;
+        if (probesLeft == 0 || v.external
+            || v.boss == Style.COURT && v.skill == CourtClock.FOLD
+            || v.boss == Style.FOUNDRY && v.skill == FoundryClock.SUNDER
+            || v.boss == Style.ROYAL && v.skill == EntitySilentKing.SKILL_VERDICT
+                && (v.signal.sequence & 31) == RoyalGravity.PRISON_SLOT)
+            return;
         int available = ArenaSurface.MAX_TILES;
         boolean verdict = v.boss == Style.ROYAL && v.skill == EntitySilentKing.SKILL_VERDICT;
         boolean seal = v.boss == Style.ROYAL && v.skill == EntitySilentKing.SKILL_SEAL;
@@ -367,19 +460,8 @@ public final class CombatEffectsClient
         for (Visual current : active.values()) {
             if (current.surface == null) continue;
             available -= current.surface.size;
-            if (v.boss == Style.MIRROR && current.signal.stage == 1 && current.left <= ArenaSurface.SPLIT) continue; // The
-                                                                                                                     // same
-                                                                                                                     // tracked
-                                                                                                                     // step
-                                                                                                                     // can
-                                                                                                                     // be
-                                                                                                                     // sampled
-                                                                                                                     // again
-                                                                                                                     // after
-                                                                                                                     // the
-                                                                                                                     // preceding
-                                                                                                                     // split
-                                                                                                                     // settles.
+            // Sample the same step again once the previous split has settled.
+            if (v.boss == Style.MIRROR && current.signal.stage == 1 && current.left <= ArenaSurface.SPLIT) continue;
             if (share && peer < peers.length && current.signal.source.equals(v.signal.source))
                 peers[peer++] = current.surface;
             if ((!seal && !verdict) || !current.signal.source.equals(v.signal.source)) continue;
@@ -402,12 +484,13 @@ public final class CombatEffectsClient
     public void tick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END || world == null) return;
         Minecraft mc = Minecraft.getMinecraft();
-        if (world != mc.theWorld || mc.thePlayer == null || !active.isEmpty() && !audience.current()) {
+        if (world != mc.theWorld || mc.thePlayer == null || audience != null && !audience.current()) {
             reset(null);
             return;
         }
         if (mc.isGamePaused()) return;
         probesLeft = ArenaSurface.PROBES_PER_TICK;
+        if (!scenery.empty()) probesLeft -= scenery.tick(mc, Math.min(32, probesLeft));
         if (active.isEmpty()) return;
         stamp++;
         int budget = 48;
@@ -431,6 +514,11 @@ public final class CombatEffectsClient
                     .equals(v.signal.source)) {
                 it.remove();
                 continue;
+            }
+            if (v.external) continue;
+            if (v.resample && probesLeft > 0) {
+                capture(mc, v);
+                v.resample = false;
             }
             if (v.swept != null && !v.passed)
                 v.passed = com.miaokatze.gtsr.client.encounter.BattleCamera.charge(mc, v.signal.entity, v.swept);
@@ -507,9 +595,23 @@ public final class CombatEffectsClient
     @SubscribeEvent
     public void render(RenderWorldLastEvent event) {
         Minecraft mc = Minecraft.getMinecraft();
-        if (active.isEmpty() || !audience.current()) return;
+        if ((sceneDraws | sceneDropped | sceneTiles) != 0) sceneDraws = sceneVertices = sceneDropped = sceneTiles = 0;
+        if (active.isEmpty() && scenery.empty() || audience == null || !audience.current()) return;
         double p = event.partialTicks, ox = RenderManager.renderPosX, oy = RenderManager.renderPosY,
             oz = RenderManager.renderPosZ;
+        if (!scenery.empty()) {
+            RuinBatch batch = scenery.render(mc, ox, oy, oz, event.partialTicks);
+            sceneDraws = batch.vertices() > 0 ? 1 : 0;
+            sceneVertices = batch.vertices();
+            sceneDropped = batch.dropped;
+            sceneTiles = batch.tiles;
+        }
+        if (active.isEmpty()) return;
+        if (!LAYERS.isEmpty()) for (Visual v : active.values()) {
+            Entity source = world.getEntityByID(v.signal.entity);
+            if (source == null || source.isDead || !v.signal.source.equals(source.getUniqueID())) continue;
+            for (BattlefieldLayer layer : LAYERS) layer.render(source, v.signal, ox, oy, oz, event.partialTicks);
+        }
         mesh.eye(ox + ActiveRenderInfo.objectX, oy + ActiveRenderInfo.objectY, oz + ActiveRenderInfo.objectZ);
         verticesLeft = MAX_VERTICES;
         try (com.miaokatze.gtsr.client.encounter.GlScope scope = new com.miaokatze.gtsr.client.encounter.GlScope()) {
@@ -574,9 +676,13 @@ public final class CombatEffectsClient
         int reserved = 0;
         for (Visual v : active.values()) {
             CombatEffects.Signal s = v.signal;
-            if (v.boss == null || (s.stage == 0) != warning) continue;
+            if (v.boss == null || v.external || (s.stage == 0) != warning) continue;
             boolean crush = v.boss == Style.ROYAL && v.skill == EntitySilentKing.SKILL_ECHO;
-            boolean deferred = v.windup > 0 && (v.boss != Style.ROYAL || v.skill != EntitySilentKing.SKILL_THRONE);
+            boolean metal = v.boss == Style.FOUNDRY && (s.stage == 1 || v.touching)
+                && FoundryContact.accepts(v.skill, s.geometry);
+            // A translucent rupture drawn before opaque, rising tiles disappears even above their top faces.
+            boolean deferred = metal || v.boss == Style.HIVE && v.skill == HiveClock.SPORE && s.stage == 1
+                || v.windup > 0 && (v.boss != Style.ROYAL || v.skill != EntitySilentKing.SKILL_THRONE);
             if (afterBlocks && !deferred) continue;
             Entity source = world.getEntityByID(s.entity);
             if (source == null || source.isDead || !s.source.equals(source.getUniqueID())) continue;
@@ -585,9 +691,13 @@ public final class CombatEffectsClient
             double d = Math.min(mc.thePlayer.getDistanceSqToEntity(source), mc.thePlayer.getDistanceSq(g.x, g.y, g.z));
             if (d > 128 * 128 || verticesLeft < BossFieldMesh.COMPACT_LIMIT) continue;
             double age = Math.max(0, v.duration - v.left + partial);
-            if (v.boss == Style.COURT && !warning && (g.shape == CombatGeometry.LINE ? age >= 3 : age >= 6)) continue;
+            boolean fold = v.boss == Style.COURT && v.skill == CourtClock.FOLD;
+            if (fold && !warning && age >= CourtClock.FOLD_LAST - CourtClock.FOLD_START + 2) continue;
+            if (v.boss == Style.COURT && !fold && !warning && (g.shape == CombatGeometry.LINE ? age >= 3 : age >= 6))
+                continue;
             boolean compact = d > 52 * 52 || verticesLeft < BossFieldMesh.LIMIT
                 || active.size() > 8
+                || metal && mc.gameSettings.particleSetting == 2
                 || v.boss == Style.COURT && warning && !BossFieldMesh.courtLead(v.skill, s.sequence & 31, age - 1)
                 || v.boss == Style.ROYAL && v.skill == EntitySilentKing.SKILL_VERDICT && active.size() > 6;
             if (deferred && !afterBlocks) {
@@ -596,12 +706,15 @@ public final class CombatEffectsClient
                 reserved += count;
                 continue;
             }
+            boolean decorated = warning && !compact && mc.gameSettings.particleSetting != 2;
             if (v.boss == Style.COURT) {
-                mesh.build(v.boss, g, v.skill, s.stage, Math.max(0, age - 1), v.duration, compact, 0, 0, s.sequence, 1);
-                mesh.flight(s.direction);
+                double clock = Math.max(0, age - 1);
+                if (fold) g = CreaseScene.footprint(g, warning, clock);
+                mesh.build(v.boss, g, v.skill, s.stage, clock, v.duration, compact, 0, 0, s.sequence, 1);
                 if (mesh.size > 0 && mesh.size <= verticesLeft) {
                     verticesLeft -= mesh.size;
-                    draw(0, mesh.size, GL11.GL_ONE_MINUS_SRC_ALPHA);
+                    int rim = decorated && fold ? drawInlay(v, g, clock) : 0;
+                    draw(rim, mesh.size, GL11.GL_ONE_MINUS_SRC_ALPHA);
                 }
                 continue;
             }
@@ -641,7 +754,14 @@ public final class CombatEffectsClient
                 }
                 if (mesh.size > 0 && mesh.size <= verticesLeft) {
                     verticesLeft -= mesh.size;
-                    draw(0, mesh.size, GL11.GL_ONE_MINUS_SRC_ALPHA);
+                    int rim = decorated && v.skill == HiveClock.SPORE && !v.spore ? drawInlay(v, g, clock) : 0;
+                    draw(rim, mesh.size, GL11.GL_ONE_MINUS_SRC_ALPHA);
+                }
+                if (v.skill == HiveClock.SPORE && s.stage <= 1) {
+                    double tick = HiveClock.contact(v.skill, s.direction) + clock - (warning ? v.duration : 0);
+                    boolean low = compact || mc.gameSettings.particleSetting == 2;
+                    verticesLeft -= com.miaokatze.gtsr.client.encounter.EchoProjectileRenderer
+                        .mortar(g, s.direction, tick, !warning, low, verticesLeft);
                 }
                 continue;
             }
@@ -650,10 +770,14 @@ public final class CombatEffectsClient
                     if (v.swept == null) continue;
                     g = v.swept;
                 }
-                mesh.build(v.boss, g, v.skill, s.stage, Math.max(0, age - 1), v.duration, compact, 0, 0, s.sequence, 1);
+                double clock = v.touching ? 0 : Math.max(0, age - 1);
+                mesh.build(v.boss, g, v.skill, metal ? 1 : s.stage, clock, v.duration, compact, 0, 0, s.sequence, 1);
                 if (mesh.size > 0 && mesh.size <= verticesLeft) {
                     verticesLeft -= mesh.size;
-                    draw(0, mesh.size, GL11.GL_ONE_MINUS_SRC_ALPHA);
+                    int lit = metal ? mesh.solid : mesh.size;
+                    int rim = decorated && !metal && FoundryContact.accepts(v.skill, g) ? drawInlay(v, g, clock) : 0;
+                    draw(rim, lit, GL11.GL_ONE_MINUS_SRC_ALPHA);
+                    if (lit < mesh.size) draw(lit, mesh.size, GL11.GL_ONE);
                 }
                 continue;
             }
@@ -732,21 +856,28 @@ public final class CombatEffectsClient
             if (mesh.size == 0 || mesh.size > verticesLeft) continue;
             verticesLeft -= mesh.size;
             int first = age < v.releaseAge ? 0 : mesh.releaseFloor(age - v.releaseAge);
-            if (warning && mc.gameSettings.particleSetting != 2
-                && mesh.fill > 0
-                && floorShader
-                    .bind(v.boss, g.x - RenderManager.renderPosX, g.z - RenderManager.renderPosZ, age, v.duration)) {
-                try {
-                    draw(0, mesh.fill, GL11.GL_ONE_MINUS_SRC_ALPHA);
-                    first = mesh.fill;
-                } finally {
-                    floorShader.unbind();
-                }
-            }
+            if (decorated && first == 0) first = drawInlay(v, g, age);
             if (first < mesh.solid) draw(first, mesh.solid, GL11.GL_ONE_MINUS_SRC_ALPHA);
             draw(mesh.solid, mesh.size, GL11.GL_ONE);
         }
         return reserved;
+    }
+
+    /** Only the floor band is engraved. Its boundary and every impact keep their fixed colours on both paths. */
+    private int drawInlay(Visual v, CombatGeometry g, double age) {
+        if (mesh.fill == 0 || !TechniqueMaterial.floor(
+            v.boss.ordinal(),
+            v.boss.light,
+            g.x - RenderManager.renderPosX,
+            g.z - RenderManager.renderPosZ,
+            age,
+            v.duration)) return 0;
+        try {
+            draw(0, mesh.fill, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            return mesh.fill;
+        } finally {
+            ShaderProgram.unbind();
+        }
     }
 
     private void draw(int first, int end, int destination) {

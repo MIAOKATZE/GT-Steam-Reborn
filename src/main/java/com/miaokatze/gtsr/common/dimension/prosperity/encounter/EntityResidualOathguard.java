@@ -128,11 +128,16 @@ public class EntityResidualOathguard extends EntityEncounterBase {
             anchorZ);
     }
 
+    @Override
+    public EntityEncounterBase battleOwner() {
+        if (kingOwner == null) return this;
+        EntitySilentKing owner = king();
+        return owner != null && owner.isEntityAlive() && owner.ownsSummonedGuard(getUniqueID()) ? owner : null;
+    }
+
     private boolean validPlayer(EntityPlayer p) {
-        return p != null && p.isEntityAlive()
-            && p.worldObj == worldObj
-            && !p.capabilities.isCreativeMode
-            && !p.capabilities.disableDamage;
+        EntityEncounterBase owner = battleOwner();
+        return owner != null && owner.inBattlefield(p);
     }
 
     private void anger(EntityPlayer p) {
@@ -145,7 +150,8 @@ public class EntityResidualOathguard extends EntityEncounterBase {
     }
 
     public boolean attackEntityFrom(DamageSource s, float a) {
-        if (isKingSummonDormant()) return false;
+        if (isKingSummonDormant() || kingOwner != null && s.getEntity() instanceof EntityPlayer p && !validPlayer(p))
+            return false;
         // A braced sweep faces the announced direction. Thrusts and recovery leave the shield open.
         if (swing != null && swing.shape == CombatGeometry.CONE
             && getVisualPhaseTicks() < WINDUP
@@ -213,8 +219,17 @@ public class EntityResidualOathguard extends EntityEncounterBase {
             }
             if (getAttackTarget() == null || !getAttackTarget().isEntityAlive()) {
                 cancelSwing();
-                EntityPlayer nearest = worldObj.getClosestVulnerablePlayerToEntity(this, 40);
-                if (validPlayer(nearest)) anger(nearest);
+                EntityPlayer nearest = null;
+                double best = 40 * 40;
+                for (Object raw : worldObj.playerEntities) {
+                    EntityPlayer p = (EntityPlayer) raw;
+                    double distance = getDistanceSqToEntity(p);
+                    if (distance < best && validPlayer(p)) {
+                        nearest = p;
+                        best = distance;
+                    }
+                }
+                if (nearest != null) anger(nearest);
             }
         }
         if (ticksExisted == 1) registerAnchor();
@@ -331,10 +346,12 @@ public class EntityResidualOathguard extends EntityEncounterBase {
     private void strike() {
         CombatEffects.send(this, swingSerial * 32, 1, 8, 0, swing);
         boolean thrust = swing.shape == CombatGeometry.LINE;
+        EntitySilentKing owner = kingOwner == null ? null : king();
         playSound(thrust ? "gtsr:oathguard.thrust" : "gtsr:oathguard.cut", .65F, getSoundPitch());
         for (Object object : worldObj.playerEntities) {
             EntityPlayer p = (EntityPlayer) object;
-            if (!validPlayer(p) || Math.abs(p.posY - swing.y) > 1.75
+            if (!validPlayer(p) || owner != null && owner.protectedLanding(p)
+                || Math.abs(p.posY - swing.y) > 1.75
                 || !swing.contains(p.posX, p.posY, p.posZ)
                 || !canEntityBeSeen(p)) continue;
             boolean hit = p.attackEntityFrom(DamageSource.causeMobDamage(this), (kingElite ? 9 : 7) + (thrust ? 2 : 0));

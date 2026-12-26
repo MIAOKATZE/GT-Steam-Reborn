@@ -7,9 +7,9 @@
   {"skill": 6, "phase": 3, "end": 90, "warm": 70, "pitch": -17.5},
   {"skill": 7, "phase": 4, "end": 116, "warm": 70, "eye": [-20, 11, 17.5], "look": [-6, 3.7, 0]},
   {"skill": 9, "phase": 3, "end": 90, "warm": 70, "eye": [-18, 8.1, 12.5], "look": [-8, 3.9, 0.75]},
-  {"skill": 10, "phase": 4, "end": 117, "warm": 70, "eye": [-19.5, 11.8, 15], "look": [-8, 3.8, 0.6]},
+  {"skill": 10, "phase": 4, "end": 309, "warm": 70, "eye": [-19.5, 11.8, 15], "look": [-8, 3.8, 0.6]},
   {"skill": 1, "phase": 2, "before": 24, "end": 98, "warm": 70, "pitch": -17,
    "inputs": [{"key": "jump", "from": 6, "until": 11}, {"key": "right", "from": 26, "until": 57, "distance": 3.5}]},
   {"skill": 3, "phase": 3, "end": 114, "warm": 70, "eye": [-8, 11, -27], "look": [-3.5, 16, 3]},
-  {"skill": 10, "phase": 4, "end": 117, "warm": 70, "eye": [-14, 14, 7], "look": [-14, 0, 3]}
+  {"skill": 10, "phase": 4, "end": 309, "warm": 70, "eye": [-14, 14, 7], "look": [-14, 0, 3]}
 ]

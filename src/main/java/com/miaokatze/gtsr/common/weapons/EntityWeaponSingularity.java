@@ -8,6 +8,7 @@ import java.util.UUID;
 import net.minecraft.block.Block;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
@@ -125,6 +126,11 @@ public final class EntityWeaponSingularity extends Entity implements IEntityAddi
 
     @Override
     public void onUpdate() {
+        if (com.miaokatze.gtsr.common.dimension.prosperity.echo.CourtStasis.paused(this)) {
+            // World.updateEntity increments ticksExisted before invoking onUpdate.
+            if (ticksExisted > 0) ticksExisted--;
+            return;
+        }
         super.onUpdate();
         age++;
         if (worldObj.isRemote) {
@@ -138,7 +144,10 @@ public final class EntityWeaponSingularity extends Entity implements IEntityAddi
             EncounterHitboxes.candidates(boundingBox.expand(radius, radius, radius)))) {
             Entity target = (Entity) object;
             if (!eligible(target, owner)) continue;
+            if (!WeaponDamageSource.canReach(target, launch)) continue;
             if (EncounterHitboxes.distanceSquared(target, posX, posY, posZ) > radius * radius) continue;
+            if (target instanceof EntityPlayer player && !WeaponDamageSource.canAffectPlayer(shooter(), player))
+                continue;
             if (target instanceof EntitySilentKing) {
                 // The throne is anchored. Its cast, rather than its large collision box, is pulled off course.
                 interrupt((EntitySilentKing) target);
@@ -194,14 +203,19 @@ public final class EntityWeaponSingularity extends Entity implements IEntityAddi
         if (blockSweepRemaining == 0) blockSweepCooldown = 20;
     }
 
+    private EntityLivingBase shooter() {
+        if (owner == null) return null;
+        // Live nodes follow the actual shooter. Reloaded nodes only have a persistent player UUID.
+        EntityLivingBase source = launch == null ? worldObj.func_152378_a(owner) : launch.get();
+        return source != null && !source.isDead && source.worldObj == worldObj ? source : null;
+    }
+
     private boolean hurt(EntityLivingBase target, float amount, boolean magic, boolean blast) {
-        EntityLivingBase shooter = null;
-        if (owner != null) for (Object object : worldObj.loadedEntityList)
-            if (object instanceof EntityLivingBase && owner.equals(((Entity) object).getUniqueID())) {
-                shooter = (EntityLivingBase) object;
-                break;
-            }
-        WeaponDamageSource source = new WeaponDamageSource("gtsr.singularity", this, shooter, shotEnchantments.looting);
+        WeaponDamageSource source = new WeaponDamageSource(
+            "gtsr.singularity",
+            this,
+            shooter(),
+            shotEnchantments.looting);
         if (magic) source.setMagicDamage()
             .setDamageBypassesArmor();
         if (blast) source.setExplosion();

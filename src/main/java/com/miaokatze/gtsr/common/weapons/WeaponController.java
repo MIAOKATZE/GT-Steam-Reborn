@@ -19,7 +19,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.util.Vec3;
 
-import com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionTimeline;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.CourtStasis;
 import com.miaokatze.miaokatzecore.api.firearm.FireMode;
 import com.miaokatze.miaokatzecore.api.firearm.Magazine;
 import com.miaokatze.miaokatzecore.api.firearm.ShotClock;
@@ -44,7 +44,8 @@ public final class WeaponController {
         ReloadSource reloadPack;
         int slot, reload, reloadDuration, serial, spin, dimension, drawTicks;
         boolean swappingFeed, closeDrum, spentCell;
-        long refreshed;
+        long refreshed, stoppedAt;
+        boolean paused, releaseRequired;
         final Trigger trigger = new Trigger(FireMode.AUTO, 1, true);
         ShotClock cadence;
         boolean focusing, reloadDown, switchDown, awaitRelease;
@@ -208,6 +209,35 @@ public final class WeaponController {
         s.reloadPack = null;
     }
 
+    /** Preserve the physical magazine and its remaining animation. Never replay a held trigger on thaw. */
+    private void pause(Session s) {
+        if (s.paused) return;
+        s.paused = true;
+        s.stoppedAt = s.player.worldObj.getTotalWorldTime();
+        s.trigger.cancel();
+        s.releaseShot = s.charging = false;
+        s.releaseRequired = true;
+    }
+
+    private void resume(Session s) {
+        s.paused = false;
+        s.refreshed = tick;
+        s.chargeTicks = 0;
+        s.focusing = false;
+        long elapsed = s.player.worldObj.getTotalWorldTime() - s.stoppedAt;
+        if (elapsed <= 0) return;
+        for (ItemStack gun : s.player.inventory.mainInventory) {
+            if (PortableWeapons.kind(gun) == null || !gun.hasTagCompound()
+                || !gun.getTagCompound()
+                    .hasKey(KEY, 10))
+                continue;
+            NBTTagCompound n = data(gun);
+            for (String key : PAUSED_CLOCKS) if (n.hasKey(key, 4)) n.setLong(key, n.getLong(key) + elapsed);
+        }
+    }
+
+    private static final String[] PAUSED_CLOCKS = { "lastShot", "nextShot", "feedReady", "beamStart", "heatTick" };
+
     public void serverTick() {
         tick++;
         WeaponNetwork.Pending pending;
@@ -215,7 +245,8 @@ public final class WeaponController {
         while (count++ < 256 && (pending = WeaponNetwork.INPUT.poll()) != null) {
             EntityPlayerMP p = pending.player;
             WeaponNetwork.Controls c = pending.controls;
-            if (!connected(p) || !handControls(p)
+            if (!connected(p) || CourtStasis.held(p)
+                || !handControls(p)
                 || pending.dimension != p.dimension
                 || !Float.isFinite(c.yaw)
                 || !Float.isFinite(c.pitch)
@@ -230,7 +261,7 @@ public final class WeaponController {
             // Respawn and dimension-transfer handlers may replace the player while retaining its UUID.
             // Never let fresh input keep driving the old entity, world or network handler.
             if (s == null || s.player != p || s.gun != held || s.slot != c.slot || s.dimension != p.dimension) {
-                boolean heldTrigger = s != null && (s.trigger.held() || s.awaitRelease);
+                boolean heldTrigger = s != null && (s.trigger.held() || s.awaitRelease || s.releaseRequired);
                 s = new Session();
                 s.player = p;
                 s.awaitRelease = heldTrigger;
@@ -241,7 +272,12 @@ public final class WeaponController {
                     .getInteger("gtsr.weaponShotSerial");
                 sessions.put(p.getUniqueID(), s);
             }
+            if (s.paused) resume(s);
             s.refreshed = tick;
+            if (s.releaseRequired) {
+                if (c.firing || c.cancelCharge) continue;
+                s.releaseRequired = false;
+            }
             // AUTO triggers treat even an unarmed press as held. Cancellation must bypass press and release.
             if (c.cancelCharge || s.awaitRelease && c.firing) {
                 interrupt(s, c.firing);
@@ -301,6 +337,11 @@ public final class WeaponController {
                 continue;
             }
             if (s.refreshed < 0) continue;
+            if (CourtStasis.held(p)) {
+                pause(s);
+                continue;
+            }
+            if (s.paused) resume(s);
             if (!handControls(p) || (s.trigger.held() ? s.trigger.stale(tick, 10) : tick - s.refreshed > 10)) {
                 interrupt(s, true);
                 s.refreshed = -1;
@@ -810,8 +851,6 @@ public final class WeaponController {
 
     private static void recordShot(Session s, WeaponKind k, NBTTagCompound n, int mode,
         EntityContainmentField.Shot shot) {
-        // One continuous beam is one trigger pull. Its subsequent pulses cannot stockpile pursuits.
-        if (shot == null || s.chargeTicks <= 1) FictionTimeline.firedInArena(s.player.worldObj);
         s.player.getEntityData()
             .setLong("gtsr.lastWeaponShot", s.player.worldObj.getTotalWorldTime());
         s.serial = s.player.getEntityData()

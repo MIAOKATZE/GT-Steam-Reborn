@@ -11,6 +11,7 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.util.EntityDamageSourceIndirect;
 
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntityEncounterBase;
 import com.miaokatze.gtsr.mixin.WeaponDamageAccess;
 
 /** Keeps native killer attribution while carrying the launch-time loot modifier. */
@@ -22,20 +23,55 @@ public final class WeaponDamageSource extends EntityDamageSourceIndirect {
     static final class Launch extends WeakReference<EntityLivingBase> {
 
         final WeaponKind kind;
+        private final double x, y, z;
+        private final long firedAt;
 
         Launch(EntityLivingBase shooter, WeaponKind kind) {
             super(shooter);
             this.kind = kind;
+            x = shooter.posX;
+            y = shooter.posY;
+            z = shooter.posZ;
+            firedAt = shooter.worldObj == null || shooter.worldObj.getWorldInfo() == null ? 0
+                : shooter.worldObj.getTotalWorldTime();
+        }
+
+        boolean reaches(EntityEncounterBase target) {
+            return get() instanceof EntityPlayer player && target.acceptsShot(player, x, y, z, firedAt);
         }
     }
 
     static WeaponKind receipt(Entity direct, EntityLivingBase shooter) {
         if (shooter == null) return null;
         if (direct == shooter) return WeaponKind.CONTAINMENT;
-        Launch launch = direct instanceof EntityWeaponProjectile shot ? shot.launch
+        Launch launch = launch(direct);
+        return launch != null && launch.get() == shooter ? launch.kind : null;
+    }
+
+    private static Launch launch(Entity direct) {
+        return direct instanceof EntityWeaponProjectile shot ? shot.launch
             : direct instanceof EntityWeaponSingularity node ? node.launch
                 : direct instanceof EntityContainmentField field ? field.launch : null;
-        return launch != null && launch.get() == shooter ? launch.kind : null;
+    }
+
+    static boolean canReach(Entity target, Launch shot) {
+        if (!(target instanceof EntityEncounterBase actor)) return true;
+        EntityEncounterBase owner = actor.battleOwner();
+        return owner != null && (!owner.hasBattlefield() || shot != null && shot.reaches(owner));
+    }
+
+    boolean canReach(Entity target) {
+        if (!(target instanceof EntityEncounterBase) || getSourceOfDamage() == getEntity()) return true;
+        Launch shot = launch(getSourceOfDamage());
+        return (shot == null || shot.get() == getEntity()) && canReach(target, shot);
+    }
+
+    /** Check physical control and health damage against the same current team and server rules. */
+    static boolean canAffectPlayer(Entity source, EntityPlayer target) {
+        if (source == target) return true;
+        if (!(source instanceof EntityPlayer shooter) || shooter.worldObj != target.worldObj) return false;
+        if (shooter instanceof EntityPlayerMP mp && (mp.mcServer == null || !mp.mcServer.isPVPEnabled())) return false;
+        return shooter.canAttackPlayer(target);
     }
 
     /**
@@ -44,13 +80,8 @@ public final class WeaponDamageSource extends EntityDamageSourceIndirect {
      */
     public boolean hit(EntityLivingBase target, float amount) {
         if (target == null || !target.isEntityAlive() || target.isEntityInvulnerable() || !(amount > 0)) return false;
-        if (target instanceof EntityPlayer && target != getEntity()) {
-            // Lingering projectiles can lose their shooter across logout or dimension changes.
-            if (!(getEntity() instanceof EntityPlayer) || getEntity().worldObj != target.worldObj) return false;
-            EntityPlayer shooter = (EntityPlayer) getEntity();
-            if (!shooter.canAttackPlayer((EntityPlayer) target)) return false;
-            if (shooter instanceof EntityPlayerMP && !((EntityPlayerMP) shooter).mcServer.isPVPEnabled()) return false;
-        }
+        if (!canReach(target)) return false;
+        if (target instanceof EntityPlayer player && !canAffectPlayer(getEntity(), player)) return false;
         int prior = target.hurtResistantTime;
         WeaponDamageAccess memory = target instanceof WeaponDamageAccess ? (WeaponDamageAccess) target : null;
         float last = memory == null ? 0 : memory.gtsr$getLastDamage();

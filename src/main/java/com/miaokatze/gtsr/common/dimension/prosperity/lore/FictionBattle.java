@@ -18,6 +18,8 @@ import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverCombat;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.SceneBossSignal;
+import com.miaokatze.gtsr.common.dimension.prosperity.remaster.ExpandedPlaza;
+import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterData;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterSite;
 import com.miaokatze.gtsr.common.dimension.prosperity.travel.SpacetimeTravel;
 
@@ -147,10 +149,6 @@ final class FictionBattle {
         return court ? 3 : 2;
     }
 
-    void provoke() {
-        if (court && live != null) live.provokeCourt();
-    }
-
     int hits(EntityPlayer player) {
         return live == null ? 0 : live.courtSentences(player);
     }
@@ -174,11 +172,22 @@ final class FictionBattle {
     }
 
     void adopt(EntityOldEcho echo) {
+        echo.setBattlefield(x + .5, y, z + .5, expanded(echo.worldObj));
         live = echo;
         body = echo.getUniqueID();
         missingTicks = 0;
         if (echo.hasReactorScar()) recordStrike(echo);
         if (reactorScar && echo.isObserverBattle()) echo.restoreReactorScar();
+    }
+
+    /** Only the completed, validated floor permits the larger duel. Confinement still uses the whole site. */
+    private boolean expanded(World world) {
+        return RemasterData.get(world)
+            .flag(site, ExpandedPlaza.FLAG);
+    }
+
+    private double spawnY(World world) {
+        return y + (expanded(world) ? court ? 28 : 6.25 : court ? 6 : 4);
     }
 
     boolean spawn(World world) {
@@ -196,10 +205,11 @@ final class FictionBattle {
                 court ? EchoKind.DO01 : EchoKind.DO02,
                 encounter(),
                 cx + .5,
-                y + (court ? 6 : 4),
+                spawnY(world),
                 z + .5,
                 false);
         }
+        echo.setBattlefield(x + .5, y, z + .5, expanded(world));
         if (!clear(world, echo)) {
             // The first challenge is voluntary. Retaliation and recovery cannot leave a sealed,
             // empty arena just because somebody built across the primary spawn.
@@ -225,9 +235,10 @@ final class FictionBattle {
 
     private boolean relocate(World world, EntityOldEcho echo, int cx) {
         final int[] shifts = { 0, -10, 10 };
+        double baseY = spawnY(world);
         for (int height = 0; height <= 4; height += 2) {
             for (int dx : shifts) for (int dz : shifts) {
-                double px = cx + dx + .5, py = y + (court ? 6 : 4) + height, pz = z + dz + .5;
+                double px = cx + dx + .5, py = baseY + height, pz = z + dz + .5;
                 if (py + echo.height >= Math.min(maxY + 1, world.getActualHeight())) continue;
                 echo.initialize(encounter(), echo.getPlatformId(), px, py, pz);
                 if (clear(world, echo)) return true;
@@ -334,7 +345,7 @@ final class FictionBattle {
             gather(world, true);
         } else if (now % 200 == 0) {
             for (Object raw : world.playerEntities) if (raw instanceof EntityPlayerMP) ((EntityPlayerMP) raw)
-                .addChatMessage(new ChatComponentTranslation("gtsr.fiction.clear_plaza", x, y + (court ? 6 : 4), z));
+                .addChatMessage(new ChatComponentTranslation("gtsr.fiction.clear_plaza", x, (int) spawnY(world), z));
         }
     }
 }

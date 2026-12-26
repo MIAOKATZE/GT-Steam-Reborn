@@ -24,6 +24,8 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
+import net.minecraft.potion.Potion;
+import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.ChunkCoordinates;
@@ -37,6 +39,7 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BattleRounds;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossCombatEffects;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossVitality;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EncounterProgress;
@@ -101,6 +104,18 @@ public final class EndgameCombatContracts {
         new EndgameCombatContracts().court();
         courtLayouts();
         new EndgameCombatContracts().recovery();
+        new EndgameCombatContracts().legacyRounds();
+        new EndgameCombatContracts().summonRound();
+        new EndgameCombatContracts().projectileRim();
+        new EndgameCombatContracts().industrialReentry();
+        new EndgameCombatContracts().industrialTimers();
+        new EndgameCombatContracts().archiveRound(false);
+        new EndgameCombatContracts().archiveRound(true);
+        EndgameCombatContracts archive = new EndgameCombatContracts();
+        ArchiveReloadProbe.verify(archive.world, archive.player, () -> archive.player.received);
+        new EndgameCombatContracts().foundryTravel();
+        new EndgameCombatContracts().sightline();
+        for (int health : HEALTH) if (health != BossVitality.KING) new EndgameCombatContracts().fieldRound(health);
         new EndgameCombatContracts().courtUnderpass();
         new EndgameCombatContracts().shield();
         new EndgameCombatContracts().bones();
@@ -567,6 +582,9 @@ public final class EndgameCombatContracts {
         check(hive.attackEntityFrom(named, 7) && hive.getHealth() == BossVitality.HIVE - 7, "source type, not name");
 
         EntityWeaponSingularity core = new EntityWeaponSingularity(world, 0, 40, 0, player.getUniqueID(), false);
+        // The real projectile transfers its original shooter, position and round clock to the gravity node.
+        EntityWeaponProjectile shot = new EntityWeaponProjectile(world, player, WeaponKind.SINGULARITY, 0, 0, 0);
+        set(core, "launch", get(shot, "launch"));
         Class<?>[] hurt = { EntityLivingBase.class, float.class, boolean.class, boolean.class };
         Challenger ally = allocate(Challenger.class);
         ally.init(world);
@@ -744,44 +762,50 @@ public final class EndgameCombatContracts {
 
     private void court() throws Exception {
         EntityOldEcho owner = (EntityOldEcho) boss(BossVitality.COURT);
+        world.loadedEntityList.add(owner);
         CourtCombat court = (CourtCombat) get(owner, "court");
-        owner.provokeCourt();
-        owner.provokeCourt();
-        check(owner.isProvoked() && !owner.isTrackingStrike(), "repeated provocation arms one cast");
         for (int i = 0; i < 13; i++) court.tick();
-        check(owner.isTrackingStrike() && !owner.isProvoked(), "tracking transfers to one cast");
+        CombatGeometry plane = ((CombatGeometry[]) get(court, "zones"))[0];
+        int serial = owner.getSkillAnnouncementSerial();
         player.setPosition(-10, 40, 25);
-        for (int i = 0; i < 84; i++) court.tick();
+        WeaponKind gun = WeaponKind.LM12;
+        float damage = WeaponMode.damage(gun, 0), penetration = gun.armorPenetration;
+        EntityWeaponProjectile shot = new EntityWeaponProjectile(world, player, gun, damage, penetration, 0);
+        check(EntityWeaponProjectile.applyDamage(owner, damage, penetration, 0, shot, player), "mid-cast gun hit");
+        for (int i = 0; i < 64; i++) court.tick();
         check(
-            owner.courtSentences(player) == 1 && !owner.isTrackingStrike() && !owner.isProvoked(),
-            "tracked telegraph lands on moved player exactly once");
-        for (int i = 0; i < 29; i++) court.tick();
-        check(!owner.isTrackingStrike() && owner.getSkillId() != 0, "chained shots do not stack future tracking");
+            owner.getSkillAnnouncementSerial() == serial && owner.courtSentences(player) == 0
+                && plane == ((CombatGeometry[]) get(court, "zones"))[0],
+            "gunfire cannot redirect the announced plane, arm an extra cast or add marks");
         court.cancel();
+        for (int phase = 1; phase < 4; phase++) {
+            owner.setHealth(0);
+            for (int i = 0; i < BossVitality.SHIFT_TICKS; i++) tick(owner);
+        }
         Challenger other = allocate(Challenger.class);
         other.init(world);
-        other.setPosition(-60, 40, 60);
+        other.capabilities.isCreativeMode = true;
         world.playerEntities.add(other);
         player.setPosition(-8, 40, 0);
-        for (int i = 1; i <= 14; i++) {
-            if (i == 6) {
+        float ordinary = player.received;
+        for (int i = 0; i < CourtClock.LIMIT; i++) {
+            if (i == 5) {
+                world.loadedEntityList.remove(owner);
                 owner = (EntityOldEcho) reload(owner, save(owner));
+                world.loadedEntityList.add(owner);
                 court = (CourtCombat) get(owner, "court");
             }
-            check(owner.courtSentences(player) == i, "sentence count survives reloading " + i);
-            set(court, "delay", 0);
-            set(court, "cursor", 0);
-            other.capabilities.isCreativeMode = true;
-            for (int step = 0; step < 65; step++) court.tick();
-            other.capabilities.isCreativeMode = false;
+            check(owner.courtSentences(player) == i, "personal verdict survives reload " + i);
+            set(court, "stasisReady", world.getTotalWorldTime());
+            for (int step = 0; step <= CourtClock.RESUME; step++) court.tick();
             court.cancel();
-            check(owner.courtSentences(other) == 0 && other.verdicts == 0, "another player's count is independent");
+            check(owner.courtSentences(other) == 0 && other.verdicts == 0, "unaffected by another player's marks");
         }
         check(
             player.verdicts == 1 && player.getHealth() == 0
-                && player.received == 14 * 120
+                && player.received - ordinary == CourtClock.LIMIT * 180
                 && owner.courtSentences(player) == 0,
-            "fifteenth impact executes exactly once");
+            "tenth accepted stasis hit executes exactly once");
     }
 
     private void convulsionRecovery() throws Exception {
@@ -900,9 +924,10 @@ public final class EndgameCombatContracts {
             check(echo.getHealth() == (echo.getMaxHealth() + 1) / 2, "revival clock restores health");
             for (int i = 104; i < 208; i++) {
                 check(!echo.attackEntityFrom(melee(), 1), "industrial awakening is protected");
-                invoke(echo, "tickIndustrialRevival", NO_ARGS);
+                echo.onLivingUpdate();
             }
             check(echo.getIndustrialBossStage() == 2 && echo.getHealth() == echo.getMaxHealth(), "revival completes");
+            check(save(echo).getInteger("industrialCombatCooldown") == 50, "revival spent the opening delay");
         }
         EntitySilentKing king = new EntitySilentKing(world);
         king.initialize(LAKE, -1, 0, 40, 0);
@@ -930,30 +955,28 @@ public final class EndgameCombatContracts {
             "court active");
         king.setHealth(0);
         check(king.getGuardCount() > 0 && king.getGuardCount() <= 8, "bounded live guard shield");
-        world.loadedEntityList.remove(player);
-        // Unload the king with the court empty. The native save preserves the owner UUID and the last visit.
+        EntityWeaponProjectile oldShot = new EntityWeaponProjectile(world, player, WeaponKind.LM12, 6, 0, 0);
+        // The chunk can unload while a challenger remains. Only the departure ends this round.
         NBTTagCompound saved = new NBTTagCompound();
         king.writeToNBT(saved);
-        world.getWorldInfo()
-            .incrementTotalWorldTime(departure + 1199);
+        BattleRounds.finish(world);
+        world.loadedEntityList.remove(player);
+        world.playerEntities.remove(player);
+        BattleRounds.finish(world);
         king = new EntitySilentKing(world);
         king.readFromNBT(saved);
         world.loadedEntityList.add(king);
-        tick(king);
-        check(
-            king.getEncounterState() == EntitySilentKing.ACTIVE && phase(king) == 2 && king.getGuardCount() > 0,
-            "shield survives 1199 ticks away across reload");
-        world.getWorldInfo()
-            .incrementTotalWorldTime(departure + 1200);
+        world.playerEntities.add(player);
+        world.loadedEntityList.add(player);
         tick(king);
         check(
             king.getEncounterState() == EntitySilentKing.RECOVERING && phase(king) == 1
                 && lock(king) == 0
                 && king.getGuardCount() == 0
+                && king.battleRound() == 1
                 && king.getHealth() == BossVitality.KING,
-            "abandoned encounter reset");
+            "abandoned court resets on load before the returning player can wake it");
         player.setPosition(25, 40, 0);
-        world.loadedEntityList.add(player);
         tick(king);
         SceneBossSignal scene = EncounterProgress.nativeScene(world, LAKE);
         check(
@@ -967,6 +990,348 @@ public final class EndgameCombatContracts {
             king.getEncounterState() == EntitySilentKing.AWAKENING && king.getHealth() == 1
                 && EncounterProgress.nativeScene(world, LAKE).state == 1,
             "returning at 24 blocks restarts ordinary awakening");
+        world.getWorldInfo()
+            .incrementTotalWorldTime(world.getTotalWorldTime() + 1);
+        EntityResidualOathguard fresh = null;
+        for (Object raw : world.loadedEntityList) {
+            if (raw instanceof EntityResidualOathguard && ((EntityResidualOathguard) raw).isEntityAlive()
+                && ((EntityResidualOathguard) raw).battleOwner() == king) fresh = (EntityResidualOathguard) raw;
+        }
+        check(fresh != null, "next awakening owns its replacement guards");
+        fresh.activateKingSummon(player);
+        check(!EntityWeaponProjectile.applyDamage(fresh, 6, 0, 0, oldShot, player), "stale shot vs replacement guard");
+        check(
+            !fresh.acceptsShot(player, 56, 40, 0, world.getTotalWorldTime()),
+            "guard shares the court launch boundary");
+        check(fresh.acceptsShot(player, 0, 40, 0, world.getTotalWorldTime()), "guard accepts a current shot");
+    }
+
+    private EntityOldEcho brood(EntityOldEcho hive) {
+        EntityOldEcho child = new EntityOldEcho(world);
+        child.initializeEcho(EchoKind.DR09, "", 3, 40, 0, false);
+        child.markSummoned(hive, 1200);
+        world.loadedEntityList.add(child);
+        return child;
+    }
+
+    private EntityContainmentField field() throws Exception {
+        EntityWeaponProjectile token = new EntityWeaponProjectile(world, player, WeaponKind.CONTAINMENT, 0, 0, 0);
+        EntityContainmentField field = new EntityContainmentField(world);
+        field.setPosition(0, 41, 0);
+        set(field, "owner", player.getUniqueID());
+        set(field, "launch", get(token, "launch"));
+        return field;
+    }
+
+    private void summonRound() throws Exception {
+        EntityOldEcho hive = (EntityOldEcho) boss(BossVitality.HIVE);
+        hive.setBattlefield(0, 40, 0, false);
+        world.loadedEntityList.add(hive);
+        check(hive.attackEntityFrom(melee(), 10), "hive registered");
+        EntityOldEcho original = brood(hive);
+        EntityWeaponProjectile stale = new EntityWeaponProjectile(world, player, WeaponKind.LM12, 6, 0, 0);
+        EntityContainmentField oldField = field();
+        NBTTagCompound interrupted = new NBTTagCompound();
+        original.writeToNBT(interrupted);
+        player.setPosition(33, 40, 0);
+        BattleRounds.finish(world);
+        check(original.isDead && hive.battleRound() == 1, "old brood dismissed");
+        EntityOldEcho restored = new EntityOldEcho(world);
+        restored.readFromNBT(interrupted);
+        check(restored.battleOwner() == null, "a late-loaded child cannot rejoin another wave");
+        player.setPosition(-8, 40, 0);
+        world.getWorldInfo()
+            .incrementTotalWorldTime(world.getTotalWorldTime() + 1);
+        EntityOldEcho child = brood(hive);
+        check(!EntityWeaponProjectile.applyDamage(child, 6, 0, 0, stale, player), "stale shot vs replacement brood");
+        check(
+            child.acceptsShot(player, -8, 40, 0, world.getTotalWorldTime()),
+            "new volley can reach replacement brood");
+        Class<?>[] pulse = { EntityPlayer.class };
+        invoke(oldField, "pulse", pulse, player);
+        check(hive.getHealth() == hive.getMaxHealth(), "abandoned radiation field has no effect");
+        invoke(field(), "pulse", pulse, player);
+        check(hive.getHealth() < hive.getMaxHealth(), "a stale pulse cannot claim the new field's target");
+        EchoCombatProjectile.fire(hive, 0, 41, 0, -8, 41, 0, 1, 6, 2, 0, 3);
+        EchoCombatProjectile bolt = (EchoCombatProjectile) world.loadedEntityList
+            .get(world.loadedEntityList.size() - 1);
+        world.loadedEntityList.remove(hive);
+        bolt.onUpdate();
+        check(bolt.isDead && !bolt.hasExploded(), "an unloaded owner cannot keep an old projectile alive");
+    }
+
+    private void legacyRounds() throws Exception {
+        player.setPosition(90, 40, 0);
+        for (int health : HEALTH) {
+            EntityEncounterBase first = boss(health);
+            first.setHealth(health - 90);
+            NBTTagCompound old = save(first);
+            old.removeTag("battlefield");
+            old.removeTag("battleActive");
+            old.removeTag("battleRound");
+            old.removeTag("battleResetAt");
+            if (first instanceof EntityOldEcho echo && echo.getKind()
+                .isHeavy()) {
+                EntityEncounterBase free = reload(first, old);
+                world.loadedEntityList.add(free);
+                free.onLivingUpdate();
+                BattleRounds.finish(world);
+                check(!free.hasBattlefield() && free.battleRound() == 0 && free.getHealth() < health, "unbound boss");
+                world.loadedEntityList.remove(free);
+                old.setString("encounter", "echo:r7:fixture");
+                old.setInteger("industrialBossStage", 2);
+            }
+            EntityEncounterBase loaded = reload(first, old);
+            if (loaded instanceof EntityOldEcho echo && echo.isFinalBattle()) echo.setBattlefield(0, 40, 0, false);
+            world.loadedEntityList.add(loaded);
+            check(loaded.getHealth() == health - 90, "NBT read alone must preserve a live fight");
+            if (loaded instanceof EntitySilentKing) tick(loaded);
+            else loaded.onLivingUpdate();
+            BattleRounds.finish(world);
+            check(loaded.battleRound() == 1 && loaded.getHealth() == health, "empty pre-boundary round " + health);
+            world.loadedEntityList.remove(loaded);
+        }
+        EntityOldEcho observer = new EntityOldEcho(world);
+        observer.initializeEcho(EchoKind.DO02, ObserverCombat.PREFIX + "birth", 0, 46, 0, false);
+        observer.setBattlefield(0, 40, 0, false);
+        for (int i = 0; i < EntityOldEcho.DEMONSTRATION_BIRTH_TICKS; i++) observer.onLivingUpdate();
+        check(
+            !observer.awakening() && save(observer).getInteger("observerResistance") == 0,
+            "birth finishes without spending resistance time");
+    }
+
+    private void projectileRim() throws Exception {
+        EntityOldEcho hive = (EntityOldEcho) boss(BossVitality.HIVE);
+        hive.setBattlefield(0, 40, 0, false);
+        world.loadedEntityList.add(hive);
+        set(EntityLivingBase.class, player, "activePotionsMap", new java.util.HashMap<>());
+        for (double x : new double[] { 31.8, 32.1 }) {
+            player.setPosition(x, 40, 0);
+            float before = player.received;
+            check(EchoCombatProjectile.fire(hive, 31.1, 41, 0, 33, 41, 0, 1.1, 6, 2, 0, 3, null), "rim projectile");
+            EchoCombatProjectile bolt = (EchoCombatProjectile) world.loadedEntityList
+                .get(world.loadedEntityList.size() - 1);
+            bolt.onUpdate();
+            check(
+                x < 32 ? bolt.hasExploded() && bolt.posX < 32 && player.received > before
+                    : bolt.isDead && !bolt.hasExploded() && player.received == before,
+                "a crossing segment hits only on the inner side of the boundary");
+        }
+    }
+
+    private void industrialTimers() throws Exception {
+        for (int max : new int[] { BossVitality.FOUNDRY, BossVitality.HIVE }) {
+            EntityOldEcho owner = (EntityOldEcho) boss(max);
+            int last = max == BossVitality.HIVE ? 14 : 11;
+            for (int ticks : new int[] { Integer.MIN_VALUE, 0, 640, 641, 1200, 2399, 2400, Integer.MAX_VALUE }) {
+                NBTTagCompound tag = save(owner);
+                tag.setInteger("industrialSkillCooldown10", ticks);
+                tag.setInteger("echoAnnouncedSkill", last);
+                EntityOldEcho next = (EntityOldEcho) reload(owner, tag);
+                check(
+                    save(next).getInteger("industrialSkillCooldown10") == Math.max(0, Math.min(2400, ticks)),
+                    "stored long cooldown " + ticks);
+                check(next.getAnnouncedSkill() == last, "don't alias a reserved slot to an older attack");
+                tag.setInteger("echoAnnouncedSkill", last + 1);
+                check(((EntityOldEcho) reload(owner, tag)).getAnnouncedSkill() == 0, "invalid slot should be silent");
+            }
+        }
+    }
+
+    private void industrialReentry() throws Exception {
+        for (int health : new int[] { BossVitality.FOUNDRY, BossVitality.HIVE }) {
+            EntityOldEcho echo = (EntityOldEcho) boss(health);
+            echo.setBattlefield(0, 40, 0, false);
+            world.loadedEntityList.add(echo);
+            for (int round = 1; round <= 3; round++) {
+                player.setPosition(-8, 40, 0);
+                check(echo.attackEntityFrom(melee(), 10), "same entity accepts the returning team");
+                for (int i = 1; i < 50; i++) echo.onLivingUpdate();
+                check(echo.getSkillId() == 0, "opening delay must survive a team change");
+                echo.onLivingUpdate();
+                check(
+                    echo.getSkillId() > 0 && save(echo).getInteger("industrialCombatSerial") == round,
+                    "the first warning after a wipe must follow the previous sequence");
+                player.setPosition(33, 40, 0);
+                BattleRounds.finish(world);
+                check(echo.battleRound() == round && echo.getSkillId() == 0, "abort the current warning");
+            }
+            world.loadedEntityList.remove(echo);
+        }
+    }
+
+    private void archiveRound(boolean court) throws Exception {
+        double homeX = court ? .5 : 5.5, homeY = court ? 68 : 46.25;
+        EntityOldEcho echo = new EntityOldEcho(world);
+        echo.initializeEcho(
+            court ? EchoKind.DO01 : EchoKind.DO02,
+            (court ? ObserverCombat.COURT_PREFIX : ObserverCombat.PREFIX) + "arena",
+            homeX,
+            homeY,
+            .5,
+            false);
+        echo.setBattlefield(.5, 40, .5, true);
+        echo.getDataWatcher()
+            .updateObject(28, EntityOldEcho.DEMONSTRATION_BIRTH_TICKS);
+        world.loadedEntityList.add(echo);
+        check(echo.attackEntityFrom(melee(), 90), "archive round active");
+        echo.setPosition(homeX - 2, homeY, 3);
+        if (!court) echo.restoreReactorScar();
+        player.setHealth(0);
+        BattleRounds.finish(world);
+        check(
+            echo.getDistanceSq(homeX, homeY, .5) == 0 && echo.getHealth() == echo.getMaxHealth()
+                && echo.battleRound() == 1
+                && (court || echo.hasReactorScar()),
+            "wipe returns the boss to its own home");
+        player.setHealth(100);
+        world.getWorldInfo()
+            .incrementTotalWorldTime(2);
+        check(echo.attackEntityFrom(melee(), 90), "restart after a wipe");
+        echo.setPosition(homeX + 1, homeY, 2);
+        NBTTagCompound chunk = new NBTTagCompound();
+        echo.writeToNBT(chunk);
+        world.loadedEntityList.remove(echo);
+        player.setPosition(36.51, 40, .5);
+        BattleRounds.finish(world);
+        BattleRounds active = (BattleRounds) invoke(
+            BattleRounds.class,
+            null,
+            "get",
+            new Class<?>[] { World.class },
+            world);
+        NBTTagCompound state = new NBTTagCompound();
+        active.writeToNBT(state);
+        BattleRounds restored = new BattleRounds("gtsr.battleRounds");
+        restored.readFromNBT(state);
+        world.perWorldStorage.setData("gtsr.battleRounds", restored);
+        check(((java.util.Map<?, ?>) get(restored, "rounds")).isEmpty(), "deferred resets leave the active tick list");
+        EntityOldEcho returned = new EntityOldEcho(world);
+        returned.readFromNBT(chunk);
+        world.loadedEntityList.add(returned);
+        player.setPosition(-8, 40, 0);
+        check(!returned.acceptsShot(player, 0, 40, 0, 2), "pending reset precedes delayed gravity or radiation");
+        check(
+            returned.battleRound() == 2 && returned.getDistanceSq(homeX, homeY, .5) == 0
+                && returned.getHealth() == returned.getMaxHealth()
+                && returned.battlefieldY() == 40
+                && returned.battlefieldRadius() == 36,
+            "lost fight survives both chunk and world reload");
+    }
+
+    private void foundryTravel() throws Exception {
+        EntityOldEcho boss = (EntityOldEcho) boss(BossVitality.FOUNDRY);
+        boss.setBattlefield(0, 40, 0, false);
+        world.loadedEntityList.add(boss);
+        check(Math.abs(boss.arenaTravel(1, 0, 18) - 18) < 1E-6, "clear runway");
+        set(world, "pit", true);
+        check(boss.arenaTravel(1, 0, 18) == 0 && !boss.arenaStep(.6, 0, 23), "unsupported forefoot");
+        EntityOldEcho free = (EntityOldEcho) boss(BossVitality.FOUNDRY);
+        check(free.arenaStep(.6, 0, 23), "unbound bosses retain the original central footing rule");
+        set(world, "pit", false);
+        set(world, "missingNeighbor", true);
+        check(!boss.arenaStep(.6, 0, 23), "unloaded back corner");
+        boss.setPosition(7, 40, 0);
+        check(!boss.arenaStep(-.6, 0, 23) && boss.arenaTravel(-1, 0, 18) == 0, "unloaded shoulder only");
+        set(world, "missingNeighbor", false);
+        boss.setPosition(22.5, 40, 0);
+        boss.moveEntity(2, 0, 0);
+        check(
+            boss.posX == 22.5 && boss.arenaStep(-.6, 0, 23),
+            "push stops at travel limit, inward movement remains legal");
+        boss.setPosition(15.8, 40, 15.8);
+        check(!boss.arenaStep(.4, .4, 23), "the far shoulder must stay on the field");
+        boss.setPosition(27, 40, 0);
+        check(!boss.arenaStep(.6, 0, 23) && boss.arenaStep(-.6, 0, 23), "an old outlying body can only retreat");
+    }
+
+    private void sightline() throws Exception {
+        player.setPosition(8, 40, 0);
+        for (int health : HEALTH) {
+            EntityEncounterBase actor = boss(health);
+            actor.setPosition(-18, 40, 0);
+            set(world, "missingNeighbor", true);
+            if (actor instanceof EntityOldEcho echo) {
+                check(echo.canEntityBeSeen(player), "unbound sight keeps the native ray");
+                echo.setBattlefield(0, 40, 0, false);
+            }
+            set(world, "forbidMissingReads", true);
+            check(!actor.canEntityBeSeen(player), "loaded endpoints do not span a missing chunk " + health);
+            if (actor instanceof EntityOldEcho echo) {
+                if (echo.getKind()
+                    .isHeavy()) check(invoke(echo, "acquire", NO_ARGS) == null, "no blind acquisition");
+                else check(!ObserverCombat.attacker(echo, player), "no attack through missing terrain");
+            }
+            set(world, "forbidMissingReads", false);
+            set(world, "missingNeighbor", false);
+            check(actor.canEntityBeSeen(player), "sight returns when the intervening chunk loads");
+            set(world, "wall", true);
+            check(!actor.canEntityBeSeen(player), "native block occlusion still applies");
+            set(world, "wall", false);
+        }
+    }
+
+    private void fieldRound(int maximum) throws Exception {
+        EntityOldEcho echo = (EntityOldEcho) boss(maximum);
+        world.loadedEntityList.add(echo);
+        echo.setBattlefield(0, 40, 0, false);
+        int radius = echo.isFinalBattle() ? 26 : 32;
+        check(echo.battlefieldContains(-radius, 39, 0) && echo.battlefieldContains(0, 45, radius), "rim and jump");
+        check(
+            !echo.battlefieldContains(radius + .01, 40, 0) && !echo.battlefieldContains(0, 38.99, 0)
+                && !echo.battlefieldContains(0, 45.01, 0),
+            "bound the player's feet in all three axes");
+        player.setPosition(-radius - .01, 40, 0);
+        check(!echo.attackEntityFrom(melee(), 90) && echo.getHealth() == maximum, "reject outside attack");
+        if (echo.isFinalBattle()) {
+            echo.setBattlefield(0, 40, 0, true);
+            check(echo.battlefieldContains(36, 40, 0) && !echo.battlefieldContains(36.01, 40, 0), "expanded rim");
+        }
+        player.setPosition(-8, 40, 0);
+        check(echo.attackEntityFrom(melee(), 90), "real challenge starts a round");
+        echo.setHealth(0);
+        check(phase(echo) == 2 && lock(echo) > 0, "leave during a phase lock");
+        Challenger other = allocate(Challenger.class);
+        other.init(world);
+        world.playerEntities.add(other);
+        player.setPosition(100, 40, 0);
+        set(world, "wall", true);
+        BattleRounds.finish(world);
+        check(phase(echo) == 2 && echo.battleRound() == 0, "the last challenger is behind a wall");
+        echo.setPosition(3, 40, 1);
+        echo.setFire(5);
+        echo.addPotionEffect(new PotionEffect(Potion.weakness.id, 100, 0));
+        echo.setAbsorptionAmount(3);
+        other.capabilities.disableDamage = true;
+        BattleRounds.finish(world);
+        check(
+            phase(echo) == 1 && echo.getHealth() == maximum
+                && lock(echo) == 0
+                && echo.battleRound() == 1
+                && echo.getSkillId() == 0
+                && echo.getDistanceSq(0, 40, 0) == 0,
+            "one immediate reset across all phases");
+        check(
+            !echo.isBurning() && !echo.isPotionActive(Potion.weakness) && echo.getAbsorptionAmount() == 0,
+            "abandoned round left a timed combat effect");
+        for (int i = 0; i < 208; i++) {
+            echo.onLivingUpdate();
+            BattleRounds.finish(world);
+        }
+        check(echo.battleRound() == 1, "empty field does not repeat a reset");
+        NBTTagCompound empty = save(echo);
+        if (echo.getKind()
+            .isHeavy())
+            check(empty.getInteger("industrialCombatCooldown") == 50, "a waiting boss keeps its full opening delay");
+        if (echo.isObserverBattle()) check(
+            empty.getInteger("observerResistance") == 0 && !echo.resistsConvulsion(),
+            "empty arena advanced resistance");
+        other.capabilities.disableDamage = false;
+        check(!echo.acceptsShot(other, 0, 40, 0, world.getTotalWorldTime()), "old shot cannot follow new round");
+        world.getWorldInfo()
+            .incrementTotalWorldTime(world.getTotalWorldTime() + 1);
+        check(echo.acceptsShot(other, 0, 40, 0, world.getTotalWorldTime()), "next round permits a fresh shot");
+        check(!echo.acceptsShot(other, 37, 40, 0, world.getTotalWorldTime()), "shooter crossing the rim after firing");
     }
 
     private void courtUnderpass() throws Exception {
@@ -987,6 +1352,12 @@ public final class EndgameCombatContracts {
         player.setPosition(king.posX - 23, t[1] - 5, king.posZ);
         tick(king);
         check(king.getEncounterState() == EntitySilentKing.DORMANT, "west underpass cannot wake the king");
+        check(
+            king.battlefieldContains(ax - 32, t[1], az) && !king.battlefieldContains(ax - 32.01, t[1], az)
+                && king.battlefieldContains(ax + 8.99, t[1], az)
+                && !king.battlefieldContains(ax + 9, t[1], az)
+                && !king.battlefieldContains(ax - 32, t[1], az + 27),
+            "the active wing excludes the west gate, curved corners and sealed treasury");
         player.setPosition(king.posX - 24, t[1], king.posZ);
         tick(king);
         check(king.getEncounterState() == EntitySilentKing.AWAKENING, "west deck wakes the king at 24 blocks");

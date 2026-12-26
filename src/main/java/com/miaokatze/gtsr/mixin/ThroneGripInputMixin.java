@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import com.miaokatze.gtsr.client.encounter.CourtStasisView;
 import com.miaokatze.gtsr.client.encounter.GravityView;
 
 @Mixin(EntityPlayerSP.class)
@@ -21,6 +22,7 @@ public abstract class ThroneGripInputMixin {
     private void gtsr$holdAtServerPosition(CallbackInfo ci) {
         EntityPlayerSP player = (EntityPlayerSP) (Object) this;
         if (player != Minecraft.getMinecraft().thePlayer) return;
+        if (CourtStasisView.restrain(player)) return;
         if (!GravityView.held(player)) {
             GravityView.press(player);
             return;

@@ -7,6 +7,7 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferInt;
+import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -21,7 +22,11 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
+import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
+import javax.imageio.ImageWriteParam;
+import javax.imageio.ImageWriter;
+import javax.imageio.stream.MemoryCacheImageOutputStream;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.audio.ISound;
@@ -36,7 +41,10 @@ import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL21;
 
+import com.miaokatze.gtsr.client.echo.CombatEffectsClient;
 import com.miaokatze.gtsr.client.encounter.EncounterSignals;
+import com.miaokatze.gtsr.client.encounter.TechniqueMaterial;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntityEncounterBase;
 import com.miaokatze.gtsr.config.Config;
 import com.miaokatze.gtsr.main.GTSteamReborn;
 
@@ -52,6 +60,7 @@ final class RaidRecorder {
 
     private final UUID self, partner;
     private final boolean pilot;
+    static final boolean CAPTURE = !RaidSync.VERDICT && Boolean.getBoolean(RaidSync.KEY + "record");
     private static final int KING_CLIP = 61;
     private static final int MAX_PIXELS = 1920 * 1080;
     private static final Pattern EVENT = Pattern.compile("(?:minecraft:|gtsr:|gtmdair:weapons\\.)[a-z0-9_./-]{1,80}");
@@ -59,7 +68,8 @@ final class RaidRecorder {
     private final Path film = RaidSync.RECEIPTS.resolve("film");
     private final File wave = RaidSync.RECEIPTS.resolve("game.wav")
         .toFile();
-    private final ArrayBlockingQueue<ByteBuffer> free = new ArrayBlockingQueue<>(3);
+    private static final int BUFFERS = RaidSync.TECHNIQUES ? 16 : 3;
+    private final ArrayBlockingQueue<ByteBuffer> free = new ArrayBlockingQueue<>(BUFFERS);
     private ThreadPoolExecutor writer;
     private volatile boolean failed;
     private int clip, slot, casting, firstCast;
@@ -68,25 +78,38 @@ final class RaidRecorder {
     private float fieldOfView;
     private boolean directing;
     private BufferedImage source, scaled;
+    private int technique = -1, dropped;
+    private long previousFrame, renderStart, renderNs;
+    private EntityEncounterBase actor;
+    private TechniqueTraffic traffic;
+    private final StringBuilder samples = new StringBuilder();
 
     RaidRecorder() {
         String actor = System.getProperty(RaidSync.KEY + "actor");
         self = RaidSync.uuid(actor);
         pilot = RaidSync.PILOT.equals(actor);
         partner = RaidSync.uuid(pilot ? RaidSync.WATCH : RaidSync.PILOT);
-        if (!Boolean.getBoolean(RaidSync.KEY + "record")) return;
+        if (!CAPTURE && !RaidSync.TECHNIQUES) return;
         writer = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(256), job -> {
             Thread thread = new Thread(job, "Raid film");
             thread.setDaemon(true);
             return thread;
         });
-        for (int i = 0; i < 3; i++) free.add(
+        if (CAPTURE) for (int i = 0; i < BUFFERS; i++) free.add(
             ByteBuffer.allocateDirect(MAX_PIXELS * 4)
                 .order(ByteOrder.LITTLE_ENDIAN));
         submit(() -> {
             Files.createDirectory(film);
-            append("frames.tsv", "clip\tstep\tms\ttick\tfile\tgain\twallMs");
-            append("audio.tsv", "file\twallMs\twaveBytes");
+            if (CAPTURE) {
+                append("frames.tsv", "clip\tstep\tms\ttick\tfile\tgain\twallMs");
+                append("audio.tsv", "file\twallMs\twaveBytes");
+            }
+            if (RaidSync.TECHNIQUES) append(
+                "diagnostics.tsv",
+                "clip\tstep\tms\ttick\tboss\tskill\tcast\tframeNs\treadNs\tdropped\tx\ty\tz\tyaw\tpitch\tfov\tcamera\tview\thp"
+                    + "\tdraws\tvertices\tculled\ttiles\tstoneGL\tglassGL\tsteelGL\t"
+                    + TechniqueTraffic.COLUMNS
+                    + "\trenderNs\tfloorGL");
             append("sounds.tsv", "clip\tstep\tms\ttick\tkey\tx\ty\tz\tgain\tpitch\tloop\tlx\tly\tlz\tyaw\tlookPitch");
         });
     }
@@ -144,7 +167,88 @@ final class RaidRecorder {
         KeyBinding.setKeyBindState(mc.gameSettings.keyBindLeft.getKeyCode(), dodge);
     }
 
+    void technique(int index, Entity boss) {
+        if (writer == null || failed || !(boss instanceof EntityEncounterBase body)) return;
+        if (technique != index) {
+            if (traffic == null) traffic = new TechniqueTraffic(mc);
+            previousFrame = dropped = 0;
+            technique = index;
+            traffic.sample(body.getEntityId());
+        }
+        actor = body;
+    }
+
+    private void flushSamples() {
+        if (samples.length() == 0) return;
+        String batch = samples.substring(0, samples.length() - 1);
+        samples.setLength(0);
+        submit(() -> append("diagnostics.tsv", batch));
+    }
+
+    private void diagnostic(int step, int ms, long stamp, long read) {
+        int skill = RaidArena.skill(actor);
+        EntityPlayer player = mc.thePlayer;
+        samples.append(stamp(step, ms))
+            .append(actor.getEntityId())
+            .append('\t')
+            .append(skill)
+            .append('\t')
+            .append(FilmStage.clientClock(actor, skill))
+            .append('\t')
+            .append(previousFrame == 0 ? 0 : stamp - previousFrame)
+            .append('\t')
+            .append(read)
+            .append('\t')
+            .append(dropped)
+            .append('\t')
+            .append(player.posX)
+            .append('\t')
+            .append(player.posY)
+            .append('\t')
+            .append(player.posZ)
+            .append('\t')
+            .append(player.rotationYaw)
+            .append('\t')
+            .append(player.rotationPitch)
+            .append('\t')
+            .append(mc.gameSettings.fovSetting)
+            .append('\t')
+            .append(mc.renderViewEntity == player ? "self" : "other")
+            .append('\t')
+            .append(mc.gameSettings.thirdPersonView)
+            .append('\t')
+            .append(player.getHealth())
+            .append('\t')
+            .append(CombatEffectsClient.sceneDraws())
+            .append('\t')
+            .append(CombatEffectsClient.sceneVertices())
+            .append('\t')
+            .append(CombatEffectsClient.sceneDropped())
+            .append('\t')
+            .append(CombatEffectsClient.sceneTiles())
+            .append('\t')
+            .append(CombatEffectsClient.shadedDraws())
+            .append('\t')
+            .append(TechniqueMaterial.GLASS.uses())
+            .append('\t')
+            .append(TechniqueMaterial.STEEL.uses());
+        traffic.append(samples);
+        samples.append('\t')
+            .append(renderNs)
+            .append('\t')
+            .append(TechniqueMaterial.FLOOR.uses())
+            .append('\n');
+        previousFrame = stamp;
+        if (samples.length() >= 32768) flushSamples();
+    }
+
     void release() {
+        if (technique >= 0) {
+            flushSamples();
+            technique = -1;
+            actor = null;
+            traffic.sample(-1);
+        }
         if (!directing) return;
         KeyBinding.setKeyBindState(mc.gameSettings.keyBindBack.getKeyCode(), false);
         KeyBinding.setKeyBindState(mc.gameSettings.keyBindLeft.getKeyCode(), false);
@@ -153,15 +257,16 @@ final class RaidRecorder {
     }
 
     private int elapsed(int step) {
-        boolean range = !RaidSync.BOSS && step >= 100 && step <= RaidRange.LAST;
-        int scene = range ? step : RaidSync.TREE && step >= 70 && step <= RaidSync.TREE_RETURN ? step : switch (step) {
+        boolean range = !RaidSync.TECHNIQUES && !RaidSync.BOSS && step >= 100 && step <= RaidRange.LAST;
+        int scene = RaidSync.TECHNIQUES ? (technique >= 0 && step == 100 + technique ? step : 0)
+            : range ? step : RaidSync.TREE && step >= 70 && step <= RaidSync.TREE_RETURN ? step : switch (step) {
             case 11, 12 -> 11;
             case 21, 22 -> 21;
             case 51, 52, 53 -> 51;
             case 56, 57, 58 -> 56;
             case 61, 62, 63 -> 61;
             default -> 0;
-        };
+            };
         if (scene == 0 || scene < clip
             || mc.currentScreen != null
             || mc.theWorld == null
@@ -237,17 +342,35 @@ final class RaidRecorder {
         };
     }
 
+    void beginFrame() {
+        renderStart = System.nanoTime();
+    }
+
     void render() {
         if (writer == null || failed) return;
         int step = RaidSync.active;
         int ms = elapsed(step);
-        int rate = RaidSync.TREE && step < 82 ? 5 : 15;
-        if (ms < 0 || ms * rate / 1000 == slot) return;
+        int rate = RaidSync.TECHNIQUES ? 30 : RaidSync.TREE && step < 82 ? 5 : 15;
+        if (ms < 0) return;
+        long stamp = System.nanoTime();
+        renderNs = renderStart > 0 ? stamp - renderStart : 0;
+        if (!CAPTURE) {
+            if (technique >= 0) diagnostic(step, ms, stamp, 0);
+            return;
+        }
+        if (ms * rate / 1000 == slot) {
+            if (technique >= 0) diagnostic(step, ms, stamp, 0);
+            return;
+        }
         slot = ms * rate / 1000;
         int w = mc.displayWidth, h = mc.displayHeight;
         if (w < 1 || h < 1 || (long) w * h > MAX_PIXELS) return;
         ByteBuffer pixels = free.poll();
-        if (pixels == null) return;
+        if (pixels == null) {
+            dropped++;
+            if (technique >= 0) diagnostic(step, ms, stamp, 0);
+            return;
+        }
         try {
             // RenderTick.END precedes the game's framebuffer unbind. Preserve pack state, including the PBO.
             GL11.glPushClientAttrib(GL11.GL_CLIENT_PIXEL_STORE_BIT);
@@ -262,6 +385,7 @@ final class RaidRecorder {
                 GL11.glPopClientAttrib();
             }
             // The tree lane splits a single king encounter across multiple step clips, including its fades.
+            if (technique >= 0) diagnostic(step, ms, stamp, System.nanoTime() - stamp);
             float gain = battle != null && battleClip(
                 battle.getPositionedSoundLocation()
                     .toString())
@@ -274,7 +398,6 @@ final class RaidRecorder {
             String line = stamp(step, ms) + file + "\t" + gain + "\t" + wall;
             submit(() -> {
                 encode(pixels, w, h, file);
-                free.add(pixels);
                 append("frames.tsv", line);
                 append("audio.tsv", file + "\t" + wall + "\t" + bytes);
             });
@@ -284,12 +407,37 @@ final class RaidRecorder {
     }
 
     private void encode(ByteBuffer pixels, int w, int h, String file) throws IOException {
+        if (RaidSync.TECHNIQUES) {
+            if (scaled == null || scaled.getWidth() != w || scaled.getHeight() != h)
+                scaled = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+            // Native BGRA is little-endian RGB. Flip the rows during the one mandatory copy.
+            int[] rgb = ((DataBufferInt) scaled.getRaster()
+                .getDataBuffer()).getData();
+            java.nio.IntBuffer rows = pixels.asIntBuffer();
+            for (int y = h - 1; y >= 0; y--) rows.get(rgb, y * w, w);
+            free.add(pixels);
+            ImageWriter encoder = ImageIO.getImageWritersByFormatName("jpeg")
+                .next();
+            // JDK JPEG emits small writes. Batch them on the capture worker, not the render thread.
+            try (var output = new BufferedOutputStream(Files.newOutputStream(film.resolve(file)), 256 * 1024);
+                var stream = new MemoryCacheImageOutputStream(output)) {
+                ImageWriteParam params = encoder.getDefaultWriteParam();
+                params.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
+                params.setCompressionQuality(.92F);
+                encoder.setOutput(stream);
+                encoder.write(null, new IIOImage(scaled, null, null), params);
+            } finally {
+                encoder.dispose();
+            }
+            return;
+        }
         if (source == null || source.getWidth() != w || source.getHeight() != h)
             source = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
         pixels.asIntBuffer()
             .get(
                 ((DataBufferInt) source.getRaster()
                     .getDataBuffer()).getData());
+        free.add(pixels);
         if (scaled == null) scaled = new BufferedImage(960, 540, BufferedImage.TYPE_INT_RGB);
         Graphics2D graphics = scaled.createGraphics();
         try {
@@ -342,6 +490,10 @@ final class RaidRecorder {
 
     String close() {
         release();
+        if (traffic != null) {
+            traffic.close();
+            traffic = null;
+        }
         if (writer == null) return null;
         writer.shutdown();
         try {

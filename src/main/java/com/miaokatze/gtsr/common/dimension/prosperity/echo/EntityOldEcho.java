@@ -9,6 +9,7 @@ import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.projectile.EntityArrow;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.DamageSource;
 import net.minecraft.world.World;
 import net.minecraftforge.common.MinecraftForge;
@@ -18,7 +19,10 @@ import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossVitality;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EncounterDamage;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EncounterHitboxes;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntityEncounterBase;
+import com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionTimeline;
+import com.miaokatze.gtsr.common.dimension.prosperity.lore.HistoryEvents;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.LoreRegistry;
+import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterRuntime;
 import com.miaokatze.gtsr.common.weapons.EntityWeaponProjectile;
 
 /** Server owns combat, while clients consume watched animation phases. */
@@ -47,6 +51,12 @@ public class EntityOldEcho extends EntityEncounterBase
 
     private boolean industrialBoss() {
         return getEncounterId().startsWith("echo:r7:") && (getKind() == EchoKind.DC02 || getKind() == EchoKind.DC08);
+    }
+
+    /** The final duel uses the starter, not the offset body or its relocated recovery position. */
+    public void setBattlefield(double cx, double floorY, double cz, boolean expanded) {
+        if (getKind().isHeavy()) bindBattlefield(cx, floorY, cz, 32);
+        else if (isFinalBattle()) bindBattlefield(cx, floorY, cz, expanded ? 36 : 26);
     }
 
     /** 0 dormant, 1 restoring, 2 active, 3 defeated; synchronized separately from combat animation. */
@@ -99,18 +109,18 @@ public class EntityOldEcho extends EntityEncounterBase
     private int staggerStart = -12;
     private final AuthoredEchoAbilities authored = new AuthoredEchoAbilities(this);
     final EchoSquadCombat squad = new EchoSquadCombat(this, authored);
-    private final EchoIndustrialCombat industrialCombat = new EchoIndustrialCombat(this);
+    private EchoIndustrialCombat industrialCombat = new EchoIndustrialCombat(this);
     private ObserverCombat observer;
     private CourtCombat court;
     private static final int CONVULSION_TICKS = 100, RECOVERY_TICKS = 100;
     private int convulsion, convulsionRecovery, resistanceClock;
     private boolean reactorScar;
-    private static final int EXPOSED = 1, CONVULSION = 2, RESISTANT = 4, PROVOKED = 8, TRACKING = 16, SCAR = 32;
+    private static final int EXPOSED = 1, CONVULSION = 2, RESISTANT = 4, SCAR = 32;
     private int summonBudget = 8, summonedLifetime;
     private String summoner = "";
     private EntityOldEcho summonOwner;
     private boolean hiveSummon;
-    private int broodPhase;
+    private int broodPhase, broodRound;
     private boolean controlledPrepared, controlledFinished;
     private int lightningCooldown;
     private boolean restoringHealth;
@@ -134,6 +144,13 @@ public class EntityOldEcho extends EntityEncounterBase
 
     public boolean isFinalBattle() {
         return isObserverBattle() || isCourtBattle();
+    }
+
+    public void onStartTracking(net.minecraft.entity.player.EntityPlayerMP viewer) {
+        if (getSkillId() == 0 || !isEntityAlive()) return;
+        if (court != null) court.onStartTracking(viewer);
+        if (observer != null) observer.onStartTracking(viewer);
+        if (industrialCombat != null && getKind().isHeavy()) industrialCombat.onStartTracking(viewer);
     }
 
     public boolean isMajorBoss() {
@@ -160,18 +177,6 @@ public class EntityOldEcho extends EntityEncounterBase
         return court == null ? 0 : court.count(player);
     }
 
-    public void provokeCourt() {
-        if (isCourtBattle() && !worldObj.isRemote && isEntityAlive() && court != null) court.provoke();
-    }
-
-    public boolean isProvoked() {
-        return isCourtBattle() && (dataWatcher.getWatchableObjectInt(16) & PROVOKED) != 0;
-    }
-
-    public boolean isTrackingStrike() {
-        return isCourtBattle() && (dataWatcher.getWatchableObjectInt(16) & TRACKING) != 0;
-    }
-
     public boolean hasReactorScar() {
         return isObserverBattle() && (dataWatcher.getWatchableObjectInt(16) & SCAR) != 0;
     }
@@ -186,11 +191,6 @@ public class EntityOldEcho extends EntityEncounterBase
         int old = dataWatcher.getWatchableObjectInt(16);
         int next = value ? old | mask : old & ~mask;
         if (next != old) dataWatcher.updateObject(16, next);
-    }
-
-    void courtState(boolean provoked, boolean tracking) {
-        status(PROVOKED, provoked);
-        status(TRACKING, tracking);
     }
 
     private boolean immuneToConvulsion(int phase) {
@@ -300,8 +300,16 @@ public class EntityOldEcho extends EntityEncounterBase
         summonOwner = parent;
         hiveSummon = parent.getKind() == EchoKind.DC08;
         broodPhase = hiveSummon ? parent.getCombatPhase() : 0;
+        broodRound = parent.battleRound();
+        if (hiveSummon && parent.hasBattlefield())
+            bindBattlefield(parent.battlefieldX(), parent.battlefieldY(), parent.battlefieldZ(), 32);
         summonedLifetime = lifetime;
         summonBudget = 0;
+    }
+
+    @Override
+    public EntityOldEcho battleOwner() {
+        return !hiveSummon ? this : ownerPresent() ? summonOwner : null;
     }
 
     private boolean ownerPresent() {
@@ -317,7 +325,7 @@ public class EntityOldEcho extends EntityEncounterBase
             }
         }
         return summonOwner != null && summonOwner.isEntityAlive()
-            && (!hiveSummon || broodPhase == summonOwner.getCombatPhase())
+            && (!hiveSummon || broodPhase == summonOwner.getCombatPhase() && broodRound == summonOwner.battleRound())
             && worldObj.getEntityByID(summonOwner.getEntityId()) == summonOwner;
     }
 
@@ -465,20 +473,8 @@ public class EntityOldEcho extends EntityEncounterBase
         return nightSpawn;
     }
 
-    // Keep the optional distant hammer strike attached to this cast, including for late observers.
-    private static final int FOUNDRY_AFTERSHOCK = 0x101;
-
     public int getSkillId() {
-        int value = dataWatcher.getWatchableObjectInt(26);
-        return value == FOUNDRY_AFTERSHOCK ? 1 : value;
-    }
-
-    public boolean hasFoundryAftershock() {
-        return dataWatcher.getWatchableObjectInt(26) == FOUNDRY_AFTERSHOCK;
-    }
-
-    void markFoundryAftershock() {
-        dataWatcher.updateObject(26, FOUNDRY_AFTERSHOCK);
+        return dataWatcher.getWatchableObjectInt(26);
     }
 
     public int foundryExposureTicks() {
@@ -511,7 +507,7 @@ public class EntityOldEcho extends EntityEncounterBase
     }
 
     public int getSkillTicks() {
-        return dataWatcher.getWatchableObjectInt(27);
+        return castAge(27);
     }
 
     public void setNodeIndex(int node) {
@@ -523,6 +519,7 @@ public class EntityOldEcho extends EntityEncounterBase
         initialize(structureId == null ? "" : structureId, -1, x, y, z);
         configure(kind, true);
         setPosition(x, y, z);
+        if (industrialBoss()) setBattlefield(x, y, z, false);
         nameEcho(kind);
         if (isObserverBattle()) observer = new ObserverCombat(this);
         if (isCourtBattle()) court = new CourtCombat(this);
@@ -572,8 +569,8 @@ public class EntityOldEcho extends EntityEncounterBase
 
     void skill(int id, int ticks) {
         if (ticks == 0 && getKind().isMinor() && getVisualPhaseTicks() != 0) phase(0);
-        if (id != 1 || ticks == 0 || !hasFoundryAftershock()) dataWatcher.updateObject(26, id);
-        dataWatcher.updateObject(27, ticks);
+        dataWatcher.updateObject(26, id);
+        castClock(27, ticks, id > 0 && isMajorBoss());
     }
 
     public int getSkillAnnouncementSerial() {
@@ -609,7 +606,8 @@ public class EntityOldEcho extends EntityEncounterBase
         if (authoredKind() && dataWatcher.getWatchableObjectInt(28) < authored.spawnDuration()) return "spawn";
         if (getKind().isRitual()) return getVisualPhaseTicks() < 80 ? "spawn" : "idle";
         if (getSkillId() != 0) {
-            if (getKind() == EchoKind.DC02) return getSkillId() == 2 ? "fault_line" : "seismic_impact";
+            if (getKind() == EchoKind.DC02)
+                return getSkillId() == 11 ? "terminal_quake" : getSkillId() == 2 ? "walk" : "seismic_impact";
             if (getKind() == EchoKind.DC08) return getSkillId() == 1 ? "command_pulse" : "brood_mortar";
             return authored.clip(getSkillId());
         }
@@ -628,10 +626,14 @@ public class EntityOldEcho extends EntityEncounterBase
     }
 
     private boolean valid(EntityPlayer player) {
-        return player != null && player.worldObj == worldObj
-            && player.isEntityAlive()
-            && !player.capabilities.isCreativeMode
-            && !player.capabilities.disableDamage;
+        return inBattlefield(player);
+    }
+
+    @Override
+    public boolean canEntityBeSeen(Entity target) {
+        return (worldObj.isRemote || !hasBattlefield()
+            || EchoCombatProjectile.loaded(worldObj, posX, posZ, target.posX, target.posZ))
+            && super.canEntityBeSeen(target);
     }
 
     public boolean isInRangeToRenderDist(double distance) {
@@ -652,7 +654,8 @@ public class EntityOldEcho extends EntityEncounterBase
     private EntityPlayer acquire() {
         EntityPlayer best = null;
         EchoKind kind = getKind();
-        double radius = kind.hasBossBar() ? 32 : nightSpawn ? 14 : 18;
+        double radius = hasBattlefield() && kind.isHeavy() ? Double.POSITIVE_INFINITY
+            : kind.hasBossBar() ? 32 : nightSpawn ? 14 : 18;
         double distance = radius * radius;
         for (Object object : worldObj.playerEntities) {
             EntityPlayer player = (EntityPlayer) object;
@@ -751,9 +754,15 @@ public class EntityOldEcho extends EntityEncounterBase
 
     @Override
     public boolean attackEntityFrom(DamageSource source, float amount) {
-        if (isApparition() || Float.isNaN(amount) || amount <= 0 || getPhaseLockTicks() > 0) return false;
+        if (source == null || isApparition() || Float.isNaN(amount) || amount <= 0 || getPhaseLockTicks() > 0)
+            return false;
         if (getKind().isRitual() && !isCourtBattle() || awakening() || (!worldObj.isRemote && dormant())) return false;
         boolean radiation = isObserverBattle() && EncounterDamage.radiation(source);
+        if (hasBattlefield() && !worldObj.isRemote) {
+            if (source.getEntity() instanceof EntityPlayer player && !inBattlefield(player)) return false;
+            if (hiveSummon && !ownerPresent()) return false;
+            if (isMajorBoss() && !prepareRound()) return false;
+        }
         if (isFinalBattle() && (worldObj.isRemote || !radiation && !ObserverCombat.attacker(this, source.getEntity())))
             return false;
         if (!worldObj.isRemote && source.getEntity() instanceof EntityPlayer
@@ -884,7 +893,10 @@ public class EntityOldEcho extends EntityEncounterBase
     }
 
     boolean loadedDroneStep(double dx, double dz) {
-        double half = width * .5;
+        return loadedStep(dx, dz, width * .5);
+    }
+
+    private boolean loadedStep(double dx, double dz, double half) {
         int minX = ((int) Math.floor(Math.min(posX, posX + dx) - half)) >> 4;
         int maxX = ((int) Math.floor(Math.max(posX, posX + dx) + half)) >> 4;
         int minZ = ((int) Math.floor(Math.min(posZ, posZ + dz) - half)) >> 4;
@@ -907,22 +919,86 @@ public class EntityOldEcho extends EntityEncounterBase
         return dx * dx + dz * dz <= limit * limit;
     }
 
-    /** Large bosses may take a horizontal step only on a loaded, supported, obstacle-free footprint. */
-    boolean arenaStep(double dx, double dz, double limit) {
-        if (!loadedDroneStep(dx, dz)) return false;
-        double x = posX + dx - anchorX, z = posZ + dz - anchorZ;
-        if (x * x + z * z > limit * limit && x * x + z * z >= getDistanceSq(anchorX, posY, anchorZ)) return false;
-        net.minecraft.util.AxisAlignedBB next = boundingBox.getOffsetBoundingBox(dx, 0, dz);
-        if (!worldObj.getCollidingBoundingBoxes(this, next)
+    private double cornerDistanceSq(double offsetX, double offsetZ, double half) {
+        double x = Math.abs(posX + offsetX - battlefieldX()) + half;
+        double z = Math.abs(posZ + offsetZ - battlefieldZ()) + half;
+        return x * x + z * z;
+    }
+
+    /** Test the whole swept body. An unloaded corner, unsupported sole or projecting shoulder stops this step. */
+    private boolean clearStep(double startX, double startZ, double dx, double dz, double limit) {
+        double ox = posX + startX - anchorX, oz = posZ + startZ - anchorZ;
+        double x = ox + dx, z = oz + dz;
+        if (x * x + z * z > limit * limit && x * x + z * z >= ox * ox + oz * oz) return false;
+        double half = width * .5;
+        if (hasBattlefield()) {
+            AxisAlignedBB body = EncounterHitboxes.attackBounds(this);
+            half = (body.maxX - body.minX) * .5;
+            double edge = cornerDistanceSq(startX + dx, startZ + dz, half);
+            // A legacy save or enlarged body can start astride the rim. Only inward recovery is legal there.
+            if (edge > battlefieldRadius() * battlefieldRadius() && edge >= cornerDistanceSq(startX, startZ, half))
+                return false;
+        }
+        if (!loadedStep(startX + dx, startZ + dz, half)) return false;
+        AxisAlignedBB swept = boundingBox.getOffsetBoundingBox(startX, 0, startZ)
+            .addCoord(dx, 0, dz);
+        if (!worldObj.getCollidingBoundingBoxes(this, swept)
             .isEmpty()) return false;
-        double inset = width * .35;
-        if (!getKind().flies() && worldObj.getCollidingBoundingBoxes(
-            this,
-            next.contract(inset, 0, inset)
-                .getOffsetBoundingBox(0, -.5, 0))
-            .isEmpty()) return false;
-        moveEntity(dx, 0, dz);
+        if (getKind().flies()) return true;
+        if (!hasBattlefield()) {
+            // Standalone encounters allow edges under the outer chassis.
+            double inset = width * .35;
+            AxisAlignedBB support = boundingBox.contract(inset, 0, inset)
+                .getOffsetBoundingBox(startX + dx, -.5, startZ + dz);
+            return !worldObj.getCollidingBoundingBoxes(this, support)
+                .isEmpty();
+        }
+        // A sliver of the old footprint must not support the entire chassis over a drop.
+        int floor = (int) Math.floor(swept.minY - .01);
+        for (int bx = (int) Math.floor(swept.minX + .01); bx < swept.maxX - .01; bx++) {
+            for (int bz = (int) Math.floor(swept.minZ + .01); bz < swept.maxZ - .01; bz++) {
+                AxisAlignedBB support = worldObj.getBlock(bx, floor, bz)
+                    .getCollisionBoundingBoxFromPool(worldObj, bx, floor, bz);
+                if (support == null || support.maxY < swept.minY - .5) return false;
+            }
+        }
         return true;
+    }
+
+    /** Predict the exact stride count that can be advertised. The server rechecks each stride at contact. */
+    double arenaTravel(double dx, double dz, double limit) {
+        double length = Math.hypot(dx, dz);
+        if (!(length > 0) || !Double.isFinite(length) || !Double.isFinite(limit)) return 0;
+        double sx = dx / length * FoundryClock.CHARGE_STEP, sz = dz / length * FoundryClock.CHARGE_STEP;
+        int steps = Math.min(FoundryClock.CHARGE_STEPS, (int) Math.floor(limit / FoundryClock.CHARGE_STEP + 1E-8));
+        int i = 0;
+        while (i < steps && clearStep(i * sx, i * sz, sx, sz, 23)) i++;
+        return i * FoundryClock.CHARGE_STEP;
+    }
+
+    boolean arenaStep(double dx, double dz, double limit) {
+        double distance = Math.hypot(dx, dz);
+        if (!Double.isFinite(distance) || distance > 64 || !Double.isFinite(limit)) return false;
+        int count = Math.max(1, (int) Math.ceil(distance / .6 - 1E-8));
+        double sx = dx / count, sz = dz / count;
+        for (int i = 0; i < count; i++) if (!clearStep(i * sx, i * sz, sx, sz, limit)) return false;
+        super.moveEntity(dx, 0, dz);
+        return true;
+    }
+
+    /** Vanilla push, knockback and navigation must respect the same limits as authored lunges. */
+    @Override
+    public void moveEntity(double dx, double dy, double dz) {
+        if (!worldObj.isRemote && hasBattlefield() && isMajorBoss()) {
+            if (dx != 0 || dz != 0) {
+                double limit = getKind() == EchoKind.DC02 ? 23
+                    : getKind() == EchoKind.DC08 ? 12 : isCourtBattle() ? 7 : 6;
+                if (!arenaStep(dx, dz, limit)) motionX = motionZ = 0;
+            }
+            motionY = 0;
+            return;
+        }
+        super.moveEntity(dx, dy, dz);
     }
 
     void towardsCenter(double speed) {
@@ -962,9 +1038,13 @@ public class EntityOldEcho extends EntityEncounterBase
         if (!initialized) {
             initializeEcho(getKind(), "", posX, posY, posZ, false);
         }
-        if (getKind().isHeavy()) industrialCombat.tickTimers();
-        if (isObserverBattle()) tickResistance();
+        // Birth and revival keep their own timeline. A reset boss waits for the next challenger at tick zero.
         if (tickIndustrialRevival()) return;
+        if (isMajorBoss() && (!hasBattlefield() || !awakening())) {
+            if (!prepareRound()) return;
+            if (getKind().isHeavy()) industrialCombat.tickTimers();
+            else if (isObserverBattle()) tickResistance();
+        }
         if (tickPhaseTransition()) return;
         if (industrialBoss())
             com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterRuntime.rememberBossState(this);
@@ -1044,7 +1124,7 @@ public class EntityOldEcho extends EntityEncounterBase
             if (candidate == null) {
                 if (foundryExposureTicks() > 0 || hiveActive()) industrialCombat.cancel();
                 if (getEncounterState() != IDLE) state(IDLE);
-                if (getHealth() < getMaxHealth()) heal(getKind().hasBossBar() ? 2 : .25F);
+                if (!hasBattlefield() && getHealth() < getMaxHealth()) heal(getKind().hasBossBar() ? 2 : .25F);
                 getNavigator().clearPathEntity();
                 faceHome();
                 return;
@@ -1097,7 +1177,7 @@ public class EntityOldEcho extends EntityEncounterBase
             returnTicks = pathFailures = 0;
             getNavigator().clearPathEntity();
         }
-        heal(getKind().hasBossBar() ? 4 : .5F);
+        if (!hasBattlefield()) heal(getKind().hasBossBar() ? 4 : .5F);
         returnTicks++;
         // A shut gate may block a foot patrol indefinitely. Fliers have no navigator to report a failed path.
         // Re-engage only from within the original leash and only through the normal sight and reach filters.
@@ -1147,6 +1227,43 @@ public class EntityOldEcho extends EntityEncounterBase
             if (observer != null) observer.cancel();
         } else if (getKind().isHeavy()) industrialCombat.cancel();
         else squad.cancel();
+    }
+
+    @Override
+    protected void resetBattle() {
+        if (deathRecorded || getEncounterState() == DYING || industrialFrozen()) return;
+        if (court != null) court.cancel(true);
+        else stopEffects();
+        skill(0, 0);
+        dataWatcher.updateObject(14, 0);
+        dataWatcher.updateObject(16, 0);
+        dataWatcher.updateObject(17, 0);
+        setAttackTarget(null);
+        setRevengeTarget(null);
+        getNavigator().clearPathEntity();
+        motionX = motionY = motionZ = 0;
+        fallDistance = 0;
+        setPosition(anchorX, anchorY, anchorZ);
+        faceHome();
+        returnTicks = pathFailures = hurtResistantTime = hurtTime = 0;
+        cooldown = 40;
+        summonBudget = 8;
+        restoreHealth(getMaxHealth());
+        state(isFinalBattle() ? COMBAT : IDLE);
+        HistoryEvents.clearParticipation(this);
+        if (isFinalBattle()) {
+            if (isCourtBattle()) court = new CourtCombat(this);
+            else {
+                convulsion = convulsionRecovery = resistanceClock = 0;
+                observer = new ObserverCombat(this);
+                updateResistance();
+            }
+            FictionTimeline.get(worldObj)
+                .markDirty();
+        } else {
+            industrialCombat = industrialCombat.nextRound();
+            if (industrialBoss()) RemasterRuntime.rememberBossState(this);
+        }
     }
 
     @Override
@@ -1296,6 +1413,7 @@ public class EntityOldEcho extends EntityEncounterBase
         if (hiveSummon) {
             n.setBoolean("echoHiveSummon", true);
             n.setInteger("echoBroodPhase", broodPhase);
+            n.setInteger("echoBroodRound", broodRound);
         }
         n.setBoolean("echoControlledFinished", controlledFinished);
         n.setBoolean("echoControlledPrepared", controlledPrepared);
@@ -1368,6 +1486,7 @@ public class EntityOldEcho extends EntityEncounterBase
         if (isSummonedEcho()) summonBudget = 0;
         hiveSummon = isSummonedEcho() && n.getBoolean("echoHiveSummon");
         broodPhase = hiveSummon ? n.getInteger("echoBroodPhase") : 0;
+        broodRound = hiveSummon ? Math.max(0, n.getInteger("echoBroodRound")) : 0;
         summonOwner = null;
         controlledFinished = n.getBoolean("echoControlledFinished");
         controlledPrepared = n.getBoolean("echoControlledPrepared");
@@ -1378,6 +1497,7 @@ public class EntityOldEcho extends EntityEncounterBase
         if (industrialBoss()) {
             objectiveLayout = 2;
             objectiveBoss = true;
+            if (!hasBattlefield()) setBattlefield(anchorX, anchorY, anchorZ, false);
         }
         if (industrialBoss()) dataWatcher.updateObject(28, 120);
         dataWatcher.updateObject(
@@ -1392,7 +1512,11 @@ public class EntityOldEcho extends EntityEncounterBase
         squad.read(n);
         dataWatcher.updateObject(14, Math.max(0, Math.min(60, n.getInteger("echoPhaseLockTicks"))));
         dataWatcher.updateObject(18, Math.max(0, n.getInteger("echoSkillAnnouncementSerial")));
-        dataWatcher.updateObject(17, Math.max(0, Math.min(10, n.getInteger("echoAnnouncedSkill"))));
+        int announcement = n.getInteger("echoAnnouncedSkill");
+        int group = TechniqueSlots.kind(kind);
+        dataWatcher.updateObject(
+            17,
+            announcement > 0 && announcement <= (group == 0 ? 10 : TechniqueSlots.capacity(group)) ? announcement : 0);
         if (isFinalBattle()) {
             if (isCourtBattle()) {
                 court = new CourtCombat(this);
@@ -1435,6 +1559,7 @@ public class EntityOldEcho extends EntityEncounterBase
                 restoreHealth(0);
             } else state(IDLE);
         }
+        if (isMajorBoss() && !awakening()) resumeLegacyRound(n);
         // A fresh telegraph is required for every attack after a reload.
         if (retiredAlias || (!kind.isHeavy() && !kind.isRitual() && kind != EchoKind.DO02)) {
             squad.cancel();

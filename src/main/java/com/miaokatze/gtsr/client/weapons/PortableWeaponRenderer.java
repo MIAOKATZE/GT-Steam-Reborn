@@ -129,6 +129,7 @@ public final class PortableWeaponRenderer implements IItemRenderer, IResourceMan
     }
 
     static void renderHeld(EntityPlayer player, WeaponKind kind, float partial, boolean firstPerson) {
+        partial = PortableWeaponClient.sample(player, partial);
         WeaponView pose = WeaponView.held(player, kind, partial);
         try (GlScope scope = new GlScope()) {
             Vec3 origin = pose.origin;

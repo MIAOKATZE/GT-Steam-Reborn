@@ -10,16 +10,18 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
 
-import net.minecraft.client.settings.GameSettings;
-import net.minecraft.client.settings.KeyBinding;
-
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.CourtClock;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverClock;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.TechniqueSlots;
 import com.miaokatze.gtsr.common.weapons.WeaponKind;
 import com.miaokatze.gtsr.common.weapons.WeaponMode;
 
 /** One arena-local shot. Offsets are from the authored boss anchor, angles use vanilla degrees. */
 final class RoyalTake {
+
+    transient String arenaCode;
 
     int skill, phase = 2, before = 20, end, warm = 55;
     int qlzAt = -1, fieldAt = -1, reactorAt = -1;
@@ -30,9 +32,11 @@ final class RoyalTake {
     int mode;
     boolean third;
     transient WeaponKind gun;
+    transient boolean armed;
     double bossX;
 
     WeaponKind weapon() {
+        if (armed) return WeaponKind.T20;
         if (gun != null) return gun;
         if (fieldAt >= 0) return WeaponKind.CONTAINMENT;
         return breakVoice != 0 ? WeaponKind.T20 : qlzAt >= 0 ? WeaponKind.QLZ04 : null;
@@ -58,6 +62,7 @@ final class RoyalTake {
 
     static RoyalTake parse(JsonObject json, RaidArena.Arena arena) {
         RoyalTake t = CODEC.fromJson(json, RoyalTake.class);
+        t.arenaCode = arena.code;
         if (arena == RaidArena.Arena.FOUNDRY) {
             if (!json.has("x")) t.x = -2;
             if (!json.has("z")) t.z = -12;
@@ -76,10 +81,16 @@ final class RoyalTake {
             "Invalid hive voice");
         require(!t.turn || arena == RaidArena.Arena.CAUSAL_OBSERVER && t.skill == 6, "Invalid gaze turn");
         boolean plaza = arena == RaidArena.Arena.CAUSAL_OBSERVER;
-        require(!arena.archive() || t.skill <= 8, "Invalid archive skill");
-        require(!t.chase || arena == RaidArena.Arena.TRIBUNAL, "Pursuit requires tribunal");
+        require(t.skill == 0 || TechniqueSlots.playable(arena.kind, t.skill), "Invalid encounter slot");
         require(
-            t.fieldAt == -1 || plaza && t.phase == 3 && t.fieldAt >= 0 && t.fieldAt < t.end - 5,
+            arena != RaidArena.Arena.TRIBUNAL || t.skill != CourtClock.STASIS || t.phase == 4,
+            "Stasis before phase four");
+        require(!t.chase, "Weapon noise no longer retargets the court");
+        require(
+            t.fieldAt == -1 || plaza && (t.phase == 3 || t.phase == 4 && t.skill == ObserverClock.BLADE)
+                && t.reactorAt == -1
+                && t.fieldAt >= 0
+                && t.fieldAt < t.end - 5,
             "Invalid containment timing");
         require(
             t.reactorAt == -1 || plaza && t.phase == 4 && t.reactorAt >= 0 && t.reactorAt <= t.end - 240,
@@ -93,9 +104,7 @@ final class RoyalTake {
                     && (t.third || t.eye == null),
                 "Invalid range setup");
         }
-        require(
-            t.skill >= (t.gun == null ? 1 : 0) && t.skill <= 10 && t.phase >= 1 && t.phase <= 4,
-            "Invalid royal skill/phase");
+        require(t.skill >= (t.gun == null ? 1 : 0) && t.phase >= 1 && t.phase <= 4, "Invalid royal skill/phase");
         require(
             t.bossX == 0 || arena == RaidArena.Arena.FOUNDRY && t.skill == 2 && Math.abs(t.bossX) <= 10,
             "Invalid charge origin");
@@ -104,7 +113,11 @@ final class RoyalTake {
                 && t.qlzAt < t.end - 5,
             "Invalid QLZ shot");
         require(
-            t.end >= 12 && t.end <= 360 && t.before >= 8 && t.before <= 60 && t.warm >= 20 && t.warm <= 600,
+            t.end >= 12 && t.end <= TechniqueSlots.MAX_TICKS
+                && t.before >= 8
+                && t.before <= 60
+                && t.warm >= 20
+                && t.warm <= 600,
             "Invalid film clocks");
         require(Math.hypot(t.x, t.z) <= 32 && Math.abs(t.yaw) <= 360 && Math.abs(t.pitch) <= 85, "Invalid court start");
         if (t.eye != null) {
@@ -145,12 +158,6 @@ final class RoyalTake {
                 mask |= bindings[i];
         }
         return mask;
-    }
-
-    static void press(GameSettings s, int mask) {
-        KeyBinding[] keys = { s.keyBindForward, s.keyBindBack, s.keyBindLeft, s.keyBindRight, s.keyBindJump,
-            s.keyBindSneak };
-        for (int i = 0; i < keys.length; i++) KeyBinding.setKeyBindState(keys[i].getKeyCode(), (mask & (1 << i)) != 0);
     }
 
     Path open(Path root, int take) throws Exception {

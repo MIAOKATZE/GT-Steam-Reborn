@@ -34,6 +34,7 @@ import net.minecraft.util.CombatTracker;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.FoodStats;
 import net.minecraft.util.IChatComponent;
+import net.minecraft.world.EnumDifficulty;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.storage.WorldInfo;
@@ -125,6 +126,33 @@ public final class BossCombatContracts {
                 .getDuration(),
             "real Potion has 60 ticks");
         check(target.lastSource == DamageSource.magic, "damage source identity retained");
+        king.worldObj = target.worldObj;
+        for (EnumDifficulty difficulty : EnumDifficulty.values()) {
+            king.worldObj.difficultySetting = difficulty;
+            DamageSource physical = BossCombatEffects.physical(king);
+            DamageSource arcane = BossCombatEffects.indirectMagic(king);
+            check(
+                DamageSource.causeMobDamage(king)
+                    .isDifficultyScaled(),
+                "vanilla mob still scaled");
+            check(
+                physical.isDifficultyScaled() == (difficulty == EnumDifficulty.PEACEFUL)
+                    && arcane.isDifficultyScaled() == (difficulty == EnumDifficulty.PEACEFUL),
+                "authored damage " + difficulty);
+            check(
+                physical.getEntity() == king && !physical.isMagicDamage() && !physical.isUnblockable(),
+                "mob attribution");
+            check(
+                arcane.getEntity() == king && arcane.getSourceOfDamage() == king
+                    && arcane.isMagicDamage()
+                    && arcane.isUnblockable(),
+                "indirect attribution");
+        }
+        FixturePlayer authored = player();
+        check(BossCombatEffects.hitFinal(king, authored, BossCombatEffects.physical(king), 39), "accepted book hit");
+        equal(61, authored.getHealth(), "no second mob multiplier");
+        check(BossCombatEffects.hitFinal(king, authored, BossCombatEffects.indirectMagic(king), 20), "accepted spell");
+        equal(41, authored.getHealth(), "no second spell multiplier");
     }
 
     private static void lifecycle(LifeDisintegrationPotion potion) throws Exception {

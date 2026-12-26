@@ -188,6 +188,7 @@ public class CommonProxy {
         GTSRFXNet.init();
         SpacetimeTravel.init();
         com.miaokatze.gtsr.common.dimension.prosperity.travel.BeaconNavigationNetwork.register();
+        com.miaokatze.gtsr.common.dimension.prosperity.echo.CourtStasis.register();
         GameRegistry.registerWorldGenerator(
             new com.miaokatze.gtsr.common.dimension.prosperity.altar.SpacetimeAltarWorldGenerator(),
             20);

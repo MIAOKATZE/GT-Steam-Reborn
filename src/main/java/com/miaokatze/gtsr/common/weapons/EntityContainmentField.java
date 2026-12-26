@@ -167,6 +167,7 @@ public final class EntityContainmentField extends Entity implements IEntityAddit
             if (target == player || !target.isEntityAlive()) continue;
             if (EncounterHitboxes.distanceSquared(target, posX, posY, posZ) <= r * r
                 && EntityWeaponProjectile.exposed(worldObj, center, EncounterHitboxes.attackBounds(target))
+                && source.canReach(target)
                 && pulses.claim(owner, target.getUniqueID()))
                 source.hit(target, enchantments.radiationDamage(WeaponMode.STANDARD));
         }
@@ -198,6 +199,12 @@ public final class EntityContainmentField extends Entity implements IEntityAddit
 
     @Override
     public void onUpdate() {
+        if (com.miaokatze.gtsr.common.dimension.prosperity.echo.CourtStasis.paused(this)) {
+            // World.updateEntity increments ticksExisted before invoking onUpdate.
+            if (ticksExisted > 0) ticksExisted--;
+            if (!worldObj.isRemote) deployed++;
+            return;
+        }
         super.onUpdate();
         if (isDead) return;
         if (worldObj.isRemote) {

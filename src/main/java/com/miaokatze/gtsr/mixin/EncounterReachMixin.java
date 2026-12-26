@@ -9,13 +9,23 @@ import net.minecraft.network.NetHandlerPlayServer;
 import net.minecraft.network.play.client.C02PacketUseEntity;
 
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ArenaFlight;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EncounterHitboxes;
 
 @Mixin(NetHandlerPlayServer.class)
-public abstract class EncounterReachMixin {
+public abstract class EncounterReachMixin implements ArenaFlight.ServerMotion {
+
+    @Shadow
+    private int floatingTickCount;
+
+    @Override
+    public void gtsr$heldAboveGround() {
+        floatingTickCount = 0;
+    }
 
     @Redirect(
         method = "processUseEntity",

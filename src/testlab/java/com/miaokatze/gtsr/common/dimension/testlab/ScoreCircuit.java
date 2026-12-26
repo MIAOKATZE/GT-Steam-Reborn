@@ -198,7 +198,7 @@ final class ScoreCircuit {
             if (x > route.startX + 1.75) keys = 2;
         }
         route.keys = keys;
-        RoyalTake.press(mc.gameSettings, keys);
+        RoyalFilmFixture.press(mc.gameSettings, keys);
         int live = 0;
         ISound stream = streams.isEmpty() ? null : streams.get(streams.size() - 1);
         boolean playing = false;

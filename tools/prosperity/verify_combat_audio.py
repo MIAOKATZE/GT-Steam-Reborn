@@ -108,12 +108,12 @@ def verify_hive(cues):
 
 
 def verify_court(cues):
-    """Pursuit slows the announcements. Each must finish before the plane arrests."""
+    """Leave a clear gap between each announcement and the plane's closing sound."""
     for name, contact in [('boundary_erasure', 64), ('gravity_fold', 50), ('edict_projection', 44),
                           ('rift_storm', 52), ('mirror_plane', 52), ('tidal_lock', 56),
                           ('orbital_shear', 48), ('court_verdict', 60)]:
         check(len(cues[name]) < (contact - 6) * 2400 * .92, name + ' hides the arrest')
-    for name, gap, pitch in [('lock', 6, 1), ('impact', 6, .934), ('sentence', 18, 1), ('provoke', 10, 1)]:
+    for name, gap, pitch in [('lock', 6, 1), ('impact', 6, .934), ('sentence', 18, 1)]:
         check(len(cues[name]) < gap * 2400 * pitch, name + ' masks the next plane')
         check(np.max(np.abs(cues[name][:960])) > .05, name + ' missing contact')
 

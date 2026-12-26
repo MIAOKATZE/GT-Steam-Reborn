@@ -25,7 +25,17 @@ public final class RemasterSite {
     }
 
     public RemasterSite(String prefab, int variant, long seed, int x, int y, int z, String layout) {
-        this(prefab, variant, seed, x, y, z, layout, false, RemasterCatalog.current(prefab, variant));
+        this(
+            prefab,
+            variant,
+            seed,
+            x,
+            y,
+            z,
+            layout,
+            false,
+            ExpandedPlaza.supports(prefab, variant, layout, y) ? ExpandedPlaza.descriptor()
+                : RemasterCatalog.current(prefab, variant));
     }
 
     private RemasterSite(String prefab, int variant, long seed, int x, int y, int z, String layout,
@@ -60,6 +70,7 @@ public final class RemasterSite {
     }
 
     public RemasterPrefab plan() {
+        if (ExpandedPlaza.applies(this)) return ExpandedPlaza.plan();
         return savedFactory() ? RemasterCatalog.savedFactory() : RemasterCatalog.get(descriptor());
     }
 
@@ -175,15 +186,19 @@ public final class RemasterSite {
         int variant = n.getInteger("variant");
         // Absence always means the released baseline, even after later revisions are installed.
         int revision = n.getInteger("planRevision");
+        String layout = n.getString("layout");
+        int y = n.getInteger("y");
         return new RemasterSite(
             prefab,
             variant,
             n.getLong("seed"),
             n.getInteger("x"),
-            n.getInteger("y"),
+            y,
             n.getInteger("z"),
-            n.getString("layout"),
+            layout,
             !n.getBoolean("distributedSpawners"),
-            RemasterCatalog.savedDescriptor(prefab, variant, revision));
+            revision == ExpandedPlaza.REVISION && ExpandedPlaza.supports(prefab, variant, layout, y)
+                ? ExpandedPlaza.descriptor()
+                : RemasterCatalog.savedDescriptor(prefab, variant, revision));
     }
 }

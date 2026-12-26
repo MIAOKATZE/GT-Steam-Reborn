@@ -327,8 +327,8 @@ public final class FictionCinematic {
             return !allSitesComplete || (worldTime % SYNC_INTERVAL_TICKS) == 0L;
         }
 
-        public static boolean shouldSyncPeriodic(boolean hasPlayers, long worldTime) {
-            return hasPlayers && (worldTime % SYNC_INTERVAL_TICKS) == 0L;
+        public static boolean shouldSyncPeriodic(boolean hasPlayers, boolean fighting, long worldTime) {
+            return hasPlayers && fighting && (worldTime % SYNC_INTERVAL_TICKS) == 0L;
         }
     }
 
@@ -336,13 +336,15 @@ public final class FictionCinematic {
     public void tick(TickEvent.WorldTickEvent event) {
         World world = event.world;
         if (event.phase != TickEvent.Phase.END || !server(world)) return;
-        FictionTimeline timeline = FictionTimeline.get(world);
         if (world.playerEntities.isEmpty()) return;
+        FictionTimeline timeline = FictionTimeline.get(world);
+        if (!timeline.fighting() && !timeline.legacyPending) return;
         long now = world.getTotalWorldTime();
         if (timeline.fighting()) timeline.battle.tick((WorldServer) world, timeline);
-        if (!FastPath.shouldSyncPeriodic(true, now)) return;
-        if (timeline.legacyPending) resumeArchive((WorldServer) world, timeline);
-        sync(world, timeline.fighting() ? timeline.battle.sky() : timeline.blue() ? 4 : 0);
+        if (timeline.legacyPending && now % FastPath.SYNC_INTERVAL_TICKS == 0L)
+            resumeArchive((WorldServer) world, timeline);
+        // Only the purple sky has a lease. A normal sky is the client default, and blue persists for this visit.
+        if (FastPath.shouldSyncPeriodic(true, timeline.fighting(), now)) sync(world, timeline.battle.sky());
     }
 
     /** Active presentations in an older save must no longer time out into a victory. */
@@ -487,6 +489,7 @@ public final class FictionCinematic {
         }
         saved.removeTag(FictionBattle.BINDING);
         if (local && timeline.worldCompleted()) {
+            FictionNetwork.send(player, 4, world.getTotalWorldTime());
             String id = player.getUniqueID()
                 .toString();
             for (NBTTagCompound record : timeline.sites.values())

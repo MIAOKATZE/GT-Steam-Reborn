@@ -85,6 +85,7 @@ final class EchoSquadArena extends WorldServer {
 
     private Target victim;
     private boolean wall, loaded, eastBlocked, missingNeighbor, courtObstruction, pit, parapet;
+    private boolean forbidMissingReads;
     private TileRemasterNode starter;
     private TileEntitySealedChest vault;
     private TileEntity cage;
@@ -243,8 +244,6 @@ final class EchoSquadArena extends WorldServer {
             check(FictionTimeline.arenaSpawn(this).posZ == 12, "temporary spawn on the plaza");
             EntityOldEcho first = (EntityOldEcho) loadedEntityList.get(0);
             check(first.isObserverBattle(), "first archive summons the combat body");
-            FictionTimeline.firedInArena(this);
-            check(!first.isProvoked() && !first.isTrackingStrike(), "gunfire never provokes the archive body");
             vaults(site, 0);
             if (firstScar) {
                 arrivalOwnership(encounter);
@@ -434,10 +433,8 @@ final class EchoSquadArena extends WorldServer {
                     "the court restores restrictions");
                 EntityOldEcho court = (EntityOldEcho) loadedEntityList.get(1);
                 check(court.isCourtBattle() && court.posY == 46, "court floats above the starter");
-                FictionTimeline.firedInArena(this);
-                check(court.isProvoked(), "paid fire arms voluntary court");
                 finish(court);
-                check(!court.isProvoked() && !FictionTimeline.confined(this), "defeat discards a queued pursuit");
+                check(!FictionTimeline.confined(this), "defeat releases the invited court");
                 check(
                     FictionTimeline.get(this)
                         .worldCompleted(),
@@ -539,8 +536,6 @@ final class EchoSquadArena extends WorldServer {
             court.posX == relocated.getDouble("ax") && court.posY == relocated.getDouble("ay")
                 && court.posZ == relocated.getDouble("az"),
             "court's drift anchor follows the safe location");
-        FictionTimeline.firedInArena(this);
-        check(court.isProvoked(), "paid fire also arms retaliating court");
         finish(court);
         check(timeline.worldCompleted() && !FictionTimeline.confined(this), "retaliation releases only on victory");
     }
@@ -1375,6 +1370,8 @@ final class EchoSquadArena extends WorldServer {
 
     @Override
     public Block getBlock(int x, int y, int z) {
+        if (forbidMissingReads && missingNeighbor && (x >> 4) == -1)
+            throw new AssertionError("sight ray read an unloaded column");
         if (vault != null && getTileEntity(x, y, z) == vault) return ForgottenLakeEncounterRegistry.sealedChest;
         if (cage != null && getTileEntity(x, y, z) == cage)
             return cage instanceof TileEntityMobSpawner ? Blocks.mob_spawner

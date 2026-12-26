@@ -35,7 +35,6 @@ public final class BossFieldContracts {
                 boolean compact = (step & 1) != 0;
                 int stage = step / 4, age = step % 4 < 2 ? 1 : 38;
                 mesh.build(style, g, skill, stage, age, 40, compact, 3, 4);
-                mesh.flight(style == Style.COURT ? 1 : step % 5 + 1);
                 boolean throne = style == Style.ROYAL && skill == 8
                     && (g.shape == CombatGeometry.POINT || g.shape == CombatGeometry.RING
                         || g.shape == CombatGeometry.CIRCLE);
@@ -132,7 +131,7 @@ public final class BossFieldContracts {
         verifySilence(mesh);
         verifyMeteor(mesh);
         verifyGravity(mesh);
-        verifyRoyalRelease(mesh, footprints[4]);
+        verifyRoyalRelease(mesh, new CombatGeometry(CombatGeometry.POINT, -12, 84, 6, 0, 0, 9, 0));
         verifyRoyalWall();
         verifyRoyalGlare(mesh);
         verifyHive(mesh);
@@ -149,12 +148,6 @@ public final class BossFieldContracts {
                 previous = gain;
             }
         }
-        mesh.build(Style.COURT, footprints[2], 4, 0, 12, 52, false, 2, 2);
-        int fixed = mesh.size;
-        mesh.flight(0);
-        check(mesh.size == fixed, "stationary strike has tracking brackets");
-        mesh.flight(1);
-        check(mesh.size > fixed, "moving strike lacks tracking brackets");
         mesh.build(Style.MIRROR, footprints[4], 7, 0, 12, 29, false, 2, 2);
         int rewind = mesh.size;
         mesh.build(Style.MIRROR, footprints[4], 8, 0, 12, 29, false, 2, 2);
@@ -204,35 +197,41 @@ public final class BossFieldContracts {
     private static void verifyCourt(BossFieldMesh mesh) {
         mesh.eye(0, 91, -20);
         for (boolean compact : new boolean[] { false, true }) {
-            for (int zone = 0; zone < CourtClock.zones(4); zone++) {
-                double z = (2 - zone) * 11;
-                CombatGeometry plane = new CombatGeometry(CombatGeometry.LINE, -45, 82, z, 45, z, 3.4, 0);
-                int at = CourtClock.zoneContact(4, zone);
-                int freeze = CourtClock.freeze(4, zone);
-                if (zone > 0) {
-                    check(!BossFieldMesh.courtLead(4, zone, freeze - .5), "next storm cut armed early");
-                    check(BossFieldMesh.courtLead(4, zone, freeze), "prior storm cut held the next");
+            int fold = CourtClock.FOLD;
+            check(CourtClock.zones(fold) == 1, "one rolling fold must have one announced axis");
+            int start = CourtClock.zoneContact(fold, 0), last = CourtClock.FOLD_LAST;
+            check(start == 58 && last == 92 && CourtClock.end(fold) == 141, "fold clock");
+            CombatGeometry axis = new CombatGeometry(CombatGeometry.LINE, 0, 82, 0, 0, 30, 7, 4);
+            for (int t = 0; t <= last; t++) {
+                boolean warning = t < start;
+                int age = warning ? t : t - start;
+                CombatGeometry area = CreaseScene.footprint(axis, warning, age);
+                double z = warning ? -2 : CourtClock.crease(t) - 4;
+                check(
+                    Math.abs(area.z - z) < 1e-7 && Math.abs(area.tz - (warning ? 30 : CourtClock.crease(t) + 4)) < 1e-7,
+                    "fold moved off clock");
+                check(area.radius == 7 && area.x == 0 && area.tx == 0 && area.inner == 0, "fold turned mid-cast");
+                mesh.build(
+                    Style.COURT,
+                    area,
+                    fold,
+                    warning ? 0 : 1,
+                    age,
+                    warning ? start : CourtClock.end(fold) - start,
+                    compact,
+                    0,
+                    0,
+                    32,
+                    1);
+                check(mesh.size <= (compact ? BossFieldMesh.COMPACT_LIMIT : BossFieldMesh.LIMIT), "fold budget");
+                boolean visible = false;
+                for (int i = 0; i < mesh.solid; i++) {
+                    visible |= mesh.alpha[i] > .05;
+                    check(
+                        Math.abs(mesh.x[i]) <= 7.00001 && mesh.z[i] >= z - .00001 && mesh.z[i] <= area.tz + .00001,
+                        "fold edge outside moving strike");
                 }
-                double chasing = 0, locked = 0;
-                for (int t = CourtClock.brake(4, zone); t <= at; t++) {
-                    mesh.build(Style.COURT, plane, 4, 0, t, at, compact, 0, 0, 32 + zone, 1);
-                    int fixed = mesh.size;
-                    mesh.flight(0);
-                    check(mesh.size == fixed, "ordinary boundary pursued a player");
-                    mesh.flight(1);
-                    check(mesh.size == fixed + 24, "missing tracking clasps");
-                    check(mesh.size <= (compact ? BossFieldMesh.COMPACT_LIMIT : BossFieldMesh.LIMIT), "court budget");
-                    for (int i = 0; i < mesh.size; i++)
-                        check(Math.abs(mesh.z[i] - z) <= 3.4 + 1e-6, "metal crossed the gap between planes");
-                    if (t == CourtClock.brake(4, zone)) chasing = mesh.z[fixed];
-                    if (t == freeze) {
-                        locked = mesh.z[fixed];
-                        check(Math.abs(locked - chasing) > .5, "tracking had no travel");
-                    }
-                    if (t >= freeze) check(mesh.z[fixed] == locked, "frozen clasp kept chasing");
-                }
-                mesh.build(Style.COURT, plane, 4, 1, 2, CourtClock.AFTER, compact, 0, 0, 32 + zone, 1);
-                for (int i = 0; i < mesh.solid; i++) check(mesh.alpha[i] == 0, "spent rift obscured the next");
+                check(visible, "moving fold lost its warning");
             }
             for (int zone = 2; zone <= 3; zone++) {
                 check(!BossFieldMesh.courtLead(8, zone, 79.5), "verdict axis preceded exterior");
@@ -340,9 +339,7 @@ public final class BossFieldContracts {
             }
             CombatGeometry egg = new CombatGeometry(CombatGeometry.POINT, 0, 84, 0, 0, 0, 6, 2);
             mesh.build(Style.HIVE, egg, 7, 0, 41, 50, compact, 0, 0);
-            int shell = mesh.size;
-            mesh.flight(0);
-            check(mesh.size == shell, "unlaunched spore on an egg");
+            check(mesh.size > 0, "visible egg footprint");
             for (int i = 0; i < mesh.size; i++)
                 check(Math.hypot(mesh.x[i], mesh.z[i]) >= 2 - 1e-6, "pod covered refuge");
             BossFieldMesh bridge = new BossFieldMesh((x, y, z) -> x < 0 ? y : z < 0 ? y + 2 : y - 4);
@@ -396,11 +393,26 @@ public final class BossFieldContracts {
                     check(Math.abs(mesh.alpha[i] - far[i] * mesh.alpha[tip]) < 1e-6, "split arrow fade");
             }
             for (int beat = 0; beat <= 4; beat++) {
-                mesh.build(Style.ROYAL, disk, 10, 1, 1, 12, compact, 3, 3, beat * 4, 1);
-                check(mesh.size == (compact ? 16 : 48) * (beat == 4 ? 12 : 3), "verdict quadrant count");
-                for (int i = 0; i < mesh.size; i++) {
-                    double a = Math.atan2(mesh.z[i], mesh.x[i]) - beat * Math.PI / 2;
-                    check(beat == 4 || Math.cos(a) >= -1e-6 && Math.sin(a) >= -1e-6, "wrong verdict quadrant");
+                boolean lane = beat < 3;
+                double x = beat == 0 ? -8 : beat == 1 ? 8 : 0;
+                CombatGeometry zone = lane ? new CombatGeometry(CombatGeometry.LINE, x, 84, 8, x, 20, 3, 0)
+                    : new CombatGeometry(CombatGeometry.POINT, x, 84, 14, 0, 0, beat == 3 ? 7 : 9, 0);
+                for (int stage = 0; stage <= 1; stage++) {
+                    int duration = stage == 1 ? 12 : lane ? 52 : beat == 3 ? 54 : 90;
+                    mesh.build(Style.ROYAL, zone, 10, stage, 1, duration, compact, 3, 3, beat * 4, 1);
+                    int edges = 0;
+                    for (int i = 0; i < mesh.size; i++) {
+                        double dx = mesh.x[i] - x, dz = mesh.z[i] - 14;
+                        check(
+                            lane ? Math.abs(dx) <= 3.00001 && Math.abs(dz) <= 6.00001
+                                : Math.hypot(dx, dz) <= zone.radius + 1e-5,
+                            "verdict outside collision footprint");
+                        if (Math.abs(dx + zone.radius) < 1e-5) edges |= 1;
+                        if (Math.abs(dx - zone.radius) < 1e-5) edges |= 2;
+                        if (Math.abs(dz + (lane ? 6 : zone.radius)) < 1e-5) edges |= 4;
+                        if (Math.abs(dz - (lane ? 6 : zone.radius)) < 1e-5) edges |= 8;
+                    }
+                    check(edges == 15, "missing verdict perimeter " + beat + "/" + stage);
                 }
             }
             for (int slot = 0; slot < 2; slot++) {
@@ -448,7 +460,7 @@ public final class BossFieldContracts {
     }
 
     private static void verifyThrone(BossFieldMesh mesh) {
-        for (boolean compact : new boolean[] { false, true }) for (int beat = 0; beat < 4; beat++) {
+        for (boolean compact : new boolean[] { false, true }) for (int beat = 0; beat < 2; beat++) {
             for (int slot = 0; slot < 4; slot++) {
                 int sequence = 32 + 4 * beat + slot;
                 check(BossFieldMesh.throneSlam(Style.ROYAL, 8, sequence) == ((beat & 1) != 0), "wrong capture beat");
@@ -456,8 +468,8 @@ public final class BossFieldContracts {
                 check(!BossFieldMesh.throneSlam(Style.MIRROR, 8, sequence), "suppressed mirror");
             }
             if ((beat & 1) != 0) continue;
-            CombatGeometry g = new CombatGeometry(CombatGeometry.POINT, -12, 84, 6, 0, 0, beat == 0 ? 4.25 : 4.75, 0);
-            int duration = beat == 0 ? RoyalGravity.FIRST : RoyalGravity.REPRISE - RoyalGravity.HOLD;
+            CombatGeometry g = new CombatGeometry(CombatGeometry.POINT, -12, 84, 6, 0, 0, 4.25, 0);
+            int duration = RoyalGravity.FIRST;
             int lastGold = 0;
             for (int tick = 0; tick <= duration; tick++) {
                 mesh.build(Style.ROYAL, g, 8, 0, tick, duration, compact, 3, 3);
@@ -661,23 +673,15 @@ public final class BossFieldContracts {
     private static void verifyGravity(BossFieldMesh mesh) {
         mesh.eye(5, 85.62, 0);
         for (boolean compact : new boolean[] { false, true }) {
-            for (int level = 0; level <= 2; level++) for (int beat = 0; beat < 4; beat++) {
+            for (int level = 0; level <= 2; level++) for (int beat = 0; beat < 2; beat++) {
                 boolean press = (beat & 1) == 1;
                 int sequence = 32 + 4 * beat;
-                CombatGeometry g = new CombatGeometry(
-                    CombatGeometry.POINT,
-                    -12,
-                    84,
-                    6,
-                    0,
-                    0,
-                    beat < 2 ? 4.25 : 4.75,
-                    0);
+                CombatGeometry g = new CombatGeometry(CombatGeometry.POINT, -12, 84, 6, 0, 0, 4.25, 0);
                 double max = 0;
-                for (int i = -44; i <= 74; i++) {
+                for (int i = -2 * RoyalGravity.FIRST; i <= 2 * (RoyalGravity.HOLD + 5); i++) {
                     double t = i * .5;
                     boolean warning = t < 0;
-                    int duration = warning ? 22 : press ? 12 : RoyalGravity.HOLD + 5;
+                    int duration = warning ? RoyalGravity.FIRST : press ? 12 : RoyalGravity.HOLD + 5;
                     mesh.gravity(g, sequence, warning ? 0 : 1, warning ? duration + t : t, duration, compact, level);
                     check(
                         mesh.size % 3 == 0
@@ -686,7 +690,8 @@ public final class BossFieldContracts {
                     check(press || !warning || mesh.solid > 0, "lost capture warning");
                     if (press) check(mesh.solid == 0, "slam must not paint a second danger footprint");
                     if (level == 2) check(mesh.size == mesh.solid, "minimal particles must keep only the warning");
-                    if (t >= (press ? 10 : 36) || press && t <= 0) check(mesh.size == 0, "expired pressure");
+                    if (t >= (press ? 10 : RoyalGravity.HOLD + 4) || press && t <= 0)
+                        check(mesh.size == 0, "expired pressure");
                     for (int j = mesh.solid; j < mesh.size; j++) {
                         check(
                             Double.isFinite(mesh.x[j] + mesh.y[j] + mesh.z[j]) && mesh.alpha[j] >= 0

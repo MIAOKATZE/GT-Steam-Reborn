@@ -5,9 +5,12 @@ package com.miaokatze.gtsr.client.lore;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.WorldClient;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 
+import com.miaokatze.gtsr.client.network.ClientRecipientIdentity;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.CourtClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionNetwork;
 
 import cpw.mods.fml.relauncher.Side;
@@ -22,17 +25,32 @@ public final class FictionSky {
     private static long serial = -1, expires;
     private static boolean tinted;
 
-    public FictionSky() {}
+    private static EntityPlayer bearer;
+    private static long markedAt = -1, flashUntil;
+    private static boolean heartbeat;
+
+    public FictionSky() {
+        FictionNetwork.skyReceiver = (packet, connection) -> {
+            var audience = ClientRecipientIdentity.capture(connection, packet.dimension, packet.player);
+            if (audience != null) receive(packet, audience);
+        };
+    }
 
     private static void reset() {
         bound = null;
         phase = hits = 0;
+        bearer = null;
+        markedAt = -1;
+        flashUntil = 0;
+        heartbeat = false;
         serial = -1;
         expires = 0;
     }
 
     public static int courtHits(World world) {
-        return phase == 3 && purple(world) ? hits : 0;
+        if (world != bound || bearer == null || bearer != Minecraft.getMinecraft().thePlayer) return 0;
+        if (System.currentTimeMillis() < flashUntil) return CourtClock.LIMIT;
+        return bearer.isEntityAlive() && (!heartbeat || phase == 3 && purple(world)) ? hits : 0;
     }
 
     public static boolean restored(World world) {
@@ -58,7 +76,7 @@ public final class FictionSky {
         if (purple(Minecraft.getMinecraft().theWorld)) event.newColor = 0x8452AF;
     }
 
-    public static void receive(final FictionNetwork.Sky message) {
+    private static void receive(final FictionNetwork.Sky message, ClientRecipientIdentity.Audience audience) {
         final Minecraft mc = Minecraft.getMinecraft();
         final WorldClient receiving = mc.theWorld;
         mc.func_152344_a(new Runnable() {
@@ -68,15 +86,34 @@ public final class FictionSky {
                 if (receiving == null || receiving != mc.theWorld
                     || mc.thePlayer == null
                     || message.dimension != mc.thePlayer.dimension
-                    || !message.player.equals(mc.thePlayer.getUniqueID())) return;
+                    || !audience.current()) return;
                 if (bound != receiving) {
+                    reset();
                     bound = receiving;
-                    serial = -1;
+                }
+                if (bearer != mc.thePlayer) {
+                    flashUntil = 0;
+                    markedAt = -1;
+                    hits = 0;
+                }
+                if (message.phase == FictionNetwork.MARKS) {
+                    if (message.serial < markedAt) return;
+                    bearer = mc.thePlayer;
+                    markedAt = message.serial;
+                    hits = message.hits < CourtClock.LIMIT ? message.hits : 0;
+                    if (message.hits == CourtClock.LIMIT) flashUntil = System.currentTimeMillis() + 310;
+                    return;
                 }
                 if (message.serial < serial) return;
                 boolean wasPurple = purple(receiving), wasRestored = restored(receiving);
                 phase = message.phase;
-                hits = message.hits;
+                if (message.serial >= markedAt) {
+                    bearer = mc.thePlayer;
+                    heartbeat = true;
+                    hits = phase == 3 ? message.hits : 0;
+                    markedAt = message.serial;
+                    if (phase != 3) flashUntil = 0;
+                }
                 serial = message.serial;
                 expires = System.currentTimeMillis() + 3000;
                 boolean nowPurple = purple(receiving);
@@ -92,6 +129,13 @@ public final class FictionSky {
         if (event.phase != cpw.mods.fml.common.gameevent.TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getMinecraft();
         if (bound != mc.theWorld) reset();
+        if (bearer != mc.thePlayer || bearer != null && !bearer.isEntityAlive()) {
+            hits = 0;
+            if (bearer != mc.thePlayer) {
+                bearer = null;
+                flashUntil = 0;
+            }
+        }
         boolean current = purple(mc.theWorld);
         if (tinted != current) {
             tinted = current;

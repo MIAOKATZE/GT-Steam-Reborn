@@ -7,11 +7,13 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.world.ChunkEvent;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRuins;
 import com.miaokatze.gtsr.common.dimension.prosperity.architecture.RuinsArchitecture;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.BranchBeeSpawner;
 import com.miaokatze.gtsr.common.dimension.prosperity.travel.SpacetimeTravel;
 import com.miaokatze.gtsr.main.GTSteamReborn;
@@ -40,6 +42,15 @@ public final class ForgottenLakeEncounterRegistry {
     }
 
     public static final class CourtReload {
+
+        @SubscribeEvent
+        public void startTracking(PlayerEvent.StartTracking event) {
+            if (!(event.entityPlayer instanceof EntityPlayerMP viewer)
+                || !(viewer.worldObj.provider instanceof WorldProviderProsperityRuins)) return;
+            if (event.target instanceof EntitySilentKing king) king.onStartTracking(viewer);
+            else if (event.target instanceof EntityOldEcho echo) echo.onStartTracking(viewer);
+            else if (event.target instanceof EntityPlayerMP victim) EntitySilentKing.trackingPlayer(viewer, victim);
+        }
 
         @SubscribeEvent
         public void onLoad(ChunkEvent.Load event) {

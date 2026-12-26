@@ -85,6 +85,13 @@ def read_shots(paths, boss="dc-10"):
     for path in paths:
         value = read(path)
         shots.extend(value if isinstance(value, list) else [value])
+    if boss == "techniques":
+        require(1 <= len(shots) <= 32, "Expected 1-32 technique cameras")
+        for shot in shots:
+            require(isinstance(shot, dict) and type(shot.get("index")) is int and 0 <= shot["index"] < 10
+                    and type(shot.get("side", False)) is bool and type(shot.get("armed", False)) is bool,
+                    "Invalid technique camera")
+        return shots
     if boss == "auditions":
         guns = read_shots(paths, "dc-10")
         require(1 <= len(guns) <= 21 and all(s.get("weapon") for s in guns), "Expected a weapon queue")
@@ -97,8 +104,8 @@ def read_shots(paths, boss="dc-10"):
         return [dict(number=1, site="fallen_foundry", goals=["awakening"]),
                 dict(number=3, site="forgotten_lake_court", goals=["guard"]),
                 *(next(s for s in hive if s["skill"] == k) for k in (6, 9)),
-                dict(skill=8, phase=2, end=124, before=24, warm=100, pitch=-14),
-                dict(skill=8, phase=2, end=124, before=24, warm=60,
+                dict(skill=8, phase=2, end=168, before=24, warm=100, pitch=-14),
+                dict(skill=8, phase=2, end=168, before=24, warm=60,
                      eye=[-20, 7.4, 15], look=[-8, 4.5, 1], inputs=[
                          {"key": "forward", "from": -9, "until": -6},
                          {"key": "forward", "from": -4, "until": 26, "distance": 8.2}]),
@@ -127,7 +134,8 @@ def read_shots(paths, boss="dc-10"):
             require(type(shot.get("third", False)) is bool and (shot.get("third") or not shot.get("eye"))
                     and type(shot.get("mode", 0)) is int and 0 <= shot.get("mode", 0) < (3 if weapon == "qlz04" else 2),
                     "Invalid weapon setup")
-        for key, default, low, high in (("skill", None, 0 if weapon else 1, 10), ("end", None, 12, 360), ("phase", 2, 1, 4)):
+        limit = {"dc-02": 11, "do-01": 11, "do-02": 8}.get(boss, 10)
+        for key, default, low, high in (("skill", None, 0 if weapon else 1, limit), ("end", None, 12, 2400), ("phase", 2, 1, 4)):
             value = shot.get(key, default)
             require(type(value) is int and low <= value <= high, f"Invalid shot {key}")
         voice = shot.get("breakVoice", 0)
@@ -141,12 +149,13 @@ def read_shots(paths, boss="dc-10"):
                 boss in ("dc-02", "do-01") and 0 <= shot_at < shot["end"] - 5), "Invalid QLZ shot")
         plaza = boss == "do-02"
         chase = shot.get("chase", False)
-        require(type(chase) is bool and (not chase or boss == "do-01"), "Invalid tribunal pursuit")
+        require(chase is False, "Weapon noise no longer retargets the court")
         phase = shot.get("phase", 2)
-        require(boss not in ("do-01", "do-02") or shot["skill"] <= 8, "Invalid archive skill")
+        require(boss != "do-01" or shot["skill"] <= 8 or (shot["skill"] == 11 and phase == 4), "Invalid court skill")
         beam, blast = shot.get("fieldAt", -1), shot.get("reactorAt", -1)
         require(type(beam) is int and (beam == -1 or
-                plaza and phase == 3 and 0 <= beam < shot["end"] - 5), "Invalid 1225 trigger")
+                plaza and (phase == 3 or phase == 4 and shot["skill"] == 4)
+                and blast == -1 and 0 <= beam < shot["end"] - 5), "Invalid 1225 trigger")
         require(type(blast) is int and (blast == -1 or plaza and phase == 4
                 and shot is shots[-1] and 0 <= blast <= shot["end"] - 240), "Invalid archive finish")
     return shots
@@ -183,6 +192,8 @@ def capture(args):
         plan_fields["sentences"] = not args.no_sentences
     host.write(plan, plan_fields)
     env = dict(os.environ, **openal().wave_output(root), PYTHONDONTWRITEBYTECODE="1")
+    if args.boss == "techniques":
+        env["GTSR_TECHNIQUE_FILM"] = "1"
     options = ["--mod", "gtsr", "--lane", "client", "--case", "ui", "--client-plan", str(plan), "--prepare",
                "--bundle", str(args.bundle.resolve(strict=True)), "--evidence", str(root / "evidence"),
                "--run-id", run, "--timeout", "1800"]
@@ -353,8 +364,8 @@ if __name__ == "__main__":
     parser.add_argument("--bundle", type=Path)
     parser.add_argument("--health-boost", type=int, choices=range(1, 201), metavar="LEVEL",
                         help="Health Boost level for this private survival actor (1..200)")
-    parser.add_argument("--boss", choices=("dc-02", "dc-08", "dc-10", "do-02", "do-01", "terminal", "walk", "roster", "score", "auditions", "passage"), default="dc-10")
-    parser.add_argument("--no-sentences", action="store_true", help="Passage only, skip 15-hit death and respawn")
+    parser.add_argument("--boss", choices=("dc-02", "dc-08", "dc-10", "do-02", "do-01", "terminal", "walk", "roster", "score", "auditions", "passage", "techniques"), default="dc-10")
+    parser.add_argument("--no-sentences", action="store_true", help="Passage only, skip ten stasis judgments and respawn")
     parser.add_argument("--scores", nargs="+", choices=("dc-02", "dc-08", "dc-10", "archive"),
                         help="Score or passage subset. archive always includes both challenges in order.")
     parser.add_argument("--shot", action="append", type=Path)

@@ -55,6 +55,22 @@ final class HiveMotion {
             }
             return;
         }
+        if (skill == HiveClock.SPORE) {
+            // One discharge from the mother. The two small sacs rebound from the ground on their own.
+            double t = tick - HiveClock.RELEASE;
+            load = pulse(t + 4, 12, 5);
+            kick = pulse(t - 2, 2, 9);
+            heave = .61 * load - .34 * kick;
+            nod = 11 * load - 14 * kick;
+            stroke(0, t, 32, 22);
+            for (int i = 0; i < 3; i++) {
+                double pulse = pulse(t + 3 + 3 * i, 6, 4);
+                valve[i * 6] = pulse;
+                valve[i * 6 + 1] = valve[i * 6 + 5] = .6 * pulse;
+            }
+            volley(phase);
+            return;
+        }
         for (int i = 0;; i++) {
             int contact = HiveClock.contact(skill, i);
             if (contact < 0 || i == 2 && skill >= 3 && skill <= 5 && phase < 4 || skill == 6 && i == 3 && phase < 3)
@@ -81,10 +97,6 @@ final class HiveMotion {
                     heave += .66 * hit - .26 * draw;
                     vent += pulse(t - 2, 6, 10);
                     stroke(0, t + 4, 39, 14);
-                }
-                case 2 -> {
-                    nod += 9 * draw - 7 * hit;
-                    stroke(0, t, 14, 17);
                 }
                 case 3 -> {
                     twist += side * (17 * draw - 12 * hit);
@@ -143,7 +155,7 @@ final class HiveMotion {
                 }
             }
         }
-        if (skill >= 2 && skill <= 4) volley(phase);
+        if (skill == 3 || skill == 4) volley(phase);
     }
 
     private void volley(int phase) {
@@ -216,6 +228,7 @@ final class HiveMotion {
             out.translate(Math.sin(a) * radius, Math.cos(a) * radius, -.31 * kick);
         } else if (name.startsWith("dorsal_")) {
             out.rotateX(toRadians(-16 * vent + 9 * load + 12 * hurt));
+            if (skill == HiveClock.SPORE) out.scale(1 + .23 * load, 1 + .19 * load - .08 * kick, 1 + .21 * load);
         } else if (name.startsWith("mandible_")) {
             int side = name.endsWith("-1") ? -1 : 1;
             out.rotateY(toRadians(-side * (32 * jaw + 8 * open + 13 * collapse)))

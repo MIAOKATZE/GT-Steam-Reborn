@@ -19,6 +19,39 @@ import com.google.gson.JsonObject;
 
 class RemasterPlanRevisionTest {
 
+    @Test
+    void newCourtHasClearanceAndOldCourtKeepsItsBindings() {
+        ExpandedPlazaAudit.main();
+        RemasterSite fresh = new RemasterSite(ExpandedPlaza.ID, 0, 42, -9, 71, 29, "natural-prefab");
+        NBTTagCompound n = fresh.save();
+        assertSame(
+            fresh.plan(),
+            RemasterSite.read(n)
+                .plan());
+        n.setInteger("planRevision", 1);
+        RemasterData data = load(n);
+        data.register(fresh);
+        RemasterSite prior = data.site(fresh.id());
+        assertEquals(1, prior.planRevision);
+        assertEquals(109, prior.plan().max[1]);
+        assertFalse(ExpandedPlaza.applies(prior));
+        assertFalse(ExpandedPlaza.applies(new RemasterSite(ExpandedPlaza.ID, 0, 42, 0, 118, 0, "natural-prefab")));
+        assertEquals(
+            108,
+            prior.plan().metadata.getAsJsonArray("nodes")
+                .get(16)
+                .getAsJsonObject()
+                .get("z")
+                .getAsInt());
+        assertEquals(
+            115,
+            fresh.plan().metadata.getAsJsonArray("nodes")
+                .get(16)
+                .getAsJsonObject()
+                .get("z")
+                .getAsInt());
+    }
+
     private static RemasterData load(NBTTagCompound record) {
         NBTTagList sites = new NBTTagList();
         sites.appendTag(record);

@@ -1,0 +1,364 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.
+
+package com.miaokatze.gtsr.common.dimension.prosperity.echo;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import org.junit.jupiter.api.Test;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalGravity;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.SceneBossSignal;
+
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
+
+/** The fixture is test-only. Timings are inclusive on both ends and box dimensions are full lengths. */
+class TechniqueBaselineTest {
+
+    private static final double EDGE = .01;
+
+    private static JsonObject book() throws IOException {
+        try (InputStream in = TechniqueBaselineTest.class.getResourceAsStream("/encounter/techniques.json")) {
+            if (in == null) throw new IOException("Missing formula book fixture");
+            return new JsonParser().parse(new InputStreamReader(in, StandardCharsets.UTF_8))
+                .getAsJsonObject();
+        }
+    }
+
+    private static int n(JsonObject row, String key) {
+        return row.get(key)
+            .getAsInt();
+    }
+
+    private static String label(JsonObject row, String key) {
+        return row.get(key)
+            .getAsString();
+    }
+
+    @Test
+    void everyBookNumberAndTailSurvivesTheWireWithoutEnablingAnUnimplementedCast() throws IOException {
+        int[] kinds = { SceneBossSignal.FOUNDRY, SceneBossSignal.HIVE, SceneBossSignal.KING,
+            SceneBossSignal.CAUSAL_OBSERVER, SceneBossSignal.COURT };
+        int[] palettes = { 0, 3, 2, 3, 4 };
+        CombatEffects.Signal edge = new CombatEffects.Signal();
+        edge.player = new UUID(0, 1);
+        edge.source = new UUID(0, 2);
+        edge.geometry = new CombatGeometry(CombatGeometry.POINT, 0, 64, 0, 0, 0, 3, 0);
+        ByteBuf buffer = Unpooled.buffer();
+        try {
+            for (var entry : book().entrySet()) {
+                String key = entry.getKey();
+                int boss = "FHKMC".indexOf(key.charAt(0));
+                JsonObject row = entry.getValue()
+                    .getAsJsonObject();
+                edge.palette = palettes[boss];
+                edge.skill = Integer.parseInt(key.substring(1));
+                assertTrue(edge.skill <= TechniqueSlots.capacity(kinds[boss]), key);
+                if (!row.get("slot")
+                    .isJsonNull()) assertTrue(TechniqueSlots.playable(kinds[boss], n(row, "slot")), key);
+                for (int duration : new int[] { n(row, "len"), 2400, 2401 }) {
+                    edge.duration = duration;
+                    edge.toBytes(buffer.clear());
+                    CombatEffects.Signal read = new CombatEffects.Signal();
+                    read.fromBytes(buffer);
+                    assertEquals(duration <= 2400, read.valid, key);
+                    assertEquals(edge.skill, read.skill, key);
+                    assertEquals(duration, read.duration, key);
+                }
+            }
+        } finally {
+            buffer.release();
+        }
+        assertFalse(TechniqueSlots.playable(SceneBossSignal.KING, 12));
+        assertFalse(TechniqueSlots.playable(SceneBossSignal.COURT, 9));
+        assertFalse(TechniqueSlots.playable(SceneBossSignal.HIVE, 11));
+        assertFalse(TechniqueSlots.playable(SceneBossSignal.CAUSAL_OBSERVER, 10));
+    }
+
+    @Test
+    void everyEventKeepsItsClockDamageGroupAndIndependentTail() throws IOException {
+        JsonObject book = book();
+        int events = 0, areas = 0, frames = 0;
+        Set<String> keys = new HashSet<>();
+        for (Map.Entry<String, JsonElement> entry : book.entrySet()) {
+            String key = entry.getKey();
+            JsonObject m = entry.getValue()
+                .getAsJsonObject();
+            int cast = n(m, "castLen"), timeline = n(m, "len");
+            assertTrue(keys.add(key) && key.matches("[FHKMC][1-9][0-9]?"), key);
+            assertTrue(n(m, "p") >= 1 && n(m, "p") <= 4 && cast <= timeline && !label(m, "clip").isEmpty(), key);
+            for (JsonElement frame : m.getAsJsonArray("frames")) {
+                assertTrue(frame.getAsInt() >= 0 && frame.getAsInt() < timeline, key);
+            }
+            Map<String, Integer> groups = new HashMap<>();
+            int extra = 0, last = 0;
+            for (JsonElement value : m.getAsJsonArray("events")) {
+                events++;
+                JsonObject e = value.getAsJsonObject();
+                int warn = n(e, "a"), at = n(e, "t"), end = n(e, "b");
+                last = Math.max(last, m.has("status") ? at : end);
+                assertTrue(warn >= 0 && warn <= at && at < cast && at <= end && end < timeline, key);
+                assertTrue(!label(e, "lock").isEmpty() && !label(e, "kind").isEmpty(), key);
+                if (e.has("support")) assertEquals(0, n(e, "dmg"), key);
+                groups.merge(label(e, "group"), n(e, "dmg"), Math::max);
+                if (e.has("hatch")) assertTrue(n(e, "hatch") >= at && n(e, "hatch") < timeline, key);
+                if (e.has("tickDamage")) {
+                    int interval = n(e, "interval");
+                    assertEquals(at + interval, n(m, "firstTick"));
+                    assertEquals(end + 1, n(m, "lastTick"));
+                    extra += (end - at + 1) / interval * n(e, "tickDamage");
+                }
+                for (JsonElement area : e.getAsJsonArray("area")) {
+                    areas++;
+                    JsonObject g = area.getAsJsonObject();
+                    assertTrue(label(g, "q").matches("[dboa]"), key);
+                    if (g.has("to")) {
+                        for (Map.Entry<String, JsonElement> v : g.getAsJsonObject("to")
+                            .entrySet())
+                            assertTrue(
+                                g.has(v.getKey()) && Double.isFinite(
+                                    v.getValue()
+                                        .getAsDouble()),
+                                key);
+                    }
+                }
+            }
+            if (m.has("fire")) {
+                JsonObject fire = m.getAsJsonObject("fire");
+                extra += n(fire, "damage") * n(fire, "hits");
+            }
+            assertEquals(last + 1 + n(m, "rest"), cast, key);
+            assertEquals(
+                groups.values()
+                    .stream()
+                    .mapToInt(Integer::intValue)
+                    .sum() + extra,
+                n(m, "amount"),
+                key);
+            frames += timeline;
+        }
+        assertEquals(62, keys.size());
+        assertEquals(105, events);
+        assertEquals(263, areas);
+        assertEquals(10832, frames);
+    }
+
+    @Test
+    void compareOnlyImplementedSlotsAgainstTheirServerClocksAndContactPredicates() throws IOException {
+        JsonObject book = book();
+        Set<String> slots = new HashSet<>();
+        int beats = 0, samples = 0;
+        for (Map.Entry<String, JsonElement> entry : book.entrySet()) {
+            JsonObject m = entry.getValue()
+                .getAsJsonObject();
+            if (m.get("slot")
+                .isJsonNull()) continue;
+            String key = entry.getKey();
+            int id = n(m, "slot");
+            assertTrue(slots.add(key.substring(0, 1) + id), key);
+            int beat = 0;
+            for (JsonElement value : m.getAsJsonArray("events")) {
+                JsonObject event = value.getAsJsonObject();
+                checkClock(key, m, event, id, beat);
+                samples += checkZones(key, event, id, beat++);
+                beats++;
+            }
+        }
+        assertEquals(9, slots.size());
+        assertEquals(15, beats);
+        assertEquals(77 * 72 * 16, samples);
+    }
+
+    private static void checkClock(String key, JsonObject m, JsonObject e, int id, int beat) {
+        int tick, end, amount, warning = 0;
+        String kind = "物理";
+        switch (key) {
+            case "F1", "F3", "F11" -> {
+                tick = FoundryClock.contact(id, beat);
+                end = FoundryClock.end(id);
+                if (id == 1) {
+                    JsonObject fire = m.getAsJsonObject("fire");
+                    assertEquals(n(fire, "damage"), FoundryClock.EMBER_DAMAGE);
+                    assertEquals(n(fire, "interval"), FoundryClock.EMBER_INTERVAL);
+                    assertEquals(n(fire, "hits"), FoundryClock.EMBER_TICKS);
+                } else if (id == 2) assertEquals(n(m, "missExposure"), FoundryClock.EXPOSED);
+                amount = EchoIndustrialCombat.amount(false, id, beat, n(m, "p"));
+            }
+            case "H2" -> {
+                tick = HiveClock.contact(id, beat);
+                end = HiveClock.end(id);
+                warning = tick - HiveClock.WARNING;
+                amount = EchoIndustrialCombat.amount(true, id, beat, n(m, "p"));
+            }
+            case "K3" -> {
+                tick = RoyalGravity.contact(beat);
+                end = RoyalGravity.END + 1;
+                amount = RoyalGravity.amount(id, beat);
+                kind = "魔法";
+                if (beat == 1) {
+                    warning = RoyalGravity.FIRST;
+                    assertEquals("captive", label(e, "lock"));
+                }
+                int first = RoyalGravity.FIRST;
+                assertEquals(n(m, "turn"), first + RoyalGravity.APEX);
+                assertEquals(n(m, "inverted"), first + RoyalGravity.INVERTED);
+                assertEquals(n(m, "fall"), first + RoyalGravity.FALL);
+                assertEquals(n(m, "righting"), first + RoyalGravity.RIGHTING);
+                assertEquals(n(m, "upright"), first + RoyalGravity.UPRIGHT);
+                assertEquals(n(m, "protection"), RoyalGravity.PROTECTION);
+                assertEquals(
+                    m.get("height")
+                        .getAsDouble(),
+                    RoyalGravity.HEIGHT);
+            }
+            case "K11" -> {
+                tick = RoyalGravity.verdict(beat);
+                end = RoyalGravity.VERDICT_END + 1;
+                warning = RoyalGravity.warning(beat);
+                amount = RoyalGravity.amount(id, beat);
+                if (beat == 3) kind = "魔法";
+                if (beat == 4) assertEquals("captiveOrArea", label(e, "lock"));
+                assertEquals(n(m, "high"), RoyalGravity.HIGH);
+                assertEquals(n(m, "sealed"), RoyalGravity.SEALED);
+                assertEquals(n(m, "height"), RoyalGravity.verdictHeight(RoyalGravity.HIGH, 0));
+            }
+            case "M4" -> {
+                tick = ObserverClock.contact(id, beat);
+                end = ObserverClock.end(id);
+                warning = ObserverClock.lock(id, beat);
+                amount = ObserverClock.BLADE_DAMAGE;
+                kind = "间接魔法";
+                assertEquals("actor", label(e, "lock"));
+                assertEquals(n(m, "visual"), ObserverClock.DRAW);
+            }
+            case "C4", "C11" -> {
+                tick = CourtClock.contact(id, beat);
+                end = CourtClock.end(id);
+                warning = CourtClock.WARNING;
+                kind = "间接魔法";
+                amount = id == CourtClock.FOLD ? CourtClock.FOLD_DAMAGE : CourtClock.STASIS_DAMAGE;
+                if (id == CourtClock.STASIS) {
+                    assertEquals("lifeAtStop", label(e, "lock"));
+                    assertEquals(n(m, "cooldown"), CourtClock.COOLDOWN);
+                    for (int t = 0; t < end; t++)
+                        assertEquals(t >= n(m, "stop") && t < n(e, "t"), CourtClock.stopped(t), "stasis " + t);
+                }
+            }
+            default -> throw new AssertionError("Unexpected implementation slot " + key);
+        }
+        int through = key.equals("F3") ? tick + FoundryClock.CHARGE_STEPS
+            : key.equals("C4") ? CourtClock.FOLD_LAST : tick;
+        assertEquals(n(e, "a"), warning, key);
+        assertEquals(n(e, "t"), tick, key);
+        assertEquals(n(e, "b"), through, key);
+        assertEquals(n(m, "castLen"), end, key);
+        assertEquals(n(e, "dmg"), amount, key);
+        assertEquals(label(e, "kind"), kind, key);
+    }
+
+    /** Guide disks for locked people are never treated as damage zones. Check the union's real disk only. */
+    private static int checkZones(String key, JsonObject event, int id, int beat) {
+        String lock = label(event, "lock");
+        if (!lock.equals("area") && !lock.equals("captiveOrArea")) return 0;
+        int samples = 0;
+        int first = n(event, "t"), last = n(event, "b");
+        if (key.equals("C4")) {
+            assertFalse(CourtClock.folded(first - 1, 2, 0));
+            assertFalse(CourtClock.folded(last + 1, 26, 0));
+        }
+        for (int t = first; t <= last; t++) {
+            double progress = (double) (t - first) / Math.max(1, last - first);
+            int zone = 0;
+            for (JsonElement value : event.getAsJsonArray("area")) {
+                JsonObject g = value.getAsJsonObject();
+                double x = interpolate(g, "x", progress), z = interpolate(g, "z", progress);
+                boolean lane = label(g, "q").equals("b");
+                if (lane) assertEquals(0, n(g, "a"));
+                else assertEquals("d", label(g, "q"));
+                double halfWidth = lane ? n(g, "w") / 2D
+                    : g.get("r")
+                        .getAsDouble();
+                double halfLength = lane ? n(g, "h") / 2D : halfWidth;
+                for (int degrees = 0; degrees < 360; degrees += 5) {
+                    double dx = Math.sin(Math.toRadians(degrees)), dz = Math.cos(Math.toRadians(degrees));
+                    CombatGeometry server = footprint(key, id, beat, zone, t, dx, dz);
+                    for (int k = 0; k < 8; k++) {
+                        double right = Math.sin(k * Math.PI / 4), ahead = Math.cos(k * Math.PI / 4);
+                        for (int side = -1; side <= 1; side += 2) {
+                            double across = x + right * (halfWidth + side * EDGE);
+                            double along = z + ahead * (halfLength + side * EDGE);
+                            // Four side midpoints and four corners for a rectangle. Eight radial probes for a disk.
+                            if (lane && (k & 1) != 0) {
+                                across = x + Math.signum(right) * (halfWidth + side * EDGE);
+                                along = z + Math.signum(ahead) * (halfLength + side * EDGE);
+                            }
+                            double px = 17 + dx * along + dz * across, pz = -23 + dz * along - dx * across;
+                            boolean hit = server == null
+                                ? CourtClock.folded(t, (px - 17) * dx + (pz + 23) * dz, (px - 17) * dz - (pz + 23) * dx)
+                                : server.contains(px, 80, pz);
+                            if (hit != (side < 0)) throw new AssertionError(
+                                key + "/"
+                                    + beat
+                                    + "/"
+                                    + zone
+                                    + " t="
+                                    + t
+                                    + " yaw="
+                                    + degrees
+                                    + " x="
+                                    + across
+                                    + " z="
+                                    + along
+                                    + " hit="
+                                    + hit);
+                            samples++;
+                        }
+                    }
+                }
+                zone++;
+            }
+        }
+        return samples;
+    }
+
+    private static double interpolate(JsonObject g, String coordinate, double progress) {
+        double start = g.get(coordinate)
+            .getAsDouble();
+        if (!g.has("to") || !g.getAsJsonObject("to")
+            .has(coordinate)) return start;
+        return start + progress * (g.getAsJsonObject("to")
+            .get(coordinate)
+            .getAsDouble() - start);
+    }
+
+    private static CombatGeometry footprint(String key, int id, int beat, int zone, int tick, double dx, double dz) {
+        return switch (key) {
+            case "F1" -> FoundryClock.hammer(17, 80, -23, dx, dz);
+            case "F3" -> {
+                double travel = FoundryClock.CHARGE_STEP * (tick - FoundryClock.contact(id, 0));
+                yield FoundryClock.shoulder(17 + dx * travel, 80, -23 + dz * travel, dx, dz, 0);
+            }
+            case "F11" -> FoundryClock.sunder(17, 80, -23, dx, dz);
+            case "H2" -> HiveClock.sac(beat == 0 ? 0 : 2 * zone - 1, 17, 80, -23, dx, dz);
+            case "K3", "K11" -> RoyalGravity.mark(id, beat, 17 + 14 * dx, 80, -23 + 14 * dz, Math.atan2(dz, dx));
+            case "C4" -> null; // CourtClock.folded evaluates the two local coordinates directly.
+            default -> throw new AssertionError("Unexpected ground zone " + key);
+        };
+    }
+}

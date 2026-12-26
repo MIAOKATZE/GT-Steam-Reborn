@@ -32,6 +32,7 @@ import com.miaokatze.gtsr.client.weapons.outpost.RenderMuzzleFlash;
 import com.miaokatze.gtsr.client.weapons.outpost.RenderVisualCasing;
 import com.miaokatze.gtsr.client.weapons.outpost.SmokePuffEntity;
 import com.miaokatze.gtsr.client.weapons.outpost.SoundDistancePolicy;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.CourtStasis;
 import com.miaokatze.gtsr.common.weapons.Effect;
 import com.miaokatze.gtsr.common.weapons.EntityContainmentField;
 import com.miaokatze.gtsr.common.weapons.EntityWeaponProjectile;
@@ -126,7 +127,8 @@ public final class WeaponVisuals {
         for (Object object : mc.theWorld.playerEntities) {
             if (!(object instanceof EntityPlayer)) continue;
             EntityPlayer player = (EntityPlayer) object;
-            if (!player.isEntityAlive() || PortableWeapons.kind(player.getHeldItem()) != WeaponKind.LM12
+            if (!player.isEntityAlive() || CourtStasis.held(player)
+                || PortableWeapons.kind(player.getHeldItem()) != WeaponKind.LM12
                 || PortableWeaponClient.snapshot(player) == null
                 || player == mc.thePlayer && !localMotorAllowed) continue;
             double distance = Math.sqrt(mc.thePlayer.getDistanceSqToEntity(player));
@@ -199,7 +201,8 @@ public final class WeaponVisuals {
             Snapshot snapshot = PortableWeaponClient.snapshot(player);
             float progress = PortableWeaponClient.chargeProgress(player, 1);
             double distance = Math.sqrt(mc.thePlayer.getDistanceSqToEntity(player));
-            if (snapshot == null || snapshot.kind != WeaponKind.SINGULARITY.id
+            if (snapshot == null || CourtStasis.held(player)
+                || snapshot.kind != WeaponKind.SINGULARITY.id
                 || progress < .02F
                 || snapshot.mode == 0 && progress >= 1
                 || distance >= 32
@@ -261,7 +264,7 @@ public final class WeaponVisuals {
     void firstFrame(EntityPlayer owner) {
         if (heldShots.isEmpty()) return;
         Minecraft mc = Minecraft.getMinecraft();
-        if (owner != null && owner == mc.thePlayer && owner.worldObj == mc.theWorld && GravityView.held(owner)) {
+        if (owner != null && owner == mc.thePlayer && owner.worldObj == mc.theWorld && GravityView.posing(owner)) {
             WeaponKind kind = PortableWeapons.kind(owner.getHeldItem());
             for (Effect e : heldShots) if (kind != null && kind.id == e.kind) muzzle(mc, owner, e, kind);
         }
@@ -314,7 +317,7 @@ public final class WeaponVisuals {
             fields.shoot(shooter instanceof EntityPlayer ? (EntityPlayer) shooter : null, e);
             return;
         }
-        if (shooter == mc.thePlayer && GravityView.held(mc.thePlayer)) heldShots.add(e);
+        if (shooter == mc.thePlayer && GravityView.posing(mc.thePlayer)) heldShots.add(e);
         else muzzle(mc, shooter, e, kind);
         // Fire audio remains on the shot tick even when the muzzle needs the next interpolated camera sample.
         sound(

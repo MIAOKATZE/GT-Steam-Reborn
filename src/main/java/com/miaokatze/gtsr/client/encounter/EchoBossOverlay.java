@@ -13,7 +13,12 @@ import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import org.lwjgl.opengl.GL11;
 
 import com.miaokatze.gtsr.client.lore.FictionSky;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.CourtClock;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.CourtStasis;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.FoundryClock;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.HiveClock;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossReadout;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossVitality;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
@@ -96,8 +101,8 @@ public final class EchoBossOverlay extends Gui {
     }
 
     /** Only urgency goes below the bar. Both the skill title and state remain visible during a cast. */
-    private static int danger(Entity subject, State state, int phase, int hits, SceneBossSignal scene) {
-        if (state == State.TRACKING || hits >= EntityOldEcho.COURT_SENTENCE - 1) return 3;
+    private static int danger(Entity subject, int phase, int hits, SceneBossSignal scene) {
+        if (hits >= EntityOldEcho.COURT_SENTENCE - 1) return 3;
         int skill = 0;
         if (subject == null && scene != null) {
             if (scene.secondary > 0) return 3;
@@ -110,7 +115,41 @@ public final class EchoBossOverlay extends Gui {
         } else if (subject instanceof EntityOldEcho) skill = ((EntityOldEcho) subject).getSkillId();
         if (skill > 0) return phase == 4 || skill >= 8 ? 3 : 2;
         if (phase == 0) return 0;
-        return state == State.PROVOKED || phase == 4 ? 2 : 1;
+        return phase == 4 ? 2 : 1;
+    }
+
+    /** A locked target has no dodge window. An empty key removes a spent warning during recovery. */
+    private static String cue(String code, Entity subject, SceneBossSignal scene, int marks) {
+        if ("dc-10".equals(code)) {
+            String key = royalWarning(subject, scene);
+            return key == null ? null : "king." + key;
+        }
+        EntityOldEcho boss = subject instanceof EntityOldEcho e ? e : null;
+        int id = boss != null ? boss.getSkillId() : scene == null ? 0 : scene.skill;
+        int tick = boss == null ? -1 : boss.getSkillTicks();
+        if ("do-01".equals(code)) {
+            if (id == CourtClock.STASIS) {
+                if (CourtStasis.held(Minecraft.getMinecraft().thePlayer)) return "still";
+                if (tick < CourtClock.STOP) return "incoming";
+                return marks == CourtClock.LIMIT - 1 ? "last" : "";
+            }
+            if (id == CourtClock.FOLD) return tick <= CourtClock.FOLD_LAST ? "ridge" : "";
+            if (marks == CourtClock.LIMIT - 1 && id == 0) return "last";
+        }
+        if ("do-02".equals(code) && id == ObserverClock.BLADE) {
+            if (tick >= ObserverClock.WOUND) return "";
+            return boss != null && boss.isConvulsing() ? "missing" : "fate";
+        }
+        if ("dc-02".equals(code)) {
+            if (id == 1) return tick < FoundryClock.contact(id, 0) ? "fist" : "";
+            if (id == 2) return tick < FoundryClock.contact(id, 0) + FoundryClock.CHARGE_STEPS ? "shoulder" : "";
+            if (id == FoundryClock.SUNDER) return tick < FoundryClock.contact(id, 0) ? "beam" : "";
+        }
+        if ("dc-08".equals(code) && id == HiveClock.SPORE) {
+            if (tick < HiveClock.contact(id, 0)) return "sac";
+            return tick < HiveClock.contact(id, 1) ? "split" : "";
+        }
+        return null;
     }
 
     /** Site snapshots carry both titles, but only a tracked king supplies clocks and the next pull direction. */
@@ -156,14 +195,14 @@ public final class EchoBossOverlay extends Gui {
                 return king == null ? "orbit" : phase == 4 ? "reverse" : "clockwise";
             case EntitySilentKing.SKILL_THRONE:
                 if (king == null) return "throne";
-                int age = t - RoyalGravity.contact(t >= RoyalGravity.contact(1) ? 2 : 0);
+                int age = t - RoyalGravity.FIRST;
                 if (age < 0) return "tilt";
                 if (age >= RoyalGravity.HOLD) return "landed";
                 return age < RoyalGravity.FALL ? "throne" : "fall";
             case EntitySilentKing.SKILL_EDICT:
                 return t < first ? "walls" : "return";
             case EntitySilentKing.SKILL_VERDICT:
-                return t >= EntitySilentKing.impactTick(skill, 3) ? "verdict" : "seals";
+                return t >= RoyalGravity.GATHER ? "verdict" : "seals";
             default:
                 return null;
         }
@@ -191,14 +230,11 @@ public final class EchoBossOverlay extends Gui {
         String status = state.key.isEmpty() ? "" : local(state.key);
         boolean court = phase > 0 && "do-01".equals(code);
         int hits = court ? FictionSky.courtHits(mc.theWorld) : 0;
-        if (court) {
-            if (!status.isEmpty()) status += "  ";
-            status += local("sentence") + " " + hits + "/" + EntityOldEcho.COURT_SENTENCE;
-        }
-        int danger = caption == null ? danger(subject, state, phase, hits, scene) : 0;
+        int danger = caption == null ? danger(subject, phase, hits, scene) : 0;
         if (danger > 0) {
-            String warning = "dc-10".equals(code) && state != State.SHIFT ? royalWarning(subject, scene) : null;
-            caption = local(warning == null ? "danger." + danger : "king." + warning);
+            String warning = state == State.SHIFT ? null : cue(code, subject, scene, hits);
+            if (warning == null) caption = local("danger." + danger);
+            else if (!warning.isEmpty()) caption = local(warning);
         }
         try (GlScope scope = new GlScope()) {
             GL11.glDisable(GL11.GL_LIGHTING);

@@ -191,25 +191,28 @@ class ArenaSurfaceTest {
 
     @Test
     void chargeStopsItsFootprintAtTheActualShoulderAndOnlyTouchedPavingSettles() {
-        double step = FoundryClock.CHARGE_STEP, reach = step * FoundryClock.CHARGE_STEPS + FoundryClock.SHOULDER;
-        CombatGeometry lane = new CombatGeometry(CombatGeometry.LINE, 0, 82, 0, reach, 0, FoundryClock.SHOULDER, 0);
-        assertNull(ArenaSurface.sweep(lane, 0, 0, 0, 1.25));
+        double step = FoundryClock.CHARGE_STEP, reach = FoundryClock.TRAVEL + FoundryClock.FRONT;
+        CombatGeometry lane = FoundryClock.shoulder(0, 82, 0, 1, 0, FoundryClock.TRAVEL);
+        CombatGeometry start = ArenaSurface.sweep(lane, 0, 0, 0, 0);
+        assertEquals(1.5, start.x, 1e-6);
+        assertEquals(4.5, start.tx, 1e-6);
         assertNull(ArenaSurface.sweep(lane, 5, 0, 4, .25));
         ArenaSurface surface = new ArenaSurface(Style.FOUNDRY, 64, 0);
-        surface.scatter(lane, 32, FoundryClock.CHARGE_STEPS, 2, 0, 0, 82, 0, FLAT);
+        surface.scatter(lane, 32, FoundryClock.CHARGE_STEPS + 1, 2, 0, 0, 82, 0, FLAT);
+        surface.advanceCharge(start, 0);
         int touched = 0;
         for (int i = 0; i < 7; i++) {
             double after = (i + 1) * step;
             CombatGeometry front = ArenaSurface.sweep(lane, i * step, -.3, after, .2);
-            assertEquals(i * step, front.x, 1e-6);
+            assertEquals(after + FoundryClock.BACK, front.x, 1e-6);
             assertEquals(0, front.z, 1e-6);
-            assertEquals(after + FoundryClock.SHOULDER, front.tx, 1e-6);
+            assertEquals(after + FoundryClock.FRONT, front.tx, 1e-6);
             assertEquals(0, front.tz, 1e-6);
             surface.advanceCharge(front, i);
         }
         for (int i = 0; i < surface.size; i++) {
             Tile tile = surface.tiles[i];
-            if (tile.x + .5 > 7 * step + FoundryClock.SHOULDER) {
+            if (tile.x + .5 > 7 * step + FoundryClock.FRONT) {
                 for (int age = 1; age < 26; age++) assertEquals(0, tile.scale(age));
             } else {
                 touched++;
@@ -218,7 +221,7 @@ class ArenaSurfaceTest {
             }
         }
         assertTrue(touched > 0 && touched < surface.size);
-        assertEquals(reach, ArenaSurface.sweep(lane, 14.95, 0, 17, 0).tx, 1e-6);
+        assertEquals(reach, ArenaSurface.sweep(lane, 17.4, 0, 18, 0).tx, 1e-6);
     }
 
     @Test
@@ -270,23 +273,21 @@ class ArenaSurfaceTest {
     }
 
     @Test
-    void verdictSharesCellsAcrossFourSlotsWithoutSpendingProbesTwice() {
-        CombatGeometry[] fields = { new CombatGeometry(CombatGeometry.POINT, 154.9, 84, 142.8, 0, 0, 5.25, 0),
-            new CombatGeometry(CombatGeometry.RING, 154.9, 84, 142.8, 0, 0, 32, 7.25),
-            new CombatGeometry(CombatGeometry.LINE, 122.9, 84, 142.8, 186.9, 142.8, 1.55, 0),
-            new CombatGeometry(CombatGeometry.LINE, 154.9, 84, 110.8, 154.9, 174.8, 1.55, 0) };
+    void verdictSamplesOnlyTheCurrentColumnOrDisk() {
         for (int level = 0; level <= 2; level++) {
-            ArenaSurface[] peers = new ArenaSurface[4];
-            Set<Long> occupied = new HashSet<>();
-            for (int i = 0; i < 4; i++) {
+            for (int beat = 0; beat < 5; beat++) {
+                double x = beat == 0 ? -8 : beat == 1 ? 8 : 0;
+                CombatGeometry zone = beat < 3 ? new CombatGeometry(CombatGeometry.LINE, x, 84, 8, x, 20, 3, 0)
+                    : new CombatGeometry(CombatGeometry.POINT, x, 84, 14, 0, 0, beat == 3 ? 7 : 9, 0);
                 ArenaSurface fx = new ArenaSurface(Style.ROYAL, 64, level);
-                fx.scatter(fields[i], 48 + i, 16, EntitySilentKing.SKILL_VERDICT, 0, 155, 86, 143, (x, y, z) -> {
-                    assertTrue(occupied.add((long) x << 32 | (z & 0xffffffffL)));
-                    return new Tile(x, z, null);
-                }, peers);
+                Set<Long> occupied = new HashSet<>();
+                fx.scatter(zone, 32 + beat * 4, 12, EntitySilentKing.SKILL_VERDICT, 0, 0, 86, 14, (bx, y, bz) -> {
+                    assertTrue(occupied.add((long) bx << 32 | (bz & 0xffffffffL)));
+                    assertTrue(zone.contains(bx + .5, y, bz + .5));
+                    return new Tile(bx, bz, null);
+                });
                 assertEquals(level == 0 ? 8 : 4, fx.size);
                 assertEquals(fx.size, fx.probes);
-                peers[i] = fx;
             }
         }
     }
@@ -449,16 +450,8 @@ class ArenaSurfaceTest {
 
     @Test
     void theSamePavingDriftsRisesAndReturnsOnTheCapturedPlayersClock() {
-        for (int beat = 0; beat < 4; beat++) {
-            CombatGeometry field = new CombatGeometry(
-                CombatGeometry.POINT,
-                -8.5,
-                148,
-                .5,
-                0,
-                0,
-                beat < 2 ? 4.25 : 4.75,
-                0);
+        for (int beat = 0; beat < 2; beat++) {
+            CombatGeometry field = new CombatGeometry(CombatGeometry.POINT, -8.5, 148, .5, 0, 0, 4.25, 0);
             ArenaSurface full = new ArenaSurface(Style.ROYAL, ArenaSurface.MAX_TILES, 0);
             ArenaSurface low = new ArenaSurface(Style.ROYAL, ArenaSurface.MAX_TILES, 2);
             for (ArenaSurface fx : new ArenaSurface[] { full, low }) {
@@ -512,7 +505,7 @@ class ArenaSurfaceTest {
                 assertEquals(0, tile.scale(slam + 3));
                 assertEquals(0, tile.scale(RoyalGravity.HOLD + 5));
             }
-            assertEquals(beat == 0 ? 1.46 : 1.77, highest, 1e-10);
+            assertEquals(1.46, highest, 1e-10);
         }
     }
 }

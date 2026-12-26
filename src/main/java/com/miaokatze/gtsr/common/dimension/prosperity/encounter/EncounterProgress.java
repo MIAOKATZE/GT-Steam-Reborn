@@ -3,7 +3,7 @@
 
 package com.miaokatze.gtsr.common.dimension.prosperity.encounter;
 
-import java.util.WeakHashMap;
+import java.util.Map;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -11,6 +11,7 @@ import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.FakePlayer;
 
+import com.google.common.collect.MapMaker;
 import com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRuins;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.HistoryProgress;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.IndustrialAwakening;
@@ -21,12 +22,28 @@ import com.miaokatze.gtsr.common.dimension.prosperity.ruins.MegaTreeAnchors;
 
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.gameevent.PlayerEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 
 /** Server authority for progress and structure membership. */
 public final class EncounterProgress {
 
-    private final WeakHashMap<EntityPlayerMP, Visit> visits = new WeakHashMap<>();
+    // Vanilla reuses the entity ID at respawn. Weak keys here compare the player objects by identity.
+    private final Map<EntityPlayerMP, Visit> visits = new MapMaker().weakKeys()
+        .makeMap();
+
+    @SubscribeEvent
+    public void arrived(PlayerEvent.PlayerChangedDimensionEvent event) {
+        // A forced return can cross both dimension edges between two PlayerTick events on the same actor.
+        if (event.player instanceof EntityPlayerMP player
+            && player.worldObj.provider instanceof WorldProviderProsperityRuins) visits.remove(player);
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void finishBattles(TickEvent.WorldTickEvent event) {
+        if (event.phase == TickEvent.Phase.END && !event.world.isRemote
+            && event.world.provider instanceof WorldProviderProsperityRuins) BattleRounds.finish(event.world);
+    }
 
     public static final class FastPath {
 
@@ -52,14 +69,27 @@ public final class EncounterProgress {
         return d.contains(id, player.posX, player.posY, player.posZ) ? id : null;
     }
 
-    private static final class Visit {
+    static final class Visit {
 
         private String court;
         private RemasterSite site;
         private IndustrialAwakening awakening;
         private boolean grounded;
         private SceneBossSignal sent;
+        private int arrivalSamples = 4;
+        boolean groundedOnArrival = true;
         private int x = Integer.MIN_VALUE, y, z;
+
+        boolean flightChanged(boolean lock) {
+            if (!lock) groundedOnArrival = false;
+            if (lock == grounded) return false;
+            grounded = lock;
+            return true;
+        }
+
+        boolean arrivalSample() {
+            return arrivalSamples > 0 && --arrivalSamples == 0;
+        }
 
         void update(EntityPlayerMP player) {
             int px = MathHelper.floor_double(player.posX), py = MathHelper.floor_double(player.posY),
@@ -88,15 +118,21 @@ public final class EncounterProgress {
                 }
             }
             boolean lock = (court != null || site != null) && !player.capabilities.isCreativeMode;
-            if (lock != grounded) ArenaFlight.change(player, grounded = lock);
+            if (flightChanged(lock)) ArenaFlight.change(player, lock);
             if (grounded) ArenaFlight.ground(player.capabilities);
             if (awakening != null) awakening.tick(player);
         }
 
         SceneBossSignal snapshot(EntityPlayerMP player) {
-            SceneBossSignal ending = com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionTimeline
-                .get(player.worldObj)
-                .finalScene(player);
+            var timeline = com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionTimeline.get(player.worldObj);
+            // The first edge may precede installation of the client world. Repair only an uninterrupted
+            // arrival lock, once, without repeating the ability update or the grounding message.
+            if (arrivalSample()) {
+                if (groundedOnArrival) EncounterNetwork.flight(player, true);
+                if (timeline.blue()) com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionNetwork
+                    .send(player, 4, player.worldObj.getTotalWorldTime());
+            }
+            SceneBossSignal ending = timeline.finalScene(player);
             if (ending != null) return ending;
             if (court != null) {
                 HistoryProgress.sceneEntered(player, court, "forgotten_lake_court");
@@ -128,6 +164,7 @@ public final class EncounterProgress {
         }
         if (!(event.player instanceof EntityPlayerMP) || event.player instanceof FakePlayer) return;
         EntityPlayerMP player = (EntityPlayerMP) event.player;
+        if (player.playerNetServerHandler == null || player.playerNetServerHandler.playerEntity != player) return;
         Visit visit = visits.get(player);
         if (!player.isEntityAlive() || !(player.worldObj.provider instanceof WorldProviderProsperityRuins)) {
             if (visit == null) return;

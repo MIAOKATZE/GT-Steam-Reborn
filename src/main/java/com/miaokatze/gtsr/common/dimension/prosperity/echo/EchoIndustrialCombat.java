@@ -11,11 +11,13 @@ import java.util.Set;
 import java.util.UUID;
 
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.MathHelper;
+import net.minecraft.world.WorldServer;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossCombatEffects;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EncounterDamage;
@@ -25,20 +27,23 @@ final class EchoIndustrialCombat {
 
     // Resume after the previous skill, skipping casts out of range or on cooldown.
     private static final int[][] FOUNDRY = { { 1, 2 }, { 6, 8, 3, 2, 1 }, { 7, 9, 4, 8, 6, 2, 3, 1 },
-        { 10, 5, 9, 2, 8, 4, 7, 6, 3, 1 } };
+        { 11, 5, 9, 2, 8, 4, 7, 6, 3, 1, 10 } };
     private static final int[][] HIVE = { { 1, 2 }, { 6, 8, 5, 3, 1, 2 }, { 7, 9, 8, 5, 4, 6, 1, 3, 2 },
         { 8, 10, 9, 7, 5, 6, 1, 4, 2, 3 } };
-    private static final int[] FOUNDRY_DELAY = { 0, 76, 132, 168, 190, 245, 220, 248, 208, 224, 310 };
+    private static final int[] FOUNDRY_DELAY = { 0, 76, 132, 168, 190, 245, 220, 248, 208, 224, 310, 310 };
     private static final int[] HIVE_DELAY = { 0, 228, 76, 158, 172, 215, 186, 204, 234, 208, 280 };
-    private static final int[] FOUNDRY_DAMAGE = { 0, 13, 14, 14, 16, 19, 16, 18, 18, 20, 24 };
-    private static final int[] HIVE_DAMAGE = { 0, 9, 11, 12, 13, 10, 14, 13, 15, 14, 18 };
+    private static final int[] FOUNDRY_DAMAGE = { 0, 39, 48, 14, 16, 19, 16, 18, 18, 20, 24, 82 };
+    private static final int[] HIVE_DAMAGE = { 0, 9, 30, 12, 13, 10, 14, 13, 15, 14, 18 };
     private static final int FOLLOW_WARNING = 20;
 
     private final EntityOldEcho owner;
     private int cooldown = 50, serial, lastSkill;
     private int exposed, interruptions, warningCount, sealedEggs;
     private boolean untouched;
-    private Set<UUID> chargeContacts;
+    private Set<UUID> groupContacts;
+    private double chargeTravel;
+    private List<EntityPlayer> embers;
+    private int emberAge;
     private double forwardX, forwardZ;
     private float bearing;
     private final CombatGeometry[] warnings = new CombatGeometry[10];
@@ -56,6 +61,13 @@ final class EchoIndustrialCombat {
 
     EchoIndustrialCombat(EntityOldEcho owner) {
         this.owner = owner;
+    }
+
+    /** Clients order warnings by the surviving entity UUID, across team wipes as well as chunk reloads. */
+    EchoIndustrialCombat nextRound() {
+        EchoIndustrialCombat next = new EchoIndustrialCombat(owner);
+        next.serial = serial;
+        return next;
     }
 
     private boolean hive() {
@@ -90,7 +102,6 @@ final class EchoIndustrialCombat {
             sz += (zone.tz - zone.z) * 6;
         }
         String event = switch (id) {
-            case 1 -> beat == 0 ? "slam" : beat == 2 ? "stomp" : "strike";
             case 3 -> "stomp";
             case 4 -> beat == 2 ? "shear" : "press";
             case 5 -> line ? "shear" : beat == 0 ? "jet" : "slam";
@@ -161,6 +172,7 @@ final class EchoIndustrialCombat {
     }
 
     void tickTimers() {
+        if (embers != null) tickEmbers();
         if (cooldown > 0) cooldown--;
         for (int i = 1; i < skillCooldown.length; i++) if (skillCooldown[i] > 0) skillCooldown[i]--;
         if (bonesCooldown > 0) bonesCooldown--;
@@ -171,6 +183,30 @@ final class EchoIndustrialCombat {
             owner.getDataWatcher()
                 .updateObject(16, -exposed);
         }
+    }
+
+    /** A single hammer contact starts one independent three-pulse burn, even after the arm has withdrawn. */
+    private void tickEmbers() {
+        int age = ++emberAge;
+        for (int i = embers.size() - 1; i >= 0; i--) {
+            EntityPlayer p = embers.get(i);
+            if (!valid(p) || !owner.worldObj.playerEntities.contains(p)) {
+                embers.remove(i);
+                continue;
+            }
+            if (age % FoundryClock.EMBER_INTERVAL != 0) continue;
+            BossCombatEffects.hitFinal(
+                owner,
+                p,
+                BossCombatEffects.physical(owner)
+                    .setFireDamage(),
+                FoundryClock.EMBER_DAMAGE);
+            if (embers == null) return; // Reflected damage may have cancelled the entire encounter.
+            if (p instanceof EntityPlayerMP mp && mp.playerNetServerHandler != null
+                && owner.worldObj instanceof WorldServer server)
+                server.func_147487_a("flame", p.posX, p.posY + .6, p.posZ, 7, .27, .35, .27, .015);
+        }
+        if (age == FoundryClock.EMBER_TICKS * FoundryClock.EMBER_INTERVAL || embers.isEmpty()) embers = null;
     }
 
     private void openCore() {
@@ -229,6 +265,7 @@ final class EchoIndustrialCombat {
     }
 
     void cancel() {
+        embers = null;
         cancelCast();
         hiveEngaged = false;
         if (spores != null) {
@@ -246,14 +283,14 @@ final class EchoIndustrialCombat {
         if (choir != null) choir.clear();
         choir = null;
         visible = 0;
-        chargeContacts = null;
+        groupContacts = null;
     }
 
     private void cancelCast() {
         int age = owner.getSkillTicks();
-        int tail = !hive() && owner.getSkillId() == 2 ? FoundryClock.CHARGE_STEPS : 10;
+        int tail = impactSpan(owner.getSkillId());
         for (int i = 0; i < warningCount; i++) {
-            if (strikes[i] + tail > age && (!hive() || (visible & 1 << i) != 0)) signal(i, 2, 0);
+            if (strikes[i] + tail > age && (visible & 1 << i) != 0) signal(i, 2, 0);
         }
         if (exposed > 0) owner.getDataWatcher()
             .updateObject(16, 0);
@@ -288,12 +325,11 @@ final class EchoIndustrialCombat {
         }
     }
 
-    // Match the front edge of the actual 24-step sweep. A stationary target outside that
-    // footprint should draw a marked aftershock, never a charge that cannot reach it.
+    // A target beyond the shoulder's leading face needs another approach step before committing.
     private boolean canCharge(EntityPlayer target, double distance) {
         double step = FoundryClock.CHARGE_STEP;
-        if (distance > FoundryClock.SHOULDER + FoundryClock.CHARGE_STEPS * step || distance < .01) return false;
-        double steps = Math.max(1, Math.ceil((distance - FoundryClock.SHOULDER) / step));
+        if (distance < FoundryClock.BACK || distance > FoundryClock.FRONT + FoundryClock.TRAVEL) return false;
+        double steps = Math.max(0, Math.ceil((distance - FoundryClock.FRONT) / step));
         double ratio = Math.min(steps, FoundryClock.CHARGE_STEPS) * step / distance;
         return owner.withinArena(
             owner.posX + (target.posX - owner.posX) * ratio,
@@ -303,7 +339,9 @@ final class EchoIndustrialCombat {
 
     private boolean reaches(int id, EntityPlayer target, double distance) {
         if (hive()) return id != 5 || !liveBrood().isEmpty();
-        if (id == 1 || id >= 8) return true;
+        if (id == 1) return distance >= 5.4 && distance <= 12.6 && Math.abs(target.posY - owner.posY) <= 5;
+        if (id == FoundryClock.SUNDER) return distance <= 27 && Math.abs(target.posY - owner.posY) <= 5;
+        if (id >= 8) return true;
         if (id == 7) return distance <= 42;
         if (Math.abs(target.posY - owner.posY) > 5) return false;
         if (id == 2) return canCharge(target, distance);
@@ -344,18 +382,56 @@ final class EchoIndustrialCombat {
         boolean chorus = hive() && skill == HiveClock.CHORUS;
         int slot = chorus ? beats[index] : index;
         int direction = chorus && slot == HiveClock.FINAL ? 0 : beats[index];
-        if (hive()) {
-            if (stage == 2) visible &= ~(1 << index);
-            else visible |= 1 << index;
-        }
+        if (stage == 2) visible &= ~(1 << index);
+        else visible |= 1 << index;
         CombatEffects.send(owner, serial * 32 + slot, stage, duration, palette(), warnings[index], skill, direction);
     }
 
+    private int impactSpan(int id) {
+        return !hive() && id == 2 ? FoundryClock.CHARGE_STEPS + 1 : 10;
+    }
+
+    /** Restore only revealed, uncancelled marks. The shoulder keeps its original lane even mid-charge. */
+    void onStartTracking(EntityPlayerMP viewer) {
+        int id = owner.getSkillId(), age = owner.getSkillTicks();
+        if (!scripted(id)) return;
+        for (int i = 0; i < warningCount; i++) {
+            if ((visible & 1 << i) == 0) continue;
+            int elapsed = age - strikes[i];
+            int left = elapsed < 0 ? -elapsed : impactSpan(id) - elapsed;
+            // Keep the breaking floor in sync after the impact mark expires, without replaying the strike.
+            if (left <= 0 && (id != FoundryClock.SUNDER || elapsed >= 55)) continue;
+            CombatEffects.sendTo(
+                viewer,
+                owner,
+                serial * 32 + i,
+                elapsed < 0 ? 0 : 1,
+                Math.max(0, left),
+                palette(),
+                warnings[i],
+                id,
+                beats[i]);
+        }
+    }
+
     private boolean valid(EntityPlayer player) {
-        return player.worldObj == owner.worldObj && player.isEntityAlive()
-            && !player.capabilities.isCreativeMode
-            && !player.capabilities.disableDamage
-            && owner.withinArena(player.posX, player.posZ, 48);
+        return owner.inBattlefield(player)
+            && (owner.hasBattlefield() || owner.withinArena(player.posX, player.posZ, 48));
+    }
+
+    /** Bound bosses already guard the native ray. Keep the original preflight for standalone encounters. */
+    private boolean canSee(EntityPlayer target) {
+        return (owner.hasBattlefield()
+            || EchoCombatProjectile.loaded(owner.worldObj, owner.posX, owner.posZ, target.posX, target.posZ))
+            && owner.canEntityBeSeen(target);
+    }
+
+    private boolean scripted(int id) {
+        return scripted(hive(), id);
+    }
+
+    private static boolean scripted(boolean hive, int id) {
+        return hive ? id == HiveClock.SPORE : id == 1 || id == 2 || id == FoundryClock.SUNDER;
     }
 
     private int windup(int id) {
@@ -379,7 +455,7 @@ final class EchoIndustrialCombat {
         lastSkill = id;
         interruptions = warningCount = sealedEggs = 0;
         untouched = true;
-        cooldown = endTick(id) + 20 - phase * 4;
+        cooldown = endTick(id) + (scripted(id) ? 0 : 20 - phase * 4);
         skillCooldown[id] = (hive() ? HIVE_DELAY : FOUNDRY_DELAY)[id];
         owner.skill(id, 0);
         owner.announceSkill(id);
@@ -415,8 +491,11 @@ final class EchoIndustrialCombat {
                 mark(1, radial(8, 16));
                 mark(2, point(5));
             } else if (id == 2) {
-                mark(0, point(5.5));
-                mark(1, new CombatGeometry(CombatGeometry.RING, x, y, z, 0, 0, 13, 5));
+                groupContacts = new HashSet<>();
+                mark(0, HiveClock.sac(0, ox, oy, oz, ax, az));
+                mark(1, HiveClock.sac(-1, ox, oy, oz, ax, az));
+                mark(1, HiveClock.sac(1, ox, oy, oz, ax, az));
+                return;
             } else if (id == 3) {
                 mark(0, radial(7, 18));
                 mark(1, radial(0, 8));
@@ -433,19 +512,13 @@ final class EchoIndustrialCombat {
         }
         switch (id) {
             case 1:
-                mark(0, radial(0, 10));
-                if (length > (phase >= 2 ? 16 : 10) || Math.abs(target.posY - owner.posY) > 5) {
-                    owner.markFoundryAftershock();
-                    mark(1, new CombatGeometry(CombatGeometry.POINT, x, y, z, 0, 0, 5, 0));
-                }
-                if (phase >= 2) mark(2, radial(10, 16));
-                if (phase >= 3) mark(3, point(4.5));
-                break;
+                mark(0, FoundryClock.hammer(ox, oy, oz, ax, az));
+                return;
             case 2:
-                chargeContacts = new HashSet<>();
-                // Lock both the destination and the width. Damage only sweeps through ground actually traversed.
-                mark(0, sweep(0, FoundryClock.CHARGE_STEPS * FoundryClock.CHARGE_STEP + FoundryClock.SHOULDER));
-                break;
+                groupContacts = new HashSet<>();
+                chargeTravel = owner.arenaTravel(ax, az, FoundryClock.TRAVEL);
+                mark(0, FoundryClock.shoulder(ox, oy, oz, ax, az, chargeTravel));
+                return;
             case 3:
                 mark(0, radial(0, 8));
                 mark(1, radial(8, 12));
@@ -472,7 +545,7 @@ final class EchoIndustrialCombat {
                         3,
                         0));
         }
-        sound(id == 2 ? "charge" : "attack");
+        sound("attack");
     }
 
     private int endTick(int id) {
@@ -497,7 +570,9 @@ final class EchoIndustrialCombat {
     }
 
     private void forgePattern(int id, double ax, double az) {
-        if (id == 6) {
+        if (id == FoundryClock.SUNDER) {
+            mark(0, FoundryClock.sunder(ox, oy, oz, ax, az));
+        } else if (id == 6) {
             for (int side : new int[] { -1, 1 }) mark(0, press(ax, az, side * 10));
             for (int side : new int[] { -1, 1 }) mark(1, press(ax, az, side * 5));
             mark(2, press(ax, az, 0));
@@ -618,7 +693,7 @@ final class EchoIndustrialCombat {
 
     // A short tangent step keeps the joints cycling between attacks. Full-size body checks bound the arena.
     private void approach(EntityPlayer target) {
-        if (exposed > 0 || !owner.canEntityBeSeen(target)) return;
+        if (exposed > 0 || !canSee(target)) return;
         double dx = target.posX - owner.posX, dz = target.posZ - owner.posZ;
         double length = Math.max(.1, Math.sqrt(dx * dx + dz * dz));
         double reach = hive() ? 13 : 7;
@@ -631,59 +706,47 @@ final class EchoIndustrialCombat {
             hive() ? 12 : 22)) owner.towardsCenter(speed);
     }
 
-    private CombatGeometry sweep(double back, double front) {
-        return new CombatGeometry(
-            CombatGeometry.LINE,
-            ox + back * forwardX,
-            oy,
-            oz + back * forwardZ,
-            ox + front * forwardX,
-            oz + front * forwardZ,
-            FoundryClock.SHOULDER,
-            0);
-    }
-
-    private double travelled() {
-        return (owner.posX - ox) * forwardX + (owner.posZ - oz) * forwardZ;
-    }
-
     private void charge(int elapsed) {
-        double before = travelled();
         double step = FoundryClock.CHARGE_STEP;
-        boolean clear = owner.arenaStep(forwardX * step, forwardZ * step, 23);
-        double after = travelled();
-        if (after > before + 1E-6) {
-            double front = Math.min(after, FoundryClock.CHARGE_STEPS * step) + FoundryClock.SHOULDER;
-            hit(sweep(Math.max(0, before), front), damage(2), 0);
+        boolean blocked = elapsed * step > chargeTravel + 1E-6;
+        if (elapsed > 0 && !blocked) blocked = !owner.arenaStep(forwardX * step, forwardZ * step, 23);
+        if (!blocked) {
+            // The start is a real contact. Never hit the full lane or the strip behind the shoulder.
+            CombatGeometry front = FoundryClock.shoulder(owner.posX, oy, owner.posZ, forwardX, forwardZ, 0);
+            hit(front, amount(false, 2, 0, owner.getCombatPhase()), 0);
+            if (owner.getSkillId() != 2 || !owner.isEntityAlive()) return;
+            if (elapsed == FoundryClock.CHARGE_STEPS && groupContacts.isEmpty()) openCore();
+            return;
         }
-        if (owner.getSkillId() != 2 || !owner.isEntityAlive()) return;
-        boolean blocked = !clear || after - before < step - 1E-6;
-        if (!blocked && elapsed + 1 < FoundryClock.CHARGE_STEPS) return;
-        if (blocked) {
-            signal(0, 2, 0);
-            foundrySound(
-                "brake",
-                owner.posX + forwardX * FoundryClock.SHOULDER,
-                owner.posY + 1,
-                owner.posZ + forwardZ * FoundryClock.SHOULDER,
-                1F);
-        } else if (chargeContacts.isEmpty()) openCore();
+        signal(0, 2, 0);
         owner.skill(2, windup(2) + FoundryClock.CHARGE_STEPS);
     }
 
-    private int damage(int id) {
-        return (hive() ? HIVE_DAMAGE : FOUNDRY_DAMAGE)[id] + 2 * (owner.getCombatPhase() - 1);
+    static int amount(boolean hive, int id, int beat, int phase) {
+        int amount = (hive ? HIVE_DAMAGE : FOUNDRY_DAMAGE)[id];
+        if (!scripted(hive, id)) return amount + 2 * (phase - 1);
+        return hive && beat == 1 ? 20 : amount;
     }
 
     /** The singer can disappear between warning and arrival. Withdraw that one mark on the first missing tick. */
     private boolean scheduled(int index, int ticks) {
         int beat = beats[index];
+        boolean sac = hive() && owner.getSkillId() == HiveClock.SPORE;
+        if (sac && !HiveSpores.clear(owner, warnings[index], beat, ticks)) {
+            // If the mother is blocked there can be no split. A blocked child leaves its sibling intact.
+            int end = beat == 0 ? warningCount : index + 1;
+            for (int i = index; i < end; i++) {
+                if ((visible & 1 << i) != 0) signal(i, 2, 0);
+                strikes[i] = -1;
+            }
+            return false;
+        }
         boolean voice = choir != null && beat > 0 && beat < HiveClock.FINAL;
         if (voice && !choir.present(beat)) {
             if (choir.retire(beat)) signal(index, 2, 0);
             return false;
         }
-        int lead = hive() ? HiveClock.LEAD : FOLLOW_WARNING;
+        int lead = sac ? HiveClock.WARNING : hive() ? HiveClock.LEAD : FOLLOW_WARNING;
         if (strikes[index] > windup(owner.getSkillId()) && ticks == strikes[index] - lead) {
             if (voice) choir.prepare(beat);
             signal(index, 0, lead);
@@ -706,15 +769,16 @@ final class EchoIndustrialCombat {
     private void impact(int id, int index) {
         CombatGeometry zone = warnings[index];
         boolean charge = !hive() && id == 2;
-        signal(index, 1, charge ? FoundryClock.CHARGE_STEPS : 10);
+        signal(index, 1, impactSpan(id));
         if (charge) return;
         if (hive()) {
             if (id == 1) wave(null, 3 + owner.getCombatPhase());
             if (index == 0 && id == 5) command();
             if (id == 7 || id == 8) hatch(zone);
         }
-        boolean landed = hit(zone, damage(id), index);
+        boolean landed = hit(zone, amount(hive(), id, beats[index], owner.getCombatPhase()), index);
         if (id != owner.getSkillId() || !owner.isEntityAlive()) return;
+        if (scripted(id)) return;
         untouched &= !landed;
         boolean avoided = untouched && (hive() ? id == 6 || id >= 9 : id >= 3);
         if (index + 1 == warningCount && (avoided || sealedEggs >= 2)) openCore();
@@ -729,10 +793,11 @@ final class EchoIndustrialCombat {
     void tick(EntityPlayer target) {
         int id = owner.getSkillId();
         if (id == 0) {
-            if (cooldown > 0 || !owner.canEntityBeSeen(target)) {
+            if (cooldown > 0) {
                 approach(target);
                 return;
             }
+            if (!canSee(target)) return;
             int next = choose(target);
             if (next != 0) prepare(next, target);
             else cooldown = 10;
@@ -744,7 +809,7 @@ final class EchoIndustrialCombat {
         owner.rotationYawHead = owner.renderYawOffset = owner.rotationYaw;
         int ticks = owner.getSkillTicks() + 1;
         owner.skill(id, ticks);
-        if (!hive() && ticks == windup(id) - FoundryClock.LOCK)
+        if (!hive() && !scripted(id) && ticks == windup(id) - FoundryClock.LOCK)
             foundrySound("lock", owner.posX, owner.posY + owner.height * .39, owner.posZ, .9F + .053F * (id % 5));
         for (int i = 0; i < warningCount; i++) {
             if (ticks > strikes[i] || !scheduled(i, ticks)) continue;
@@ -753,15 +818,16 @@ final class EchoIndustrialCombat {
         }
         int elapsed = ticks - windup(id);
         if (elapsed < 0) return;
-        if (!hive() && id == 2 && elapsed < FoundryClock.CHARGE_STEPS) charge(elapsed);
+        if (!hive() && id == 2 && elapsed <= FoundryClock.CHARGE_STEPS) charge(elapsed);
         // Mobile casts keep their original ground marks even while the boss circles or closes distance.
-        if (id >= 8 && elapsed < 48 && owner.getSkillId() == id) approach(target);
+        if (id >= 8 && id != FoundryClock.SUNDER && elapsed < 48 && owner.getSkillId() == id) approach(target);
         if (hive()) {
             if (broodIndex < broodCount && elapsed % 2 == 0) summonNext(nest);
             int volley = elapsed / HiveClock.CADENCE;
-            if (HiveClock.volley(id, owner.getCombatPhase(), volley) == ticks && owner.canEntityBeSeen(target)) {
+            if (id != HiveClock.SPORE && HiveClock.volley(id, owner.getCombatPhase(), volley) == ticks
+                && owner.canEntityBeSeen(target)) {
                 if (spores == null) spores = new HiveSpores(owner);
-                spores.fire(id, volley, forwardX, forwardZ, x, y, z);
+                spores.fire(id, volley, forwardX, forwardZ);
             }
         }
         if (ticks >= endTick(id)) finishCast();
@@ -791,20 +857,32 @@ final class EchoIndustrialCombat {
         boolean landed = false;
         for (Object object : owner.worldObj.playerEntities) {
             EntityPlayer p = (EntityPlayer) object;
-            if (!valid(p) || !geometry.contains(p.posX, p.posY, p.posZ) || !owner.canEntityBeSeen(p)) continue;
-            if (hive() && !geometry.sharesFloor(owner.worldObj, p.posX, p.posY, p.posZ)) continue;
-            if (!hive() && id == 2) {
-                // One shoulder pass per player, including an absorbed contact. A pillar is never a clean miss.
-                if (!chargeContacts.add(p.getUniqueID())) continue;
-                if (chargeContacts.size() == 1) foundrySound("strike", p.posX, p.posY + .8, p.posZ, 1F);
+            if (!valid(p) || !geometry.contains(p.posX, p.posY, p.posZ)) continue;
+            if (hive() && id == HiveClock.SPORE) {
+                if (!HiveSpores.reaches(owner, geometry, p)) continue;
+            } else if (!canSee(p)) continue;
+            if ((hive() || scripted(id)) && !geometry.sharesFloor(owner.worldObj, p.posX, p.posY, p.posZ)) continue;
+            if (groupContacts != null && (!hive() || beats[index] == 1)) {
+                // All shoulder samples are one event. Only the two child sacs share their event.
+                if (!groupContacts.add(p.getUniqueID())) continue;
+                if (!hive() && groupContacts.size() == 1) foundrySound("strike", p.posX, p.posY + .8, p.posZ, 1F);
             }
-            boolean accepted = BossCombatEffects.hit(owner, p, DamageSource.causeMobDamage(owner), damage);
+            boolean accepted = scripted(id)
+                ? BossCombatEffects.hitFinal(owner, p, BossCombatEffects.physical(owner), damage)
+                : BossCombatEffects.hit(owner, p, DamageSource.causeMobDamage(owner), damage);
             if (owner.getSkillId() == 0 || !owner.isEntityAlive()) return accepted || landed;
             if (accepted) {
                 if (hive()) {
                     if (id == 9) p.addPotionEffect(new PotionEffect(Potion.moveSlowdown.id, 20, 0));
                     hivePush(p, geometry, id, beats[index]);
                 } else if (p.isEntityAlive() && p.worldObj == owner.worldObj) {
+                    if (id == 1) {
+                        if (embers == null) {
+                            embers = new ArrayList<>();
+                            emberAge = 0;
+                        }
+                        embers.add(p);
+                    }
                     // Simultaneous dies are registered in negative then positive offset order.
                     int inward = index > 0 && strikes[index - 1] == strikes[index] ? -1
                         : index + 1 < warningCount && strikes[index + 1] == strikes[index] ? 1 : 0;
@@ -848,8 +926,10 @@ final class EchoIndustrialCombat {
                 sx = (egg == null ? owner.posX : egg.x) + Math.cos(a) * radius;
                 sz = (egg == null ? owner.posZ : egg.z) + Math.sin(a) * radius;
             }
-            if (!owner.withinArena(sx, sz, 42) || !loaded(sx, sz)) continue;
+            if (!owner.withinArena(sx, sz, 42) || !owner.battlefieldContains(sx, owner.battlefieldY(), sz)
+                || !loaded(sx, sz)) continue;
             double sy = CombatGeometry.groundY(owner.worldObj, sx, (egg == null ? owner.posY : egg.y) + 3, sz);
+            if (!owner.battlefieldContains(sx, sy, sz)) continue;
             if (egg == null && (Math.abs(sy - owner.posY) > 1 || crowded(sx, sy, sz))) continue;
             int bx = (int) Math.floor(sx), by = (int) Math.floor(sy - .01), bz = (int) Math.floor(sz);
             if (by < 0 || by > 254
@@ -893,14 +973,16 @@ final class EchoIndustrialCombat {
     }
 
     void read(NBTTagCompound n) {
-        cooldown = Math.max(35, Math.min(180, n.getInteger("industrialCombatCooldown")));
+        cooldown = Math
+            .max(35, Math.min(FoundryClock.end(FoundryClock.SUNDER), n.getInteger("industrialCombatCooldown")));
         lastSkill = Math.max(0, Math.min(skillCooldown.length - 1, n.getInteger("industrialLastSkill")));
         serial = Math.max(0, Math.min(999999, n.getInteger("industrialCombatSerial")));
-        for (int i = 1; i < skillCooldown.length; i++)
-            skillCooldown[i] = Math.max(0, Math.min(640, n.getInteger("industrialSkillCooldown" + i)));
+        for (int i = 1; i < skillCooldown.length; i++) skillCooldown[i] = Math
+            .max(0, Math.min(TechniqueSlots.MAX_TICKS, n.getInteger("industrialSkillCooldown" + i)));
         bonesCooldown = Math.max(0, Math.min(600, n.getInteger("industrialBonesCooldown")));
         bonesTicks = Math.max(0, Math.min(160, n.getInteger("industrialBonesTicks")));
         exposed = 0;
+        embers = null;
         if (spores != null) spores.cancel();
         spores = null;
         hiveEngaged = hive() && lastSkill > 0;
