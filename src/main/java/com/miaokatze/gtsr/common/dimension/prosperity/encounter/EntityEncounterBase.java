@@ -69,6 +69,8 @@ public abstract class EntityEncounterBase extends EntityCreature
     @Override
     public boolean attackEntityFrom(DamageSource source, float amount) {
         if (source == null || !(amount > 0)) return false;
+        // One bonus for all five guns, including delayed nodes, fields and summoned ruin creatures.
+        if (EncounterDamage.gun(source)) amount *= 2;
         float cap = EncounterDamage.cap(this, source);
         if (cap == Float.MAX_VALUE) return super.attackEntityFrom(source, Math.min(amount, 1.0E30F));
         Entity projectile = source.getSourceOfDamage();

@@ -123,7 +123,7 @@ final class EchoSquadArena extends WorldServer {
         create().reload();
         create().legacyHealth();
         create().cages();
-        create().broodCounters();
+        create().broodShield();
         create().sniper(false);
         create().sniper(true);
         create().lob();
@@ -931,7 +931,7 @@ final class EchoSquadArena extends WorldServer {
         }
     }
 
-    private void broodCounters() throws Exception {
+    private void broodShield() throws Exception {
         EntityOldEcho hive = spawn(EchoKind.DC08, "hive", -10);
         for (WeaponKind weapon : new WeaponKind[] { WeaponKind.LM12, WeaponKind.T20 }) {
             EntityOldEcho child = spawn(EchoKind.DR09, "", 0);
@@ -947,14 +947,10 @@ final class EchoSquadArena extends WorldServer {
             child.setAttackTarget(victim);
             child.squad.tick(victim, 0);
             check(child.squad.blocks(victim), "summoned shield faces the shot");
-            // The 5x T20 hit would otherwise be truncated by this soldier's 112 HP.
-            child.getEntityAttribute(SharedMonsterAttributes.maxHealth)
-                .setBaseValue(200);
-            child.setHealth(200);
             EntityWeaponProjectile shot = new EntityWeaponProjectile(this, victim, weapon, weapon.damage, 25, 0);
             float before = child.getHealth();
             EntityWeaponProjectile.applyDamage(child, weapon.damage, 25, 0, shot, victim);
-            check(before - child.getHealth() == weapon.damage * 5, "hive gun counter " + weapon);
+            check(child.getHealth() == before - weapon.damage * 2 * .55F, "brood keeps its frontal shield " + weapon);
             loadedEntityList.remove(child);
         }
     }

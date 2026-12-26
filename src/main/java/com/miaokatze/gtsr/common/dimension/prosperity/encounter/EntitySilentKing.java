@@ -309,7 +309,7 @@ public class EntitySilentKing extends EntityEncounterBase {
             && EncounterHitboxes.attackDistanceSq(player, this) < 36;
         float before = getHealth();
         if (counter) amount += MAX_HEALTH * .025F;
-        if (isSingularityExposed()) amount *= 2;
+        if (isSingularityExposed()) amount *= 1.5F;
         boolean accepted = super.attackEntityFrom(source, amount);
         if (counter && accepted && getHealth() < before && isExposed()) {
             exposed = 0;

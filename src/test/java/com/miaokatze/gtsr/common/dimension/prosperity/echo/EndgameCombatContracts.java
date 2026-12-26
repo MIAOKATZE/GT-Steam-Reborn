@@ -41,6 +41,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossCombatEffect
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossVitality;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EncounterProgress;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntityEncounterBase;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntityResidualOathguard;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterData;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterStructure;
@@ -64,7 +65,7 @@ import io.netty.buffer.Unpooled;
 public final class EndgameCombatContracts {
 
     private static final String LAKE = "lake-fixture";
-    private static final int[] HEALTH = { 100000, 160000, 240000, 500000, 999000 };
+    private static final int[] HEALTH = { 160000, 100000, 240000, 500000, 999000 };
     private static final Class<?>[] NO_ARGS = new Class<?>[0];
     private final EchoSquadArena world;
     private final Challenger player;
@@ -95,6 +96,7 @@ public final class EndgameCombatContracts {
         new EndgameCombatContracts().radiation();
         new EndgameCombatContracts().convulsionRecovery();
         new EndgameCombatContracts().firearms();
+        new EndgameCombatContracts().ruinDamage();
         new EndgameCombatContracts().containment();
         new EndgameCombatContracts().court();
         courtLayouts();
@@ -270,11 +272,13 @@ public final class EndgameCombatContracts {
     }
 
     private void legacy() throws Exception {
-        // Native maximum for each released echoVitality schema (0..3). Earlier Court bodies were rituals.
-        for (int[] row : new int[][] { { BossVitality.FOUNDRY, 2400, 50000, 100000, 50000 },
-            { BossVitality.HIVE, 2000, 80000, 160000, 60000 }, { BossVitality.MIMETIC, 900, 999000, 999000, 200000 },
-            { BossVitality.COURT, 0, 0, 9999000, 500000 } }) {
+        // Native maximum for each released echoVitality schema (0..4). Earlier Court bodies were rituals.
+        for (int[] row : new int[][] { { BossVitality.FOUNDRY, 2400, 50000, 100000, 50000, 100000 },
+            { BossVitality.HIVE, 2000, 80000, 160000, 60000, 160000 },
+            { BossVitality.MIMETIC, 900, 999000, 999000, 200000, 500000 },
+            { BossVitality.COURT, 0, 0, 9999000, 500000, 999000 } }) {
             int maximum = row[0];
+            check(row.length == BossVitality.ECHO_SCHEMA + 1, "every released vitality schema");
             EntityEncounterBase entity = boss(maximum);
             for (int schema = 0; schema < row.length - 1; schema++) {
                 int old = row[1 + schema];
@@ -401,8 +405,9 @@ public final class EndgameCombatContracts {
         check(
             control.attackEntityFrom(melee(), 500)
                 && foundry.attackEntityFrom(new DamageSource("explosion").setExplosion(), 500)
-                && foundry.getMaxHealth() - foundry.getHealth() == 2 * (control.getMaxHealth() - control.getHealth()),
-            "explosions double damage through foundry plating");
+                && foundry.getMaxHealth() - foundry.getHealth()
+                    == 1.5F * (control.getMaxHealth() - control.getHealth()),
+            "all explosions deal 50% more damage through foundry plating");
         EntityOldEcho court = (EntityOldEcho) boss(BossVitality.COURT);
         check("天外神庭".equals(court.getCustomNameTag()), "the active Court has its own name");
         player.setPosition(76, 40, 0);
@@ -494,11 +499,11 @@ public final class EndgameCombatContracts {
                 float penetration = kind.armorPenetration;
                 EntityWeaponProjectile shot = new EntityWeaponProjectile(world, player, kind, base, penetration, 0);
                 shot.setMode(mode);
-                for (int maximum : new int[] { BossVitality.HIVE, BossVitality.FOUNDRY }) {
-                    EntityOldEcho target = (EntityOldEcho) boss(maximum);
-                    // Hive has 8 armor. Only LM12 leaves three points after penetration.
-                    float loss = maximum == BossVitality.FOUNDRY ? (kind == WeaponKind.QLZ04 ? 5 * base : 0)
-                        : kind == WeaponKind.QLZ04 ? base : base * (kind == WeaponKind.LM12 ? 4.4F : 5);
+                for (int maximum : HEALTH) {
+                    EntityEncounterBase target = boss(maximum);
+                    float armor = Math.max(0, target.getTotalArmorValue() - penetration);
+                    float loss = base * 2 * (25 - armor) / 25;
+                    if (maximum == BossVitality.FOUNDRY) loss = kind == WeaponKind.QLZ04 ? 3 * base : 0;
                     target.hurtResistantTime = 19;
                     target.motionX = .4;
                     target.motionY = -.25;
@@ -509,7 +514,7 @@ public final class EndgameCombatContracts {
                         boolean hit = EntityWeaponProjectile.applyDamage(target, base, penetration, 0, shot, player);
                         check(
                             hit == (loss > 0) && target.getHealth() == before - loss,
-                            "actual matchup " + kind + "/" + mode + " vs " + target.getKind());
+                            "actual matchup " + kind + "/" + mode + " vs " + maximum);
                         check(
                             target.hurtResistantTime == 19 && target.motionX == .4
                                 && target.motionY == -.25
@@ -519,7 +524,7 @@ public final class EndgameCombatContracts {
                     }
                     if (maximum == BossVitality.FOUNDRY && kind == WeaponKind.QLZ04) {
                         // Phases II, III, IV have 16, 18, 20 armor respectively.
-                        for (float multiplier : new float[] { 5, 4.6F, 4.2F }) {
+                        for (float multiplier : new float[] { 3, 2.76F, 2.52F }) {
                             target.setHealth(0);
                             for (int i = 0; i < 60; i++) tick(target);
                             float before = target.getHealth();
@@ -541,10 +546,59 @@ public final class EndgameCombatContracts {
         EntityOldEcho target = (EntityOldEcho) boss(BossVitality.MIMETIC);
         WeaponDamageSource beam = new WeaponDamageSource("gtsr.radiation", player, player, 0);
         check(
-            beam.hit(target, WeaponKind.CONTAINMENT.damage) && target.getHealth() == BossVitality.MIMETIC - 480
+            beam.hit(target, WeaponKind.CONTAINMENT.damage) && target.getHealth() == BossVitality.MIMETIC - 288
                 && target.isConvulsing()
                 && !target.hasReactorScar(),
             "1225 accepted with no IC2 scar");
+    }
+
+    private void ruinDamage() throws Exception {
+        WeaponDamageSource beam = new WeaponDamageSource("gtsr.radiation", player, player, 0);
+        beam.setDamageBypassesArmor();
+        check(beam.hit(player, 7) && player.received == 7, "no bonus against players");
+        EntityOldEcho minor = new EntityOldEcho(world);
+        minor.initializeEcho(EchoKind.DR01, "ruins", 0, 40, 0, false);
+        for (EntityEncounterBase mob : new EntityEncounterBase[] { minor, new EntityResidualOathguard(world) }) {
+            float before = mob.getHealth();
+            check(beam.hit(mob, 7) && before - mob.getHealth() == 14, "ordinary ruin creature " + mob.getClass());
+        }
+        EntityEncounterBase hive = boss(BossVitality.HIVE);
+        DamageSource named = new EntityDamageSource("gtsr.portable", player).setDamageBypassesArmor();
+        check(hive.attackEntityFrom(named, 7) && hive.getHealth() == BossVitality.HIVE - 7, "source type, not name");
+
+        EntityWeaponSingularity core = new EntityWeaponSingularity(world, 0, 40, 0, player.getUniqueID(), false);
+        Class<?>[] hurt = { EntityLivingBase.class, float.class, boolean.class, boolean.class };
+        Challenger ally = allocate(Challenger.class);
+        ally.init(world);
+        player.team = ally.team = new net.minecraft.scoreboard.Scoreboard().createTeam("allies");
+        player.team.setAllowFriendlyFire(false);
+        check(!beam.hit(ally, 96), "team blocks beam");
+        invoke(core, "hurt", hurt, ally, core.dotDamage(), false, false);
+        invoke(core, "hurt", hurt, ally, core.explosionDamage(false), false, true);
+        invoke(core, "hurt", hurt, ally, core.explosionDamage(true), true, true);
+        check(ally.received == 0, "team blocks pull and both blast components");
+        player.team = null;
+        for (int maximum : HEALTH) {
+            EntityEncounterBase target = boss(maximum);
+            float before = target.getHealth();
+            boolean blocked = maximum == BossVitality.FOUNDRY;
+            float armor = (25 - target.getTotalArmorValue()) / 25F;
+            boolean accepted = (Boolean) invoke(core, "hurt", hurt, target, core.dotDamage(), false, false);
+            check(
+                accepted != blocked && target.getHealth() == before - (blocked ? 0 : 8 * armor),
+                "singularity pull vs " + maximum);
+            before = target.getHealth();
+            invoke(core, "hurt", hurt, target, core.explosionDamage(false), false, true);
+            invoke(core, "hurt", hurt, target, core.explosionDamage(true), true, true);
+            float blast = (40 * armor + 10) * (blocked ? 3 : 2);
+            check(Math.abs(before - target.getHealth() - blast) < .07F, "singularity blast vs " + maximum);
+            before = target.getHealth();
+            if (target instanceof EntitySilentKing king) king.chargedSingularityHit();
+            int multiplier = blocked ? 0 : maximum == BossVitality.MIMETIC || maximum == BossVitality.KING ? 3 : 2;
+            check(
+                beam.hit(target, 96) != blocked && before - target.getHealth() == 96 * multiplier,
+                "beam vs " + maximum);
+        }
     }
 
     private Object fire(ItemStack gun, int mode, ItemStack round) throws Exception {
@@ -595,8 +649,8 @@ public final class EndgameCombatContracts {
         far.setPosition(15, 40, 0);
         world.loadedEntityList.add(near);
         world.loadedEntityList.add(far);
-        float first = BossVitality.MIMETIC - 96 * 5, second = first - 96 * 5;
-        int pulse = 45 * 5;
+        float first = BossVitality.MIMETIC - 96 * 3, second = first - 96 * 3;
+        int pulse = 45 * 3;
         set(world, "wall", true);
         check(
             fire(gun, 1, cell) != null && cell.stackSize == 3
@@ -736,7 +790,7 @@ public final class EndgameCombatContracts {
         for (int tick = 0; tick <= 200; tick++) {
             if (tick == 99 || tick == 100 || tick == 199) victim = (EntityOldEcho) reload(victim, save(victim));
             float before = victim.getHealth();
-            check(beam.hit(victim, 1) && before - victim.getHealth() == 5, "radiation still hurts at " + tick);
+            check(beam.hit(victim, 1) && before - victim.getHealth() == 3, "radiation still hurts at " + tick);
             check(victim.isConvulsing() == (tick < 100 || tick == 200), "convulsion duration at " + tick);
             check(victim.resistsConvulsion() == (tick >= 100 && tick < 200), "recovery at " + tick);
             victim.tickResistance();
@@ -749,12 +803,17 @@ public final class EndgameCombatContracts {
             for (int i = 0; i < 240; i++) if (MimeticCombat.resistant(stage, i)) immune++;
             check(immune == (stage == 4 ? 240 : 32 << (stage - 1)), "shorter resistance cycle " + stage);
         }
-        DamageSource beam = new EntityDamageSource("gtsr.radiation", player);
+        EntityEncounterBase external = boss(BossVitality.MIMETIC);
+        check(
+            external.attackEntityFrom(new EntityDamageSource("radiation", player), 100)
+                && external.getHealth() == BossVitality.MIMETIC - 150,
+            "external radiation receives only the 50% weakness");
+        WeaponDamageSource beam = new WeaponDamageSource("gtsr.radiation", player, player, 0);
         DamageSource blast = new DamageSource("nuke").setExplosion();
         EntityOldEcho victim = (EntityOldEcho) boss(BossVitality.MIMETIC);
         check(!victim.reactorStrike(blast, 80, 0) && !victim.hasReactorScar(), "no damage, no retaliation");
         check(
-            victim.attackEntityFrom(beam, 100) && victim.getHealth() == BossVitality.MIMETIC - 500
+            victim.attackEntityFrom(beam, 100) && victim.getHealth() == BossVitality.MIMETIC - 300
                 && victim.isConvulsing()
                 && !victim.hasReactorScar(),
             "weapon radiation staggers without a reactor scar");
@@ -772,7 +831,7 @@ public final class EndgameCombatContracts {
             "an active resistance window defeats fresh convulsions");
         check(
             victim.reactorStrike(blast, 25, 3) && victim.hasReactorScar()
-                && victim.getHealth() == BossVitality.MIMETIC * .9F - 1000,
+                && victim.getHealth() == BossVitality.MIMETIC * .9F - 600,
             "medium reactor strike and scar");
         victim = (EntityOldEcho) reload(victim, save(victim));
         check(victim.hasReactorScar(), "scar survives save");
@@ -1142,6 +1201,13 @@ public final class EndgameCombatContracts {
     }
 
     private static final class Challenger extends EntityPlayer {
+
+        private net.minecraft.scoreboard.ScorePlayerTeam team;
+
+        @Override
+        public net.minecraft.scoreboard.Team getTeam() {
+            return team;
+        }
 
         private int verdicts;
         private float received;

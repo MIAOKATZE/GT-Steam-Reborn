@@ -25,6 +25,7 @@ public final class MimeticCombat {
     public static final String PREFIX = "mimetic:";
     public static final String COURT_PREFIX = CourtCombat.PREFIX;
     static final float WIDTH = 10F, HEIGHT = 12F, COUNTER_FRACTION = .05F;
+    static final float RADIATION_MULTIPLIER = 1.5F;
     private static final int DRIFT_RADIUS = 6;
     private static final String[] SOUNDS = { "", "attack", "excision", "inversion", "bolt", "mirror", "gaze", "rewind",
         "paradox" };
@@ -82,12 +83,12 @@ public final class MimeticCombat {
 
     /**
      * IC2 2.2.828 starts a reactor at 10 and the pack caps its power at 100.
-     * The fivefold radiation modifier is applied once by the encounter after this conversion.
+     * The reactor floor is a final percentage. Undo the radiation factor applied at the encounter entrance.
      */
     static float reactorDamage(float power, float nativeDamage, float maximum) {
         if (power < 25) return nativeDamage;
         float fraction = power >= 60 ? .25F : .10F + (power - 25) * .003F;
-        return Math.max(nativeDamage, maximum * fraction / 5);
+        return Math.max(nativeDamage, maximum * fraction / RADIATION_MULTIPLIER);
     }
 
     void write(NBTTagCompound n) {

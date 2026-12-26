@@ -7,15 +7,15 @@ package com.miaokatze.gtsr.common.dimension.prosperity.encounter;
 public final class BossVitality {
 
     public static final int LAYER = 1000;
-    public static final int FOUNDRY = 100 * LAYER;
-    public static final int HIVE = 160 * LAYER;
+    public static final int FOUNDRY = 160 * LAYER;
+    public static final int HIVE = 100 * LAYER;
     public static final int KING = 240 * LAYER;
     public static final int MIMETIC = 500 * LAYER;
     public static final int COURT = 999 * LAYER;
     public static final int SHIFT_TICKS = 60;
     public static final float RANGED_CAP = 20F;
 
-    public static final int ECHO_SCHEMA = 4;
+    public static final int ECHO_SCHEMA = 5;
     static final int KING_SCHEMA = 8;
 
     private BossVitality() {}

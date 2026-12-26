@@ -963,7 +963,7 @@ final class SilentKingSkillContracts {
             boolean immune = tick >= 600 && tick < 1200;
             check(king.isSingularityExposed() == (tick < 2400), "singularity HUD " + tick);
             if (tick == 0 || tick == 2399 || tick == 2400)
-                check(meleeLoss(player) == (tick < 2400 ? 20 : 10), "x2 window");
+                check(meleeLoss(player) == (tick < 2400 ? 15 : 10), "50% vulnerability window");
             if (tick <= 1200) check(king.isPullImmune() == immune, "pull HUD " + tick);
             if (tick == 0 || tick == 19 || tick == 599 || tick == 600 || tick == 1199 || tick == 1200) {
                 if (king.getSkillId() == 0) cast(10);
@@ -978,7 +978,7 @@ final class SilentKingSkillContracts {
         EntityPlayer teammate = join();
         teammate.inventory = new net.minecraft.entity.player.InventoryPlayer(teammate);
         check(
-            save().getInteger("singularityWindow") == 2400 && meleeLoss(player) == 20 && meleeLoss(teammate) == 20,
+            save().getInteger("singularityWindow") == 2400 && meleeLoss(player) == 15 && meleeLoss(teammate) == 15,
             "refresh party vulnerability without stacking");
     }
 

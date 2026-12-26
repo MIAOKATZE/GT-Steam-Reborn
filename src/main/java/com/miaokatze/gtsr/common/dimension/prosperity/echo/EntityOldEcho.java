@@ -20,7 +20,6 @@ import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EncounterHitboxe
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntityEncounterBase;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.LoreRegistry;
 import com.miaokatze.gtsr.common.weapons.EntityWeaponProjectile;
-import com.miaokatze.gtsr.common.weapons.WeaponKind;
 
 /** Server owns combat, while clients consume watched animation phases. */
 public class EntityOldEcho extends EntityEncounterBase
@@ -767,22 +766,17 @@ public class EntityOldEcho extends EntityEncounterBase
             if (getEncounterState() != COMBAT) state(COMBAT);
         }
         boolean ranged = rangedDamage(source);
-        WeaponKind weapon = EncounterDamage.weapon(source);
         boolean explosive = EncounterDamage.explosion(source);
-        boolean hiveCounter = (getKind() == EchoKind.DC08 || hiveSummon)
-            && (weapon == WeaponKind.LM12 || weapon == WeaponKind.T20);
         if (getKind() == EchoKind.DI10 && squad.blocks(source.getEntity())) amount *= .35F;
-        if (getKind() == EchoKind.DR09 && ranged && !explosive && !hiveCounter && squad.blocks(source.getEntity()))
-            amount *= .55F;
+        if (getKind() == EchoKind.DR09 && ranged && !explosive && squad.blocks(source.getEntity())) amount *= .55F;
         if (getKind() == EchoKind.DC02) {
-            if (explosive) amount *= weapon == WeaponKind.QLZ04 ? 5 : 2;
+            if (explosive) amount *= 1.5F;
             else if (ranged) {
                 industrialCombat.damaged(source, true);
                 return false;
             }
         }
-        if (hiveCounter) amount *= 5;
-        if (radiation) amount *= 5;
+        if (radiation) amount *= MimeticCombat.RADIATION_MULTIPLIER;
         boolean counter = isExposed() && !EncounterDamage.infinity(source)
             && !explosive
             && !radiation
