@@ -8,7 +8,7 @@ public final class WeaponMode {
 
     public static final int STANDARD = 0, ALTERNATE = 1, DRUM = 2;
 
-    public static final int DRAW_TICKS = 16, UNSTABLE_TICKS = 60;
+    public static final int DRAW_TICKS = 16, UNSTABLE_TICKS = 60, FRAGMENTS = 30, SPIN_STEP = 2;
 
     private WeaponMode() {}
 
@@ -50,11 +50,11 @@ public final class WeaponMode {
         return kind.damage;
     }
 
-    static int lm12SpinLimit(int mode) {
+    public static int lm12SpinLimit(int mode) {
         return mode == ALTERNATE ? 60 : 120;
     }
 
-    static int lm12SpinStart(int mode) {
+    public static int lm12SpinStart(int mode) {
         return mode == ALTERNATE ? 12 : 20;
     }
 

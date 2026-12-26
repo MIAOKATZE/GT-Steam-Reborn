@@ -58,6 +58,10 @@ final class WeaponHud {
         };
     }
 
+    static String modeLabel(WeaponKind kind, int mode) {
+        return label("mode." + modeName(kind, mode));
+    }
+
     static String ammoName(WeaponKind kind, int type) {
         if (kind == WeaponKind.CONTAINMENT) return "containment";
         if (kind == WeaponKind.SINGULARITY) return type == 1 ? "critical" : "singularity";
@@ -149,7 +153,7 @@ final class WeaponHud {
         // Opening controls or language settings clears this panel. Never scan the binding list per shot.
         if (old == null) {
             held = kind;
-            mode = hint(WeaponKeys.current.modeLabel()) + label("mode." + modeName(kind, state.mode));
+            mode = hint(WeaponKeys.current.modeLabel()) + modeLabel(kind, state.mode);
             String key = direct ? "" : WeaponKeys.current.reloadLabel();
             reload = key.isEmpty() ? "" : hint(key) + label("reload");
         }

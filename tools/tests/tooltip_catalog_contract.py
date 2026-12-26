@@ -57,15 +57,26 @@ for language in ('zh_CN', 'en_US'):
         assert page['owner'].get('meta') == (None if pack else 0), name
         for tier, blocks in page['tiers'].items():
             reads = [b['type'] for b in blocks if b['type'] in ('ammo', 'damage')]
+            if name in guns:
+                text = json.dumps(blocks, ensure_ascii=False)
+                assert not re.search(
+                    r'崩垣|巢识|缄王|逆模因|天外神庭|Rampart Breaker|Hive Mind|Silent King|Antimemetic|Celestial Court'
+                    r'|遗迹生物|Prosperity Ruins', text, re.I), (language, name, tier)
+                assert not re.search(r'当前键位|队友|友伤|装填时间|附魔|左键开火|右键瞄准|enchantments|reload time|friendly fire|teammate|harm allies',text,re.I)
+                keys = [b['text'] for b in blocks if b.get('binding') == 'weaponKeys']
+                assert len(keys) == 1 and '[key:%1$s]' in keys[0] and '[key:%3$s]' not in keys[0]
+                assert ('[key:%2$s]' in keys[0]) == (name != 'PortableContainment')
+                live = [b['binding'] for b in blocks if b['type'] == 'dynamic']
+                tables = ['weapon.stats'] if tier != 'quick' else []
+                if tier == 'detail' and name == 'PortableQLZ04':
+                    tables.append('weapon.blast')
+                assert live == tables, (language, name, tier, live)
             if name in ('PortableContainment', 'ContainmentAmmo'):
                 text = json.dumps(blocks, ensure_ascii=False)
                 assert not re.search(r'\[key:[RV]\]|能量|energy|弹药节约|Ammunition Conservation', text, re.I), text
-                if name == 'PortableContainment' and tier == 'detail':
-                    effects = [b for b in blocks if b['type'] == 'table' and len(b['columns']) == 2]
-                    assert len(effects) == 1 and len(effects[0]['rows']) == 3, language
             if pack or name == 'PortableContainment':
                 assert reads == ['ammo'], (language, name, tier)
-            elif name in ('PortableLM12', 'PortableT20', 'PortableQLZ04') and tier != 'quick':
+            elif name in ('PortableLM12', 'PortableT20', 'PortableQLZ04'):
                 assert reads == ['damage'], (language, name, tier)
             else:
                 assert not reads, (language, name, tier)

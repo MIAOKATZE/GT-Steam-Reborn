@@ -375,6 +375,12 @@ public final class WeaponController {
         s.player.inventoryContainer.detectAndSendChanges();
     }
 
+    public static boolean usesMimicPack(ItemStack gun) {
+        return gun.hasTagCompound() && gun.getTagCompound()
+            .getCompoundTag(KEY)
+            .getInteger("ammoType") == 1;
+    }
+
     public static int mode(ItemStack gun, WeaponKind kind) {
         int selected = gun == null || !gun.hasTagCompound() ? 0
             : gun.getTagCompound()
@@ -670,7 +676,7 @@ public final class WeaponController {
         }
         if (k == WeaponKind.LM12) {
             int limit = WeaponMode.lm12SpinLimit(mode);
-            s.spin = Math.min(limit, s.spin + 2);
+            s.spin = Math.min(limit, s.spin + WeaponMode.SPIN_STEP);
             if (s.spin < WeaponMode.lm12SpinStart(mode)) return;
         }
         if (!s.cadence.ready(s.player.worldObj.getTotalWorldTime())) return;

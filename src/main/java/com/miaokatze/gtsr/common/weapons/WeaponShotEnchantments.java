@@ -44,6 +44,34 @@ public final class WeaponShotEnchantments {
         return MathHelper.clamp_int(level, 0, maximum);
     }
 
+    public int extendedTicks(int base) {
+        return base + 30 * duration;
+    }
+
+    public float radiationDamage(int mode) {
+        return WeaponMode.damage(WeaponKind.CONTAINMENT, mode) * (1 + .2f * tearing);
+    }
+
+    public int fieldRadius() {
+        return 16 + diffusion;
+    }
+
+    public int pullRadius(boolean critical) {
+        return (critical ? 10 : 5) + diffusion;
+    }
+
+    public float pullDamage(boolean critical) {
+        return (critical ? 10 : 4) * (1 + .2f * tearing);
+    }
+
+    public float blastDamage(boolean critical, boolean magic, boolean unstable) {
+        return (magic ? (critical ? 30 : 10) : (critical ? 100 : 40)) * (1 + .2f * quenching) * (unstable ? 2 : 1);
+    }
+
+    public static int blastRadius(boolean critical, boolean unstable) {
+        return (critical ? 6 : 3) * (unstable ? 2 : 1);
+    }
+
     public void write(NBTTagCompound n) {
         n.setInteger("destruction", destruction);
         n.setInteger("diffusion", diffusion);

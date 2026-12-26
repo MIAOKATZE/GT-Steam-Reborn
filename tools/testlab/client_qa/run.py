@@ -45,7 +45,7 @@ def main():
             a.render_distance=3
         if a.mode=='gallery' and isinstance(declared,list) and declared and isinstance(declared[0],dict):
             a.language=declared[0].get("language",a.language)
-        if isinstance(declared,dict) and declared.get("scriptOnly") in ("gtsr-native-tooltip-table-v1", "gtsr-native-tooltip-charts-v2", "gtsr-center-tooltip-v1", "core-tooltip-interaction-v1"):
+        if isinstance(declared,dict) and declared.get("scriptOnly") in ("gtsr-native-tooltip-table-v1", "gtsr-native-tooltip-charts-v2", "gtsr-center-tooltip-v1", "gtsr-weapon-tooltip-v1", "core-tooltip-interaction-v1"):
             a.language=declared.get("language","zh_CN")
             native_tooltip=True
         if isinstance(declared,dict) and declared.get("scriptOnly")=="gtsr-critical-visual-profile-v1":

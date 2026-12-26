@@ -27,6 +27,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.miaokatze.gtsr.client.weapons.WeaponKeys;
+import com.miaokatze.gtsr.client.weapons.WeaponTooltip;
 import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.items.SpacetimeAnchorBeacon;
@@ -256,6 +257,7 @@ public final class GTSRReviewedPages {
                             .getAsString();
                         if ("credit".equals(binding))
                             out.line(com.miaokatze.gtsr.common.util.GTSRUtils.getAddedByLine());
+                        else if (binding.startsWith("weapon.")) WeaponTooltip.append(out, block, stack);
                         else GTSRMegaTurbineTooltip.bind(binding, out);
                         cache[0] = false;
                     }

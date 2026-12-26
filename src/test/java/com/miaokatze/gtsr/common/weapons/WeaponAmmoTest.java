@@ -17,6 +17,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Random;
 
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -31,8 +34,13 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import com.google.gson.JsonParser;
 import com.miaokatze.gtsr.BaseSparseWorld;
+import com.miaokatze.gtsr.client.weapons.WeaponTooltip;
 import com.miaokatze.miaokatzecore.api.firearm.Trigger;
+import com.miaokatze.miaokatzecore.api.tooltip.component.NativeTooltipPage;
+import com.miaokatze.miaokatzecore.api.tooltip.component.TooltipChart;
+import com.miaokatze.miaokatzecore.api.tooltip.component.TooltipTable;
 
 import cpw.mods.fml.common.registry.FMLControlledNamespacedRegistry;
 
@@ -70,6 +78,134 @@ class WeaponAmmoTest {
             "delegate",
             ((FMLControlledNamespacedRegistry) Item.itemRegistry).getDelegate(item, Item.class));
         return item;
+    }
+
+    @Test
+    void nativeWeaponTablesFollowEveryModeWithoutMutatingTheHoveredStack() throws Exception {
+        for (String locale : new String[] { "zh_CN", "en_US" }) {
+            int bindings = 0;
+            String path = "/assets/gtsr/tooltip/" + locale + ".json";
+            try (var input = new InputStreamReader(getClass().getResourceAsStream(path), StandardCharsets.UTF_8)) {
+                var items = new JsonParser().parse(input)
+                    .getAsJsonObject()
+                    .getAsJsonArray("items");
+                for (var raw : items) {
+                    var entry = raw.getAsJsonObject();
+                    String id = entry.get("id")
+                        .getAsString();
+                    if (!id.startsWith("weapon.")) continue;
+                    WeaponKind kind = WeaponKind.valueOf(
+                        id.substring(7)
+                            .toUpperCase(java.util.Locale.ROOT));
+                    for (var tier : entry.getAsJsonObject("tiers")
+                        .entrySet()) {
+                        for (var block : tier.getValue()
+                            .getAsJsonArray()) {
+                            var b = block.getAsJsonObject();
+                            String type = b.get("type")
+                                .getAsString();
+                            if (!type.equals("dynamic") && !type.equals("damage")) continue;
+                            bindings++;
+                            for (int mode = 0; mode < WeaponMode.count(kind); mode++) checkReadout(
+                                kind,
+                                mode,
+                                tier.getKey()
+                                    .equals("detail"),
+                                b);
+                        }
+                    }
+                }
+            }
+            assertEquals(20, bindings);
+        }
+    }
+
+    private static void checkReadout(WeaponKind kind, int mode, boolean detail, com.google.gson.JsonObject block)
+        throws Exception {
+        ItemStack gun = new ItemStack(GUNS[kind.id]);
+        if (mode > 0) WeaponController.data(gun)
+            .setInteger("mode", mode);
+        var before = gun.hasTagCompound() ? gun.getTagCompound()
+            .copy() : null;
+        if (block.has("mimic")) {
+            String label = WeaponTooltip.header(block, gun);
+            assertTrue(label.contains("[item:gtsr:Ammo"));
+            assertFalse(label.contains("$s"));
+            assertEquals(before, gun.getTagCompound());
+            WeaponController.data(gun)
+                .setInteger("ammoType", 1);
+            assertTrue(
+                WeaponTooltip.header(block, gun)
+                    .contains("[item:gtsr:MimicAmmo"));
+            return;
+        }
+        var page = NativeTooltipPage.forItem(null);
+        WeaponTooltip.append(page, block, gun);
+        assertEquals(before, gun.getTagCompound());
+        List<?> components = (List<?>) get(page, "blocks");
+        Object last = components.get(components.size() - 1);
+        if (last instanceof TooltipChart graph) {
+            assertEquals(40.5, graph.value(0, graph.probeIndex), .001);
+            assertEquals(32.4, graph.value(1, graph.probeIndex), .001);
+            return;
+        }
+        var rows = ((TooltipTable) last).rows();
+        if (kind != WeaponKind.SINGULARITY) assertTrue(
+            rows.get(mode)
+                .get(0)
+                .startsWith("§b"));
+        switch (kind) {
+            case LM12 -> {
+                assertEquals(
+                    "20",
+                    rows.get(0)
+                        .get(2));
+                assertEquals(
+                    "10",
+                    rows.get(1)
+                        .get(2));
+            }
+            case T20 -> {
+                assertEquals(
+                    "1",
+                    rows.get(0)
+                        .get(2));
+                assertEquals(
+                    "3",
+                    rows.get(1)
+                        .get(2));
+            }
+            case QLZ04 -> {
+                assertEquals(
+                    "4 × 30",
+                    rows.get(1)
+                        .get(1));
+                assertEquals(
+                    "300",
+                    rows.get(2)
+                        .get(3));
+            }
+            case SINGULARITY -> {
+                boolean unstable = mode == WeaponMode.ALTERNATE;
+                String expected = detail ? (unstable ? "200 + 60" : "100 + 30") : (unstable ? "260" : "130");
+                assertEquals(
+                    expected,
+                    rows.get(1)
+                        .get(
+                            rows.get(1)
+                                .size() - 1));
+            }
+            case CONTAINMENT -> {
+                assertEquals(
+                    detail ? "45" : "180",
+                    rows.get(0)
+                        .get(1));
+                assertEquals(
+                    detail ? "96" : "480",
+                    rows.get(1)
+                        .get(1));
+            }
+        }
     }
 
     @AfterAll

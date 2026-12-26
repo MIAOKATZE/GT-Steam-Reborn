@@ -7823,60 +7823,28 @@
       "tiers": {
         "common": [
           {
-            "type": "line",
-            "text": "§aDeals §e5×§a damage to the Hive Mind and its brood.§r"
+            "type": "damage",
+            "text": "§7[item:gtsr:Ammo762Pack@0|7.62 mm pack]    Ignores §e%2$s§7 armor    §e%4$s rounds/pack§r",
+            "mimic": "§7[item:gtsr:MimicAmmo762Pack@0|7.62 mm mimic pack]    Ignores §e%2$s§7 armor    §e%4$s rounds/pack§r"
           },
           {
-            "type": "line",
-            "binding": "weaponKeys",
-            "text": "§7Hold [left:Left] to fire or [right:Right] to focus. [key:%1$s] changes modes.§r"
-          },
-          {
-            "type": "line",
-            "binding": "weaponKeys",
-            "text": "§7[key:%2$s] 7.62 mm pack  [key:%3$s] Reload §e3.1 s§7 empty, §e2.5 s§7 with rounds left.§r"
-          },
-          {
-            "type": "table",
+            "type": "dynamic",
+            "binding": "weapon.stats",
             "columns": [
               "Mode",
-              "First shot",
-              "Base",
-              "Max rate",
+              "Damage/shot",
+              "Max shots/s",
               "Heat lock"
             ],
-            "rows": [
-              [
-                "§6Standard",
-                "0.5 s",
-                "§e6",
-                "§e20 rounds/s",
-                "§cYes"
-              ],
-              [
-                "§bSuppression",
-                "0.3 s",
-                "§e5",
-                "§e10 rounds/s",
-                "§aNo"
-              ]
+            "lock": [
+              "§cYes",
+              "§aNo"
             ]
           },
           {
-            "type": "damage",
-            "text": "§7Current mode · §e%s§7 damage, §e%s§7 armor penetration.§r"
-          },
-          {
             "type": "line",
-            "text": "§7Standard locks on overheat. Cooling starts after §e1 s§7 of rest. Resumes at §e25%§7.§r"
-          },
-          {
-            "type": "line",
-            "text": "§7Hits ignore damage cooldowns and cause no knockback.§r"
-          },
-          {
-            "type": "warning",
-            "text": "§cFiring in the Celestial Court’s arena empowers its next attack.§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%2$s] Switch ammo    [key:%1$s] Switch mode§r"
           },
           {
             "type": "line",
@@ -7886,93 +7854,33 @@
         ],
         "detail": [
           {
-            "type": "line",
-            "text": "§aDeals §e5×§a damage to the Hive Mind and its brood.§r"
+            "type": "damage",
+            "text": "§7[item:gtsr:Ammo762Pack@0|7.62 mm pack]    Ignores §e%2$s§7 armor    §e%4$s rounds/pack§r",
+            "mimic": "§7[item:gtsr:MimicAmmo762Pack@0|7.62 mm mimic pack]    Ignores §e%2$s§7 armor    §e%4$s rounds/pack§r"
           },
           {
-            "type": "line",
-            "binding": "weaponKeys",
-            "text": "§7Hold [left:Left] to fire or [right:Right] to focus. [key:%1$s] changes modes.§r"
-          },
-          {
-            "type": "line",
-            "binding": "weaponKeys",
-            "text": "§7[key:%2$s] 7.62 mm pack  [key:%3$s] Reload §e3.1 s§7 empty, §e2.5 s§7 with rounds left.§r"
-          },
-          {
-            "type": "table",
+            "type": "dynamic",
+            "binding": "weapon.stats",
             "columns": [
               "Mode",
-              "First shot",
-              "Base",
-              "Max rate",
+              "Damage/shot",
+              "Max shots/s",
+              "First shot (s)",
               "Heat lock"
             ],
-            "rows": [
-              [
-                "§6Standard",
-                "0.5 s",
-                "§e6",
-                "§e20 rounds/s",
-                "§cYes"
-              ],
-              [
-                "§bSuppression",
-                "0.3 s",
-                "§e5",
-                "§e10 rounds/s",
-                "§aNo"
-              ]
-            ]
-          },
-          {
-            "type": "damage",
-            "text": "§7Current mode · §e%s§7 damage, §e%s§7 armor penetration.§r"
-          },
-          {
-            "type": "line",
-            "text": "§7Standard locks on overheat. Cooling starts after §e1 s§7 of rest. Resumes at §e25%§7.§r"
-          },
-          {
-            "type": "line",
-            "text": "§7Hits ignore damage cooldowns and cause no knockback.§r"
-          },
-          {
-            "type": "line",
-            "text": "§7The belt draws rounds from the pack as you fire.§r"
-          },
-          {
-            "type": "table",
-            "columns": [
-              "Choose one",
-              "Per level",
-              "Max"
-            ],
-            "rows": [
-              [
-                "Armor Piercing",
-                "+5% damage, +20% penetration",
-                "III"
-              ],
-              [
-                "Incendiary",
-                "+5% damage, +5 s burn time",
-                "III"
-              ],
-              [
-                "Hollow Point",
-                "+25% damage, −10% penetration",
-                "III"
-              ]
+            "lock": [
+              "§cYes",
+              "§aNo"
             ]
           },
           {
             "type": "line",
-            "text": "§dAmmunition Conservation V§7 · §e10%§7 per level to save each round.§r"
+            "text": "§7Cooling starts after §e1 s§7. Fire again at §e25%§7 heat.§r"
           },
           {
-            "type": "warning",
-            "text": "§cFiring in the Celestial Court’s arena empowers its next attack.§r"
+            "type": "line",
+            "binding": "weaponKeys",
+            "text": "§7[key:%2$s] Switch ammo    [key:%1$s] Switch mode§r"
           },
           {
             "type": "line",
@@ -7982,22 +7890,14 @@
         ],
         "quick": [
           {
-            "type": "line",
-            "text": "§aDeals §e5×§a damage to the Hive Mind and its brood.§r"
+            "type": "damage",
+            "text": "§7[item:gtsr:Ammo762Pack@0|7.62 mm pack]    §b%3$s§7    Damage §e%1$s§r",
+            "mimic": "§7[item:gtsr:MimicAmmo762Pack@0|7.62 mm mimic pack]    §b%3$s§7    Damage §e%1$s§r"
           },
           {
             "type": "line",
             "binding": "weaponKeys",
-            "text": "§7[key:%1$s] switches between §6Standard§7 for speed and §bSuppression§7 to avoid heat lock.§r"
-          },
-          {
-            "type": "line",
-            "binding": "weaponKeys",
-            "text": "§7[key:%2$s] 7.62 mm pack  [key:%3$s] Reload §e3.1 s§7 empty, §e2.5 s§7 with rounds left.§r"
-          },
-          {
-            "type": "warning",
-            "text": "§cFiring in the Celestial Court’s arena empowers its next attack.§r"
+            "text": "§7[key:%2$s] Switch ammo    [key:%1$s] Switch mode§r"
           },
           {
             "type": "line",
@@ -8070,58 +7970,28 @@
       "tiers": {
         "common": [
           {
-            "type": "line",
-            "text": "§aDeals §e5×§a damage to the Hive Mind and its brood.§r"
+            "type": "damage",
+            "text": "§7[item:gtsr:Ammo20Pack@0|20 mm pack]    Ignores §e%2$s§7 armor    §e%4$s rounds/pack§7    §e%5$s shots/s§r",
+            "mimic": "§7[item:gtsr:MimicAmmo20Pack@0|20 mm mimic pack]    Ignores §e%2$s§7 armor    §e%4$s rounds/pack§7    §e%5$s shots/s§r"
           },
           {
-            "type": "line",
-            "binding": "weaponKeys",
-            "text": "§7Hold [left:Left] to fire or [right:Right] to focus. [key:%1$s] changes modes.§r"
-          },
-          {
-            "type": "line",
-            "binding": "weaponKeys",
-            "text": "§7[key:%2$s] 20 mm pack  [key:%3$s] Reload §e3.5 s§7 empty, §e2.8 s§7 with rounds left.§r"
-          },
-          {
-            "type": "table",
+            "type": "dynamic",
+            "binding": "weapon.stats",
             "columns": [
               "Mode",
-              "Base damage",
-              "Blast radius"
+              "Damage/shot",
+              "Splash radius (blocks)",
+              "Fuse"
             ],
-            "rows": [
-              [
-                "§6Standard",
-                "§e32",
-                "1 block"
-              ],
-              [
-                "§bAirburst",
-                "§e22",
-                "3 blocks"
-              ]
+            "fuses": [
+              "Impact",
+              "Within §e1.5 blocks"
             ]
           },
           {
-            "type": "damage",
-            "text": "§7Current mode · §e%s§7 damage, §e%s§7 armor penetration. Fires §e2.5 rounds/s§7.§r"
-          },
-          {
             "type": "line",
-            "text": "§7Airburst triggers at §e1.5 blocks§7. Neither mode breaks blocks.§r"
-          },
-          {
-            "type": "line",
-            "text": "§7Stop for §e1 s§7 to cool. Heat lock clears at §e25%§7.§r"
-          },
-          {
-            "type": "line",
-            "text": "§7Hits ignore damage cooldowns and cause no knockback.§r"
-          },
-          {
-            "type": "warning",
-            "text": "§cFiring in the Celestial Court’s arena empowers its next attack.§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%2$s] Switch ammo    [key:%1$s] Switch mode§r"
           },
           {
             "type": "line",
@@ -8131,91 +8001,32 @@
         ],
         "detail": [
           {
-            "type": "line",
-            "text": "§aDeals §e5×§a damage to the Hive Mind and its brood.§r"
+            "type": "damage",
+            "text": "§7[item:gtsr:Ammo20Pack@0|20 mm pack]    Ignores §e%2$s§7 armor    §e%4$s rounds/pack§7    §e%5$s shots/s§r",
+            "mimic": "§7[item:gtsr:MimicAmmo20Pack@0|20 mm mimic pack]    Ignores §e%2$s§7 armor    §e%4$s rounds/pack§7    §e%5$s shots/s§r"
           },
           {
-            "type": "line",
-            "binding": "weaponKeys",
-            "text": "§7Hold [left:Left] to fire or [right:Right] to focus. [key:%1$s] changes modes.§r"
-          },
-          {
-            "type": "line",
-            "binding": "weaponKeys",
-            "text": "§7[key:%2$s] 20 mm pack  [key:%3$s] Reload §e3.5 s§7 empty, §e2.8 s§7 with rounds left.§r"
-          },
-          {
-            "type": "table",
+            "type": "dynamic",
+            "binding": "weapon.stats",
             "columns": [
               "Mode",
-              "Base damage",
-              "Blast radius"
+              "Damage/shot",
+              "Splash radius (blocks)",
+              "Fuse"
             ],
-            "rows": [
-              [
-                "§6Standard",
-                "§e32",
-                "1 block"
-              ],
-              [
-                "§bAirburst",
-                "§e22",
-                "3 blocks"
-              ]
-            ]
-          },
-          {
-            "type": "damage",
-            "text": "§7Current mode · §e%s§7 damage, §e%s§7 armor penetration. Fires §e2.5 rounds/s§7.§r"
-          },
-          {
-            "type": "line",
-            "text": "§7Airburst triggers at §e1.5 blocks§7. Neither mode breaks blocks.§r"
-          },
-          {
-            "type": "line",
-            "text": "§7Stop for §e1 s§7 to cool. Heat lock clears at §e25%§7.§r"
-          },
-          {
-            "type": "line",
-            "text": "§7Hits ignore damage cooldowns and cause no knockback.§r"
-          },
-          {
-            "type": "line",
-            "text": "§7The belt draws rounds from the pack as you fire.§r"
-          },
-          {
-            "type": "table",
-            "columns": [
-              "Choose one",
-              "Per level",
-              "Max"
-            ],
-            "rows": [
-              [
-                "Armor Piercing",
-                "+5% damage, +20% penetration",
-                "III"
-              ],
-              [
-                "Incendiary",
-                "+5% damage, +5 s burn time",
-                "III"
-              ],
-              [
-                "Hollow Point",
-                "+25% damage, −10% penetration",
-                "III"
-              ]
+            "fuses": [
+              "Impact",
+              "Within §e1.5 blocks"
             ]
           },
           {
             "type": "line",
-            "text": "§dAmmunition Conservation V§7 · §e10%§7 per level to save each round.§r"
+            "text": "§7Cooling starts after §e1 s§7. Fire again at §e25%§7 heat.§r"
           },
           {
-            "type": "warning",
-            "text": "§cFiring in the Celestial Court’s arena empowers its next attack.§r"
+            "type": "line",
+            "binding": "weaponKeys",
+            "text": "§7[key:%2$s] Switch ammo    [key:%1$s] Switch mode§r"
           },
           {
             "type": "line",
@@ -8225,22 +8036,14 @@
         ],
         "quick": [
           {
-            "type": "line",
-            "text": "§aDeals §e5×§a damage to the Hive Mind and its brood.§r"
+            "type": "damage",
+            "text": "§7[item:gtsr:Ammo20Pack@0|20 mm pack]    §b%3$s§7    Damage §e%1$s§r",
+            "mimic": "§7[item:gtsr:MimicAmmo20Pack@0|20 mm mimic pack]    §b%3$s§7    Damage §e%1$s§r"
           },
           {
             "type": "line",
             "binding": "weaponKeys",
-            "text": "§7[key:%1$s] switches between §6Standard§7 for damage and §bAirburst§7 for area. §cWatch the heat.§r"
-          },
-          {
-            "type": "line",
-            "binding": "weaponKeys",
-            "text": "§7[key:%2$s] 20 mm pack  [key:%3$s] Reload §e3.5 s§7 empty, §e2.8 s§7 with rounds left.§r"
-          },
-          {
-            "type": "warning",
-            "text": "§cFiring in the Celestial Court’s arena empowers its next attack.§r"
+            "text": "§7[key:%2$s] Switch ammo    [key:%1$s] Switch mode§r"
           },
           {
             "type": "line",
@@ -8313,67 +8116,28 @@
       "tiers": {
         "common": [
           {
-            "type": "line",
-            "text": "§aDeals §e5×§a damage to the Rampart Breaker. Other blasts deal §e2×§a.§r"
+            "type": "damage",
+            "text": "§7[item:gtsr:Ammo35Pack@0|35 mm pack]    Ignores §e%2$s§7 armor§r",
+            "mimic": "§7[item:gtsr:MimicAmmo35Pack@0|35 mm mimic pack]    Ignores §e%2$s§7 armor§r"
           },
           {
-            "type": "line",
-            "binding": "weaponKeys",
-            "text": "§7Hold [left:Left] to fire or [right:Right] to focus. [key:%1$s] changes modes.§r"
-          },
-          {
-            "type": "line",
-            "binding": "weaponKeys",
-            "text": "§7[key:%2$s] 35 mm pack  [key:%3$s] Load one by one in Drum. Hold [left:Left] to close and fire.§r"
-          },
-          {
-            "type": "table",
+            "type": "dynamic",
+            "binding": "weapon.stats",
             "columns": [
               "Mode",
+              "Damage/shot",
               "Rounds",
-              "Interval",
-              "Effect"
-            ],
-            "rows": [
-              [
-                "§6Standard",
-                "12",
-                "12 ticks",
-                "60 damage, radius 2"
-              ],
-              [
-                "§bCanister",
-                "12",
-                "12 ticks",
-                "30 × 4 damage"
-              ],
-              [
-                "§dDrum",
-                "8",
-                "4 ticks",
-                "48 damage, radius 2"
-              ]
+              "RPM"
             ]
           },
           {
-            "type": "damage",
-            "text": "§7Current damage §e%s§7 (per fragment in Canister), ignores §e%s§7 armor.§r"
+            "type": "line",
+            "text": "§7Changing modes reloads the launcher.§r"
           },
           {
             "type": "line",
-            "text": "§7Canister splits within §e4 blocks§7. Standard and Drum lose damage toward the blast edge.§r"
-          },
-          {
-            "type": "line",
-            "text": "§7Changing modes reloads. Box reloads take §e2.2 s§7 empty or §e1.8 s§7 with rounds left.§r"
-          },
-          {
-            "type": "line",
-            "text": "§7Hits ignore damage cooldowns and cause no knockback.§r"
-          },
-          {
-            "type": "warning",
-            "text": "§cFiring in the Celestial Court’s arena empowers its next attack.§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%2$s] Switch ammo    [key:%1$s] Switch mode§r"
           },
           {
             "type": "line",
@@ -8383,100 +8147,42 @@
         ],
         "detail": [
           {
-            "type": "line",
-            "text": "§aDeals §e5×§a damage to the Rampart Breaker. Other blasts deal §e2×§a.§r"
+            "type": "damage",
+            "text": "§7[item:gtsr:Ammo35Pack@0|35 mm pack]    Ignores §e%2$s§7 armor§r",
+            "mimic": "§7[item:gtsr:MimicAmmo35Pack@0|35 mm mimic pack]    Ignores §e%2$s§7 armor§r"
           },
           {
-            "type": "line",
-            "binding": "weaponKeys",
-            "text": "§7Hold [left:Left] to fire or [right:Right] to focus. [key:%1$s] changes modes.§r"
-          },
-          {
-            "type": "line",
-            "binding": "weaponKeys",
-            "text": "§7[key:%2$s] 35 mm pack  [key:%3$s] Load one by one in Drum. Hold [left:Left] to close and fire.§r"
-          },
-          {
-            "type": "table",
+            "type": "dynamic",
+            "binding": "weapon.stats",
             "columns": [
               "Mode",
+              "Damage/shot",
               "Rounds",
-              "Interval",
-              "Effect"
-            ],
-            "rows": [
-              [
-                "§6Standard",
-                "12",
-                "12 ticks",
-                "60 damage, radius 2"
-              ],
-              [
-                "§bCanister",
-                "12",
-                "12 ticks",
-                "30 × 4 damage"
-              ],
-              [
-                "§dDrum",
-                "8",
-                "4 ticks",
-                "48 damage, radius 2"
-              ]
+              "RPM",
+              "Blast radius (blocks)"
             ]
           },
           {
-            "type": "damage",
-            "text": "§7Current damage §e%s§7 (per fragment in Canister), ignores §e%s§7 armor.§r"
+            "type": "line",
+            "text": "§7Changing modes reloads the launcher.§r"
           },
           {
             "type": "line",
-            "text": "§7Canister splits within §e4 blocks§7. Standard and Drum lose damage toward the blast edge.§r"
+            "text": "§7Canister splits within §e4 blocks§7 of the target. Each fragment hits separately.§r"
           },
           {
-            "type": "line",
-            "text": "§7Changing modes reloads. Box reloads take §e2.2 s§7 empty or §e1.8 s§7 with rounds left.§r"
-          },
-          {
-            "type": "line",
-            "text": "§7Hits ignore damage cooldowns and cause no knockback.§r"
-          },
-          {
-            "type": "line",
-            "text": "§7An empty Drum takes §e3.6 s§7 to fill. Damage, penetration and fire apply to each fragment.§r"
-          },
-          {
-            "type": "table",
+            "type": "dynamic",
+            "binding": "weapon.blast",
             "columns": [
-              "Choose one",
-              "Per level",
-              "Max"
-            ],
-            "rows": [
-              [
-                "Armor Piercing",
-                "+5% damage, +20% penetration",
-                "III"
-              ],
-              [
-                "Incendiary",
-                "+5% damage, +5 s burn time",
-                "III"
-              ],
-              [
-                "Hollow Point",
-                "+25% damage, −10% penetration",
-                "III"
-              ]
+              "Standard and Drum",
+              "Distance from center (blocks)",
+              "Damage"
             ]
           },
           {
             "type": "line",
-            "text": "§dAmmunition Conservation V§7 · §e10%§7 per level to save each round.§r"
-          },
-          {
-            "type": "warning",
-            "text": "§cFiring in the Celestial Court’s arena empowers its next attack.§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%2$s] Switch ammo    [key:%1$s] Switch mode§r"
           },
           {
             "type": "line",
@@ -8486,22 +8192,14 @@
         ],
         "quick": [
           {
-            "type": "line",
-            "text": "§aDeals §e5×§a damage to the Rampart Breaker. Other blasts deal §e2×§a.§r"
+            "type": "damage",
+            "text": "§7[item:gtsr:Ammo35Pack@0|35 mm pack]    §b%3$s§7    Damage §e%1$s§r",
+            "mimic": "§7[item:gtsr:MimicAmmo35Pack@0|35 mm mimic pack]    §b%3$s§7    Damage §e%1$s§r"
           },
           {
             "type": "line",
             "binding": "weaponKeys",
-            "text": "§7[key:%1$s] cycles §6Standard§7, §bCanister§7 and rapid-fire §dDrum§7, then reloads.§r"
-          },
-          {
-            "type": "line",
-            "binding": "weaponKeys",
-            "text": "§7[key:%2$s] 35 mm pack  [key:%3$s] Load one by one in Drum. Hold [left:Left] to close and fire.§r"
-          },
-          {
-            "type": "warning",
-            "text": "§cFiring in the Celestial Court’s arena empowers its next attack.§r"
+            "text": "§7[key:%2$s] Switch ammo    [key:%1$s] Switch mode§r"
           },
           {
             "type": "line",
@@ -8574,87 +8272,25 @@
       "tiers": {
         "common": [
           {
-            "type": "line",
-            "text": "§aUnstable makes the Silent King take §e2×§a damage for §e120 s§a. Hits refresh the timer.§r"
+            "type": "dynamic",
+            "binding": "weapon.stats",
+            "columns": [
+              "Core",
+              "Pull (blocks)",
+              "Blast (blocks)",
+              "Blast damage"
+            ],
+            "cores": [
+              "[item:gtsr:SteamEntangledSingularity@0|Standard]",
+              "[item:gtsr:CriticalSteamEntangledSingularity@0|Critical]"
+            ],
+            "text": "§bStandard§7 pulls for §e%s s§7. §dUnstable§7 charges for §e%s s§7 and fires on release.§r",
+            "unstable": "§dUnstable§7 fires on release after §e%s s§7 and detonates on impact.§r"
           },
           {
             "type": "line",
             "binding": "weaponKeys",
-            "text": "§7Readies in §e0.8 s§7. Only firing spends a core. [key:%2$s] Ammo  [key:%1$s] Mode§r"
-          },
-          {
-            "type": "table",
-            "columns": [
-              "Mode",
-              "Fire",
-              "On impact or remote trigger"
-            ],
-            "rows": [
-              [
-                "§6Standard",
-                "[left:Left click]",
-                "Pull for 16 s, then blast"
-              ],
-              [
-                "§dUnstable",
-                "Hold [left:Left click] 3 s, release",
-                "Instant blast, 2× radius & damage"
-              ]
-            ]
-          },
-          {
-            "type": "line",
-            "text": "§7[left:Left click] again in flight to detonate after §e0.5 s§7.§r"
-          },
-          {
-            "type": "table",
-            "columns": [
-              "Standard, unenchanted",
-              "Regular",
-              "Critical"
-            ],
-            "rows": [
-              [
-                "Pull radius",
-                "5 blocks",
-                "10 blocks"
-              ],
-              [
-                "Pull damage per second",
-                "§e4",
-                "§e10"
-              ],
-              [
-                "Blast radius",
-                "3 blocks",
-                "6 blocks"
-              ],
-              [
-                "Blast (physical + magic)",
-                "§e40 + 10",
-                "§e100 + 30"
-              ]
-            ]
-          },
-          {
-            "type": "line",
-            "text": "§6Each Standard pull can interrupt the King once. This enrages him.§r"
-          },
-          {
-            "type": "line",
-            "text": "§7First interrupt starts a fixed timer. Pulls work for §e30 s§7, then fail for §e30 s§7.§r"
-          },
-          {
-            "type": "line",
-            "text": "§7Hits ignore damage cooldowns and cause no knockback.§r"
-          },
-          {
-            "type": "warning",
-            "text": "§cAllies can get hurt. Destruction breaks blocks outside the Ruins.§r"
-          },
-          {
-            "type": "warning",
-            "text": "§cFiring in the Celestial Court’s arena empowers its next attack.§r"
+            "text": "§7[key:%2$s] Switch ammo    [key:%1$s] Switch mode§r"
           },
           {
             "type": "line",
@@ -8664,120 +8300,30 @@
         ],
         "detail": [
           {
+            "type": "dynamic",
+            "binding": "weapon.stats",
+            "columns": [
+              "Core",
+              "Pull (blocks)",
+              "Dmg/s",
+              "Blast (blocks)",
+              "Physical + magic"
+            ],
+            "cores": [
+              "[item:gtsr:SteamEntangledSingularity@0|Standard]",
+              "[item:gtsr:CriticalSteamEntangledSingularity@0|Critical]"
+            ],
+            "text": "§bStandard§7 pulls for §e%s s§7. §dUnstable§7 charges for §e%s s§7 and fires on release.§r",
+            "unstable": "§dUnstable§7 fires on release after §e%s s§7 and detonates on impact.§r"
+          },
+          {
             "type": "line",
-            "text": "§aUnstable makes the Silent King take §e2×§a damage for §e120 s§a. Hits refresh the timer.§r"
+            "text": "§7Press fire again in flight to trigger after §e0.5 s§7.§r"
           },
           {
             "type": "line",
             "binding": "weaponKeys",
-            "text": "§7Readies in §e0.8 s§7. Only firing spends a core. [key:%2$s] Ammo  [key:%1$s] Mode§r"
-          },
-          {
-            "type": "table",
-            "columns": [
-              "Mode",
-              "Fire",
-              "On impact or remote trigger"
-            ],
-            "rows": [
-              [
-                "§6Standard",
-                "[left:Left click]",
-                "Pull for 16 s, then blast"
-              ],
-              [
-                "§dUnstable",
-                "Hold [left:Left click] 3 s, release",
-                "Instant blast, 2× radius & damage"
-              ]
-            ]
-          },
-          {
-            "type": "line",
-            "text": "§7[left:Left click] again in flight to detonate after §e0.5 s§7.§r"
-          },
-          {
-            "type": "table",
-            "columns": [
-              "Standard, unenchanted",
-              "Regular",
-              "Critical"
-            ],
-            "rows": [
-              [
-                "Pull radius",
-                "5 blocks",
-                "10 blocks"
-              ],
-              [
-                "Pull damage per second",
-                "§e4",
-                "§e10"
-              ],
-              [
-                "Blast radius",
-                "3 blocks",
-                "6 blocks"
-              ],
-              [
-                "Blast (physical + magic)",
-                "§e40 + 10",
-                "§e100 + 30"
-              ]
-            ]
-          },
-          {
-            "type": "line",
-            "text": "§6Each Standard pull can interrupt the King once. This enrages him.§r"
-          },
-          {
-            "type": "line",
-            "text": "§7First interrupt starts a fixed timer. Pulls work for §e30 s§7, then fail for §e30 s§7.§r"
-          },
-          {
-            "type": "line",
-            "text": "§7Hits ignore damage cooldowns and cause no knockback.§r"
-          },
-          {
-            "type": "table",
-            "columns": [
-              "Enchantments (max V)",
-              "Per level"
-            ],
-            "rows": [
-              [
-                "Diffusion",
-                "+1 block of pull radius"
-              ],
-              [
-                "Duration",
-                "+1.5 s of pull time"
-              ],
-              [
-                "Tearing",
-                "+20% pull damage"
-              ],
-              [
-                "Quenching",
-                "+20% blast damage"
-              ],
-              [
-                "Destruction",
-                "+5 blocks/tick for 8 s, extended by Duration"
-              ],
-              [
-                "Ammunition Conservation",
-                "10% chance to save the core on firing"
-              ]
-            ]
-          },
-          {
-            "type": "warning",
-            "text": "§cAllies can get hurt. Destruction breaks blocks outside the Ruins.§r"
-          },
-          {
-            "type": "warning",
-            "text": "§cFiring in the Celestial Court’s arena empowers its next attack.§r"
+            "text": "§7[key:%2$s] Switch ammo    [key:%1$s] Switch mode§r"
           },
           {
             "type": "line",
@@ -8788,28 +8334,12 @@
         "quick": [
           {
             "type": "line",
-            "text": "§aUnstable makes the Silent King take §e2×§a damage for §e120 s§a. Hits refresh the timer.§r"
+            "text": "§bStandard§7 pulls, then detonates. §dUnstable§7 fires on release after §e3 s§7.§r"
           },
           {
             "type": "line",
             "binding": "weaponKeys",
-            "text": "§7Readies in §e0.8 s§7. Only firing spends a core. [key:%2$s] Ammo  [key:%1$s] Mode§r"
-          },
-          {
-            "type": "line",
-            "text": "§7Standard pulls for §e16 s§7. In Unstable, hold [left:Left] for §e3 s§7 and release.§r"
-          },
-          {
-            "type": "line",
-            "text": "§6Each Standard pull can interrupt the King once. This enrages him.§r"
-          },
-          {
-            "type": "warning",
-            "text": "§cAllies can get hurt. Destruction breaks blocks outside the Ruins.§r"
-          },
-          {
-            "type": "warning",
-            "text": "§cFiring in the Celestial Court’s arena empowers its next attack.§r"
+            "text": "§7[key:%2$s] Switch ammo    [key:%1$s] Switch mode§r"
           },
           {
             "type": "line",
@@ -8829,70 +8359,33 @@
         "common": [
           {
             "type": "line",
-            "text": "§a§e5×§a radiation vs. the Antimemetic Entity. Hits can cause §e5 s§a of convulsions.§r"
+            "text": "§7Uses [item:gtsr:ContainmentAmmo@0|Nuclear Containment Cell] from your inventory. Radiation ignores armor.§r"
           },
           {
-            "type": "line",
-            "text": "§7Convulsions cannot recur for §e5 s§7 after they end. The final phase is immune.§r"
-          },
-          {
-            "type": "line",
-            "binding": "weaponKeys",
-            "text": "§7[key:%1$s] Mode  [left:Left click] Fire a field or hold for a beam.§r"
-          },
-          {
-            "type": "line",
-            "text": "§7Draws [item:gtsr:ContainmentAmmo@0|Nuclear Containment Cells] directly from your inventory.§r"
-          },
-          {
-            "type": "table",
+            "type": "dynamic",
+            "binding": "weapon.stats",
             "columns": [
               "Mode",
-              "Per cell",
-              "Base radiation damage",
+              "Damage/s",
+              "Seconds/cell",
               "Reach"
             ],
-            "rows": [
-              [
-                "§6Field",
-                "1 field",
-                "§e45§r every 5 ticks",
-                "16-block radius"
-              ],
-              [
-                "§bBeam",
-                "6 s of beam",
-                "§e96§r every 4 ticks",
-                "100 blocks"
-              ]
+            "ranges": [
+              "%s-block radius",
+              "%s-block range"
             ]
-          },
-          {
-            "type": "line",
-            "text": "§7Lasts §e12 s§7. Cooldown §e4 s§7. Solid walls block damage. Your own fields do not stack.§r"
-          },
-          {
-            "type": "line",
-            "text": "§7The beam uses a cell up front. Its timer runs even if you stop or switch modes.§r"
-          },
-          {
-            "type": "line",
-            "text": "§7Resume within §e6 s§7 to reuse the cell. Firing past that costs another.§r"
           },
           {
             "type": "ammo"
           },
           {
             "type": "line",
-            "text": "§7The beam pierces creatures and stops at solid blocks.§r"
+            "text": "§7The beam timer continues after release.§r"
           },
           {
             "type": "line",
-            "text": "§7Hits ignore damage cooldowns and cause no knockback.§r"
-          },
-          {
-            "type": "warning",
-            "text": "§cFiring in the Celestial Court’s arena empowers its next attack.§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%1$s] Switch mode§r"
           },
           {
             "type": "line",
@@ -8903,95 +8396,38 @@
         "detail": [
           {
             "type": "line",
-            "text": "§a§e5×§a radiation vs. the Antimemetic Entity. Hits can cause §e5 s§a of convulsions.§r"
+            "text": "§7Uses [item:gtsr:ContainmentAmmo@0|Nuclear Containment Cell] from your inventory. Radiation ignores armor.§r"
           },
           {
-            "type": "line",
-            "text": "§7Convulsions cannot recur for §e5 s§7 after they end. The final phase is immune.§r"
-          },
-          {
-            "type": "line",
-            "binding": "weaponKeys",
-            "text": "§7[key:%1$s] Mode  [left:Left click] Fire a field or hold for a beam.§r"
-          },
-          {
-            "type": "line",
-            "text": "§7Draws [item:gtsr:ContainmentAmmo@0|Nuclear Containment Cells] directly from your inventory.§r"
-          },
-          {
-            "type": "table",
+            "type": "dynamic",
+            "binding": "weapon.stats",
             "columns": [
               "Mode",
-              "Per cell",
-              "Base radiation damage",
+              "Damage/hit",
+              "Hits/s",
+              "Seconds/cell",
               "Reach"
             ],
-            "rows": [
-              [
-                "§6Field",
-                "1 field",
-                "§e45§r every 5 ticks",
-                "16-block radius"
-              ],
-              [
-                "§bBeam",
-                "6 s of beam",
-                "§e96§r every 4 ticks",
-                "100 blocks"
-              ]
+            "ranges": [
+              "%s-block radius",
+              "%s-block range"
             ]
-          },
-          {
-            "type": "line",
-            "text": "§7Lasts §e12 s§7. Cooldown §e4 s§7. Solid walls block damage. Your own fields do not stack.§r"
-          },
-          {
-            "type": "line",
-            "text": "§7The beam uses a cell up front. Its timer runs even if you stop or switch modes.§r"
-          },
-          {
-            "type": "line",
-            "text": "§7Resume within §e6 s§7 to reuse the cell. Firing past that costs another.§r"
           },
           {
             "type": "ammo"
           },
           {
             "type": "line",
-            "text": "§7The beam pierces creatures and stops at solid blocks.§r"
+            "text": "§7Field cooldown §e4 s§7. Your fields do not stack.§r"
           },
           {
             "type": "line",
-            "text": "§7Hits ignore damage cooldowns and cause no knockback.§r"
+            "text": "§7The beam timer continues after release.§r"
           },
           {
             "type": "line",
-            "text": "§7Fields open on first contact or at §e100 blocks§7. Both modes bypass armor and spare the shooter.§r"
-          },
-          {
-            "type": "table",
-            "columns": [
-              "Enchantments (max V)",
-              "Per level"
-            ],
-            "rows": [
-              [
-                "Diffusion",
-                "+1 block of field radius"
-              ],
-              [
-                "Duration",
-                "+1.5 s of field duration"
-              ],
-              [
-                "Tearing",
-                "+20% field and beam damage"
-              ]
-            ]
-          },
-          {
-            "type": "warning",
-            "text": "§cFiring in the Celestial Court’s arena empowers its next attack.§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%1$s] Switch mode§r"
           },
           {
             "type": "line",
@@ -9002,27 +8438,15 @@
         "quick": [
           {
             "type": "line",
-            "text": "§a§e5×§a radiation vs. the Antimemetic Entity. Hits can cause §e5 s§a of convulsions.§r"
-          },
-          {
-            "type": "line",
-            "binding": "weaponKeys",
-            "text": "§7[key:%1$s] Mode  [left:Left click] Field  Hold for beam§r"
-          },
-          {
-            "type": "line",
-            "text": "§7§e1 cell§7 from your inventory powers §e1 field§7 or §e6 s§7 of beam fire.§r"
-          },
-          {
-            "type": "line",
-            "text": "§7Stop or switch modes and the timer keeps running. Resume before it expires to reuse the cell.§r"
+            "text": "§7One [item:gtsr:ContainmentAmmo@0|Nuclear Containment Cell] powers §e1 field§7 or §e6 s§7 of beam fire.§r"
           },
           {
             "type": "ammo"
           },
           {
-            "type": "warning",
-            "text": "§cFiring in the Celestial Court’s arena empowers its next attack.§r"
+            "type": "line",
+            "binding": "weaponKeys",
+            "text": "§7[key:%1$s] Switch mode§r"
           },
           {
             "type": "line",

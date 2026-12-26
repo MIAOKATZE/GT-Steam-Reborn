@@ -28,7 +28,7 @@ import io.netty.buffer.ByteBuf;
 /** Project 1225. The beam and the field share one physical muzzle and one block trace. */
 public final class EntityContainmentField extends Entity implements IEntityAdditionalSpawnData {
 
-    public static final int PERIOD = 5;
+    public static final int PERIOD = 5, FIELD_TICKS = 240;
     public static final double RANGE = 100;
     private static final Map<World, Pulses> PULSES = new WeakHashMap<>();
     private UUID owner;
@@ -110,7 +110,7 @@ public final class EntityContainmentField extends Entity implements IEntityAddit
             if (wall != null && behind(bounds, muzzle, wall) || !EntityWeaponProjectile.exposed(world, hit, bounds))
                 continue;
             if (beam) {
-                source.hit(target, WeaponMode.damage(WeaponKind.CONTAINMENT, mode) * (1 + .2f * frozen.tearing));
+                source.hit(target, frozen.radiationDamage(mode));
             } else if (muzzle.squareDistanceTo(hit) < nearest) {
                 end = hit;
                 nearest = muzzle.squareDistanceTo(hit);
@@ -121,7 +121,7 @@ public final class EntityContainmentField extends Entity implements IEntityAddit
             field.owner = player.getUniqueID();
             field.launch = new WeaponDamageSource.Launch(player, WeaponKind.CONTAINMENT);
             field.enchantments = frozen;
-            field.duration = 240 + 30 * frozen.duration;
+            field.duration = frozen.extendedTicks(FIELD_TICKS);
             field.deployed = world.getTotalWorldTime();
             // A field placed on a wall must trace out from the incident side of either block face.
             Vec3 origin = end == wall ? EntityWeaponProjectile.blastOrigin(block, end) : end;
@@ -168,9 +168,7 @@ public final class EntityContainmentField extends Entity implements IEntityAddit
             if (EncounterHitboxes.distanceSquared(target, posX, posY, posZ) <= r * r
                 && EntityWeaponProjectile.exposed(worldObj, center, EncounterHitboxes.attackBounds(target))
                 && pulses.claim(owner, target.getUniqueID()))
-                source.hit(
-                    target,
-                    WeaponMode.damage(WeaponKind.CONTAINMENT, WeaponMode.STANDARD) * (1 + .2f * enchantments.tearing));
+                source.hit(target, enchantments.radiationDamage(WeaponMode.STANDARD));
         }
     }
 
@@ -186,7 +184,7 @@ public final class EntityContainmentField extends Entity implements IEntityAddit
     }
 
     public float radius() {
-        return 16 + enchantments.diffusion;
+        return enchantments.fieldRadius();
     }
 
     public boolean expired() {
@@ -244,7 +242,7 @@ public final class EntityContainmentField extends Entity implements IEntityAddit
             ? new UUID(tag.getLong("ownerMost"), tag.getLong("ownerLeast"))
             : null;
         enchantments = WeaponShotEnchantments.read(tag);
-        duration = MathHelper.clamp_int(tag.getInteger("lifetime"), 0, 240 + 30 * enchantments.duration);
+        duration = MathHelper.clamp_int(tag.getInteger("lifetime"), 0, enchantments.extendedTicks(FIELD_TICKS));
         age = MathHelper.clamp_int(tag.getInteger("elapsed"), 0, duration);
         deployed = tag.getLong("deployed");
     }

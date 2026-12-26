@@ -11,13 +11,13 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.StatCollector;
 
 import com.google.gson.JsonObject;
+import com.miaokatze.gtsr.client.weapons.WeaponTooltip;
 import com.miaokatze.gtsr.common.debug.MachineDebugRegistry;
 import com.miaokatze.gtsr.common.items.SpacetimeAnchorBeacon;
 import com.miaokatze.gtsr.common.machine.MTESingularityCompartmentBase;
 import com.miaokatze.gtsr.common.machine.base.MTERemoteWorkerNode;
 import com.miaokatze.gtsr.common.weapons.PortableWeapons;
 import com.miaokatze.gtsr.common.weapons.WeaponController;
-import com.miaokatze.gtsr.common.weapons.WeaponEnchantments;
 import com.miaokatze.gtsr.common.weapons.WeaponKind;
 import com.miaokatze.miaokatzecore.api.tooltip.component.NativeTooltipPage;
 
@@ -47,16 +47,7 @@ final class GTSRReviewedState {
                     page.line(tr("ammo", WeaponController.remaining(stack), PortableWeapons.ammoKind(stack).capacity));
                 }
             }
-            case "damage" -> {
-                var kind = PortableWeapons.kind(stack);
-                page.line(
-                    String.format(
-                        Locale.ROOT,
-                        block.get("text")
-                            .getAsString(),
-                        reading(WeaponEnchantments.damage(kind, WeaponController.mode(stack, kind), stack)),
-                        reading(WeaponEnchantments.penetration(kind, stack))));
-            }
+            case "damage" -> page.input(WeaponTooltip.header(block, stack));
             case "charge" -> page.line(
                 tr("charge", String.format(Locale.ROOT, "%,d", (long) ElectricItem.manager.getCharge(stack.copy()))));
             case "anchor" -> {

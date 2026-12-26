@@ -7823,60 +7823,28 @@
       "tiers": {
         "common": [
           {
-            "type": "line",
-            "text": "§a对巢识及其召唤的虫群造成 §e5 倍§a伤害。§r"
+            "type": "damage",
+            "text": "§7[item:gtsr:Ammo762Pack@0|7.62 mm 弹药包]    穿甲 §e%2$s§7 点    每包 §e%4$s 发§r",
+            "mimic": "§7[item:gtsr:MimicAmmo762Pack@0|7.62 mm 拟态弹药包]    穿甲 §e%2$s§7 点    每包 §e%4$s 发§r"
           },
           {
-            "type": "line",
-            "binding": "weaponKeys",
-            "text": "§7按住 [left:左键] 开火，按住 [right:右键] 聚焦。[key:%1$s] 切换模式。§r"
-          },
-          {
-            "type": "line",
-            "binding": "weaponKeys",
-            "text": "§7[key:%2$s] 选 7.62 mm 弹药包。[key:%3$s] 空仓 §e3.1 秒§7，有余弹 §e2.5 秒§7。§r"
-          },
-          {
-            "type": "table",
+            "type": "dynamic",
+            "binding": "weapon.stats",
             "columns": [
               "模式",
-              "首发",
-              "基础伤害",
-              "最高射速",
+              "伤害/发",
+              "最高射速 (发/秒)",
               "过热锁定"
             ],
-            "rows": [
-              [
-                "§6普通",
-                "0.5 秒",
-                "§e6",
-                "§e20 发/秒",
-                "§c有"
-              ],
-              [
-                "§b压制",
-                "0.3 秒",
-                "§e5",
-                "§e10 发/秒",
-                "§a无"
-              ]
+            "lock": [
+              "§c是",
+              "§a否"
             ]
           },
           {
-            "type": "damage",
-            "text": "§7当前模式伤害 §e%s§7，忽略 §e%s§7 点护甲。§r"
-          },
-          {
             "type": "line",
-            "text": "§7普通模式过热后锁定。停火 §e1 秒§7开始散热，降到 §e25%§7 解锁。§r"
-          },
-          {
-            "type": "line",
-            "text": "§7命中无击退，连续命中无视伤害间隔。§r"
-          },
-          {
-            "type": "warning",
-            "text": "§c在天外神庭的战场上开火会激怒它。即使打偏，它的下一招也会更强。§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%2$s] 切换弹药    [key:%1$s] 切换模式§r"
           },
           {
             "type": "line",
@@ -7886,93 +7854,33 @@
         ],
         "detail": [
           {
-            "type": "line",
-            "text": "§a对巢识及其召唤的虫群造成 §e5 倍§a伤害。§r"
+            "type": "damage",
+            "text": "§7[item:gtsr:Ammo762Pack@0|7.62 mm 弹药包]    穿甲 §e%2$s§7 点    每包 §e%4$s 发§r",
+            "mimic": "§7[item:gtsr:MimicAmmo762Pack@0|7.62 mm 拟态弹药包]    穿甲 §e%2$s§7 点    每包 §e%4$s 发§r"
           },
           {
-            "type": "line",
-            "binding": "weaponKeys",
-            "text": "§7按住 [left:左键] 开火，按住 [right:右键] 聚焦。[key:%1$s] 切换模式。§r"
-          },
-          {
-            "type": "line",
-            "binding": "weaponKeys",
-            "text": "§7[key:%2$s] 选 7.62 mm 弹药包。[key:%3$s] 空仓 §e3.1 秒§7，有余弹 §e2.5 秒§7。§r"
-          },
-          {
-            "type": "table",
+            "type": "dynamic",
+            "binding": "weapon.stats",
             "columns": [
               "模式",
-              "首发",
-              "基础伤害",
-              "最高射速",
+              "伤害/发",
+              "最高射速 (发/秒)",
+              "首发 (秒)",
               "过热锁定"
             ],
-            "rows": [
-              [
-                "§6普通",
-                "0.5 秒",
-                "§e6",
-                "§e20 发/秒",
-                "§c有"
-              ],
-              [
-                "§b压制",
-                "0.3 秒",
-                "§e5",
-                "§e10 发/秒",
-                "§a无"
-              ]
-            ]
-          },
-          {
-            "type": "damage",
-            "text": "§7当前模式伤害 §e%s§7，忽略 §e%s§7 点护甲。§r"
-          },
-          {
-            "type": "line",
-            "text": "§7普通模式过热后锁定。停火 §e1 秒§7开始散热，降到 §e25%§7 解锁。§r"
-          },
-          {
-            "type": "line",
-            "text": "§7命中无击退，连续命中无视伤害间隔。§r"
-          },
-          {
-            "type": "line",
-            "text": "§7装弹链不耗弹，开火时才从弹药包扣除。§r"
-          },
-          {
-            "type": "table",
-            "columns": [
-              "附魔 · 三选一",
-              "每级效果",
-              "上限"
-            ],
-            "rows": [
-              [
-                "穿甲",
-                "伤害 +5%，穿甲 +20%",
-                "III"
-              ],
-              [
-                "燃烧",
-                "伤害 +5%，点燃 5 秒",
-                "III"
-              ],
-              [
-                "空尖",
-                "伤害 +25%，穿甲 −10%",
-                "III"
-              ]
+            "lock": [
+              "§c是",
+              "§a否"
             ]
           },
           {
             "type": "line",
-            "text": "§d弹药节约§7 可搭配以上任意一项。每级省弹几率 §e+10%§7，最高 V。§r"
+            "text": "§7停火 §e1 秒§7后开始散热，降至 §e25%§7 解锁。§r"
           },
           {
-            "type": "warning",
-            "text": "§c在天外神庭的战场上开火会激怒它。即使打偏，它的下一招也会更强。§r"
+            "type": "line",
+            "binding": "weaponKeys",
+            "text": "§7[key:%2$s] 切换弹药    [key:%1$s] 切换模式§r"
           },
           {
             "type": "line",
@@ -7982,22 +7890,14 @@
         ],
         "quick": [
           {
-            "type": "line",
-            "text": "§a对巢识及其召唤的虫群造成 §e5 倍§a伤害。§r"
+            "type": "damage",
+            "text": "§7[item:gtsr:Ammo762Pack@0|7.62 mm 弹药包]    §b%3$s§7    伤害 §e%1$s§r",
+            "mimic": "§7[item:gtsr:MimicAmmo762Pack@0|7.62 mm 拟态弹药包]    §b%3$s§7    伤害 §e%1$s§r"
           },
           {
             "type": "line",
             "binding": "weaponKeys",
-            "text": "§7[key:%1$s] 切换模式。§6普通§7射速更快，§b压制§7可持续开火。§r"
-          },
-          {
-            "type": "line",
-            "binding": "weaponKeys",
-            "text": "§7[key:%2$s] 选 7.62 mm 弹药包。[key:%3$s] 空仓 §e3.1 秒§7，有余弹 §e2.5 秒§7。§r"
-          },
-          {
-            "type": "warning",
-            "text": "§c在天外神庭的战场上开火会激怒它。即使打偏，它的下一招也会更强。§r"
+            "text": "§7[key:%2$s] 切换弹药    [key:%1$s] 切换模式§r"
           },
           {
             "type": "line",
@@ -8070,58 +7970,28 @@
       "tiers": {
         "common": [
           {
-            "type": "line",
-            "text": "§a对巢识及其召唤的虫群造成 §e5 倍§a伤害。§r"
+            "type": "damage",
+            "text": "§7[item:gtsr:Ammo20Pack@0|20 mm 弹药包]    穿甲 §e%2$s§7 点    每包 §e%4$s 发§7    §e%5$s 发/秒§r",
+            "mimic": "§7[item:gtsr:MimicAmmo20Pack@0|20 mm 拟态弹药包]    穿甲 §e%2$s§7 点    每包 §e%4$s 发§7    §e%5$s 发/秒§r"
           },
           {
-            "type": "line",
-            "binding": "weaponKeys",
-            "text": "§7按住 [left:左键] 开火，按住 [right:右键] 聚焦。[key:%1$s] 切换模式。§r"
-          },
-          {
-            "type": "line",
-            "binding": "weaponKeys",
-            "text": "§7[key:%2$s] 选 20 mm 弹药包。[key:%3$s] 空仓 §e3.5 秒§7，有余弹 §e2.8 秒§7。§r"
-          },
-          {
-            "type": "table",
+            "type": "dynamic",
+            "binding": "weapon.stats",
             "columns": [
               "模式",
-              "基础伤害",
-              "爆炸半径"
+              "伤害/发",
+              "溅射半径 (格)",
+              "引爆条件"
             ],
-            "rows": [
-              [
-                "§6普通",
-                "§e32",
-                "1 格"
-              ],
-              [
-                "§b空爆",
-                "§e22",
-                "3 格"
-              ]
+            "fuses": [
+              "命中",
+              "距目标 §e1.5 格"
             ]
           },
           {
-            "type": "damage",
-            "text": "§7当前模式伤害 §e%s§7，忽略 §e%s§7 点护甲。射速 §e2.5 发/秒§7。§r"
-          },
-          {
             "type": "line",
-            "text": "§7空爆弹距目标 §e1.5 格§7时引爆。两种模式都不破坏方块。§r"
-          },
-          {
-            "type": "line",
-            "text": "§7过热会锁定。停火 §e1 秒§7后散热，降到 §e25%§7 即可再开火。§r"
-          },
-          {
-            "type": "line",
-            "text": "§7命中无击退，连续命中无视伤害间隔。§r"
-          },
-          {
-            "type": "warning",
-            "text": "§c在天外神庭的战场上开火会激怒它。即使打偏，它的下一招也会更强。§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%2$s] 切换弹药    [key:%1$s] 切换模式§r"
           },
           {
             "type": "line",
@@ -8131,91 +8001,32 @@
         ],
         "detail": [
           {
-            "type": "line",
-            "text": "§a对巢识及其召唤的虫群造成 §e5 倍§a伤害。§r"
+            "type": "damage",
+            "text": "§7[item:gtsr:Ammo20Pack@0|20 mm 弹药包]    穿甲 §e%2$s§7 点    每包 §e%4$s 发§7    §e%5$s 发/秒§r",
+            "mimic": "§7[item:gtsr:MimicAmmo20Pack@0|20 mm 拟态弹药包]    穿甲 §e%2$s§7 点    每包 §e%4$s 发§7    §e%5$s 发/秒§r"
           },
           {
-            "type": "line",
-            "binding": "weaponKeys",
-            "text": "§7按住 [left:左键] 开火，按住 [right:右键] 聚焦。[key:%1$s] 切换模式。§r"
-          },
-          {
-            "type": "line",
-            "binding": "weaponKeys",
-            "text": "§7[key:%2$s] 选 20 mm 弹药包。[key:%3$s] 空仓 §e3.5 秒§7，有余弹 §e2.8 秒§7。§r"
-          },
-          {
-            "type": "table",
+            "type": "dynamic",
+            "binding": "weapon.stats",
             "columns": [
               "模式",
-              "基础伤害",
-              "爆炸半径"
+              "伤害/发",
+              "溅射半径 (格)",
+              "引爆条件"
             ],
-            "rows": [
-              [
-                "§6普通",
-                "§e32",
-                "1 格"
-              ],
-              [
-                "§b空爆",
-                "§e22",
-                "3 格"
-              ]
-            ]
-          },
-          {
-            "type": "damage",
-            "text": "§7当前模式伤害 §e%s§7，忽略 §e%s§7 点护甲。射速 §e2.5 发/秒§7。§r"
-          },
-          {
-            "type": "line",
-            "text": "§7空爆弹距目标 §e1.5 格§7时引爆。两种模式都不破坏方块。§r"
-          },
-          {
-            "type": "line",
-            "text": "§7过热会锁定。停火 §e1 秒§7后散热，降到 §e25%§7 即可再开火。§r"
-          },
-          {
-            "type": "line",
-            "text": "§7命中无击退，连续命中无视伤害间隔。§r"
-          },
-          {
-            "type": "line",
-            "text": "§7装弹链不耗弹，开火时才从弹药包扣除。§r"
-          },
-          {
-            "type": "table",
-            "columns": [
-              "附魔 · 三选一",
-              "每级效果",
-              "上限"
-            ],
-            "rows": [
-              [
-                "穿甲",
-                "伤害 +5%，穿甲 +20%",
-                "III"
-              ],
-              [
-                "燃烧",
-                "伤害 +5%，点燃 5 秒",
-                "III"
-              ],
-              [
-                "空尖",
-                "伤害 +25%，穿甲 −10%",
-                "III"
-              ]
+            "fuses": [
+              "命中",
+              "距目标 §e1.5 格"
             ]
           },
           {
             "type": "line",
-            "text": "§d弹药节约§7 可搭配以上任意一项。每级省弹几率 §e+10%§7，最高 V。§r"
+            "text": "§7停火 §e1 秒§7后开始散热，降至 §e25%§7 解锁。§r"
           },
           {
-            "type": "warning",
-            "text": "§c在天外神庭的战场上开火会激怒它。即使打偏，它的下一招也会更强。§r"
+            "type": "line",
+            "binding": "weaponKeys",
+            "text": "§7[key:%2$s] 切换弹药    [key:%1$s] 切换模式§r"
           },
           {
             "type": "line",
@@ -8225,22 +8036,14 @@
         ],
         "quick": [
           {
-            "type": "line",
-            "text": "§a对巢识及其召唤的虫群造成 §e5 倍§a伤害。§r"
+            "type": "damage",
+            "text": "§7[item:gtsr:Ammo20Pack@0|20 mm 弹药包]    §b%3$s§7    伤害 §e%1$s§r",
+            "mimic": "§7[item:gtsr:MimicAmmo20Pack@0|20 mm 拟态弹药包]    §b%3$s§7    伤害 §e%1$s§r"
           },
           {
             "type": "line",
             "binding": "weaponKeys",
-            "text": "§7[key:%1$s] 切换模式。§6普通§7单发伤害高，§b空爆§7范围大。§c注意过热。§r"
-          },
-          {
-            "type": "line",
-            "binding": "weaponKeys",
-            "text": "§7[key:%2$s] 选 20 mm 弹药包。[key:%3$s] 空仓 §e3.5 秒§7，有余弹 §e2.8 秒§7。§r"
-          },
-          {
-            "type": "warning",
-            "text": "§c在天外神庭的战场上开火会激怒它。即使打偏，它的下一招也会更强。§r"
+            "text": "§7[key:%2$s] 切换弹药    [key:%1$s] 切换模式§r"
           },
           {
             "type": "line",
@@ -8313,67 +8116,28 @@
       "tiers": {
         "common": [
           {
-            "type": "line",
-            "text": "§a对崩垣造成 §e5 倍§a伤害，其他爆炸为 §e2 倍§a。§r"
+            "type": "damage",
+            "text": "§7[item:gtsr:Ammo35Pack@0|35 mm 弹药包]    穿甲 §e%2$s§7 点§r",
+            "mimic": "§7[item:gtsr:MimicAmmo35Pack@0|35 mm 拟态弹药包]    穿甲 §e%2$s§7 点§r"
           },
           {
-            "type": "line",
-            "binding": "weaponKeys",
-            "text": "§7按住 [left:左键] 开火，按住 [right:右键] 聚焦。[key:%1$s] 切换模式。§r"
-          },
-          {
-            "type": "line",
-            "binding": "weaponKeys",
-            "text": "§7[key:%2$s] 选 35 mm 弹药包。[key:%3$s] 逐发补轮毂，按住 [left:左键] 可收鼓开火。§r"
-          },
-          {
-            "type": "table",
+            "type": "dynamic",
+            "binding": "weapon.stats",
             "columns": [
               "模式",
-              "装弹量",
-              "发射间隔",
-              "效果"
-            ],
-            "rows": [
-              [
-                "§6普通",
-                "12 发",
-                "12 tick",
-                "60 伤害，半径 2 格"
-              ],
-              [
-                "§b霰榴弹",
-                "12 发",
-                "12 tick",
-                "30 片，每片 4 伤害"
-              ],
-              [
-                "§d轮毂",
-                "8 发",
-                "4 tick",
-                "48 伤害，半径 2 格"
-              ]
+              "伤害/发",
+              "弹量 (发)",
+              "射速 (发/分)"
             ]
           },
           {
-            "type": "damage",
-            "text": "§7当前伤害 §e%s§7（霰榴弹按每片算），忽略 §e%s§7 点护甲。§r"
+            "type": "line",
+            "text": "§7切换模式会重新装填。§r"
           },
           {
             "type": "line",
-            "text": "§7霰榴弹在目标前 §e4 格§7内分裂。普通和轮毂榴弹离爆心越远伤害越低。§r"
-          },
-          {
-            "type": "line",
-            "text": "§7切换模式会退弹重装。直匣空换 §e2.2 秒§7，有余弹 §e1.8 秒§7。§r"
-          },
-          {
-            "type": "line",
-            "text": "§7命中无击退，连续命中无视伤害间隔。§r"
-          },
-          {
-            "type": "warning",
-            "text": "§c在天外神庭的战场上开火会激怒它。即使打偏，它的下一招也会更强。§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%2$s] 切换弹药    [key:%1$s] 切换模式§r"
           },
           {
             "type": "line",
@@ -8383,100 +8147,42 @@
         ],
         "detail": [
           {
-            "type": "line",
-            "text": "§a对崩垣造成 §e5 倍§a伤害，其他爆炸为 §e2 倍§a。§r"
+            "type": "damage",
+            "text": "§7[item:gtsr:Ammo35Pack@0|35 mm 弹药包]    穿甲 §e%2$s§7 点§r",
+            "mimic": "§7[item:gtsr:MimicAmmo35Pack@0|35 mm 拟态弹药包]    穿甲 §e%2$s§7 点§r"
           },
           {
-            "type": "line",
-            "binding": "weaponKeys",
-            "text": "§7按住 [left:左键] 开火，按住 [right:右键] 聚焦。[key:%1$s] 切换模式。§r"
-          },
-          {
-            "type": "line",
-            "binding": "weaponKeys",
-            "text": "§7[key:%2$s] 选 35 mm 弹药包。[key:%3$s] 逐发补轮毂，按住 [left:左键] 可收鼓开火。§r"
-          },
-          {
-            "type": "table",
+            "type": "dynamic",
+            "binding": "weapon.stats",
             "columns": [
               "模式",
-              "装弹量",
-              "发射间隔",
-              "效果"
-            ],
-            "rows": [
-              [
-                "§6普通",
-                "12 发",
-                "12 tick",
-                "60 伤害，半径 2 格"
-              ],
-              [
-                "§b霰榴弹",
-                "12 发",
-                "12 tick",
-                "30 片，每片 4 伤害"
-              ],
-              [
-                "§d轮毂",
-                "8 发",
-                "4 tick",
-                "48 伤害，半径 2 格"
-              ]
+              "伤害/发",
+              "弹量 (发)",
+              "射速 (发/分)",
+              "爆炸半径 (格)"
             ]
           },
           {
-            "type": "damage",
-            "text": "§7当前伤害 §e%s§7（霰榴弹按每片算），忽略 §e%s§7 点护甲。§r"
+            "type": "line",
+            "text": "§7切换模式会重新装填。§r"
           },
           {
             "type": "line",
-            "text": "§7霰榴弹在目标前 §e4 格§7内分裂。普通和轮毂榴弹离爆心越远伤害越低。§r"
+            "text": "§7霰榴弹在目标前 §e4 格§7内分裂，伤害按命中片数计算。§r"
           },
           {
-            "type": "line",
-            "text": "§7切换模式会退弹重装。直匣空换 §e2.2 秒§7，有余弹 §e1.8 秒§7。§r"
-          },
-          {
-            "type": "line",
-            "text": "§7命中无击退，连续命中无视伤害间隔。§r"
-          },
-          {
-            "type": "line",
-            "text": "§7轮毂从空补满需 §e3.6 秒§7。每片破片都受伤害、穿甲和点燃附魔影响。§r"
-          },
-          {
-            "type": "table",
+            "type": "dynamic",
+            "binding": "weapon.blast",
             "columns": [
-              "附魔 · 三选一",
-              "每级效果",
-              "上限"
-            ],
-            "rows": [
-              [
-                "穿甲",
-                "伤害 +5%，穿甲 +20%",
-                "III"
-              ],
-              [
-                "燃烧",
-                "伤害 +5%，点燃 5 秒",
-                "III"
-              ],
-              [
-                "空尖",
-                "伤害 +25%，穿甲 −10%",
-                "III"
-              ]
+              "普通与轮毂榴弹",
+              "距爆心 (格)",
+              "伤害 (点)"
             ]
           },
           {
             "type": "line",
-            "text": "§d弹药节约§7 可搭配以上任意一项。每级省弹几率 §e+10%§7，最高 V。§r"
-          },
-          {
-            "type": "warning",
-            "text": "§c在天外神庭的战场上开火会激怒它。即使打偏，它的下一招也会更强。§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%2$s] 切换弹药    [key:%1$s] 切换模式§r"
           },
           {
             "type": "line",
@@ -8486,22 +8192,14 @@
         ],
         "quick": [
           {
-            "type": "line",
-            "text": "§a对崩垣造成 §e5 倍§a伤害，其他爆炸为 §e2 倍§a。§r"
+            "type": "damage",
+            "text": "§7[item:gtsr:Ammo35Pack@0|35 mm 弹药包]    §b%3$s§7    伤害 §e%1$s§r",
+            "mimic": "§7[item:gtsr:MimicAmmo35Pack@0|35 mm 拟态弹药包]    §b%3$s§7    伤害 §e%1$s§r"
           },
           {
             "type": "line",
             "binding": "weaponKeys",
-            "text": "§7[key:%1$s] 切换§6普通§7、§b霰榴弹§7和§d轮毂速射§7，切换后自动重装。§r"
-          },
-          {
-            "type": "line",
-            "binding": "weaponKeys",
-            "text": "§7[key:%2$s] 选 35 mm 弹药包。[key:%3$s] 逐发补轮毂，按住 [left:左键] 可收鼓开火。§r"
-          },
-          {
-            "type": "warning",
-            "text": "§c在天外神庭的战场上开火会激怒它。即使打偏，它的下一招也会更强。§r"
+            "text": "§7[key:%2$s] 切换弹药    [key:%1$s] 切换模式§r"
           },
           {
             "type": "line",
@@ -8574,87 +8272,25 @@
       "tiers": {
         "common": [
           {
-            "type": "line",
-            "text": "§a失稳命中缄王后，全队对他造成 §e2 倍§a伤害，持续 §e120 秒§a。再次命中刷新时间。§r"
+            "type": "dynamic",
+            "binding": "weapon.stats",
+            "columns": [
+              "奇点",
+              "牵引半径 (格)",
+              "爆炸半径 (格)",
+              "爆炸伤害"
+            ],
+            "cores": [
+              "[item:gtsr:SteamEntangledSingularity@0|普通奇点]",
+              "[item:gtsr:CriticalSteamEntangledSingularity@0|临界奇点]"
+            ],
+            "text": "§b普通§7牵引 §e%s 秒§7后爆炸。§d失稳§7蓄力 §e%s 秒§7，松手发射。§r",
+            "unstable": "§d失稳§7蓄满 §e%s 秒§7后松手，命中即爆。§r"
           },
           {
             "type": "line",
             "binding": "weaponKeys",
-            "text": "§7举起后自动聚能 §e0.8 秒§7，发射才消耗奇点。[key:%2$s] 选弹，[key:%1$s] 切换模式。§r"
-          },
-          {
-            "type": "table",
-            "columns": [
-              "模式",
-              "发射",
-              "命中或遥爆时"
-            ],
-            "rows": [
-              [
-                "§6普通",
-                "[left:左击] 发射",
-                "牵引 16 秒后爆炸"
-              ],
-              [
-                "§d失稳",
-                "按住 [left:左键] 3 秒后松开",
-                "立即爆炸，半径和伤害 ×2"
-              ]
-            ]
-          },
-          {
-            "type": "line",
-            "text": "§7奇点沿弧线飞行。飞行中再 [left:左击]，§e0.5 秒§7后遥爆。§r"
-          },
-          {
-            "type": "table",
-            "columns": [
-              "普通模式 · 未附魔",
-              "普通奇点",
-              "临界奇点"
-            ],
-            "rows": [
-              [
-                "牵引半径",
-                "5 格",
-                "10 格"
-              ],
-              [
-                "每秒牵引伤害",
-                "§e4",
-                "§e10"
-              ],
-              [
-                "爆炸半径",
-                "3 格",
-                "6 格"
-              ],
-              [
-                "爆炸伤害（物理 + 魔法）",
-                "§e40 + 10",
-                "§e100 + 30"
-              ]
-            ]
-          },
-          {
-            "type": "line",
-            "text": "§6每颗普通模式奇点可打断缄王一次，打断会激怒他。§r"
-          },
-          {
-            "type": "line",
-            "text": "§7首次打断后 §e30 秒§7内仍能打断，随后 §e30 秒§7免疫。再次打断不重置计时。§r"
-          },
-          {
-            "type": "line",
-            "text": "§7命中无击退，连续命中无视伤害间隔。§r"
-          },
-          {
-            "type": "warning",
-            "text": "§c射手免疫，队友可能受伤。遗迹外，破坏附魔会拆除方块。§r"
-          },
-          {
-            "type": "warning",
-            "text": "§c在天外神庭的战场上开火会激怒它。即使打偏，它的下一招也会更强。§r"
+            "text": "§7[key:%2$s] 切换弹药    [key:%1$s] 切换模式§r"
           },
           {
             "type": "line",
@@ -8664,120 +8300,30 @@
         ],
         "detail": [
           {
+            "type": "dynamic",
+            "binding": "weapon.stats",
+            "columns": [
+              "奇点",
+              "牵引半径 (格)",
+              "伤害/秒",
+              "爆炸半径 (格)",
+              "物理 + 魔法"
+            ],
+            "cores": [
+              "[item:gtsr:SteamEntangledSingularity@0|普通奇点]",
+              "[item:gtsr:CriticalSteamEntangledSingularity@0|临界奇点]"
+            ],
+            "text": "§b普通§7牵引 §e%s 秒§7后爆炸。§d失稳§7蓄力 §e%s 秒§7，松手发射。§r",
+            "unstable": "§d失稳§7蓄满 §e%s 秒§7后松手，命中即爆。§r"
+          },
+          {
             "type": "line",
-            "text": "§a失稳命中缄王后，全队对他造成 §e2 倍§a伤害，持续 §e120 秒§a。再次命中刷新时间。§r"
+            "text": "§7飞行中再次按下扳机，§e0.5 秒§7后遥爆。§r"
           },
           {
             "type": "line",
             "binding": "weaponKeys",
-            "text": "§7举起后自动聚能 §e0.8 秒§7，发射才消耗奇点。[key:%2$s] 选弹，[key:%1$s] 切换模式。§r"
-          },
-          {
-            "type": "table",
-            "columns": [
-              "模式",
-              "发射",
-              "命中或遥爆时"
-            ],
-            "rows": [
-              [
-                "§6普通",
-                "[left:左击] 发射",
-                "牵引 16 秒后爆炸"
-              ],
-              [
-                "§d失稳",
-                "按住 [left:左键] 3 秒后松开",
-                "立即爆炸，半径和伤害 ×2"
-              ]
-            ]
-          },
-          {
-            "type": "line",
-            "text": "§7奇点沿弧线飞行。飞行中再 [left:左击]，§e0.5 秒§7后遥爆。§r"
-          },
-          {
-            "type": "table",
-            "columns": [
-              "普通模式 · 未附魔",
-              "普通奇点",
-              "临界奇点"
-            ],
-            "rows": [
-              [
-                "牵引半径",
-                "5 格",
-                "10 格"
-              ],
-              [
-                "每秒牵引伤害",
-                "§e4",
-                "§e10"
-              ],
-              [
-                "爆炸半径",
-                "3 格",
-                "6 格"
-              ],
-              [
-                "爆炸伤害（物理 + 魔法）",
-                "§e40 + 10",
-                "§e100 + 30"
-              ]
-            ]
-          },
-          {
-            "type": "line",
-            "text": "§6每颗普通模式奇点可打断缄王一次，打断会激怒他。§r"
-          },
-          {
-            "type": "line",
-            "text": "§7首次打断后 §e30 秒§7内仍能打断，随后 §e30 秒§7免疫。再次打断不重置计时。§r"
-          },
-          {
-            "type": "line",
-            "text": "§7命中无击退，连续命中无视伤害间隔。§r"
-          },
-          {
-            "type": "table",
-            "columns": [
-              "附魔 · 最高 V",
-              "每级效果"
-            ],
-            "rows": [
-              [
-                "扩散",
-                "牵引半径 +1 格"
-              ],
-              [
-                "持续",
-                "牵引时间 +1.5 秒"
-              ],
-              [
-                "撕裂",
-                "牵引伤害 +20%"
-              ],
-              [
-                "淬火",
-                "爆炸伤害 +20%"
-              ],
-              [
-                "破坏",
-                "前 8 秒每 tick 拆除上限 +5 个方块，持续附魔可延长"
-              ],
-              [
-                "弹药节约",
-                "发射时有 10% 几率保留奇点"
-              ]
-            ]
-          },
-          {
-            "type": "warning",
-            "text": "§c射手免疫，队友可能受伤。遗迹外，破坏附魔会拆除方块。§r"
-          },
-          {
-            "type": "warning",
-            "text": "§c在天外神庭的战场上开火会激怒它。即使打偏，它的下一招也会更强。§r"
+            "text": "§7[key:%2$s] 切换弹药    [key:%1$s] 切换模式§r"
           },
           {
             "type": "line",
@@ -8788,28 +8334,12 @@
         "quick": [
           {
             "type": "line",
-            "text": "§a失稳命中缄王后，全队对他造成 §e2 倍§a伤害，持续 §e120 秒§a。再次命中刷新时间。§r"
+            "text": "§b普通§7牵引后爆炸，§d失稳§7蓄力 §e3 秒§7后松手发射。§r"
           },
           {
             "type": "line",
             "binding": "weaponKeys",
-            "text": "§7举起后自动聚能 §e0.8 秒§7，发射才消耗奇点。[key:%2$s] 选弹，[key:%1$s] 切换模式。§r"
-          },
-          {
-            "type": "line",
-            "text": "§7普通模式牵引 §e16 秒§7。失稳模式按住 [left:左键] §e3 秒§7后松开。§r"
-          },
-          {
-            "type": "line",
-            "text": "§6每颗普通模式奇点可打断缄王一次，打断会激怒他。§r"
-          },
-          {
-            "type": "warning",
-            "text": "§c射手免疫，队友可能受伤。遗迹外，破坏附魔会拆除方块。§r"
-          },
-          {
-            "type": "warning",
-            "text": "§c在天外神庭的战场上开火会激怒它。即使打偏，它的下一招也会更强。§r"
+            "text": "§7[key:%2$s] 切换弹药    [key:%1$s] 切换模式§r"
           },
           {
             "type": "line",
@@ -8829,70 +8359,33 @@
         "common": [
           {
             "type": "line",
-            "text": "§a对逆模因实体造成 §e5 倍§a辐射伤害，命中可使其惊厥 §e5 秒§a。§r"
+            "text": "§7从背包消耗 [item:gtsr:ContainmentAmmo@0|核约束弹药]，辐射无视护甲。§r"
           },
           {
-            "type": "line",
-            "text": "§7惊厥结束后至少 §e5 秒§7才能再次生效。最后阶段免疫惊厥。§r"
-          },
-          {
-            "type": "line",
-            "binding": "weaponKeys",
-            "text": "§7[key:%1$s] 切换模式。[left:左击] 发射约束场，按住 [left:左键] 持续照射。§r"
-          },
-          {
-            "type": "line",
-            "text": "§7开火直接消耗背包里的 [item:gtsr:ContainmentAmmo@0|核约束弹药]，无需装填。§r"
-          },
-          {
-            "type": "table",
+            "type": "dynamic",
+            "binding": "weapon.stats",
             "columns": [
               "模式",
-              "每枚弹药",
-              "基础辐射伤害",
+              "伤害/秒",
+              "每枚持续 (秒)",
               "范围"
             ],
-            "rows": [
-              [
-                "§6约束场",
-                "释放 1 次",
-                "每 5 tick §e45",
-                "半径 16 格"
-              ],
-              [
-                "§b持续射线",
-                "照射 6 秒",
-                "每 4 tick §e96",
-                "射程 100 格"
-              ]
+            "ranges": [
+              "半径 %s 格",
+              "射程 %s 格"
             ]
-          },
-          {
-            "type": "line",
-            "text": "§7场持续 §e12 秒§7，冷却 §e4 秒§7。实墙挡住场伤，自己的多个场伤害不叠加。§r"
-          },
-          {
-            "type": "line",
-            "text": "§7开启射线时扣弹。松手或切换模式不会暂停计时。§r"
-          },
-          {
-            "type": "line",
-            "text": "§7§e6 秒§7内可续用同一枚。到期后继续照射才扣下一枚。§r"
           },
           {
             "type": "ammo"
           },
           {
             "type": "line",
-            "text": "§7射线穿透生物，遇到硬方块停止。§r"
+            "text": "§7射线松手后仍计时。§r"
           },
           {
             "type": "line",
-            "text": "§7命中无击退，连续命中无视伤害间隔。§r"
-          },
-          {
-            "type": "warning",
-            "text": "§c在天外神庭的战场上开火会激怒它。即使打偏，它的下一招也会更强。§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%1$s] 切换模式§r"
           },
           {
             "type": "line",
@@ -8903,95 +8396,38 @@
         "detail": [
           {
             "type": "line",
-            "text": "§a对逆模因实体造成 §e5 倍§a辐射伤害，命中可使其惊厥 §e5 秒§a。§r"
+            "text": "§7从背包消耗 [item:gtsr:ContainmentAmmo@0|核约束弹药]，辐射无视护甲。§r"
           },
           {
-            "type": "line",
-            "text": "§7惊厥结束后至少 §e5 秒§7才能再次生效。最后阶段免疫惊厥。§r"
-          },
-          {
-            "type": "line",
-            "binding": "weaponKeys",
-            "text": "§7[key:%1$s] 切换模式。[left:左击] 发射约束场，按住 [left:左键] 持续照射。§r"
-          },
-          {
-            "type": "line",
-            "text": "§7开火直接消耗背包里的 [item:gtsr:ContainmentAmmo@0|核约束弹药]，无需装填。§r"
-          },
-          {
-            "type": "table",
+            "type": "dynamic",
+            "binding": "weapon.stats",
             "columns": [
               "模式",
-              "每枚弹药",
-              "基础辐射伤害",
+              "伤害/次",
+              "次数/秒",
+              "每枚持续 (秒)",
               "范围"
             ],
-            "rows": [
-              [
-                "§6约束场",
-                "释放 1 次",
-                "每 5 tick §e45",
-                "半径 16 格"
-              ],
-              [
-                "§b持续射线",
-                "照射 6 秒",
-                "每 4 tick §e96",
-                "射程 100 格"
-              ]
+            "ranges": [
+              "半径 %s 格",
+              "射程 %s 格"
             ]
-          },
-          {
-            "type": "line",
-            "text": "§7场持续 §e12 秒§7，冷却 §e4 秒§7。实墙挡住场伤，自己的多个场伤害不叠加。§r"
-          },
-          {
-            "type": "line",
-            "text": "§7开启射线时扣弹。松手或切换模式不会暂停计时。§r"
-          },
-          {
-            "type": "line",
-            "text": "§7§e6 秒§7内可续用同一枚。到期后继续照射才扣下一枚。§r"
           },
           {
             "type": "ammo"
           },
           {
             "type": "line",
-            "text": "§7射线穿透生物，遇到硬方块停止。§r"
+            "text": "§7约束场冷却 §e4 秒§7，自己的多个约束场伤害不叠加。§r"
           },
           {
             "type": "line",
-            "text": "§7命中无击退，连续命中无视伤害间隔。§r"
+            "text": "§7射线松手后仍计时。§r"
           },
           {
             "type": "line",
-            "text": "§7约束场在首个命中处展开，最远 §e100 格§7。两种模式均无视护甲，射手免疫。§r"
-          },
-          {
-            "type": "table",
-            "columns": [
-              "附魔 · 最高 V",
-              "每级效果"
-            ],
-            "rows": [
-              [
-                "扩散",
-                "约束场半径 +1 格"
-              ],
-              [
-                "持续",
-                "约束场持续时间 +1.5 秒"
-              ],
-              [
-                "撕裂",
-                "约束场与射线伤害 +20%"
-              ]
-            ]
-          },
-          {
-            "type": "warning",
-            "text": "§c在天外神庭的战场上开火会激怒它。即使打偏，它的下一招也会更强。§r"
+            "binding": "weaponKeys",
+            "text": "§7[key:%1$s] 切换模式§r"
           },
           {
             "type": "line",
@@ -9002,27 +8438,15 @@
         "quick": [
           {
             "type": "line",
-            "text": "§a对逆模因实体造成 §e5 倍§a辐射伤害，命中可使其惊厥 §e5 秒§a。§r"
-          },
-          {
-            "type": "line",
-            "binding": "weaponKeys",
-            "text": "§7[key:%1$s] 切换。[left:左击] 发射约束场，按住发射射线。§r"
-          },
-          {
-            "type": "line",
-            "text": "§7背包每枚 [item:gtsr:ContainmentAmmo@0|核约束弹药] 可用 §e1 次§7约束场或 §e6 秒§7射线。§r"
-          },
-          {
-            "type": "line",
-            "text": "§7射线开火时扣弹。松手或切换后仍计时，到期前可续用。§r"
+            "text": "§7每枚 [item:gtsr:ContainmentAmmo@0|核约束弹药] 可展开 §e1 个§7约束场或维持 §e6 秒§7射线。§r"
           },
           {
             "type": "ammo"
           },
           {
-            "type": "warning",
-            "text": "§c在天外神庭的战场上开火会激怒它。即使打偏，它的下一招也会更强。§r"
+            "type": "line",
+            "binding": "weaponKeys",
+            "text": "§7[key:%1$s] 切换模式§r"
           },
           {
             "type": "line",

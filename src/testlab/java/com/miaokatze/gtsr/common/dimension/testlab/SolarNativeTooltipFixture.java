@@ -42,9 +42,10 @@ public final class SolarNativeTooltipFixture {
     public static final String SCRIPT = "gtsr-native-tooltip-table-v1";
     public static final String CHART_SCRIPT = "gtsr-native-tooltip-charts-v2";
     public static final String CENTER_SCRIPT = "gtsr-center-tooltip-v1";
-    private final boolean chartScript, centerScript, centerRenderCheck, reviewedPreviews;
+    public static final String WEAPON_SCRIPT = "gtsr-weapon-tooltip-v1";
+    private final boolean chartScript, centerScript, weapons, centerRenderCheck, reviewedPreviews;
     private boolean actionPending;
-    private final Object[] targetStacks = new Object[4], originalSlots = new Object[4];
+    private final Object[] targetStacks = new Object[5], originalSlots = new Object[5];
     private final List<String> targetEntries = new ArrayList<String>();
     private int targetIndex, savedSlots;
 
@@ -93,13 +94,18 @@ public final class SolarNativeTooltipFixture {
             && doc.get("reviewedPreviews")
                 .getAsBoolean();
         chartScript = CHART_SCRIPT.equals(script);
-        require(SCRIPT.equals(script) || chartScript || centerScript, "Wrong script identity");
+        weapons = WEAPON_SCRIPT.equals(script);
+        require(SCRIPT.equals(script) || chartScript || centerScript || weapons, "Wrong script identity");
         cases = doc.getAsJsonArray("cases");
         expected = doc.getAsJsonObject("expectedArtifacts");
         require(
-            centerScript ? cases.size() == 9 : chartScript ? cases.size() >= 8 : cases.size() == 16,
+            weapons ? cases.size() == 15
+                : centerScript ? cases.size() == 9 : chartScript ? cases.size() >= 8 : cases.size() == 16,
             "Explicit native-tooltip case matrix required");
-        if (centerScript) targetEntries.addAll(Arrays.asList("OreIntegrationCenter", "SpeedPackII", "ShellIII"));
+        if (weapons) targetEntries.addAll(
+            Arrays
+                .asList("PortableLM12", "PortableT20", "PortableQLZ04", "PortableSingularity", "PortableContainment"));
+        else if (centerScript) targetEntries.addAll(Arrays.asList("OreIntegrationCenter", "SpeedPackII", "ShellIII"));
         else if (chartScript) {
             Set<String> targets = new HashSet<String>();
             for (JsonElement entry : cases) targets.add(
@@ -248,7 +254,11 @@ public final class SolarNativeTooltipFixture {
                         "get",
                         1L,
                         new Object[0]);
-                    require(
+                    if (weapons) require(
+                        call(type("com.miaokatze.gtsr.common.weapons.PortableWeapons"), "kind", targetStacks[slot])
+                            != null,
+                        "Registered weapon");
+                    else require(
                         call(type("gregtech.common.blocks.ItemMachines"), "getMetaTileEntity", targetStacks[slot])
                             != null,
                         "Registered GT machine " + targetEntries.get(slot));
@@ -549,7 +559,7 @@ public final class SolarNativeTooltipFixture {
             cases.get(caseIndex)
                 .toString())
             .getAsJsonObject();
-        if (chartScript || centerScript) {
+        if (chartScript || centerScript || weapons) {
             targetIndex = targetEntries.indexOf(
                 row.get("target")
                     .getAsString());
@@ -655,6 +665,9 @@ public final class SolarNativeTooltipFixture {
             set(kb, "sdlKeyPressedArray", local);
             Object hit = call(type("codechicken.nei.guihook.GuiContainerManager"), "getStackMouseOver", gui);
             if (hit != null) {
+                if (weapons) require(
+                    call(hit, "getItem|func_77973_b") == call(stack, "getItem|func_77973_b"),
+                    "Natural weapon hover must reach its own slot");
                 require(
                     ((Number) call(hit, "getItemDamage|func_77960_j")).intValue() == solarMeta,
                     "Natural hit must match selected registered machine");
@@ -695,6 +708,7 @@ public final class SolarNativeTooltipFixture {
         try {
             Object context = field(event, "context"), item = call(context, "getItem");
             if (item == null) return;
+            if (weapons && call(item, "getItem|func_77973_b") != call(stack, "getItem|func_77973_b")) return;
             if (((Number) call(item, "getItemDamage|func_77960_j")).intValue() != solarMeta) return;
             Map<String, Object> box = new LinkedHashMap<String, Object>();
             box.put("x", field(event, "x"));
@@ -728,7 +742,7 @@ public final class SolarNativeTooltipFixture {
             List<Object> layouts = new ArrayList<Object>();
             for (Object page : pages) tables(page, layouts);
             current.put("allTableLayouts", layouts);
-            if (chartScript || centerScript) {
+            if (chartScript || centerScript || weapons) {
                 List<Object> charts = new ArrayList<Object>(), guides = new ArrayList<Object>();
                 for (Object page : pages) chartComponents(page, charts, guides);
                 current.put("nativeCharts", charts);
@@ -795,7 +809,23 @@ public final class SolarNativeTooltipFixture {
         boolean shift = row.get("shift")
             .getAsBoolean();
         List<?> layouts = (List<?>) current.get("allTableLayouts");
-        if (centerScript) {
+        if (weapons) {
+            String tier = row.get("tier")
+                .getAsString();
+            require(!actionPending && tier.equals(current.get("tier")), "Actual weapon tooltip tier");
+            boolean detail = "DETAIL".equals(tier);
+            int tables = "QUICK".equals(tier) ? 0 : 1;
+            require(layouts.size() == tables, "All weapon tables must render");
+            require(
+                current.get("componentClasses")
+                    .toString()
+                    .contains("NativeInputComponent"),
+                "Native weapon keycaps");
+            require(
+                ((List<?>) current.get("nativeCharts")).size() == (detail && targetIndex == 2 ? 1 : 0),
+                "QLZ04 blast curve");
+            caseVerified = true;
+        } else if (centerScript) {
             String text = String.valueOf(current.get("allTexts"));
             String target = row.get("target")
                 .getAsString();
@@ -1209,7 +1239,7 @@ public final class SolarNativeTooltipFixture {
             .getName()
             .equals("com.slprime.chromatictooltips.component.TextComponent"))
             out.addAll((List<String>) call(c, "getLines"));
-        if (centerScript && c.getClass()
+        if ((centerScript || weapons) && c.getClass()
             .getSimpleName()
             .equals("NativeInputComponent")) out.add(String.valueOf(call(field(c, "line"), "plain")));
         try {

@@ -370,12 +370,12 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
         }
     }
 
-    static double blastRadius(WeaponKind kind, int mode) {
+    public static double blastRadius(WeaponKind kind, int mode) {
         return kind == WeaponKind.T20 ? (mode == WeaponMode.ALTERNATE ? 3 : 1) : 2;
     }
 
     /** Inside the blast radius only. Direct hits have zero distance regardless of the fuse offset. */
-    static float blastDamage(WeaponKind kind, float damage, double distanceSq) {
+    public static float blastDamage(WeaponKind kind, float damage, double distanceSq) {
         if (kind != WeaponKind.QLZ04 || distanceSq <= 1) return damage;
         return (float) (damage * (1 - .65 * (Math.sqrt(distanceSq) - 1)));
     }
@@ -452,7 +452,7 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
                 .normalize();
         Vec3 up = forward.crossProduct(side)
             .normalize();
-        for (int i = 0; i < 30; i++) {
+        for (int i = 0; i < WeaponMode.FRAGMENTS; i++) {
             // Uniform solid-angle sampling inside the 30-degree half-angle cone.
             double cos = 1 - rand.nextDouble() * (1 - Math.cos(Math.PI / 6));
             double sin = Math.sqrt(1 - cos * cos), angle = rand.nextDouble() * Math.PI * 2;

@@ -20,11 +20,12 @@ import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing
 import cpw.mods.fml.common.registry.IEntityAdditionalSpawnData;
 import io.netty.buffer.ByteBuf;
 
-/** Stationary, server-owned gravity node. It deliberately affects teammates and other players. */
+/** Stationary gravity node. Pull and damage are separate. WeaponDamageSource enforces team and PvP rules. */
 public final class EntityWeaponSingularity extends Entity implements IEntityAdditionalSpawnData {
 
     private boolean critical, unstable, interrupted;
-    private int baseDuration = 320;
+    public static final int PULL_TICKS = 320;
+    private int baseDuration = PULL_TICKS;
     private UUID owner;
     WeaponDamageSource.Launch launch;
     private int age, blockCursor, blockSweepRemaining, blockSweepCooldown;
@@ -60,20 +61,19 @@ public final class EntityWeaponSingularity extends Entity implements IEntityAddi
     }
 
     public int duration() {
-        return baseDuration + 30 * shotEnchantments.duration;
+        return shotEnchantments.extendedTicks(baseDuration);
     }
 
     public double absorptionRadius() {
-        return (critical ? 10 : 5) + shotEnchantments.diffusion;
+        return shotEnchantments.pullRadius(critical);
     }
 
     public float dotDamage() {
-        return (critical ? 10 : 4) * (1 + .2f * shotEnchantments.tearing);
+        return shotEnchantments.pullDamage(critical);
     }
 
     public float explosionDamage(boolean magic) {
-        return (magic ? (critical ? 30 : 10) : (critical ? 100 : 40)) * (1 + .2f * shotEnchantments.quenching)
-            * (unstable ? 2 : 1);
+        return shotEnchantments.blastDamage(critical, magic, unstable);
     }
 
     public boolean unstable() {
@@ -81,7 +81,7 @@ public final class EntityWeaponSingularity extends Entity implements IEntityAddi
     }
 
     public double explosionRadius() {
-        return (critical ? 6 : 3) * (unstable ? 2 : 1);
+        return WeaponShotEnchantments.blastRadius(critical, unstable);
     }
 
     public static boolean absorbableHardness(float hardness) {
@@ -94,7 +94,7 @@ public final class EntityWeaponSingularity extends Entity implements IEntityAddi
 
     // Longer combat control must not double the terrain removal allowance.
     boolean canAbsorbBlocks() {
-        return age <= 160 + 30 * shotEnchantments.duration && blockBudget() > 0;
+        return age <= shotEnchantments.extendedTicks(160) && blockBudget() > 0;
     }
 
     void interrupt(EntitySilentKing king) {
