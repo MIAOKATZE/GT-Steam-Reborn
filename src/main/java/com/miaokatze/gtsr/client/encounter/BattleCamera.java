@@ -110,7 +110,7 @@ public final class BattleCamera extends Gui {
             MOTION.foundry(s.skill, s.direction, proximity * (inside ? 1 : .19), bearing);
             return;
         }
-        if (boss.kind == SceneBossSignal.HIVE || boss.kind == SceneBossSignal.ANTIMEME
+        if (boss.kind == SceneBossSignal.HIVE || boss.kind == SceneBossSignal.CAUSAL_OBSERVER
             || boss.kind == SceneBossSignal.COURT) {
             if (!s.geometry.sharesFloor(world, player.posX, player.boundingBox.minY, player.posZ)) return;
             boolean inside = s.geometry.contains(player.posX, player.boundingBox.minY, player.posZ);
@@ -124,7 +124,7 @@ public final class BattleCamera extends Gui {
                 MOTION.court(s.skill, s.sequence & 31, proximity * (inside ? 1 : .08), bearing);
                 return;
             }
-            if (boss.kind == SceneBossSignal.ANTIMEME) {
+            if (boss.kind == SceneBossSignal.CAUSAL_OBSERVER) {
                 if (s.skill != 6 || inside) MOTION.eye(s.skill, s.direction, proximity * (inside ? 1 : .11), bearing);
                 return;
             }

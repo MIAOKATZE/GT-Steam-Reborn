@@ -20,9 +20,9 @@ import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterRuntime;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.TileRemasterNode;
 
 /** The same aperture handles the first confrontation and subsequent voluntary challenges. */
-public final class MimeticCombat {
+public final class ObserverCombat {
 
-    public static final String PREFIX = "mimetic:";
+    public static final String PREFIX = "causal_observer:";
     public static final String COURT_PREFIX = CourtCombat.PREFIX;
     static final float WIDTH = 10F, HEIGHT = 12F, COUNTER_FRACTION = .05F;
     static final float RADIATION_MULTIPLIER = 1.5F;
@@ -46,7 +46,7 @@ public final class MimeticCombat {
     /** Feet are sampled together. Freeze the cast once, even if two players cross or swap places. */
     private static final class Trail {
 
-        private static final int SIZE = (STEPS - 1) * MimeticClock.STEP + 1;
+        private static final int SIZE = (STEPS - 1) * ObserverClock.STEP + 1;
         private final double[] feet = new double[3 * SIZE];
         private int next, size, observed;
 
@@ -62,14 +62,14 @@ public final class MimeticCombat {
 
         void snapshot(double[] path) {
             for (int i = 0; i < STEPS; i++) {
-                int age = Math.min(size - 1, i * MimeticClock.STEP);
+                int age = Math.min(size - 1, i * ObserverClock.STEP);
                 int sample = Math.floorMod(next - 1 - age, SIZE);
                 System.arraycopy(feet, sample * 3, path, i * 3, 3);
             }
         }
     }
 
-    MimeticCombat(EntityOldEcho owner) {
+    ObserverCombat(EntityOldEcho owner) {
         this.owner = owner;
         serial = owner.getSkillAnnouncementSerial() % 1000000;
     }
@@ -92,13 +92,13 @@ public final class MimeticCombat {
     }
 
     void write(NBTTagCompound n) {
-        n.setInteger("mimeticCursor", cursor);
-        n.setInteger("mimeticPhase", lastPhase);
+        n.setInteger("observerCursor", cursor);
+        n.setInteger("observerPhase", lastPhase);
     }
 
     void read(NBTTagCompound n) {
-        lastPhase = n.getInteger("mimeticPhase");
-        cursor = Math.max(0, n.getInteger("mimeticCursor"));
+        lastPhase = n.getInteger("observerPhase");
+        cursor = Math.max(0, n.getInteger("observerCursor"));
     }
 
     /** An active cast keeps every published lock. A new miss vector is chosen only at the next lock. */
@@ -122,7 +122,7 @@ public final class MimeticCombat {
     }
 
     private static boolean message(EntityPlayer player, String key) {
-        player.addChatMessage(new ChatComponentTranslation("gtsr.mimetic." + key));
+        player.addChatMessage(new ChatComponentTranslation("gtsr.causal_observer." + key));
         return true;
     }
 
@@ -177,8 +177,8 @@ public final class MimeticCombat {
             .snapshot(path);
         missX = missZ = 0;
         dodged = true;
-        count = MimeticClock.count(id, phase);
-        for (int i = 0; i < count; i++) impacts[i] = MimeticClock.contact(id, i);
+        count = ObserverClock.count(id, phase);
+        for (int i = 0; i < count; i++) impacts[i] = ObserverClock.contact(id, i);
         lock(id, 0);
         lookAt(0);
     }
@@ -194,7 +194,7 @@ public final class MimeticCombat {
         }
         marks[i] = geometry(id, i, inaccurate ? missX : 0, inaccurate ? missZ : 0);
         locked++;
-        signal(i, 0, impacts[i] - MimeticClock.lock(id, i));
+        signal(i, 0, impacts[i] - ObserverClock.lock(id, i));
     }
 
     private void signal(int i, int stage, int duration) {
@@ -313,13 +313,13 @@ public final class MimeticCombat {
         CombatGeometry zone = marks[index];
         int skill = owner.getSkillId();
         boolean connected = false;
-        signal(index, 1, MimeticClock.AFTER);
+        signal(index, 1, ObserverClock.AFTER);
         for (Object raw : owner.worldObj.playerEntities) {
             EntityPlayer player = (EntityPlayer) raw;
             if (!zone.contains(player.posX, player.posY, player.posZ) || !attacker(owner, player)
                 || !zone.sharesFloor(owner.worldObj, player.posX, player.posY, player.posZ)) continue;
             if (skill == 6
-                && !MimeticClock.facing(owner.posX - player.posX, owner.posZ - player.posZ, player.rotationYaw))
+                && !ObserverClock.facing(owner.posX - player.posX, owner.posZ - player.posZ, player.rotationYaw))
                 continue;
             if (player == focus) dodged = false;
             boolean accepted = BossCombatEffects.hit(
@@ -404,13 +404,13 @@ public final class MimeticCombat {
         }
         int ticks = owner.getSkillTicks() + 1;
         owner.skill(id, ticks);
-        if (locked < count && ticks == MimeticClock.lock(id, locked)) lock(id, locked);
+        if (locked < count && ticks == ObserverClock.lock(id, locked)) lock(id, locked);
         int next = 0;
         while (next + 1 < locked && ticks > impacts[next]) next++;
         lookAt(next);
         if (ticks == impacts[next]) strike(next);
         if (owner.getSkillId() == 0 || !owner.isEntityAlive()) return;
-        if (ticks >= owner.mimeticDuration()) finish();
+        if (ticks >= owner.observerDuration()) finish();
     }
 
     private void finish() {
@@ -422,7 +422,7 @@ public final class MimeticCombat {
     }
 
     void cancel() {
-        for (int i = 0; i < locked; i++) if (owner.getSkillTicks() < impacts[i] + MimeticClock.AFTER) signal(i, 2, 0);
+        for (int i = 0; i < locked; i++) if (owner.getSkillTicks() < impacts[i] + ObserverClock.AFTER) signal(i, 2, 0);
         trails.clear();
         focus = null;
         finish();

@@ -10,7 +10,7 @@ public final class BossVitality {
     public static final int FOUNDRY = 160 * LAYER;
     public static final int HIVE = 100 * LAYER;
     public static final int KING = 240 * LAYER;
-    public static final int MIMETIC = 500 * LAYER;
+    public static final int CAUSAL_OBSERVER = 500 * LAYER;
     public static final int COURT = 999 * LAYER;
     public static final int SHIFT_TICKS = 60;
     public static final float RANGED_CAP = 20F;

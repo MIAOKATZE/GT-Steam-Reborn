@@ -424,10 +424,10 @@ public final class ProsperityAchievements {
         define(
             "defeat.do-02",
             "破镜之后",
-            "在虚构扩大工程参与击败逆模因实体。",
+            "在虚构扩大工程参与击败因果观测者。",
             "fiction_expansion_project",
             "major-boss",
-            "mimetic_fragment",
+            "causal_fragment",
             true);
         define(
             "defeat.do-01",
@@ -492,7 +492,7 @@ public final class ProsperityAchievements {
             int index = 0;
             for (Definition definition : DEFINITIONS.values()) {
                 if (!kinds[lane].equals(definition.kind)) continue;
-                Item icon = "mimetic_fragment".equals(definition.icon) ? LoreRegistry.mimeticFragment
+                Item icon = "causal_fragment".equals(definition.icon) ? LoreRegistry.causalFragment
                     : "heterogeneous_core".equals(definition.icon) ? LoreRegistry.heterogeneousCore
                         : LoreRegistry.RELICS.get(definition.icon);
                 if (icon == null) throw new IllegalStateException("Missing real relic icon " + definition.icon);

@@ -475,7 +475,7 @@ final class PassageRoute {
     private int vaults(boolean ready) throws Exception {
         RemasterSite site = scene.site.project();
         RemasterData data = RemasterData.get(world);
-        require(data.flag(site.id(), "antimeme-victory") == ready, "Missing archive award");
+        require(data.flag(site.id(), RemasterData.OBSERVER_VICTORY) == ready, "Missing archive award");
         java.util.Set<String> ids = new java.util.HashSet<>();
         for (JsonObject node : RemasterRuntime.nodes(site)) {
             String id = RemasterRuntime.string(node, "id", "");
@@ -501,7 +501,7 @@ final class PassageRoute {
     }
 
     private void pulse(EntityOldEcho echo) throws Exception {
-        require(phase == 1 && echo.isMimeticBattle() && !echo.hasReactorScar(), "Invalid reactor target");
+        require(phase == 1 && echo.isObserverBattle() && !echo.hasReactorScar(), "Invalid reactor target");
         float before = echo.getHealth();
         int x = (int) Math.floor(echo.posX), y = (int) Math.floor(echo.posY) + 1, z = (int) Math.floor(echo.posZ);
         int sign = actor.posZ >= echo.posZ ? -1 : 1;

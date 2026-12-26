@@ -53,7 +53,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatEffects;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
-import com.miaokatze.gtsr.common.dimension.prosperity.echo.MimeticClock;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterData;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.LifeDisintegrationPotion;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalCrush;
@@ -313,7 +313,7 @@ public final class RoyalFilmFixture {
             "take\tcast\twallMs\tskill\tclock\tx\ty\tz\thp\tweight\tground\tmeteor\tphase"
                 + "\tbossX\tbossY\tbossZ\texposure\tshots\tbrood\tpending\tsinger\twarning\tsingerHP\tbossHP\tunstableTicks");
         if (scene.tribunal()) append("judgment", "cast\tclip\tprovoked\ttracking\tsentences\tcount\tplanes");
-        if (scene.mimetic()) append("archive", "cast\tclip\thp\tconvulsion\tresistant\tscar\tlocked\tmarks");
+        if (scene.observer()) append("archive", "cast\tclip\thp\tconvulsion\tresistant\tscar\tlocked\tmarks");
         if (current.gun != null) append(
             "weapon",
             "take\tcast\twallMs\tinput\tkind\tmode\tammo\tloaded\treserve\tserial\treload\tfocus\theat\tspin\tcharge\tbeam\thit\tremote\tflight\tfocusing\tdraw\tduration\tswap\tspent");
@@ -800,10 +800,10 @@ public final class RoyalFilmFixture {
                 .println("ROYAL LIVE " + take + " skill=" + current.skill + " phase=" + current.phase + location());
         }
         if (scene.tribunal()) append("judgment", scene.judgment(cast, actor));
-        if (scene.mimetic()) append("archive", scene.archive(cast, current));
+        if (scene.observer()) append("archive", scene.archive(cast, current));
         if (current.turn) {
-            for (int beat = 0; beat < 2; beat++) if (cast == MimeticClock.contact(6, beat)) {
-                Object owner = TestLabReflect.field(scene.boss, "mimetic");
+            for (int beat = 0; beat < 2; beat++) if (cast == ObserverClock.contact(6, beat)) {
+                Object owner = TestLabReflect.field(scene.boss, "observer");
                 CombatGeometry mark = ((CombatGeometry[]) TestLabReflect.field(owner, "marks"))[beat];
                 append(
                     "gaze",
@@ -813,7 +813,7 @@ public final class RoyalFilmFixture {
                         actor.rotationPitch,
                         mark != null && mark.contains(actor.posX, actor.posY, actor.posZ),
                         mark != null && mark.sharesFloor(court, actor.posX, actor.posY, actor.posZ),
-                        MimeticClock
+                        ObserverClock
                             .facing(scene.boss.posX - actor.posX, scene.boss.posZ - actor.posZ, actor.rotationYaw),
                         actor.getHealth()));
             }
@@ -1144,7 +1144,7 @@ public final class RoyalFilmFixture {
         }
         if (current.turn) {
             // A sidestep and a half turn between the two live gaze contacts. Vanilla C05/C06 carries the view.
-            int elapsedTurn = cast - MimeticClock.contact(6, 0) - 4;
+            int elapsedTurn = cast - ObserverClock.contact(6, 0) - 4;
             mc.thePlayer.rotationYaw = current.yaw + 15F * Math.min(12, Math.max(0, elapsedTurn));
         }
         inputs = current.keys(cast, Math.hypot(mc.thePlayer.posX - markX, mc.thePlayer.posZ - markZ));
@@ -1288,7 +1288,7 @@ public final class RoyalFilmFixture {
                 && !key.startsWith("gtsr:hive.")
                 && !key.startsWith("gtsr:entity.do-01.")
                 && !key.startsWith("gtsr:entity.do-02.")
-                && !(scene.mimetic() && "minecraft:random.explode".equals(key))
+                && !(scene.observer() && "minecraft:random.explode".equals(key))
                 && !((scripted || firearms != null) && key.startsWith("gtsr:"))) return;
             append(
                 "sounds",

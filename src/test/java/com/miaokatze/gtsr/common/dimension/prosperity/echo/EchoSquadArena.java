@@ -197,7 +197,7 @@ final class EchoSquadArena extends WorldServer {
         encounter.tick(end);
         check(
             !RemasterData.get(this)
-                .flag(site.id(), "antimeme-victory"),
+                .flag(site.id(), RemasterData.OBSERVER_VICTORY),
             "archival time cannot award the vaults");
         if (elapsed == 440) {
             check(timeline.worldCompleted() && !timeline.fighting() && loadedEntityList.isEmpty(), "archived ending");
@@ -236,13 +236,13 @@ final class EchoSquadArena extends WorldServer {
         try {
             archive(site, registry);
             check(RemasterRuntime.valid(victim, starter), "physical starter matches authored tile");
-            check(!MimeticCombat.challenge(victim, starter), "cannot challenge before the ending");
-            activateStarter("gtsr.fiction.reading gtsr.mimetic.started");
+            check(!ObserverCombat.challenge(victim, starter), "cannot challenge before the ending");
+            activateStarter("gtsr.fiction.reading gtsr.causal_observer.started");
             FictionTimeline timeline = FictionTimeline.get(this);
             check(timeline.fighting() && !timeline.worldCompleted(), "archiving witnesses starts combat");
             check(FictionTimeline.arenaSpawn(this).posZ == 12, "temporary spawn on the plaza");
             EntityOldEcho first = (EntityOldEcho) loadedEntityList.get(0);
-            check(first.isMimeticBattle(), "first archive summons the combat body");
+            check(first.isObserverBattle(), "first archive summons the combat body");
             FictionTimeline.firedInArena(this);
             check(!first.isProvoked() && !first.isTrackingStrike(), "gunfire never provokes the archive body");
             vaults(site, 0);
@@ -275,23 +275,23 @@ final class EchoSquadArena extends WorldServer {
             invitation(site, registry);
             loadedEntityList.remove(first);
             victim.inventory.mainInventory[0] = new ItemStack(Blocks.stone);
-            activateStarter("gtsr.mimetic.summon");
+            activateStarter("gtsr.causal_observer.summon");
             victim.inventory.mainInventory[0] = null;
             victim.capabilities.isCreativeMode = true;
-            activateStarter("gtsr.mimetic.summon");
+            activateStarter("gtsr.causal_observer.summon");
             victim.capabilities.isCreativeMode = false;
             missingNeighbor = true;
-            activateStarter("gtsr.mimetic.blocked");
+            activateStarter("gtsr.causal_observer.blocked");
             missingNeighbor = false;
             eastBlocked = true;
-            activateStarter("gtsr.mimetic.blocked");
+            activateStarter("gtsr.causal_observer.blocked");
             eastBlocked = false;
             check(loadedEntityList.isEmpty(), "blocked summons leave no entity");
-            activateStarter("gtsr.mimetic.started");
-            activateStarter("gtsr.mimetic.active");
+            activateStarter("gtsr.causal_observer.started");
+            activateStarter("gtsr.causal_observer.active");
             EntityOldEcho boss = (EntityOldEcho) loadedEntityList.get(0);
             check(
-                loadedEntityList.size() == 1 && boss.isMimeticBattle()
+                loadedEntityList.size() == 1 && boss.isObserverBattle()
                     && boss.getHealth() == EchoKind.DO02.maxHealth
                     && boss.posX == 5.5
                     && boss.posY == 44
@@ -350,7 +350,7 @@ final class EchoSquadArena extends WorldServer {
         try {
             int total = 0, ready = 0;
             for (JsonObject node : RemasterRuntime.nodes(site)) {
-                if (!ChestTier.antimemeReward(site, node)) continue;
+                if (!ChestTier.observerReward(site, node)) continue;
                 int[] pos = RemasterRuntime.nodePosition(this, site, node);
                 vault = new TileEntitySealedChest();
                 vault.setWorldObj(this);
@@ -396,10 +396,10 @@ final class EchoSquadArena extends WorldServer {
     private void invitation(RemasterSite site, Map<String, RemasterBlock> registry) {
         String key = "gtsr:fiction_witness_pedestal";
         RemasterBlock previous = registry.put(key, new FictionPedestalBlock(false));
-        Item fragment = LoreRegistry.mimeticFragment;
+        Item fragment = LoreRegistry.causalFragment;
         TileRemasterNode core = starter;
         try {
-            LoreRegistry.mimeticFragment = Items.emerald;
+            LoreRegistry.causalFragment = Items.emerald;
             for (JsonObject node : RemasterRuntime.nodes(site)) {
                 if (!"witness-7".equals(
                     node.get("id")
@@ -446,7 +446,7 @@ final class EchoSquadArena extends WorldServer {
             }
             throw new AssertionError("missing pedestal");
         } finally {
-            LoreRegistry.mimeticFragment = fragment;
+            LoreRegistry.causalFragment = fragment;
             if (previous == null) registry.remove(key);
             else registry.put(key, previous);
             starter = core;

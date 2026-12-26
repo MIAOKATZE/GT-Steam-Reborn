@@ -1,7 +1,7 @@
 {
   "schema_version": "2.0-entity",
   "canonical_code": "DO-02",
-  "name": "逆模因实体",
+  "name": "因果观测者",
   "units": "block; OBJ vertices and pivots already in blocks; do not scale by 1/16",
   "up_axis": "+Y",
   "forward_axis": "-Z",

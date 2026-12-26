@@ -20,7 +20,7 @@ public final class ChestTier {
             || ("subsided_factory".equals(site.prefab) && "factory-boss-group".equals(module));
     }
 
-    public static boolean antimemeReward(RemasterSite site, JsonObject node) {
+    public static boolean observerReward(RemasterSite site, JsonObject node) {
         if (!"fiction_expansion_project".equals(site.prefab)
             || !"combat".equals(RemasterRuntime.string(node, "unlockMode", ""))
             || !"antimeme-victory".equals(RemasterRuntime.string(node, "combatModule", ""))) return false;
@@ -73,7 +73,7 @@ public final class ChestTier {
     }
 
     public static int resolveTier(RemasterSite site, JsonObject node) {
-        if (antimemeReward(site, node)) return 5;
+        if (observerReward(site, node)) return 5;
         if (bossReward(site, node)) return numberedVault(node, "deep-vault-", 3) || vault(site, node) ? 5 : 4;
         if (captain(site, node)) return vault(site, node) ? 4 : 3;
         int fixed = clamp(RemasterRuntime.integer(node, "tier", 1));

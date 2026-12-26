@@ -6,7 +6,7 @@ package com.miaokatze.gtsr.client.encounter;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CourtClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.FoundryClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.HiveClock;
-import com.miaokatze.gtsr.common.dimension.prosperity.echo.MimeticClock;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossVitality;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalCrush;
@@ -49,7 +49,7 @@ public final class BossRigMotion {
     static int contact(String code, int skill) {
         if (code.equals("dc-02")) return Math.max(0, FoundryClock.contact(skill, 0));
         if (code.equals("dc-08")) return Math.max(0, HiveClock.contact(skill, 0));
-        if (code.equals("do-02")) return Math.max(0, MimeticClock.contact(skill, 0));
+        if (code.equals("do-02")) return Math.max(0, ObserverClock.contact(skill, 0));
         if (code.equals("do-01")) return Math.max(0, CourtClock.contact(skill, 0));
         return code.equals("dc-10") && skill > 0 && skill < KING_CONTACT.length ? KING_CONTACT[skill] : 0;
     }

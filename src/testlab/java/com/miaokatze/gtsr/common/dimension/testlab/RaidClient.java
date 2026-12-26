@@ -340,8 +340,8 @@ public final class RaidClient {
         sample.put("phase", BossVitality.phase(scene.health, scene.maxHealth));
         sample.put("skill", scene.skill);
         sample.put("condition", scene.condition.name());
-        int kind = step >= 21 && step <= 27 || step >= 37 ? SceneBossSignal.COURT : SceneBossSignal.ANTIMEME;
-        float maximum = kind == SceneBossSignal.COURT ? BossVitality.COURT : BossVitality.MIMETIC;
+        int kind = step >= 21 && step <= 27 || step >= 37 ? SceneBossSignal.COURT : SceneBossSignal.CAUSAL_OBSERVER;
+        float maximum = kind == SceneBossSignal.COURT ? BossVitality.COURT : BossVitality.CAUSAL_OBSERVER;
         int phase = switch (step) {
             case 15, 25, 33, 38 -> 2;
             case 16, 26, 34, 39 -> 3;

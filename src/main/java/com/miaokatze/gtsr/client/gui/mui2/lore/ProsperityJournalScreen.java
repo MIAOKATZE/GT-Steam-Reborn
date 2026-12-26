@@ -50,7 +50,7 @@ public final class ProsperityJournalScreen extends ModularScreen {
             snapshot.progress,
             snapshot.sceneEntries,
             snapshot.sceneBattles,
-            snapshot.mimeticDefeated,
+            snapshot.observerDefeated,
             snapshot.fictionFinished);
         ClientGUI.open(new ProsperityJournalScreen(model));
     }
@@ -61,7 +61,7 @@ public final class ProsperityJournalScreen extends ModularScreen {
             snapshot.progress,
             snapshot.sceneEntries,
             snapshot.sceneBattles,
-            snapshot.mimeticDefeated,
+            snapshot.observerDefeated,
             snapshot.fictionFinished);
     }
 
@@ -92,7 +92,7 @@ public final class ProsperityJournalScreen extends ModularScreen {
 
     public static final class Model implements JournalLayout.Session {
 
-        private boolean kingUnlocked, mimeticDefeated, fictionFinished, appendix;
+        private boolean kingUnlocked, observerDefeated, fictionFinished, appendix;
         private int progress, sceneEntries, sceneBattles;
         private JournalTab tab = JournalTab.CHAPTERS;
         private final int[] selections = new int[JournalTab.values().length];
@@ -102,9 +102,9 @@ public final class ProsperityJournalScreen extends ModularScreen {
             this(kingUnlocked, progress, sceneEntries, sceneBattles, false, false);
         }
 
-        public Model(boolean kingUnlocked, int progress, int sceneEntries, int sceneBattles, boolean mimeticDefeated,
+        public Model(boolean kingUnlocked, int progress, int sceneEntries, int sceneBattles, boolean observerDefeated,
             boolean fictionFinished) {
-            permissions(kingUnlocked, progress, sceneEntries, sceneBattles, mimeticDefeated, fictionFinished);
+            permissions(kingUnlocked, progress, sceneEntries, sceneBattles, observerDefeated, fictionFinished);
         }
 
         public JournalTab tab() {
@@ -124,14 +124,14 @@ public final class ProsperityJournalScreen extends ModularScreen {
             permissions(king, newProgress, entries, battles, false, false);
         }
 
-        public void permissions(boolean king, int newProgress, int entries, int battles, boolean mimetic,
+        public void permissions(boolean king, int newProgress, int entries, int battles, boolean observer,
             boolean finished) {
             if (kingUnlocked == king && progress == newProgress
                 && sceneEntries == entries
                 && sceneBattles == battles
-                && mimeticDefeated == mimetic
+                && observerDefeated == observer
                 && fictionFinished == finished) return;
-            mimeticDefeated = mimetic;
+            observerDefeated = observer;
             fictionFinished = finished;
             kingUnlocked = king;
             progress = newProgress;
@@ -169,9 +169,9 @@ public final class ProsperityJournalScreen extends ModularScreen {
                     scene = (sceneEntries & (1 << i)) != 0 || entry.recordConfirmed(progress);
                     battle = entry.isSmallRuin() ? entry.recordConfirmed(progress) : (sceneBattles & (1 << i)) != 0;
                 }
-            if (!mimeticDefeated && !fictionFinished
+            if (!observerDefeated && !fictionFinished
                 && (entry.tab == JournalTab.CHAPTERS && entry.id.equals("sentence")
-                    || entry.tab == JournalTab.ITEMS && entry.id.equals("mimetic_fragment")))
+                    || entry.tab == JournalTab.ITEMS && entry.id.equals("causal_fragment")))
                 keys.add("lore.locked.letter");
             else if (!fictionFinished && (entry.tab == JournalTab.CHAPTERS && entry.id.equals("homecoming")
                 || entry.tab == JournalTab.ITEMS && entry.id.equals("heterogeneous_core")))

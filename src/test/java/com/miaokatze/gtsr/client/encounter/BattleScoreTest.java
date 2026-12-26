@@ -171,7 +171,7 @@ class BattleScoreTest {
 
     @Test
     void lostStreamsKeepVanillaOutDuringRetryAndNeverDelayAnotherSite() {
-        scene.kind = SceneBossSignal.ANTIMEME;
+        scene.kind = SceneBossSignal.CAUSAL_OBSERVER;
         levels.put(SoundCategory.MUSIC, 0F);
         mixer.lost = true;
         for (int i = 0; i < 50; i++) score.tick(mc, scene);

@@ -61,7 +61,8 @@ final class RaidArena {
         FOUNDRY(SceneBossSignal.FOUNDRY, "dc-02", BossVitality.FOUNDRY, "fallen_foundry"),
         HIVE(SceneBossSignal.HIVE, "dc-08", BossVitality.HIVE, "subsided_factory"),
         KING(SceneBossSignal.KING, "dc-10", BossVitality.KING, "forgotten_lake_court"),
-        MIMETIC(SceneBossSignal.ANTIMEME, "do-02", BossVitality.MIMETIC, "fiction_expansion_project"),
+        CAUSAL_OBSERVER(SceneBossSignal.CAUSAL_OBSERVER, "do-02", BossVitality.CAUSAL_OBSERVER,
+            "fiction_expansion_project"),
         TRIBUNAL(SceneBossSignal.COURT, "do-01", BossVitality.COURT, "fiction_expansion_project");
 
         final int kind, max;
@@ -75,7 +76,7 @@ final class RaidArena {
         }
 
         boolean archive() {
-            return this == MIMETIC || this == TRIBUNAL;
+            return this == CAUSAL_OBSERVER || this == TRIBUNAL;
         }
 
         static Arena at(int step) {

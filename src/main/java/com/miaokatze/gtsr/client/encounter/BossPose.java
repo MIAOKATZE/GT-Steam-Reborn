@@ -45,7 +45,7 @@ final class BossPose {
     private float facing;
     private FoundryMotion foundry;
     private HiveMotion hive;
-    private MimeticMotion eye;
+    private ObserverMotion eye;
     private CourtMotion court;
     private BossRigMotion.Throne throne;
     private BossRigMotion.Crush crush;
@@ -95,9 +95,9 @@ final class BossPose {
                 echo.getCombatPhase(),
                 echo.hiveVoiceMask(),
                 remaining > 0 ? HiveClock.EXPOSED - remaining + partial : -1);
-        } else if (code.equals("do-02") && entity instanceof EntityOldEcho echo && echo.isMimeticBattle()) {
+        } else if (code.equals("do-02") && entity instanceof EntityOldEcho echo && echo.isObserverBattle()) {
             int cast = echo.isExposed() ? echo.getSkillId() : skill;
-            pose.sampleMimetic(
+            pose.sampleObserver(
                 cast,
                 cast > 0 ? echo.getSkillTicks() + (double) partial : tick,
                 echo.getCombatPhase(),
@@ -121,8 +121,8 @@ final class BossPose {
         court.sample(clip, skill, tick, form, last, pitch, tracking, provoked);
     }
 
-    void sampleMimetic(int skill, double tick, int phase, double phaseLeft, double pitch, boolean confused) {
-        if (eye == null) eye = new MimeticMotion();
+    void sampleObserver(int skill, double tick, int phase, double phaseLeft, double pitch, boolean confused) {
+        if (eye == null) eye = new ObserverMotion();
         eye.sample(clip, skill, tick, phase, phaseLeft, last, facing, pitch, confused);
     }
 

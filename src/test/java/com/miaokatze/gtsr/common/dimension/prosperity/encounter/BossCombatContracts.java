@@ -312,7 +312,7 @@ public final class BossCombatContracts {
 
         @Override
         public String getEncounterId() {
-            return !battle ? "ritual" : kind == EchoKind.DO01 ? "court:fixture" : "mimetic:fixture";
+            return !battle ? "ritual" : kind == EchoKind.DO01 ? "court:fixture" : "causal_observer:fixture";
         }
 
         private EchoAttacker() {

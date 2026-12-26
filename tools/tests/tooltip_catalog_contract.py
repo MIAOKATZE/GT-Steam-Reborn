@@ -34,7 +34,7 @@ lore = source('common/dimension/prosperity/lore/LoreRegistry.java')
 legacy_relics = strings(re.search(r'for \(String id : new String\[\] \{([^}]+)\}', lore).group(1))
 new_relics = string_array(source('common/dimension/prosperity/lore/HistoryProgress.java'), 'NEW_RELICS')
 standalone_lore = re.findall(r'GameRegistry\.registerItem\(\w+,\s*"([^"]+)"\s*\);', lore)
-assert set(standalone_lore) == {'ProsperityHistory', 'DimensionalHeterogeneousCore', 'MimeticFragment'}
+assert set(standalone_lore) == {'ProsperityHistory', 'DimensionalHeterogeneousCore', 'CausalFragment'}
 assert len(legacy_relics) == 8 and len(new_relics) == 27
 item_names += standalone_lore + ['ProsperityRelic_' + name for name in legacy_relics + new_relics]
 center = source('common/items/CenterModuleItems.java')
@@ -60,7 +60,7 @@ for language in ('zh_CN', 'en_US'):
             if name in guns:
                 text = json.dumps(blocks, ensure_ascii=False)
                 assert not re.search(
-                    r'崩垣|巢识|缄王|逆模因|天外神庭|Rampart Breaker|Hive Mind|Silent King|Antimemetic|Celestial Court'
+                    r'崩垣|巢识|缄王|因果观测者|逆模因|天外神庭|Rampart Breaker|Hive Mind|Silent King|Causal Observer|Antimemetic|Celestial Court'
                     r'|遗迹生物|Prosperity Ruins', text, re.I), (language, name, tier)
                 assert not re.search(r'当前键位|队友|友伤|装填时间|附魔|左键开火|右键瞄准|enchantments|reload time|friendly fire|teammate|harm allies',text,re.I)
                 keys = [b['text'] for b in blocks if b.get('binding') == 'weaponKeys']
@@ -397,13 +397,19 @@ assert sum(m['phase'] == 'gas' for m in ledger['materials']) == 10
 
 languages = []
 trophy_lines = {f'item.prosperity.{item}.{part}'
-                for item, parts in (('mimetic_fragment', ('source', 'use', 'effect')),
+                for item, parts in (('causal_fragment', ('source', 'use', 'effect')),
                                     ('heterogeneous_core', ('source',)))
                 for part in parts}
+observer_lines = {'echo.name.do-02', 'lore.chapter.causal_observer.title',
+                  'gtsr.causal_observer.started', 'achievement.gtsr.defeat.do-02.desc',
+                  'item.prosperity.causal_fragment.source'}
+fragment_lines = {'item.prosperity.causal_fragment.name', 'lore.entry.items.causal_fragment.title',
+                  'gtsr.court.invitation'}
+watched_lines = trophy_lines | observer_lines | fragment_lines
 for locale in ('zh_CN', 'en_US'):
     entries = {}
     for line in (ROOT / f'src/main/resources/assets/gtsr/lang/{locale}.lang').read_text(encoding='utf-8').splitlines():
-        if line.startswith('gtsr.tooltip.catalog.') or line.partition('=')[0] in trophy_lines:
+        if line.startswith('gtsr.tooltip.catalog.') or line.partition('=')[0] in watched_lines:
             key, value = line.split('=', 1)
             assert key not in entries, f'duplicate {locale}: {key}'
             assert value.strip(), f'empty {locale}: {key}'
@@ -411,7 +417,12 @@ for locale in ('zh_CN', 'en_US'):
                 # Vanilla item tooltips do not wrap the lines supplied by addInformation.
                 assert sum(2 if unicodedata.east_asian_width(c) in 'WF' else 1 for c in value) <= 48, (locale, key)
             entries[key] = value
-    assert trophy_lines <= entries.keys(), (locale, trophy_lines - entries.keys())
+    assert watched_lines <= entries.keys(), (locale, watched_lines - entries.keys())
+    for key in observer_lines:
+        assert entries['echo.name.do-02'] in entries[key], (locale, key)
+    fragment = entries['item.prosperity.causal_fragment.name']
+    assert entries['lore.entry.items.causal_fragment.title'] == fragment, locale
+    assert fragment in entries['gtsr.court.invitation'], locale
     languages.append(entries)
 assert languages[0].keys() == languages[1].keys()
 assert all(f'gtsr.tooltip.catalog.air.{route}.{field}' in languages[0]

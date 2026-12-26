@@ -241,7 +241,7 @@ public final class RaidServer {
                 load(ruins, pedestal[0] >> 4, pedestal[2] >> 4);
                 transfer(pilot, ruins, pedestal[0] + .5, pedestal[1] + 1, pedestal[2] + .5, 0, 60);
                 TileRemasterNode plinth = (TileRemasterNode) ruins.getTileEntity(pedestal[0], pedestal[1], pedestal[2]);
-                ItemStack key = new ItemStack(LoreRegistry.mimeticFragment, 2);
+                ItemStack key = new ItemStack(LoreRegistry.causalFragment, 2);
                 pilot.inventory.setInventorySlotContents(pilot.inventory.currentItem, key);
                 pilot.inventoryContainer.detectAndSendChanges();
                 require(
@@ -324,7 +324,7 @@ public final class RaidServer {
 
     private TileEntitySealedChest rewards(boolean earned, boolean claimed) {
         RemasterData data = RemasterData.get(ruins);
-        require(data.flag(site.id(), "antimeme-victory") == earned, "Wrong antimeme loot state");
+        require(data.flag(site.id(), RemasterData.OBSERVER_VICTORY) == earned, "Wrong observer loot state");
         int total = 0;
         TileEntitySealedChest first = null;
         for (JsonObject node : RemasterRuntime.nodes(site)) {
@@ -430,7 +430,7 @@ public final class RaidServer {
 
     private void reactorPulse(EntityOldEcho boss) throws Exception {
         require(
-            step == 32 && boss.isMimeticBattle()
+            step == 32 && boss.isObserverBattle()
                 && boss.worldObj == ruins
                 && ruins.provider instanceof WorldProviderProsperityRuins,
             "Wrong IC2 test target");

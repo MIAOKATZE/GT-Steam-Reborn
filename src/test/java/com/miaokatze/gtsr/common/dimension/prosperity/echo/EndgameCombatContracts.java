@@ -127,8 +127,8 @@ public final class EndgameCombatContracts {
                     : maximum == BossVitality.COURT ? EchoKind.DO01 : EchoKind.DO02;
             echo.initializeEcho(
                 kind,
-                kind == EchoKind.DO02 ? MimeticCombat.PREFIX + "arena"
-                    : kind == EchoKind.DO01 ? MimeticCombat.COURT_PREFIX + "arena" : "arena",
+                kind == EchoKind.DO02 ? ObserverCombat.PREFIX + "arena"
+                    : kind == EchoKind.DO01 ? ObserverCombat.COURT_PREFIX + "arena" : "arena",
                 0,
                 40,
                 0,
@@ -149,7 +149,7 @@ public final class EndgameCombatContracts {
     }
 
     private void participation() throws Exception {
-        EntityOldEcho old = (EntityOldEcho) boss(BossVitality.MIMETIC);
+        EntityOldEcho old = (EntityOldEcho) boss(BossVitality.CAUSAL_OBSERVER);
         for (int i = 1; i <= 66; i++) {
             invoke(
                 com.miaokatze.gtsr.common.dimension.prosperity.lore.HistoryEvents.class,
@@ -275,7 +275,7 @@ public final class EndgameCombatContracts {
         // Native maximum for each released echoVitality schema (0..4). Earlier Court bodies were rituals.
         for (int[] row : new int[][] { { BossVitality.FOUNDRY, 2400, 50000, 100000, 50000, 100000 },
             { BossVitality.HIVE, 2000, 80000, 160000, 60000, 160000 },
-            { BossVitality.MIMETIC, 900, 999000, 999000, 200000, 500000 },
+            { BossVitality.CAUSAL_OBSERVER, 900, 999000, 999000, 200000, 500000 },
             { BossVitality.COURT, 0, 0, 9999000, 500000, 999000 } }) {
             int maximum = row[0];
             check(row.length == BossVitality.ECHO_SCHEMA + 1, "every released vitality schema");
@@ -343,7 +343,7 @@ public final class EndgameCombatContracts {
     private void story() throws Exception {
         EntityOldEcho story = new EntityOldEcho(world);
         story.initializeEcho(EchoKind.DO02, "fiction", 0, 40, 0, false);
-        check(story.prepareControlledAntimeme() && !story.isMajorBoss() && !story.canBeCollidedWith(), "story routing");
+        check(story.prepareControlledObserver() && !story.isMajorBoss() && !story.canBeCollidedWith(), "story routing");
         check(!story.attackEntityFrom(melee(), 1000000F), "story invulnerable");
         story.restoreDemonstrationTimeline(120);
         check(story.getDemonstrationStage() == 1 && story.tickDemonstration(), "story idle");
@@ -352,23 +352,23 @@ public final class EndgameCombatContracts {
         story.restoreDemonstrationTimeline(220);
         check(story.getDemonstrationStage() == 2 && story.getHealth() == 0 && story.deathTime == 20, "scripted exit");
         check(!save(story).getBoolean("echoDeathRecorded"), "story cannot publish a defeat");
-        EntityOldEcho challenge = (EntityOldEcho) boss(BossVitality.MIMETIC);
+        EntityOldEcho challenge = (EntityOldEcho) boss(BossVitality.CAUSAL_OBSERVER);
         check(
-            !challenge.prepareControlledAntimeme() && !challenge.tickDemonstration()
+            !challenge.prepareControlledObserver() && !challenge.tickDemonstration()
                 && !challenge.beginDemonstrationDeath()
                 && challenge.canBeCollidedWith(),
             "challenge routing");
         check(
             story.isApparition() && story.getCustomNameTag()
-                .endsWith("逆模因实体"),
+                .endsWith("因果观测者"),
             "story name after reload");
         check(
             !challenge.isApparition() && challenge.getCustomNameTag()
-                .equals("逆模因实体"),
+                .equals("因果观测者"),
             "challenge name");
-        Item previous = LoreRegistry.mimeticFragment;
+        Item previous = LoreRegistry.causalFragment;
         try {
-            LoreRegistry.mimeticFragment = new Item();
+            LoreRegistry.causalFragment = new Item();
             story.captureDrops = challenge.captureDrops = true;
             story.dropFewItems(true, 10);
             challenge.dropFewItems(true, 10);
@@ -376,12 +376,12 @@ public final class EndgameCombatContracts {
             check(
                 challenge.capturedDrops.size() == 1 && challenge.capturedDrops.get(0)
                     .getEntityItem()
-                    .getItem() == LoreRegistry.mimeticFragment
+                    .getItem() == LoreRegistry.causalFragment
                     && challenge.capturedDrops.get(0)
                         .getEntityItem().stackSize == 1,
                 "one fragment independent of looting");
         } finally {
-            LoreRegistry.mimeticFragment = previous;
+            LoreRegistry.causalFragment = previous;
         }
         challenge.restoreDemonstrationTimeline(440);
         check(challenge.isEntityAlive() && challenge.getDemonstrationStage() == -1, "challenge ignores story clock");
@@ -543,10 +543,10 @@ public final class EndgameCombatContracts {
                 && core.explosionDamage(false) == 40
                 && core.explosionDamage(true) == 10,
             "1017 damage");
-        EntityOldEcho target = (EntityOldEcho) boss(BossVitality.MIMETIC);
+        EntityOldEcho target = (EntityOldEcho) boss(BossVitality.CAUSAL_OBSERVER);
         WeaponDamageSource beam = new WeaponDamageSource("gtsr.radiation", player, player, 0);
         check(
-            beam.hit(target, WeaponKind.CONTAINMENT.damage) && target.getHealth() == BossVitality.MIMETIC - 288
+            beam.hit(target, WeaponKind.CONTAINMENT.damage) && target.getHealth() == BossVitality.CAUSAL_OBSERVER - 288
                 && target.isConvulsing()
                 && !target.hasReactorScar(),
             "1225 accepted with no IC2 scar");
@@ -594,7 +594,8 @@ public final class EndgameCombatContracts {
             check(Math.abs(before - target.getHealth() - blast) < .07F, "singularity blast vs " + maximum);
             before = target.getHealth();
             if (target instanceof EntitySilentKing king) king.chargedSingularityHit();
-            int multiplier = blocked ? 0 : maximum == BossVitality.MIMETIC || maximum == BossVitality.KING ? 3 : 2;
+            int multiplier = blocked ? 0
+                : maximum == BossVitality.CAUSAL_OBSERVER || maximum == BossVitality.KING ? 3 : 2;
             check(
                 beam.hit(target, 96) != blocked && before - target.getHealth() == 96 * multiplier,
                 "beam vs " + maximum);
@@ -643,25 +644,25 @@ public final class EndgameCombatContracts {
         cell.stackSize = 4;
         player.setPosition(-25, 41, .5);
         player.rotationYaw = -90;
-        EntityOldEcho near = (EntityOldEcho) boss(BossVitality.MIMETIC);
-        EntityOldEcho far = (EntityOldEcho) boss(BossVitality.MIMETIC);
+        EntityOldEcho near = (EntityOldEcho) boss(BossVitality.CAUSAL_OBSERVER);
+        EntityOldEcho far = (EntityOldEcho) boss(BossVitality.CAUSAL_OBSERVER);
         near.setPosition(-12, 40, 0);
         far.setPosition(15, 40, 0);
         world.loadedEntityList.add(near);
         world.loadedEntityList.add(far);
-        float first = BossVitality.MIMETIC - 96 * 3, second = first - 96 * 3;
+        float first = BossVitality.CAUSAL_OBSERVER - 96 * 3, second = first - 96 * 3;
         int pulse = 45 * 3;
         set(world, "wall", true);
         check(
             fire(gun, 1, cell) != null && cell.stackSize == 3
                 && near.getHealth() == first
-                && far.getHealth() == BossVitality.MIMETIC,
+                && far.getHealth() == BossVitality.CAUSAL_OBSERVER,
             "beam stops at the first solid wall");
         player.setPosition(-.25, 41, .5);
         check(
             fire(gun, 1, null) == null && fire(gun, 0, cell) == null
                 && cell.stackSize == 3
-                && far.getHealth() == BossVitality.MIMETIC,
+                && far.getHealth() == BossVitality.CAUSAL_OBSERVER,
             "eye to muzzle obstacle blocks both modes");
         player.setPosition(-25, 41, .5);
         set(world, "wall", false);
@@ -784,7 +785,7 @@ public final class EndgameCombatContracts {
     }
 
     private void convulsionRecovery() throws Exception {
-        EntityOldEcho victim = (EntityOldEcho) boss(BossVitality.MIMETIC);
+        EntityOldEcho victim = (EntityOldEcho) boss(BossVitality.CAUSAL_OBSERVER);
         WeaponDamageSource beam = new WeaponDamageSource("gtsr.radiation", player, player, 0);
         // Continuous fire cannot extend the original 100 ticks.
         for (int tick = 0; tick <= 200; tick++) {
@@ -800,38 +801,38 @@ public final class EndgameCombatContracts {
     private void radiation() throws Exception {
         for (int stage = 1; stage <= 4; stage++) {
             int immune = 0;
-            for (int i = 0; i < 240; i++) if (MimeticCombat.resistant(stage, i)) immune++;
+            for (int i = 0; i < 240; i++) if (ObserverCombat.resistant(stage, i)) immune++;
             check(immune == (stage == 4 ? 240 : 32 << (stage - 1)), "shorter resistance cycle " + stage);
         }
-        EntityEncounterBase external = boss(BossVitality.MIMETIC);
+        EntityEncounterBase external = boss(BossVitality.CAUSAL_OBSERVER);
         check(
             external.attackEntityFrom(new EntityDamageSource("radiation", player), 100)
-                && external.getHealth() == BossVitality.MIMETIC - 150,
+                && external.getHealth() == BossVitality.CAUSAL_OBSERVER - 150,
             "external radiation receives only the 50% weakness");
         WeaponDamageSource beam = new WeaponDamageSource("gtsr.radiation", player, player, 0);
         DamageSource blast = new DamageSource("nuke").setExplosion();
-        EntityOldEcho victim = (EntityOldEcho) boss(BossVitality.MIMETIC);
+        EntityOldEcho victim = (EntityOldEcho) boss(BossVitality.CAUSAL_OBSERVER);
         check(!victim.reactorStrike(blast, 80, 0) && !victim.hasReactorScar(), "no damage, no retaliation");
         check(
-            victim.attackEntityFrom(beam, 100) && victim.getHealth() == BossVitality.MIMETIC - 300
+            victim.attackEntityFrom(beam, 100) && victim.getHealth() == BossVitality.CAUSAL_OBSERVER - 300
                 && victim.isConvulsing()
                 && !victim.hasReactorScar(),
             "weapon radiation staggers without a reactor scar");
         NBTTagCompound saved = save(victim);
-        saved.setInteger("mimeticConvulsion", 1);
-        saved.setInteger("mimeticResistance", 235);
+        saved.setInteger("observerConvulsion", 1);
+        saved.setInteger("observerResistance", 235);
         victim = (EntityOldEcho) reload(victim, saved);
         check(
-            victim.attackEntityFrom(beam, 100) && save(victim).getInteger("mimeticConvulsion") == 1,
+            victim.attackEntityFrom(beam, 100) && save(victim).getInteger("observerConvulsion") == 1,
             "another hit cannot refresh a running convulsion");
-        saved.setInteger("mimeticConvulsion", 0);
+        saved.setInteger("observerConvulsion", 0);
         victim = (EntityOldEcho) reload(victim, saved);
         check(
             victim.resistsConvulsion() && victim.attackEntityFrom(beam, 100) && !victim.isConvulsing(),
             "an active resistance window defeats fresh convulsions");
         check(
             victim.reactorStrike(blast, 25, 3) && victim.hasReactorScar()
-                && victim.getHealth() == BossVitality.MIMETIC * .9F - 600,
+                && victim.getHealth() == BossVitality.CAUSAL_OBSERVER * .9F - 600,
             "medium reactor strike and scar");
         victim = (EntityOldEcho) reload(victim, save(victim));
         check(victim.hasReactorScar(), "scar survives save");
@@ -846,7 +847,7 @@ public final class EndgameCombatContracts {
             victim.resistsConvulsion() && victim.attackEntityFrom(beam, 100) && !victim.isConvulsing(),
             "last form never convulses");
         check(victim.reactorStrike(blast, 60, 1) && !victim.isEntityAlive(), "last-stage execution");
-        EntityOldEcho clean = (EntityOldEcho) boss(BossVitality.MIMETIC);
+        EntityOldEcho clean = (EntityOldEcho) boss(BossVitality.CAUSAL_OBSERVER);
         for (int step = 1; step < 4; step++) {
             clean.setHealth(0);
             for (int i = 0; i < 60; i++) tick(clean);

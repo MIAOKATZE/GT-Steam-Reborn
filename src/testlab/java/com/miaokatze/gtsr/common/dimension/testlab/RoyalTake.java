@@ -74,8 +74,8 @@ final class RoyalTake {
             t.breakVoice == 0
                 || arena == RaidArena.Arena.HIVE && t.skill == 10 && t.breakVoice >= 1 && t.breakVoice <= 5,
             "Invalid hive voice");
-        require(!t.turn || arena == RaidArena.Arena.MIMETIC && t.skill == 6, "Invalid gaze turn");
-        boolean plaza = arena == RaidArena.Arena.MIMETIC;
+        require(!t.turn || arena == RaidArena.Arena.CAUSAL_OBSERVER && t.skill == 6, "Invalid gaze turn");
+        boolean plaza = arena == RaidArena.Arena.CAUSAL_OBSERVER;
         require(!arena.archive() || t.skill <= 8, "Invalid archive skill");
         require(!t.chase || arena == RaidArena.Arena.TRIBUNAL, "Pursuit requires tribunal");
         require(

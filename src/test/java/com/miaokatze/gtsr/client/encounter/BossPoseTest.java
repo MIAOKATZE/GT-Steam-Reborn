@@ -20,7 +20,7 @@ import com.google.gson.JsonObject;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CourtClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.FoundryClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.HiveClock;
-import com.miaokatze.gtsr.common.dimension.prosperity.echo.MimeticClock;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalCrush;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalGravity;
@@ -165,15 +165,15 @@ class BossPoseTest {
         for (int phase = 1; phase <= 4; phase++) {
             double form = BossRigMotion.formTick(phase, 0, 0);
             for (int skill = 1; skill <= 8; skill++) {
-                int first = MimeticClock.contact(skill, 0);
+                int first = ObserverClock.contact(skill, 0);
                 assertEquals(first, BossRigMotion.contact("do-02", skill));
                 BossPose pose = new BossPose();
-                for (int i = 0; i < MimeticClock.count(skill, phase); i++) {
-                    int contact = MimeticClock.contact(skill, i);
+                for (int i = 0; i < ObserverClock.count(skill, phase); i++) {
+                    int contact = ObserverClock.contact(skill, i);
                     for (int q = -36; q <= 0; q++) {
                         double t = contact + .25 * q;
                         pose.begin("attack", t, t, first, (float) (t * 8));
-                        pose.sampleMimetic(skill, t, phase, 0, 36, true);
+                        pose.sampleObserver(skill, t, phase, 0, 36, true);
                         Matrix4d eye = new Matrix4d().set(pose.matrix(rig, "aperture", t, form))
                             .invertAffine();
                         Matrix4d pupil = new Matrix4d(eye).mul(new Matrix4d().set(pose.matrix(rig, "pupil", t, form)));
@@ -209,9 +209,9 @@ class BossPoseTest {
             BossPose pose = new BossPose();
             double form = BossRigMotion.formTick(phase, 0, 0);
             pose.begin("idle", 1, 1, 0, 0);
-            pose.sampleMimetic(0, 1, phase, 0, 0, false);
+            pose.sampleObserver(0, 1, phase, 0, 0, false);
             pose.begin("idle", 2, 2, 0, 9);
-            pose.sampleMimetic(0, 2, phase, 0, 0, phase == 4);
+            pose.sampleObserver(0, 2, phase, 0, 0, phase == 4);
             Matrix4d pupil = new Matrix4d().set(pose.matrix(rig, "pupil", 2, form));
             assertEquals(1, pupil.m22(), 1e-7);
             assertEquals(.60F, pose.radiance("do-02", "pupil__glow"));

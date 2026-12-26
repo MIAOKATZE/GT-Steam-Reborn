@@ -16,7 +16,7 @@ import net.minecraftforge.common.util.FakePlayer;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
-import com.miaokatze.gtsr.common.dimension.prosperity.echo.MimeticCombat;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverCombat;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.SceneBossSignal;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterSite;
 import com.miaokatze.gtsr.common.dimension.prosperity.travel.SpacetimeTravel;
@@ -112,7 +112,7 @@ final class FictionBattle {
     }
 
     String encounter() {
-        return (court ? MimeticCombat.COURT_PREFIX : MimeticCombat.PREFIX) + site;
+        return (court ? ObserverCombat.COURT_PREFIX : ObserverCombat.PREFIX) + site;
     }
 
     boolean owns(EntityOldEcho echo) {
@@ -133,7 +133,7 @@ final class FictionBattle {
             || !contains(player.posX, player.posY, player.posZ)
             || player.worldObj.getEntityByID(live.getEntityId()) != live) return null;
         SceneBossSignal signal = new SceneBossSignal();
-        signal.kind = court ? SceneBossSignal.COURT : SceneBossSignal.ANTIMEME;
+        signal.kind = court ? SceneBossSignal.COURT : SceneBossSignal.CAUSAL_OBSERVER;
         signal.site = encounter();
         signal.code = live.getKind().code;
         signal.state = live.awakening() ? 1 : 2;
@@ -178,7 +178,7 @@ final class FictionBattle {
         body = echo.getUniqueID();
         missingTicks = 0;
         if (echo.hasReactorScar()) recordStrike(echo);
-        if (reactorScar && echo.isMimeticBattle()) echo.restoreReactorScar();
+        if (reactorScar && echo.isObserverBattle()) echo.restoreReactorScar();
     }
 
     boolean spawn(World world) {

@@ -23,7 +23,7 @@ import net.minecraft.world.WorldServer;
 import com.miaokatze.gtsr.common.dimension.prosperity.block.BlockRuinsMasonry;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
-import com.miaokatze.gtsr.common.dimension.prosperity.echo.MimeticCombat;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverCombat;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossVitality;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntityEncounterBase;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
@@ -81,9 +81,9 @@ final class TestLabProsperity implements TestLabTask {
                     && ("tile.Ruins_masonry." + i).equals(stack.getUnlocalizedName()),
                 "Masonry metadata " + i);
         }
-        Item fragment = LoreRegistry.mimeticFragment;
+        Item fragment = LoreRegistry.causalFragment;
         require(
-            fragment != null && Item.itemRegistry.getObject("gtsr:MimeticFragment") == fragment
+            fragment != null && Item.itemRegistry.getObject("gtsr:CausalFragment") == fragment
                 && !LoreRegistry.RELICS.containsValue(fragment)
                 && ProsperityAchievements.ACHIEVEMENTS.containsKey("defeat.do-02"),
             "Fragment / achievement registration");
@@ -100,7 +100,7 @@ final class TestLabProsperity implements TestLabTask {
         for (EchoKind kind : EchoKind.values()) {
             if (kind.isRetired()) continue;
             EntityOldEcho unit = new EntityOldEcho(world);
-            unit.initializeEcho(kind, kind == EchoKind.DO02 ? MimeticCombat.PREFIX + "test" : "test", x, y, z, false);
+            unit.initializeEcho(kind, kind == EchoKind.DO02 ? ObserverCombat.PREFIX + "test" : "test", x, y, z, false);
             require(
                 unit.getMaxHealth() == kind.maxHealth && unit.getHealth() == kind.maxHealth,
                 "Health clamped for " + kind.code + " to " + unit.getMaxHealth());
@@ -119,7 +119,7 @@ final class TestLabProsperity implements TestLabTask {
                 report.put("do-01.ritual", copy.getHealth());
             }
             if (kind == EchoKind.DO02) {
-                require(copy.isMimeticBattle(), "Challenge ownership lost");
+                require(copy.isObserverBattle(), "Challenge ownership lost");
                 probe("ic2", () -> TestLabRuinsReactor.verify(tag, report));
                 ready(copy, tag);
             }
@@ -127,7 +127,7 @@ final class TestLabProsperity implements TestLabTask {
             count++;
         }
         EntityOldEcho court = new EntityOldEcho(world);
-        court.initializeEcho(EchoKind.DO01, MimeticCombat.COURT_PREFIX + "test", x, y, z, false);
+        court.initializeEcho(EchoKind.DO01, ObserverCombat.COURT_PREFIX + "test", x, y, z, false);
         NBTTagCompound saved = new NBTTagCompound();
         court.writeToNBT(saved);
         EntityOldEcho restored = new EntityOldEcho(world);

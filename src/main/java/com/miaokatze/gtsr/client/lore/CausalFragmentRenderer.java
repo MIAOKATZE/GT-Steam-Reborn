@@ -16,7 +16,7 @@ import com.miaokatze.miaokatzecore.api.itemfx.GlintStyle;
 import com.miaokatze.miaokatzecore.client.itemfx.AtlasGlintRenderer;
 import com.miaokatze.miaokatzecore.client.render.GlScope;
 
-public final class MimeticFragmentRenderer extends AtlasGlintRenderer {
+public final class CausalFragmentRenderer extends AtlasGlintRenderer {
 
     // Packed 0xXY texels in pulse order on the two 16px sprites.
     private static final int[] PRISM = { 0x28, 0x26, 0x46, 0x45, 0x55, 0x54, 0x73, 0x74, 0x83, 0x84, 0x93, 0xA3, 0xB2,
@@ -33,7 +33,7 @@ public final class MimeticFragmentRenderer extends AtlasGlintRenderer {
 
     private final boolean core;
 
-    private MimeticFragmentRenderer(boolean core) {
+    private CausalFragmentRenderer(boolean core) {
         super(
             core ? new GlintStyle(.38F, .82F, .72F, 1F, .9F, new double[] { .08, -.14 }, new float[] { 45, -45 })
                 : new GlintStyle(.45F, .88F, 1F, 1F, .85F, new double[] { .19, -.11 }, new float[] { -38, 24 }));
@@ -41,8 +41,8 @@ public final class MimeticFragmentRenderer extends AtlasGlintRenderer {
     }
 
     public static void register() {
-        MinecraftForgeClient.registerItemRenderer(LoreRegistry.mimeticFragment, new MimeticFragmentRenderer(false));
-        MinecraftForgeClient.registerItemRenderer(LoreRegistry.heterogeneousCore, new MimeticFragmentRenderer(true));
+        MinecraftForgeClient.registerItemRenderer(LoreRegistry.causalFragment, new CausalFragmentRenderer(false));
+        MinecraftForgeClient.registerItemRenderer(LoreRegistry.heterogeneousCore, new CausalFragmentRenderer(true));
     }
 
     @Override

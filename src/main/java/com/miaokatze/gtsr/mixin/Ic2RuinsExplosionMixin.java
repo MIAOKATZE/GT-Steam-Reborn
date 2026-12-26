@@ -50,7 +50,7 @@ public abstract class Ic2RuinsExplosionMixin {
         require = 1)
     private boolean gtsr$reactorDamage(Entity target, DamageSource source, float damage, Operation<Boolean> original) {
         if (damage > 0 && target instanceof EntityOldEcho echo
-            && echo.isMimeticBattle()
+            && echo.isObserverBattle()
             && worldObj.provider instanceof WorldProviderProsperityRuins
             && EncounterDamage.nuclear(source)) return echo.reactorStrike(source, power, damage);
         return original.call(target, source, damage);

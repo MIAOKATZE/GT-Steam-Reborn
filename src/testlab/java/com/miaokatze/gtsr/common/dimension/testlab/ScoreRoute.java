@@ -322,7 +322,7 @@ final class ScoreRoute {
             RemasterWorldgen.placeChunk(arena, site, p[0] >> 4, p[2] >> 4);
             transfer(actor, arena, p[0] + .5, p[1] + 1, p[2] + .5, 0, 60);
             TileRemasterNode tile = (TileRemasterNode) arena.getTileEntity(p[0], p[1], p[2]);
-            ItemStack key = new ItemStack(LoreRegistry.mimeticFragment);
+            ItemStack key = new ItemStack(LoreRegistry.causalFragment);
             ItemStack old = actor.getHeldItem();
             try {
                 actor.inventory.setInventorySlotContents(actor.inventory.currentItem, key);

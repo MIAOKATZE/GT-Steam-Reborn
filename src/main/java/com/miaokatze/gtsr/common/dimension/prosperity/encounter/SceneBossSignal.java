@@ -12,7 +12,7 @@ import io.netty.buffer.ByteBuf;
 /** Bounded site snapshot, including players outside the entity tracking radius. */
 public final class SceneBossSignal implements IMessage {
 
-    public static final int KING = 1, HIVE = 2, FOUNDRY = 3, ANTIMEME = 4, COURT = 5;
+    public static final int KING = 1, HIVE = 2, FOUNDRY = 3, CAUSAL_OBSERVER = 4, COURT = 5;
     private static final String[] CODES = { "", "dc-10", "dc-08", "dc-02", "do-02", "do-01" };
 
     public enum State {
@@ -71,14 +71,14 @@ public final class SceneBossSignal implements IMessage {
             && Float.isFinite(maxHealth)
             && health >= 0
             && maxHealth >= 0
-            && maxHealth <= (kind == COURT ? BossVitality.COURT : BossVitality.MIMETIC)
+            && maxHealth <= (kind == COURT ? BossVitality.COURT : BossVitality.CAUSAL_OBSERVER)
             && health <= maxHealth
             && site.matches("[A-Za-z0-9:_-]{0,192}")
             && CODES[kind].equals(code)
             && (kind == 0 ? site.isEmpty() && total == 0 && health == 0 && maxHealth == 0
                 : !site.isEmpty() && maxHealth > 0)
-            && (kind < ANTIMEME || entity >= 0 && (state == 1 || state == 2)
-                && maxHealth == (kind == COURT ? BossVitality.COURT : BossVitality.MIMETIC));
+            && (kind < CAUSAL_OBSERVER || entity >= 0 && (state == 1 || state == 2)
+                && maxHealth == (kind == COURT ? BossVitality.COURT : BossVitality.CAUSAL_OBSERVER));
     }
 
     @Override
@@ -142,7 +142,7 @@ public final class SceneBossSignal implements IMessage {
     }
 
     public float visibleHealth(float partialTicks) {
-        if (kind >= ANTIMEME || state != 1 || renderRevivalTicks < 0) return visibleHealth();
+        if (kind >= CAUSAL_OBSERVER || state != 1 || renderRevivalTicks < 0) return visibleHealth();
         float partial = Float.isFinite(partialTicks) ? Math.max(0, Math.min(1, partialTicks)) : 0;
         float age = Math.min(revivalDuration(), Math.min(revivalTicks + 10, renderRevivalTicks + partial));
         float predicted = 1 + (maxHealth - 1) * age / revivalDuration();

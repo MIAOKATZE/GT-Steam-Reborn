@@ -140,11 +140,11 @@ class ProsperityJournalTest {
         for (boolean finished : new boolean[] { false, true, false }) {
             for (boolean defeated : new boolean[] { false, true, false }) {
                 reader.permissions(true, 0, 0, 0, defeated, finished);
-                reader.selectEntry("mimetic_fragment");
+                reader.selectEntry("causal_fragment");
                 assertEquals(
                     defeated || finished,
                     reader.paragraphKeys()
-                        .contains("lore.entry.items.mimetic_fragment.p1"));
+                        .contains("lore.entry.items.causal_fragment.p1"));
                 if (!defeated && !finished)
                     assertEquals(Collections.singletonList("lore.locked.letter"), reader.paragraphKeys());
                 reader.selectEntry("heterogeneous_core");
@@ -161,7 +161,7 @@ class ProsperityJournalTest {
     void journalSnapshotRejectsTruncationTrailingBytesAndMalformedPermissions() {
         LoreNetwork.Snapshot source = new LoreNetwork.Snapshot();
         source.player = new UUID(1, 2);
-        source.mimeticDefeated = true;
+        source.observerDefeated = true;
         source.sceneEntries = 1 << 30;
         ByteBuf bytes = Unpooled.buffer();
         try {
@@ -170,7 +170,7 @@ class ProsperityJournalTest {
             LoreNetwork.Snapshot target = new LoreNetwork.Snapshot();
             target.fromBytes(bytes.duplicate());
             assertTrue(target.valid);
-            assertTrue(target.mimeticDefeated);
+            assertTrue(target.observerDefeated);
             assertFalse(target.fictionFinished);
             assertEquals(source.sceneEntries, target.sceneEntries);
             for (int i = 0; i < size; i++) {
@@ -233,7 +233,7 @@ class ProsperityJournalTest {
                         .contains("§"),
                     key);
             }
-            for (String id : Arrays.asList("prologue", "steam", "swamp", "seals", "sky_court", "antimeme")) {
+            for (String id : Arrays.asList("prologue", "steam", "swamp", "seals", "sky_court", "causal_observer")) {
                 reader.selectEntry(id);
                 assertTrue(
                     reader.paragraphKeys()

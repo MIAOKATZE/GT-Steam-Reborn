@@ -28,18 +28,18 @@ public final class BossSkillContracts {
     private final EntityPlayer player = (EntityPlayer) world.playerEntities.get(0);
     private final EntityOldEcho boss = new EntityOldEcho(world);
     private final EchoIndustrialCombat combat;
-    private final MimeticCombat mirror;
+    private final ObserverCombat mirror;
 
     private BossSkillContracts(EchoKind kind, int phase) throws Exception {
         set(Entity.class, player, "entityUniqueID", UUID.randomUUID());
-        String prefix = kind == EchoKind.DO02 ? MimeticCombat.PREFIX : kind == EchoKind.DO01 ? CourtCombat.PREFIX : "";
+        String prefix = kind == EchoKind.DO02 ? ObserverCombat.PREFIX : kind == EchoKind.DO01 ? CourtCombat.PREFIX : "";
         boss.initializeEcho(kind, prefix + "arena", 0, 40, 0, false);
         world.spawnEntityInWorld(boss);
         boss.setAttackTarget(player);
         if (boss.isFinalBattle()) boss.getDataWatcher()
             .updateObject(28, EntityOldEcho.DEMONSTRATION_BIRTH_TICKS);
         combat = (EchoIndustrialCombat) get(boss, "industrialCombat");
-        mirror = (MimeticCombat) get(boss, "mimetic");
+        mirror = (ObserverCombat) get(boss, "observer");
         for (int i = 1; i < phase; i++) {
             boss.setHealth(0);
             while (boss.getPhaseLockTicks() > 0) boss.tickPhaseTransition();
@@ -103,8 +103,8 @@ public final class BossSkillContracts {
             new BossSkillContracts(EchoKind.DO02, phase).interference(false);
             new BossSkillContracts(EchoKind.DO02, phase).interference(true);
         }
-        check(MimeticClock.facing(0, 1, 0) && !MimeticClock.facing(0, 1, 180), "gaze north and south");
-        check(MimeticClock.facing(1, 0, -90) && !MimeticClock.facing(1, 0, 90), "gaze east and west");
+        check(ObserverClock.facing(0, 1, 0) && !ObserverClock.facing(0, 1, 180), "gaze north and south");
+        check(ObserverClock.facing(1, 0, -90) && !ObserverClock.facing(1, 0, 90), "gaze east and west");
         System.out.println("BOSS TIMELINE PASS 20 industrial and 8 mirror skills, counterplay and interruption");
     }
 
@@ -942,7 +942,7 @@ public final class BossSkillContracts {
         int[] duration = { 0, 88, 96, 112, 100, 108, 116, 100, 120 };
         int[] at = (int[]) get(mirror, "impacts");
         check(
-            at[0] == timing[id] && boss.mimeticDuration() == duration[id] && MimeticClock.end(id) == duration[id],
+            at[0] == timing[id] && boss.observerDuration() == duration[id] && ObserverClock.end(id) == duration[id],
             "rig timing " + id);
         String channel = "gtsr:entity.do-02.";
         List<Object[]> sounds = listen(channel + "impact", channel + "key", channel + "erase");

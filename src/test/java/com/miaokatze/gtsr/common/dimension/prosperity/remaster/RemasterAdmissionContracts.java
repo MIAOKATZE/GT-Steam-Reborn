@@ -325,7 +325,7 @@ public class RemasterAdmissionContracts extends BaseSparseWorld {
         }
         // Stage the two progression flags supplied by external missions, without faking a loot roll.
         if (RemasterRuntime.industrialBossSite(site)) data.flag(owner, "mission-boss-ready", true);
-        if (ChestTier.antimemeReward(site, n)) data.flag(owner, "antimeme-victory", true);
+        if (ChestTier.observerReward(site, n)) data.flag(owner, RemasterData.OBSERVER_VICTORY, true);
         reader.at(chest, 9);
         chest.tryUnlockByClick(reader);
         check(chest.getOpeningTicks() < 0, label + " remote click");

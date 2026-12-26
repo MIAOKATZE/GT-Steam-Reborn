@@ -6,7 +6,7 @@ package com.miaokatze.gtsr.client.encounter;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CourtClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.HiveClock;
-import com.miaokatze.gtsr.common.dimension.prosperity.echo.MimeticClock;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossVitality;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalGravity;
@@ -181,7 +181,7 @@ final class BattlePulse {
 
     /** The gaze closes in place. Rewinding a marked step never inverts the player's horizon. */
     void eye(int skill, int beat, double proximity, double bearing) {
-        if (proximity <= 0 || MimeticClock.contact(skill, beat) < 0) return;
+        if (proximity <= 0 || ObserverClock.contact(skill, beat) < 0) return;
         Accent accent = switch (skill) {
             case 1 -> beat == 0 ? Accent.BLINK : Accent.ERASE;
             case 2, 4, 5 -> Accent.FRACTURE;

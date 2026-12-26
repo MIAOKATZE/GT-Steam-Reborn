@@ -20,7 +20,7 @@ import net.minecraftforge.common.util.FakePlayer;
 import com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRuins;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoDeathEvent;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
-import com.miaokatze.gtsr.common.dimension.prosperity.echo.MimeticCombat;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverCombat;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EncounterDamage;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.TileEntitySealedChest;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterData;
@@ -74,12 +74,12 @@ public final class FictionCinematic {
             .contains(relic)) return false;
         RemasterData data = RemasterData.get(player.worldObj);
         FictionTimeline timeline = FictionTimeline.get(player.worldObj);
-        if (timeline.fighting()) return notify(player, "gtsr.mimetic.active");
+        if (timeline.fighting()) return notify(player, "gtsr.causal_observer.active");
         if (data.flag(tile.siteId, "pedestalsReleased")) {
             if (!data.flag(tile.siteId, "courtInvitation")) return notify(player, "gtsr.court.sealed");
             if (player.getHeldItem() == null || player.getHeldItem().stackSize <= 0
                 || player.getHeldItem()
-                    .getItem() != LoreRegistry.mimeticFragment)
+                    .getItem() != LoreRegistry.causalFragment)
                 return notify(player, "gtsr.court.invitation");
             // This is a key, not another deposit. The stack never leaves the player's hand.
             return begin(player, owner, true);
@@ -162,10 +162,10 @@ public final class FictionCinematic {
         if (reading == null || center == null
             || player.getDistanceSq(reading[0] + .5, reading[1] + .5, reading[2] + .5) > 64) return false;
         FictionTimeline timeline = FictionTimeline.get(world);
-        if (timeline.fighting()) return notify(player, "gtsr.mimetic.active");
+        if (timeline.fighting()) return notify(player, "gtsr.causal_observer.active");
         boolean personal = timeline.worldCompleted();
         if ("core-story-reading".equals(nodeId))
-            notify(player, personal ? "gtsr.mimetic.summon" : "gtsr.fiction.reading");
+            notify(player, personal ? "gtsr.causal_observer.summon" : "gtsr.fiction.reading");
         if (!personal) {
             if (timeline.sites.containsKey(site.id())) return false;
             for (NBTTagCompound prior : timeline.sites.values()) if (!prior.getBoolean("complete")) return false;
@@ -208,7 +208,7 @@ public final class FictionCinematic {
             || !player.isEntityAlive()) return false;
         WorldServer world = (WorldServer) player.worldObj;
         FictionTimeline data = FictionTimeline.get(world);
-        if (data.fighting()) return notify(player, "gtsr.mimetic.active");
+        if (data.fighting()) return notify(player, "gtsr.causal_observer.active");
         if (player.capabilities.isCreativeMode || player.capabilities.disableDamage)
             return notify(player, "gtsr.fiction.combat_mode");
         int[] center = null;
@@ -226,8 +226,8 @@ public final class FictionCinematic {
             court,
             player.getUniqueID()
                 .toString()))
-            return notify(player, "gtsr.mimetic.blocked");
-        return notify(player, court ? "gtsr.court.started" : "gtsr.mimetic.started");
+            return notify(player, "gtsr.causal_observer.blocked");
+        return notify(player, court ? "gtsr.court.started" : "gtsr.causal_observer.started");
     }
 
     private static boolean start(WorldServer world, FictionTimeline data, RemasterSite site, int[] center,
@@ -276,11 +276,12 @@ public final class FictionCinematic {
         echo.preventEntitySpawning = false;
         RemasterData data = RemasterData.get(world);
         // A reactor provocation delays release of the dimension, never the earned victory or its loot.
-        if (echo.isMimeticBattle() && data.site(battle.site) != null && !data.flag(battle.site, "antimeme-victory")) {
-            data.flag(battle.site, "antimeme-victory", true);
+        if (echo.isObserverBattle() && data.site(battle.site) != null
+            && !data.flag(battle.site, RemasterData.OBSERVER_VICTORY)) {
+            data.flag(battle.site, RemasterData.OBSERVER_VICTORY, true);
             TileEntitySealedChest.refresh(world, battle.site);
         }
-        if (echo.isMimeticBattle()
+        if (echo.isObserverBattle()
             && (battle.scarred() || echo.hasReactorScar() || EncounterDamage.nuclear(event.source))) {
             battle.retaliate(world);
             timeline.markDirty();
@@ -291,7 +292,7 @@ public final class FictionCinematic {
         record.setString("id", battle.site);
         record.setBoolean("complete", true);
         record.setInteger("elapsed", 440);
-        if (echo.isMimeticBattle()) record.setBoolean("normalVictory", true);
+        if (echo.isObserverBattle()) record.setBoolean("normalVictory", true);
         if (data.site(battle.site) != null) {
             NBTTagCompound state = data.state(battle.site);
             for (int i = 0; i < REQUIRED.length; i++) {
@@ -299,7 +300,7 @@ public final class FictionCinematic {
                 state.removeTag("offering:witness-" + i);
             }
             data.flag(battle.site, "pedestalsReleased", true);
-            if (echo.isMimeticBattle()) data.flag(battle.site, "courtInvitation", true);
+            if (echo.isObserverBattle()) data.flag(battle.site, "courtInvitation", true);
         }
         timeline.finish();
         for (Object raw : world.playerEntities) if (raw instanceof EntityPlayerMP && !(raw instanceof FakePlayer)) {
@@ -386,7 +387,7 @@ public final class FictionCinematic {
             return;
         }
         String id = echo.getEncounterId()
-            .substring(MimeticCombat.PREFIX.length());
+            .substring(ObserverCombat.PREFIX.length());
         RemasterSite site = RemasterData.get(event.world)
             .site(id);
         if (site == null || !"fiction_expansion_project".equals(site.prefab)) {

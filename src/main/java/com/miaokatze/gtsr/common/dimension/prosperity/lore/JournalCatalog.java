@@ -105,7 +105,7 @@ public final class JournalCatalog {
                 "lore.entry.items.future_city_return_witness",
                 2,
                 0));
-        ALL.add(new JournalEntry(JournalTab.ITEMS, "mimetic_fragment", "lore.entry.items.mimetic_fragment", 2, 0));
+        ALL.add(new JournalEntry(JournalTab.ITEMS, "causal_fragment", "lore.entry.items.causal_fragment", 2, 0));
         ALL.add(new JournalEntry(JournalTab.ITEMS, "heterogeneous_core", "lore.entry.items.heterogeneous_core", 2, 0));
         ALL.add(
             new JournalEntry(JournalTab.STRUCTURES, "fallen_foundry", "lore.entry.structures.fallen_foundry", 2, 32));
@@ -266,7 +266,7 @@ public final class JournalCatalog {
         ALL.add(new JournalEntry(JournalTab.CHAPTERS, "sky_court", "lore.chapter.sky_court", 4, 128));
         ALL.add(new JournalEntry(JournalTab.CHAPTERS, "hanging_great_tree", "lore.chapter.hanging_great_tree", 5, 0));
         ALL.add(new JournalEntry(JournalTab.CHAPTERS, "expansion", "lore.chapter.expansion", 3, 0));
-        ALL.add(new JournalEntry(JournalTab.CHAPTERS, "antimeme", "lore.chapter.antimeme", 5, 0));
+        ALL.add(new JournalEntry(JournalTab.CHAPTERS, "causal_observer", "lore.chapter.causal_observer", 5, 0));
         ALL.add(new JournalEntry(JournalTab.CHAPTERS, "sentence", "lore.chapter.sentence", 4, 0));
         ALL.add(new JournalEntry(JournalTab.CHAPTERS, "homecoming", "lore.chapter.homecoming", 3, 0));
         for (JournalTab tab : JournalTab.values()) {

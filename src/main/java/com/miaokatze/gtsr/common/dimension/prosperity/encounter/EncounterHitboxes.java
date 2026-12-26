@@ -41,7 +41,7 @@ public final class EncounterHitboxes {
         EchoKind kind = ((EntityOldEcho) entity).getKind();
         // The terminal apparition retains its scripted, non-combat contract.
         if (kind == EchoKind.DO01) return ((EntityOldEcho) entity).isCourtBattle();
-        if (kind == EchoKind.DO02) return ((EntityOldEcho) entity).isMimeticBattle();
+        if (kind == EchoKind.DO02) return ((EntityOldEcho) entity).isObserverBattle();
         return kind.hasBossBar() || !kind.isRitual() && kind.height >= 2;
     }
 

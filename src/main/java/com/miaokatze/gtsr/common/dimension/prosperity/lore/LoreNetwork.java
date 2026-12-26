@@ -38,7 +38,7 @@ public final class LoreNetwork {
 
         public int dimension, progress, sceneEntries, sceneBattles;
         public UUID player;
-        public boolean open, kingUnlocked, mimeticDefeated, fictionFinished, valid;
+        public boolean open, kingUnlocked, observerDefeated, fictionFinished, valid;
 
         public Snapshot() {}
 
@@ -50,7 +50,7 @@ public final class LoreNetwork {
             progress = HistoryProgress.snapshot(p);
             sceneEntries = HistoryProgress.sceneEntries(p);
             sceneBattles = HistoryProgress.sceneBattles(p);
-            mimeticDefeated = p.func_147099_x()
+            observerDefeated = p.func_147099_x()
                 .hasAchievementUnlocked(ProsperityAchievements.ACHIEVEMENTS.get("defeat.do-02"));
             fictionFinished = HistoryProgress.hasFinishedFiction(p);
             valid = true;
@@ -67,17 +67,17 @@ public final class LoreNetwork {
             progress = buf.readInt();
             sceneEntries = buf.readInt();
             sceneBattles = buf.readInt();
-            int mimeticByte = buf.readUnsignedByte();
+            int observerByte = buf.readUnsignedByte();
             int finishedByte = buf.readUnsignedByte();
             if (openByte > 1 || kingByte > 1
-                || mimeticByte > 1
+                || observerByte > 1
                 || finishedByte > 1
                 || (progress & ~HistoryProgress.VALID_MASK) != 0
                 || (sceneEntries & ~HistoryProgress.VALID_MASK) != 0
                 || (sceneBattles & ~HistoryProgress.VALID_MASK) != 0) return;
             open = openByte == 1;
             kingUnlocked = kingByte == 1;
-            mimeticDefeated = mimeticByte == 1;
+            observerDefeated = observerByte == 1;
             fictionFinished = finishedByte == 1;
             valid = true;
         }
@@ -92,7 +92,7 @@ public final class LoreNetwork {
             buf.writeInt(progress);
             buf.writeInt(sceneEntries);
             buf.writeInt(sceneBattles);
-            buf.writeBoolean(mimeticDefeated);
+            buf.writeBoolean(observerDefeated);
             buf.writeBoolean(fictionFinished);
         }
     }

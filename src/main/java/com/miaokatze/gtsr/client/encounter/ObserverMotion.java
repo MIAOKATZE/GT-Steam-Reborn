@@ -10,11 +10,11 @@ import java.util.Arrays;
 
 import org.joml.Matrix4d;
 
-import com.miaokatze.gtsr.common.dimension.prosperity.echo.MimeticClock;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossVitality;
 
 /** The pupil takes the server sightline first. The five leaves of the shell catch up from front to back. */
-final class MimeticMotion {
+final class ObserverMotion {
 
     private final double[] page = new double[5];
     private double last = Double.NaN, drag, bank, spasm;
@@ -85,14 +85,14 @@ final class MimeticMotion {
             depth = -1.5 * flash;
             for (int k = 0; k < page.length; k++) page[k] = pulse(progress - .2 - k * .12, .09, .21);
         } else if (skill > 0) {
-            int count = MimeticClock.count(skill, phase);
+            int count = ObserverClock.count(skill, phase);
             for (int i = 0; i < count; i++) {
-                int start = MimeticClock.lock(skill, i);
-                if (i > 0) start = Math.max(start, MimeticClock.contact(skill, i - 1) + 1);
-                if (tick >= start) beat(skill, i, tick - MimeticClock.contact(skill, i), tick - start);
+                int start = ObserverClock.lock(skill, i);
+                if (i > 0) start = Math.max(start, ObserverClock.contact(skill, i - 1) + 1);
+                if (tick >= start) beat(skill, i, tick - ObserverClock.contact(skill, i), tick - start);
             }
             if ("exposed".equals(clip)) {
-                double exposed = smooth((tick - MimeticClock.contact(skill, count - 1)) / 6);
+                double exposed = smooth((tick - ObserverClock.contact(skill, count - 1)) / 6);
                 depth -= 2.6 * exposed;
                 dilate += 10 * exposed;
                 shear += exposed * 7;

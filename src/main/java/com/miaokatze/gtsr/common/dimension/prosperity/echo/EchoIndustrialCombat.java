@@ -421,8 +421,8 @@ final class EchoIndustrialCombat {
                 mark(0, radial(7, 18));
                 mark(1, radial(0, 8));
             } else if (id == 4) {
-                mark(0, MimeticCombat.axis(x, y, z, ax, az, 3.5));
-                mark(1, MimeticCombat.axis(x, y, z, -az, ax, 3.5));
+                mark(0, ObserverCombat.axis(x, y, z, ax, az, 3.5));
+                mark(1, ObserverCombat.axis(x, y, z, -az, ax, 3.5));
             } else {
                 mark(0, radial(0, 9));
                 mark(1, radial(9, 20));
@@ -455,7 +455,7 @@ final class EchoIndustrialCombat {
             case 4:
                 mark(0, new CombatGeometry(CombatGeometry.CONE, ox, owner.posY, oz, ox + ax, oz + az, 17, 0));
                 mark(1, new CombatGeometry(CombatGeometry.CONE, ox, oy, oz, ox - ax, oz - az, 20, 0));
-                mark(2, MimeticCombat.axis(ox, oy, oz, -az, ax, 4));
+                mark(2, ObserverCombat.axis(ox, oy, oz, -az, ax, 4));
                 break;
             default:
                 mark(0, radial(9, 20));
@@ -501,7 +501,7 @@ final class EchoIndustrialCombat {
             for (int side : new int[] { -1, 1 }) mark(0, press(ax, az, side * 10));
             for (int side : new int[] { -1, 1 }) mark(1, press(ax, az, side * 5));
             mark(2, press(ax, az, 0));
-            if (owner.getCombatPhase() >= 3) mark(3, MimeticCombat.axis(x, y, z, -az, ax, 3.5));
+            if (owner.getCombatPhase() >= 3) mark(3, ObserverCombat.axis(x, y, z, -az, ax, 3.5));
             sound("vice");
         } else if (id == 7) {
             // The cross at the old target stays fixed while the third pulse travels back to the furnace.
@@ -515,9 +515,9 @@ final class EchoIndustrialCombat {
         } else if (id == 8) {
             // The gap between the rails is crushed next. Cross one cooled rail before the transverse cut.
             corridor(0, ax, az, 0, 1.7);
-            mark(1, MimeticCombat.axis(x, y, z, ax, az, 3.3));
+            mark(1, ObserverCombat.axis(x, y, z, ax, az, 3.3));
             corridor(2, -az, ax, 0, 1.7);
-            mark(3, MimeticCombat.axis(x, y, z, -az, ax, 3.3));
+            mark(3, ObserverCombat.axis(x, y, z, -az, ax, 3.3));
             if (owner.getCombatPhase() == 4) mark(4, point(5.5));
             sound("rail");
         } else if (id == 9) {
@@ -531,12 +531,12 @@ final class EchoIndustrialCombat {
             sound("pressure");
         } else {
             // Two diagonal shears, then a reversing pair of shock fronts. The final cut follows the old axis.
-            mark(0, MimeticCombat.axis(x, y, z, ax - az, az + ax, 4.5));
-            mark(1, MimeticCombat.axis(x, y, z, ax + az, az - ax, 4.5));
+            mark(0, ObserverCombat.axis(x, y, z, ax - az, az + ax, 4.5));
+            mark(1, ObserverCombat.axis(x, y, z, ax + az, az - ax, 4.5));
             mark(2, new CombatGeometry(CombatGeometry.RING, x, y, z, 0, 0, 40, 7));
             mark(3, point(8));
-            mark(4, MimeticCombat.axis(x, y, z, ax, az, 5));
-            mark(5, MimeticCombat.axis(x, y, z, -az, ax, 5));
+            mark(4, ObserverCombat.axis(x, y, z, ax, az, 5));
+            mark(5, ObserverCombat.axis(x, y, z, -az, ax, 5));
             sound("upheaval");
         }
     }
@@ -544,7 +544,7 @@ final class EchoIndustrialCombat {
     private void corridor(int beat, double ax, double az, double offset, double halfGap) {
         for (int side = -1; side <= 1; side += 2) {
             double shift = offset + side * (13 + halfGap);
-            CombatGeometry zone = MimeticCombat.axis(x - az * shift, y, z + ax * shift, ax, az, 13);
+            CombatGeometry zone = ObserverCombat.axis(x - az * shift, y, z + ax * shift, ax, az, 13);
             mark(beat, zone);
         }
     }
@@ -585,7 +585,7 @@ final class EchoIndustrialCombat {
             mark(0, new CombatGeometry(CombatGeometry.RING, x, y, z, 0, 0, 34, 6));
             for (int slot = 1; slot <= HiveClock.VOICES; slot++) {
                 EntityOldEcho singer = choir.voice(slot);
-                if (singer != null) mark(slot, MimeticCombat.axis(x, y, z, x - singer.posX, z - singer.posZ, 3));
+                if (singer != null) mark(slot, ObserverCombat.axis(x, y, z, x - singer.posX, z - singer.posZ, 3));
             }
             mark(HiveClock.FINAL, point(8));
             sound("chorus");

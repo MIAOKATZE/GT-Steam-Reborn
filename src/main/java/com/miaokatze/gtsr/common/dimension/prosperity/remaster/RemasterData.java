@@ -20,6 +20,8 @@ import net.minecraft.world.WorldSavedData;
 public final class RemasterData extends WorldSavedData {
 
     private static final String KEY = "gtsr.prosperityRemaster7";
+    /** Site progress has its own NBT key, independent of the prefab's combatModule. */
+    public static final String OBSERVER_VICTORY = "observer-victory";
     private final Map<String, NBTTagCompound> records = new HashMap<>();
     // Pausing a prefab/variant freezes its ledger, not its saved progress. Keep opaque records out
     // of every runtime/index lookup while preserving them for a later compatible rollout.
@@ -276,7 +278,7 @@ public final class RemasterData extends WorldSavedData {
 
     private static boolean flagKey(String key) {
         return key.equals("boss-dead") || key.equals("mission-boss-ready")
-            || key.equals("antimeme-victory")
+            || key.equals(OBSERVER_VICTORY)
             || key.startsWith("geom:")
             || key.startsWith("node:")
             || key.startsWith("entity:")

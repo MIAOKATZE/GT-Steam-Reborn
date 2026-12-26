@@ -17,9 +17,9 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
 /** A stackable crafting material. Picking it up does not advance the witness collection. */
-final class ItemMimeticFragment extends Item {
+final class ItemCausalFragment extends Item {
 
-    ItemMimeticFragment(String id) {
+    ItemCausalFragment(String id) {
         setUnlocalizedName("prosperity." + id);
         setTextureName("gtsr:lore/" + id);
         setCreativeTab(CreativeTabManager.CREATIVE_TAB);
@@ -43,7 +43,7 @@ final class ItemMimeticFragment extends Item {
     public void addInformation(ItemStack stack, EntityPlayer player, List lines, boolean advanced) {
         String key = getUnlocalizedName();
         lines.add(StatCollector.translateToLocal(key + ".source"));
-        if (this == LoreRegistry.mimeticFragment) {
+        if (this == LoreRegistry.causalFragment) {
             lines.add(StatCollector.translateToLocal(key + ".use"));
             lines.add(StatCollector.translateToLocal(key + ".effect"));
         }

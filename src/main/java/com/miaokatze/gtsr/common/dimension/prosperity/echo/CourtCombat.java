@@ -146,7 +146,7 @@ final class CourtCombat {
         if (skill == 5 && i == 1 || skill == 8 && i == 2) angle += Math.PI * .5;
         if (skill == 7) angle += i * Math.PI * .25;
         double width = skill == 1 ? 6 : skill == 4 ? 3.4 : skill == 5 ? (i == 0 ? 4.5 : 5.5) : skill == 7 ? 3.5 : 5;
-        return MimeticCombat.axis(x, y, z, Math.cos(angle), Math.sin(angle), width);
+        return ObserverCombat.axis(x, y, z, Math.cos(angle), Math.sin(angle), width);
     }
 
     private void begin() {

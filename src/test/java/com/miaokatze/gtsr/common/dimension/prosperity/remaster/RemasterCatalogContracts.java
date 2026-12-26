@@ -488,7 +488,7 @@ public final class RemasterCatalogContracts {
                 checkTile(path);
             }
         }
-        checkTile(textures.resolve("items/lore/mimetic_fragment.png"));
+        checkTile(textures.resolve("items/lore/causal_fragment.png"));
     }
 
     private static void checkTile(Path path) throws IOException {

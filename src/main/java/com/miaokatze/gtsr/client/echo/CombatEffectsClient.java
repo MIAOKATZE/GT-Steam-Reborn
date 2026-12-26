@@ -31,7 +31,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.FoundryClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.HiveClock;
-import com.miaokatze.gtsr.common.dimension.prosperity.echo.MimeticClock;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalCrush;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalGravity;
@@ -155,7 +155,7 @@ public final class CombatEffectsClient
 
         void mirror(EntityOldEcho echo) {
             if (echo.getSkillId() != skill) return;
-            int contact = MimeticClock.contact(skill, signal.direction);
+            int contact = ObserverClock.contact(skill, signal.direction);
             if (contact < 0) return;
             int elapsed = echo.getSkillTicks() - contact;
             left = Math.min(duration, signal.stage == 0 ? -elapsed : duration - Math.max(0, elapsed));
@@ -316,7 +316,7 @@ public final class CombatEffectsClient
                     if (s.stage == 1 && old != null && old.signal.stage == 1) return;
                     if (v.boss == Style.ROYAL) RoyalCue.receive(mc, s);
                     if (v.boss != null && !v.spore && s.stage == 1 && s.duration > 0) {
-                        if (v.boss == Style.MIRROR && v.skill == 6) v.averted = !MimeticClock
+                        if (v.boss == Style.MIRROR && v.skill == 6) v.averted = !ObserverClock
                             .facing(e.posX - mc.thePlayer.posX, e.posZ - mc.thePlayer.posZ, mc.thePlayer.rotationYaw);
                         if (!v.averted) com.miaokatze.gtsr.client.encounter.BattleCamera.strike(mc, s);
                         if (!slam && !v.silence && !(v.boss == Style.MIRROR && v.skill == 6)) {
@@ -608,7 +608,7 @@ public final class CombatEffectsClient
             if (v.boss == Style.MIRROR) {
                 double clock = Math.max(0, age - 1);
                 boolean away = !warning ? v.averted
-                    : v.skill == 6 && !MimeticClock.facing(
+                    : v.skill == 6 && !ObserverClock.facing(
                         source.posX - mc.thePlayer.posX,
                         source.posZ - mc.thePlayer.posZ,
                         mc.thePlayer.rotationYaw);

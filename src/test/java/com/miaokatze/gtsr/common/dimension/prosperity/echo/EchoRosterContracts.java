@@ -279,7 +279,8 @@ public final class EchoRosterContracts {
             keys.add("gtsr.fiction.trace." + relic);
             keys.add("item.prosperity." + relic + ".name");
         }
-        for (String key : Arrays.asList("summon", "blocked", "active", "started")) keys.add("gtsr.mimetic." + key);
+        for (String key : Arrays.asList("summon", "blocked", "active", "started"))
+            keys.add("gtsr.causal_observer." + key);
         for (String locale : Arrays.asList("zh_CN", "en_US")) {
             Set<String> pending = new LinkedHashSet<>(keys);
             for (String line : Files.readAllLines(root.resolve("lang/" + locale + ".lang"), StandardCharsets.UTF_8)) {

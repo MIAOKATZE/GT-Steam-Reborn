@@ -7,7 +7,7 @@ import com.miaokatze.gtsr.client.encounter.RoyalSkillVisual;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CourtClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.HiveClock;
-import com.miaokatze.gtsr.common.dimension.prosperity.echo.MimeticClock;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalCrush;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalGravity;
@@ -1654,7 +1654,7 @@ final class BossFieldMesh {
     void focusMirror(int index, double remaining, boolean away) {
         if (size == 0) return;
         boolean queued = warning && index > 0
-            && MimeticClock.contact(skill, index) - remaining < MimeticClock.contact(skill, index - 1);
+            && ObserverClock.contact(skill, index) - remaining < ObserverClock.contact(skill, index - 1);
         if (away && cone) {
             size = solid;
             eyelids(true);

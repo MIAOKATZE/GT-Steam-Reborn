@@ -27,7 +27,7 @@ import com.google.gson.JsonObject;
 import com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRuins;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
-import com.miaokatze.gtsr.common.dimension.prosperity.echo.MimeticCombat;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverCombat;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossVitality;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterRegistry;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.TileEntitySealedChest;
@@ -486,7 +486,7 @@ public final class RemasterRuntime {
                     .deposit(player, tile, record);
             boolean project = "fiction_expansion_project".equals(owner.prefab);
             boolean starter = project && "core-story-reading".equals(tile.nodeId);
-            if (starter && player.isSneaking() && MimeticCombat.challenge(player, tile)) return true;
+            if (starter && player.isSneaking() && ObserverCombat.challenge(player, tile)) return true;
             String textKey = recordKey(record);
             if (!textKey.isEmpty()) player.addChatMessage(
                 new ChatComponentTranslation(
@@ -597,7 +597,7 @@ public final class RemasterRuntime {
         if (!"combat".equals(mode)) return mode;
         RemasterSite owner = RemasterData.get(tile.getWorldObj())
             .site(tile.getRemasterSite());
-        return ChestTier.bossReward(owner, n) || ChestTier.antimemeReward(owner, n) ? "boss" : "guards";
+        return ChestTier.bossReward(owner, n) || ChestTier.observerReward(owner, n) ? "boss" : "guards";
     }
 
     /** Re-evaluate an older, still sealed node against its saved geometry, never a player's opened inventory. */
@@ -628,7 +628,7 @@ public final class RemasterRuntime {
             return !puzzle.isEmpty() && data.flag(site, "puzzle:" + puzzle);
         }
         RemasterSite owner = data.site(site);
-        if (ChestTier.antimemeReward(owner, n)) return data.flag(site, "antimeme-victory");
+        if (ChestTier.observerReward(owner, n)) return data.flag(site, RemasterData.OBSERVER_VICTORY);
         if (!mode.equals("combat") || !combatCleared(w, owner, string(n, "combatModule", ""))) return false;
         if (ChestTier.bossReward(owner, n)) {
             String code = "fallen_foundry".equals(owner.prefab) ? "dc-02" : "dc-08";
@@ -669,7 +669,7 @@ public final class RemasterRuntime {
         } else {
             String key;
             if (ChestTier.bossReward(owner, n)) key = "boss";
-            else if (ChestTier.antimemeReward(owner, n)) key = "antimeme";
+            else if (ChestTier.observerReward(owner, n)) key = "causal_observer";
             else if (industrialBossSite(owner) && tile.getTier() >= 4) key = "industrial";
             else if (ChestTier.captain(owner, n)) key = tile.getTier() == 4 ? "outpost" : "captain";
             else key = "puzzle".equals(mode) ? "puzzle" : "area";

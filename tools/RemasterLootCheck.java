@@ -317,7 +317,7 @@ public final class RemasterLootCheck {
         data.flag(id, "boss-dead", false);
         data.flag(id, "boss-dead:do-01", false);
         data.flag(id, "court-victory", false);
-        data.flag(id, "antimeme-victory", true);
+        data.flag(id, RemasterData.OBSERVER_VICTORY, true);
         TileEntitySealedChest.refresh(world, id);
         JsonObject test = new JsonObject();
         test.addProperty("unlockMode", "combat");
@@ -411,9 +411,9 @@ public final class RemasterLootCheck {
             if ("combat".equals(mode) && expansion) {
                 check("antimeme-victory".equals(string(n, "combatModule", "")) && key.matches("antimeme-vault-[0-9]")
                     && tier == 5 && "boss".equals(tile.getSealKind()) && tile.isSealReady(), "victory " + key);
-                state.setBoolean("antimeme-victory", false);
+                state.setBoolean(RemasterData.OBSERVER_VICTORY, false);
                 check(!RemasterRuntime.chestReady(tile), "missing victory " + key);
-                state.setBoolean("antimeme-victory", true);
+                state.setBoolean(RemasterData.OBSERVER_VICTORY, true);
                 vaults++;
             } else if ("combat".equals(mode)) {
                 String module = string(n, "combatModule", "");
@@ -483,7 +483,7 @@ public final class RemasterLootCheck {
             NBTTagCompound snapshot = new NBTTagCompound();
             data.writeToNBT(snapshot);
             data.readFromNBT(snapshot);
-            check(data.flag(owner, "antimeme-victory"), "lost victory " + owner);
+            check(data.flag(owner, RemasterData.OBSERVER_VICTORY), "lost victory " + owner);
             for (int i = 0; i < 10; i++)
                 check(data.flag(owner, "claimed:antimeme-vault-" + i), "lost claim " + i);
         }

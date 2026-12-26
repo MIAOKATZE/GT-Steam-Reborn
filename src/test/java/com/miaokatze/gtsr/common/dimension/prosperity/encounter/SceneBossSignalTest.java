@@ -81,7 +81,7 @@ class SceneBossSignalTest {
             assertEquals(1F, s.segment());
             s.state = 1;
             assertEquals(kind, roundTrip(s).score());
-            if (kind >= SceneBossSignal.ANTIMEME) continue;
+            if (kind >= SceneBossSignal.CAUSAL_OBSERVER) continue;
             for (int inactive : new int[] { 0, 3 }) {
                 s.state = inactive;
                 SceneBossSignal hidden = roundTrip(s);
@@ -177,7 +177,7 @@ class SceneBossSignalTest {
         assertEquals(State.TRACKING, BossReadout.state(echo));
         assertEquals(BossReadout.state(echo), roundTrip(court).condition);
         assertEquals(8, court.skill);
-        SceneBossSignal wrongBoss = scene(SceneBossSignal.ANTIMEME);
+        SceneBossSignal wrongBoss = scene(SceneBossSignal.CAUSAL_OBSERVER);
         wrongBoss.site = court.site;
         BossReadout.capture(wrongBoss, echo);
         assertEquals(State.NORMAL, wrongBoss.condition);
@@ -235,7 +235,7 @@ class SceneBossSignalTest {
 
     @Test
     void finalBossesRequireLiveIdentityAndUseServerHealthEvenDuringAwakening() {
-        for (int kind : new int[] { SceneBossSignal.ANTIMEME, SceneBossSignal.COURT }) {
+        for (int kind : new int[] { SceneBossSignal.CAUSAL_OBSERVER, SceneBossSignal.COURT }) {
             SceneBossSignal s = scene(kind);
             s.state = 1;
             s.health = 8732;

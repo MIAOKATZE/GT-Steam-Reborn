@@ -33,11 +33,11 @@ public final class EchoEntityRenderer extends Render {
         if (asset == null) return;
         try (GlScope scope = new GlScope()) {
             GL11.glTranslated(x, y, z);
-            boolean mimetic = echo.isMimeticBattle();
+            boolean observer = echo.isObserverBattle();
             boolean court = echo.isCourtBattle();
             float facing = echo.getEncounterState() == EntityOldEcho.IDLE ? echo.getHomeYaw() : yaw;
             // Both bosses use the server's head bearing. The court holds its opening axis except on pursuit.
-            if (mimetic || court)
+            if (observer || court)
                 facing = BossRigMotion.facing(echo.prevRotationYawHead, echo.rotationYawHead, partial);
             else if (echo.isMajorBoss() && echo.getEncounterState() != EntityOldEcho.IDLE)
                 facing = BossRigMotion.facing(echo.prevRotationYaw, echo.rotationYaw, partial);
@@ -46,7 +46,7 @@ public final class EchoEntityRenderer extends Render {
             RigAsset.light(entity.getBrightnessForRender(partial), echo.isMajorBoss() || echo.isApparition());
             String clip = echo.getVisualClip();
             double tick = echo.getVisualTicks(partial);
-            if (mimetic || court) {
+            if (observer || court) {
                 // Match the suspended body to its server hitbox. The articulated rim extends beyond it.
                 float scale = echo.height / (court ? 45.5F : 40F);
                 GL11.glScalef(scale, scale, scale);
@@ -88,7 +88,7 @@ public final class EchoEntityRenderer extends Render {
                                 tick = age + partial;
                             }
                         }
-                    } else if ((mimetic || court) && echo.isExposed()) {
+                    } else if ((observer || court) && echo.isExposed()) {
                         clip = "exposed";
                         tick = echo.getSkillTicks() + partial;
                     } else if (echo.getKind() == EchoKind.DO02 && echo.getDemonstrationStage() == 1) {
@@ -100,7 +100,7 @@ public final class EchoEntityRenderer extends Render {
             } else if (echo.isMajorBoss()) {
                 double elapsed = echo.getDeathAnimationTicks() + partial;
                 int duration = echo.getDeathAnimationDuration();
-                tick = mimetic && "death_b".equals(clip) ? BossRigMotion.scarDeathTick(elapsed, duration)
+                tick = observer && "death_b".equals(clip) ? BossRigMotion.scarDeathTick(elapsed, duration)
                     : BossRigMotion.deathTick(elapsed, duration, asset.frames(clip));
             }
             double form = echo.isMajorBoss()
@@ -114,7 +114,7 @@ public final class EchoEntityRenderer extends Render {
                 tick,
                 echo.getDeathAlpha(partial) * CubeRuneParticle.spawnAlpha(echo, partial),
                 form,
-                mimetic && echo.isExposed() ? EXPOSED_EYE : asset.texture,
+                observer && echo.isExposed() ? EXPOSED_EYE : asset.texture,
                 pose);
         }
         Minecraft mc = Minecraft.getMinecraft();
@@ -129,7 +129,7 @@ public final class EchoEntityRenderer extends Render {
     @Override
     protected ResourceLocation getEntityTexture(Entity entity) {
         EntityOldEcho echo = (EntityOldEcho) entity;
-        if (echo.isMimeticBattle() && echo.isExposed()) return EXPOSED_EYE;
+        if (echo.isObserverBattle() && echo.isExposed()) return EXPOSED_EYE;
         String code = echo.getKind().code;
         return new ResourceLocation("gtsr", "liminal/" + code + "/textures/model/" + code + ".png");
     }

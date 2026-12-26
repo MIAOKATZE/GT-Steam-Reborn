@@ -100,7 +100,7 @@ public class EntityOldEcho extends EntityEncounterBase
     private final AuthoredEchoAbilities authored = new AuthoredEchoAbilities(this);
     final EchoSquadCombat squad = new EchoSquadCombat(this, authored);
     private final EchoIndustrialCombat industrialCombat = new EchoIndustrialCombat(this);
-    private MimeticCombat mimetic;
+    private ObserverCombat observer;
     private CourtCombat court;
     private static final int CONVULSION_TICKS = 100, RECOVERY_TICKS = 100;
     private int convulsion, convulsionRecovery, resistanceClock;
@@ -117,8 +117,8 @@ public class EntityOldEcho extends EntityEncounterBase
     // Last accepted server health also guards direct watcher writes at the death boundary.
     private float protectedBossHealth;
 
-    public boolean isMimeticBattle() {
-        return getKind() == EchoKind.DO02 && getEncounterId().startsWith(MimeticCombat.PREFIX);
+    public boolean isObserverBattle() {
+        return getKind() == EchoKind.DO02 && getEncounterId().startsWith(ObserverCombat.PREFIX);
     }
 
     public boolean isCourtBattle() {
@@ -129,11 +129,11 @@ public class EntityOldEcho extends EntityEncounterBase
 
     /** Pre-battle saves can contain a live optional duel without a world-level record. */
     public boolean legacyDuel() {
-        return legacyDuel && isMimeticBattle();
+        return legacyDuel && isObserverBattle();
     }
 
     public boolean isFinalBattle() {
-        return isMimeticBattle() || isCourtBattle();
+        return isObserverBattle() || isCourtBattle();
     }
 
     public boolean isMajorBoss() {
@@ -141,7 +141,7 @@ public class EntityOldEcho extends EntityEncounterBase
     }
 
     private void configureBody(EchoKind kind) {
-        if (isMimeticBattle()) setSize(MimeticCombat.WIDTH, MimeticCombat.HEIGHT);
+        if (isObserverBattle()) setSize(ObserverCombat.WIDTH, ObserverCombat.HEIGHT);
         else if (isCourtBattle()) setSize(CourtCombat.WIDTH, CourtCombat.HEIGHT);
         else setSize(kind.width, kind.height);
         noClip = kind.isRitual() && !isCourtBattle();
@@ -149,11 +149,11 @@ public class EntityOldEcho extends EntityEncounterBase
     }
 
     public boolean isConvulsing() {
-        return isMimeticBattle() && (dataWatcher.getWatchableObjectInt(16) & CONVULSION) != 0;
+        return isObserverBattle() && (dataWatcher.getWatchableObjectInt(16) & CONVULSION) != 0;
     }
 
     public boolean resistsConvulsion() {
-        return isMimeticBattle() && (dataWatcher.getWatchableObjectInt(16) & RESISTANT) != 0;
+        return isObserverBattle() && (dataWatcher.getWatchableObjectInt(16) & RESISTANT) != 0;
     }
 
     public int courtSentences(EntityPlayer player) {
@@ -173,11 +173,11 @@ public class EntityOldEcho extends EntityEncounterBase
     }
 
     public boolean hasReactorScar() {
-        return isMimeticBattle() && (dataWatcher.getWatchableObjectInt(16) & SCAR) != 0;
+        return isObserverBattle() && (dataWatcher.getWatchableObjectInt(16) & SCAR) != 0;
     }
 
     public void restoreReactorScar() {
-        if (!isMimeticBattle()) return;
+        if (!isObserverBattle()) return;
         reactorScar = true;
         status(SCAR, true);
     }
@@ -194,7 +194,7 @@ public class EntityOldEcho extends EntityEncounterBase
     }
 
     private boolean immuneToConvulsion(int phase) {
-        return convulsionRecovery > 0 || MimeticCombat.resistant(phase, resistanceClock);
+        return convulsionRecovery > 0 || ObserverCombat.resistant(phase, resistanceClock);
     }
 
     private void updateResistance() {
@@ -215,19 +215,19 @@ public class EntityOldEcho extends EntityEncounterBase
 
     /** The IC2 hook supplies the actual capped power only after its native ray test hit this body. */
     public boolean reactorStrike(DamageSource source, float power, float damage) {
-        if (!isMimeticBattle() || !EncounterDamage.nuclear(source) || !(damage > 0) || !Float.isFinite(power))
+        if (!isObserverBattle() || !EncounterDamage.nuclear(source) || !(damage > 0) || !Float.isFinite(power))
             return false;
         int before = hurtResistantTime;
         hurtResistantTime = 0;
         try {
-            return attackEntityFrom(source, MimeticCombat.reactorDamage(power, damage, getMaxHealth()));
+            return attackEntityFrom(source, ObserverCombat.reactorDamage(power, damage, getMaxHealth()));
         } finally {
             hurtResistantTime = before;
         }
     }
 
     public boolean isApparition() {
-        return getKind() == EchoKind.DO02 && !isMimeticBattle();
+        return getKind() == EchoKind.DO02 && !isObserverBattle();
     }
 
     public boolean canInterruptBrood() {
@@ -241,15 +241,15 @@ public class EntityOldEcho extends EntityEncounterBase
 
     public boolean isExposed() {
         return getKind().isHeavy() ? dataWatcher.getWatchableObjectInt(16) < 0
-            : isMimeticBattle() && (dataWatcher.getWatchableObjectInt(16) & EXPOSED) != 0;
+            : isObserverBattle() && (dataWatcher.getWatchableObjectInt(16) & EXPOSED) != 0;
     }
 
-    int mimeticDuration() {
+    int observerDuration() {
         return authored.duration(getSkillId());
     }
 
     void expose(boolean active) {
-        if (isMimeticBattle()) status(EXPOSED, active);
+        if (isObserverBattle()) status(EXPOSED, active);
     }
 
     private boolean authoredKind() {
@@ -322,14 +322,14 @@ public class EntityOldEcho extends EntityEncounterBase
     }
 
     /** Call before spawning the terminal apparition; the caller owns its short visible delay. */
-    public boolean prepareControlledAntimeme() {
+    public boolean prepareControlledObserver() {
         if (worldObj.isRemote || !isApparition() || controlledPrepared || controlledFinished) return false;
         controlledPrepared = true;
         return true;
     }
 
     /** Explicit server-only terminal removal; never scheduled by the natural-spawn handler. */
-    public boolean finishControlledAntimeme() {
+    public boolean finishControlledObserver() {
         return beginDemonstrationDeath();
     }
 
@@ -524,7 +524,7 @@ public class EntityOldEcho extends EntityEncounterBase
         configure(kind, true);
         setPosition(x, y, z);
         nameEcho(kind);
-        if (isMimeticBattle()) mimetic = new MimeticCombat(this);
+        if (isObserverBattle()) observer = new ObserverCombat(this);
         if (isCourtBattle()) court = new CourtCombat(this);
         initialized = true;
         nightSpawn = night;
@@ -602,7 +602,7 @@ public class EntityOldEcho extends EntityEncounterBase
             if (getHealth() <= 0 || controlledFinished || getEncounterState() == DYING)
                 return hasReactorScar() ? "death_b" : "death_a";
             if (dataWatcher.getWatchableObjectInt(28) < DEMONSTRATION_BIRTH_TICKS) return "spawn";
-            if (!isMimeticBattle() || getSkillId() <= 0) return "idle";
+            if (!isObserverBattle() || getSkillId() <= 0) return "idle";
             return authored.clip(getSkillId());
         }
         if (getHealth() <= 0 || getEncounterState() == DYING) return "death";
@@ -727,7 +727,7 @@ public class EntityOldEcho extends EntityEncounterBase
             getNavigator().clearPathEntity();
             motionX = motionY = motionZ = 0;
             if (getKind().isHeavy()) industrialCombat.enteredPhase();
-            if (isMimeticBattle()) updateResistance();
+            if (isObserverBattle()) updateResistance();
             worldObj.playSoundEffect(posX, posY, posZ, combatSound("phase"), 1, .85F);
         }
     }
@@ -753,8 +753,8 @@ public class EntityOldEcho extends EntityEncounterBase
     public boolean attackEntityFrom(DamageSource source, float amount) {
         if (isApparition() || Float.isNaN(amount) || amount <= 0 || getPhaseLockTicks() > 0) return false;
         if (getKind().isRitual() && !isCourtBattle() || awakening() || (!worldObj.isRemote && dormant())) return false;
-        boolean radiation = isMimeticBattle() && EncounterDamage.radiation(source);
-        if (isFinalBattle() && (worldObj.isRemote || !radiation && !MimeticCombat.attacker(this, source.getEntity())))
+        boolean radiation = isObserverBattle() && EncounterDamage.radiation(source);
+        if (isFinalBattle() && (worldObj.isRemote || !radiation && !ObserverCombat.attacker(this, source.getEntity())))
             return false;
         if (!worldObj.isRemote && source.getEntity() instanceof EntityPlayer
             && (!getKind().isMinor() || getSkillId() == 0)
@@ -776,25 +776,25 @@ public class EntityOldEcho extends EntityEncounterBase
                 return false;
             }
         }
-        if (radiation) amount *= MimeticCombat.RADIATION_MULTIPLIER;
+        if (radiation) amount *= ObserverCombat.RADIATION_MULTIPLIER;
         boolean counter = isExposed() && !EncounterDamage.infinity(source)
             && !explosive
             && !radiation
             && contact(source, ranged);
-        if (counter) amount += getMaxHealth() * (isMimeticBattle() ? MimeticCombat.COUNTER_FRACTION : .025F);
+        if (counter) amount += getMaxHealth() * (isObserverBattle() ? ObserverCombat.COUNTER_FRACTION : .025F);
         float before = getHealth();
         boolean accepted = super.attackEntityFrom(source, Math.min(amount, 1.0E30F));
-        if (accepted && before > getHealth() && isMimeticBattle() && EncounterDamage.nuclear(source)) {
+        if (accepted && before > getHealth() && isObserverBattle() && EncounterDamage.nuclear(source)) {
             restoreReactorScar();
             com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionTimeline.recordStrike(this);
         }
         if (accepted && before > getHealth()
-            && isMimeticBattle()
+            && isObserverBattle()
             && "gtsr.radiation".equals(source.getDamageType())
             && isEntityAlive()
             && convulsion == 0
             && !immuneToConvulsion(getCombatPhase())) {
-            if (mimetic != null) mimetic.disrupt();
+            if (observer != null) observer.disrupt();
             playSound("gtsr:entity.do-02.tremor", 1, 1);
             convulsion = CONVULSION_TICKS;
             updateResistance();
@@ -946,7 +946,8 @@ public class EntityOldEcho extends EntityEncounterBase
     boolean tickPhaseTransition() {
         if (getPhaseLockTicks() <= 0) return false;
         // P4 opens with a forecast after only eight free ticks. Observe the new phase, never reuse the old lock.
-        if (mimetic != null && getCombatPhase() == 4 && getPhaseLockTicks() <= 2 * MimeticClock.STEP) mimetic.observe();
+        if (observer != null && getCombatPhase() == 4 && getPhaseLockTicks() <= 2 * ObserverClock.STEP)
+            observer.observe();
         dataWatcher.updateObject(14, getPhaseLockTicks() - 1);
         getNavigator().clearPathEntity();
         motionX = motionY = motionZ = 0;
@@ -962,7 +963,7 @@ public class EntityOldEcho extends EntityEncounterBase
             initializeEcho(getKind(), "", posX, posY, posZ, false);
         }
         if (getKind().isHeavy()) industrialCombat.tickTimers();
-        if (isMimeticBattle()) tickResistance();
+        if (isObserverBattle()) tickResistance();
         if (tickIndustrialRevival()) return;
         if (tickPhaseTransition()) return;
         if (industrialBoss())
@@ -984,8 +985,8 @@ public class EntityOldEcho extends EntityEncounterBase
                 if (court == null) court = new CourtCombat(this);
                 court.tick();
             } else {
-                if (mimetic == null) mimetic = new MimeticCombat(this);
-                mimetic.tick();
+                if (observer == null) observer = new ObserverCombat(this);
+                observer.tick();
             }
             return;
         }
@@ -1142,8 +1143,8 @@ public class EntityOldEcho extends EntityEncounterBase
     private void stopEffects() {
         if (isCourtBattle()) {
             if (court != null) court.cancel();
-        } else if (isMimeticBattle()) {
-            if (mimetic != null) mimetic.cancel();
+        } else if (isObserverBattle()) {
+            if (observer != null) observer.cancel();
         } else if (getKind().isHeavy()) industrialCombat.cancel();
         else squad.cancel();
     }
@@ -1247,8 +1248,8 @@ public class EntityOldEcho extends EntityEncounterBase
             entityDropItem(new net.minecraft.item.ItemStack(LoreRegistry.heterogeneousCore), .35F);
             return;
         }
-        if (isMimeticBattle()) {
-            entityDropItem(new net.minecraft.item.ItemStack(LoreRegistry.mimeticFragment), .35F);
+        if (isObserverBattle()) {
+            entityDropItem(new net.minecraft.item.ItemStack(LoreRegistry.causalFragment), .35F);
             return;
         }
         String witness = com.miaokatze.gtsr.common.dimension.prosperity.lore.LoreSources.bossRelic(getKind());
@@ -1268,12 +1269,12 @@ public class EntityOldEcho extends EntityEncounterBase
         n.setBoolean("objectiveBoss", objectiveBoss);
         n.setString("echoKind", getKind().code);
         if (isMajorBoss()) n.setInteger("echoVitality", BossVitality.ECHO_SCHEMA);
-        if (isMimeticBattle()) {
-            n.setInteger("mimeticConvulsion", convulsion);
-            n.setInteger("mimeticRecovery", convulsionRecovery);
-            n.setInteger("mimeticResistance", resistanceClock);
+        if (isObserverBattle()) {
+            n.setInteger("observerConvulsion", convulsion);
+            n.setInteger("observerRecovery", convulsionRecovery);
+            n.setInteger("observerResistance", resistanceClock);
             n.setBoolean("reactorScar", reactorScar);
-            if (mimetic != null) mimetic.write(n);
+            if (observer != null) observer.write(n);
         }
         if (isCourtBattle() && court != null) court.write(n);
         n.setBoolean("echoInitialized", initialized);
@@ -1402,11 +1403,11 @@ public class EntityOldEcho extends EntityEncounterBase
                     anchorY += 4;
                     setPosition(posX, posY + 4, posZ);
                 }
-                mimetic = new MimeticCombat(this);
-                mimetic.read(n);
-                convulsion = Math.max(0, Math.min(CONVULSION_TICKS, n.getInteger("mimeticConvulsion")));
-                convulsionRecovery = Math.max(0, Math.min(RECOVERY_TICKS, n.getInteger("mimeticRecovery")));
-                resistanceClock = Math.floorMod(n.getInteger("mimeticResistance"), 240);
+                observer = new ObserverCombat(this);
+                observer.read(n);
+                convulsion = Math.max(0, Math.min(CONVULSION_TICKS, n.getInteger("observerConvulsion")));
+                convulsionRecovery = Math.max(0, Math.min(RECOVERY_TICKS, n.getInteger("observerRecovery")));
+                resistanceClock = Math.floorMod(n.getInteger("observerResistance"), 240);
                 reactorScar = n.getBoolean("reactorScar");
                 updateResistance();
             }

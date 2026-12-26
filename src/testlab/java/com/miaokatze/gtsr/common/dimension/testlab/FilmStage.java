@@ -16,7 +16,7 @@ import net.minecraft.world.WorldServer;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
-import com.miaokatze.gtsr.common.dimension.prosperity.echo.MimeticCombat;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverCombat;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntityEncounterBase;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterData;
@@ -44,7 +44,7 @@ final class FilmStage {
     FilmStage(String code) {
         arena = switch (code) {
             case "do-01" -> RaidArena.Arena.TRIBUNAL;
-            case "do-02" -> RaidArena.Arena.MIMETIC;
+            case "do-02" -> RaidArena.Arena.CAUSAL_OBSERVER;
             case "dc-02" -> RaidArena.Arena.FOUNDRY;
             case "dc-08" -> RaidArena.Arena.HIVE;
             case "dc-10" -> RaidArena.Arena.KING;
@@ -78,11 +78,11 @@ final class FilmStage {
                 require(FictionCinematic.begin(actor, site.project(), tribunal()), "Native archive challenge rejected");
                 mission = true;
             }
-            String encounter = (tribunal() ? MimeticCombat.COURT_PREFIX : MimeticCombat.PREFIX) + owner;
+            String encounter = (tribunal() ? ObserverCombat.COURT_PREFIX : ObserverCombat.PREFIX) + owner;
             for (Object raw : world.loadedEntityList) {
                 if (!(raw instanceof EntityOldEcho body) || !encounter.equals(body.getEncounterId())) continue;
                 echo = body;
-                combat = TestLabReflect.field(echo, tribunal() ? "court" : "mimetic");
+                combat = TestLabReflect.field(echo, tribunal() ? "court" : "observer");
                 if (combat == null) return false;
                 TestLabReflect.set(combat, "delay", 10);
                 if (body.awakening()) return false;
@@ -140,8 +140,8 @@ final class FilmStage {
         return arena == RaidArena.Arena.TRIBUNAL;
     }
 
-    boolean mimetic() {
-        return arena == RaidArena.Arena.MIMETIC;
+    boolean observer() {
+        return arena == RaidArena.Arena.CAUSAL_OBSERVER;
     }
 
     boolean hive() {

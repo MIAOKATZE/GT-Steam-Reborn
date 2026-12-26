@@ -4,14 +4,14 @@
 package com.miaokatze.gtsr.common.dimension.prosperity.echo;
 
 /** DO-02 cast ticks. Each zero-based beat has one immutable footprint from lock through contact. */
-public final class MimeticClock {
+public final class ObserverClock {
 
     public static final int AFTER = 12, LEAD = 18, STEP = 10;
     private static final int[][] BEATS = { {}, { 30, 53 }, { 32, 46, 62 }, { 43, 66, 88 }, { 40, 52, 64 },
         { 38, 58, 78 }, { 54, 78 }, { 29, 41, 53, 65, 77 }, { 29, 45, 61, 78, 98 } };
     private static final int[] END = { 0, 88, 96, 112, 100, 108, 116, 100, 120 };
 
-    private MimeticClock() {}
+    private ObserverClock() {}
 
     public static int count(int skill, int phase) {
         if (skill < 1 || skill >= BEATS.length || phase < 1 || phase > 4) return -1;
