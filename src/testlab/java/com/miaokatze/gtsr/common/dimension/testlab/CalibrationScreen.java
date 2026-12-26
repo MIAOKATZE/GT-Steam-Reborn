@@ -29,9 +29,12 @@ import com.miaokatze.gtsr.common.gui.SpacetimeTerminal;
 import com.miaokatze.gtsr.common.items.HubTerminal;
 
 import codegt.mui2.v7.modules.DomainIconButton;
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 
 /** Client thread only. Edit the real widgets and wait for the server-issued session to confirm each setting. */
+@SideOnly(Side.CLIENT)
 final class CalibrationScreen {
 
     private final RoyalFilmFixture.Hooks hooks;

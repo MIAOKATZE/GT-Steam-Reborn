@@ -31,7 +31,11 @@ import com.miaokatze.gtsr.client.encounter.EncounterSignals;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.SceneBossSignal;
 import com.miaokatze.gtsr.common.dimension.testlab.ScoreRoute.Step;
 
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+
 /** Observe published scene packets, actual SoundHandler sources and the private stereo wave driver's cursor. */
+@SideOnly(Side.CLIENT)
 final class ScoreCircuit {
 
     private int sampleRate, frameBytes;

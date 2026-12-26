@@ -13,6 +13,7 @@ from collections import defaultdict
 from pathlib import Path
 
 CHANNELS = ("combat", "fiction", "encounter", "watch")
+MOTION = ("position", "velocity")
 MATERIALS = ("stoneGL", "glassGL", "steelGL", "floorGL")
 
 
@@ -89,13 +90,19 @@ def client_times(track, body, player):
         return {k: millis((int(r[field]) for r in series if int(r[field]) > 0), 1_000_000)
                 for k, series in [("idle", idle), ("action", live)]}
 
+    # Old recordings have neither motion channel. Missing observations are not zeroes.
+    channels = CHANNELS
+    fields = {c + suffix for c in MOTION for suffix in "NB"}
+    if fields.intersection(track[0]):
+        require(fields.issubset(track[0]), "Incomplete player motion counters")
+        channels += MOTION
     return {
         "options": {key: player.get(key) for key in
                     ("viewport", "fpsCap", "particles", "readback", "shaderPack", "camera", "fov")},
         "frame": samples("frameNs"), "render": samples("renderNs"),
         "read": millis(reads, 1_000_000) if reads else None,
         "windowMs": int(track[-1]["ms"]) - int(track[0]["ms"]),
-        "traffic": {name: [counter_delta(track, name + x) for x in "NB"] for name in CHANNELS},
+        "traffic": {name: [counter_delta(track, name + x) for x in "NB"] for name in channels},
         "materials": {name: counter_delta(track, name, player.get("reload")) for name in MATERIALS},
         "peak": {key: max(int(r[key]) for r in track) for key in ("dropped", "draws", "vertices", "culled", "tiles")},
     }

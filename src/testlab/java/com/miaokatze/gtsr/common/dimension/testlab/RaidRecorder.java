@@ -173,7 +173,7 @@ final class RaidRecorder {
             if (traffic == null) traffic = new TechniqueTraffic(mc);
             previousFrame = dropped = 0;
             technique = index;
-            traffic.sample(body.getEntityId());
+            traffic.sample(body.getEntityId(), mc.thePlayer.getEntityId());
         }
         actor = body;
     }
@@ -247,7 +247,7 @@ final class RaidRecorder {
             flushSamples();
             technique = -1;
             actor = null;
-            traffic.sample(-1);
+            traffic.sample(-1, -1);
         }
         if (!directing) return;
         KeyBinding.setKeyBindState(mc.gameSettings.keyBindBack.getKeyCode(), false);

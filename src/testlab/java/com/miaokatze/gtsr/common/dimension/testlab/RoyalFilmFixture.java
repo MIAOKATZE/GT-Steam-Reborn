@@ -68,8 +68,11 @@ import com.mojang.authlib.GameProfile;
 
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 
 /** A bounded queue of live takes in the host's generated arena. No production tick is invoked by the recorder. */
+@SideOnly(Side.CLIENT)
 public final class RoyalFilmFixture {
 
     static void press(net.minecraft.client.settings.GameSettings s, int mask) {

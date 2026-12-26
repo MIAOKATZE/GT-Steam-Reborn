@@ -12,6 +12,11 @@ import re
 import zipfile
 import zlib
 
+if __package__:
+    from .verify_gtsr_boundaries import verify_jar_client_boundaries
+else:
+    from verify_gtsr_boundaries import verify_jar_client_boundaries
+
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = "META-INF/MANIFEST.MF"
@@ -150,6 +155,14 @@ def verify(normal: Path, testlab: Path, *, root: Path = ROOT, release: bool = Fa
             "unexpectedTestlab": sorted(b - a - lab - {SERVICE}),
             "changed": changed,
         }
+        if release:
+            # A TestLab replacement is loaded on Linux too. Parity alone cannot catch a
+            # client event descriptor in a class that exists only in the replacement.
+            errors["clientReferences"] = [
+                {"jar": jar.name, "path": item.path, "rule": item.rule, "message": item.message}
+                for jar in (normal, testlab)
+                for item in verify_jar_client_boundaries(jar)
+            ]
         return {
             "status": "FAIL" if any(errors.values()) else "PASS",
             "version": mods[0]["version"], "sourceCommit": commit, "sourceDirty": dirty == "true",
@@ -166,7 +179,7 @@ def main(argv=None) -> int:
     parser.add_argument("--normal", required=True, type=Path)
     parser.add_argument("--testlab", required=True, type=Path)
     parser.add_argument("--expected-commit")
-    parser.add_argument("--release", action="store_true", help="Require clean source manifests")
+    parser.add_argument("--release", action="store_true", help="Require clean source and scan both JARs for client references")
     try:
         result = verify(**vars(parser.parse_args(argv)))
     except (OSError, ValueError, KeyError, TypeError, RuntimeError, zipfile.BadZipFile, zlib.error) as exc:

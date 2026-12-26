@@ -36,7 +36,11 @@ import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterWorldgen;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.TileRemasterNode;
 import com.miaokatze.gtsr.config.Config;
 
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+
 /** Server side of the private music route. Only the client can acknowledge elapsed mixer time. */
+@SideOnly(Side.CLIENT)
 final class ScoreRoute {
 
     enum Step {

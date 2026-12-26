@@ -26,7 +26,11 @@ import com.miaokatze.gtsr.common.weapons.PortableWeapons;
 import com.miaokatze.gtsr.common.weapons.WeaponController;
 import com.miaokatze.gtsr.common.weapons.WeaponKind;
 
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+
 /** Server side of the integrated roster film. Only mature initial actors and their starting cooldowns are staged. */
+@SideOnly(Side.CLIENT)
 final class RosterStage {
 
     static final int X = 240, Y = 238, Z = 243;

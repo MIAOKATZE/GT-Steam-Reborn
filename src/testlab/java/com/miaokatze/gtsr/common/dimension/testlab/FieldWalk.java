@@ -36,7 +36,11 @@ import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterSite;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterWorldgen;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.TileRemasterNode;
 
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+
 /** Survival walks from generated entrances. Record assisted guard trials and pit clearance separately. */
+@SideOnly(Side.CLIENT)
 final class FieldWalk {
 
     int number, capture;

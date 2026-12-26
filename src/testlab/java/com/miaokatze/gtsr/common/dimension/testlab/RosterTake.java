@@ -18,7 +18,11 @@ import com.google.gson.JsonObject;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
 
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+
 /** All offsets use the player's start. The selected skill is an observation, never a command to the AI. */
+@SideOnly(Side.CLIENT)
 final class RosterTake {
 
     private static final Gson JSON = new Gson();

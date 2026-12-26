@@ -2,6 +2,7 @@ from contextlib import redirect_stdout
 from io import BytesIO, StringIO
 import json
 from pathlib import Path
+import struct
 import sys
 import tempfile
 import unittest
@@ -16,6 +17,16 @@ PROBE = gate.MOD + "common/dimension/framework/GTSRBiomeAuthority$EntryProbe.cla
 SUPPORT = gate.PROVIDER.replace(".", "/") + ".class"
 NESTED = SUPPORT.replace(".class", "$1.class")
 COMMIT = "a" * 40
+
+
+def empty_class(path, parent="java/lang/Object"):
+    """A Java 8 class with only its name and superclass in the constant pool."""
+    def name(text, index):
+        data = text.encode("ascii")
+        return struct.pack(">BH", 1, len(data)) + data + struct.pack(">BH", 7, index)
+
+    return (struct.pack(">IHHH", 0xCAFEBABE, 0, 52, 5) + name(path[:-6], 1) + name(parent, 3)
+            + struct.pack(">7H", 0x21, 2, 4, 0, 0, 0, 0))
 
 
 class ArtifactGateTests(unittest.TestCase):
@@ -91,13 +102,33 @@ class ArtifactGateTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Loose BQ"):
             self.check_pair()
 
+    def add_class_files(self):
+        for entries in (self.base, self.extra):
+            for name in entries:
+                if name.endswith(".class"):
+                    entries[name] = empty_class(name)
+
     def test_byte_identical_pair_with_real_gameplay_probe(self):
+        self.add_class_files()
         report = self.check_pair(release=True, expected_commit=COMMIT)
         self.assertEqual("PASS", report["status"])
         self.assertEqual(5, report["sharedClasses"])
         self.assertEqual(7, report["testlabClasses"])
         self.assertEqual(0, report["differentClasses"])
         self.assertEqual([], report["leaks"])
+        self.assertEqual([], report["clientReferences"])
+
+    def test_release_rejects_client_class_in_shared_or_testlab_only_code(self):
+        for target in (MAIN, NESTED):
+            with self.subTest(target=target):
+                self.add_class_files()
+                source = self.base if target == MAIN else self.extra
+                source[target] = empty_class(target, "net/minecraft/client/gui/GuiScreen")
+                report = self.check_pair(release=True, expected_commit=COMMIT)
+                self.assertEqual("FAIL", report["status"])
+                self.assertEqual(0, report["differentClasses"])
+                affected = {e["jar"] for e in report["clientReferences"] if e["path"] == target}
+                self.assertEqual({self.normal.name, self.lab.name} if target == MAIN else {self.lab.name}, affected)
 
     def test_missing_shared_missing_nested_and_changed_bytes(self):
         self.extra[MAIN] = "changed"

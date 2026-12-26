@@ -8,6 +8,8 @@ import java.util.concurrent.atomic.AtomicLongArray;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.NetworkManager;
 import net.minecraft.network.PacketBuffer;
+import net.minecraft.network.play.server.S08PacketPlayerPosLook;
+import net.minecraft.network.play.server.S12PacketEntityVelocity;
 import net.minecraft.network.play.server.S1CPacketEntityMetadata;
 import net.minecraft.network.play.server.S3FPacketCustomPayload;
 
@@ -24,11 +26,13 @@ import io.netty.channel.ChannelPipeline;
 @SideOnly(Side.CLIENT)
 final class TechniqueTraffic extends ChannelInboundHandlerAdapter {
 
-    static final String COLUMNS = "combatN\tcombatB\tfictionN\tfictionB\tencounterN\tencounterB\twatchN\twatchB";
-    private final AtomicLongArray counts = new AtomicLongArray(8);
-    private final PacketBuffer metadata = new PacketBuffer(Unpooled.buffer(128));
+    static final String COLUMNS = "combatN\tcombatB\tfictionN\tfictionB\tencounterN\tencounterB\twatchN\twatchB"
+        + "\tpositionN\tpositionB\tvelocityN\tvelocityB";
+    private final AtomicLongArray counts = new AtomicLongArray(12);
+    private final PacketBuffer scratch = new PacketBuffer(Unpooled.buffer(128));
     private final ChannelPipeline pipeline;
     private volatile int entity = -1;
+    private volatile int receiver = -1;
 
     TechniqueTraffic(Minecraft mc) {
         NetworkManager manager = mc.thePlayer.sendQueue.getNetworkManager();
@@ -39,7 +43,8 @@ final class TechniqueTraffic extends ChannelInboundHandlerAdapter {
         pipeline.addBefore(target.name(), "gtsr-technique-receipts", this);
     }
 
-    void sample(int owner) {
+    void sample(int owner, int player) {
+        receiver = player;
         entity = owner;
     }
 
@@ -50,7 +55,7 @@ final class TechniqueTraffic extends ChannelInboundHandlerAdapter {
 
     @Override
     public void handlerRemoved(ChannelHandlerContext ctx) {
-        metadata.release();
+        scratch.release();
     }
 
     @Override
@@ -64,12 +69,21 @@ final class TechniqueTraffic extends ChannelInboundHandlerAdapter {
                 ByteBuf payload = p.payload();
                 if (payload != null) count(p.channel(), payload.readableBytes());
             } else if (message instanceof S1CPacketEntityMetadata p && p.func_149375_d() == current) {
-                metadata.clear();
-                p.writePacketData(metadata);
-                add(6, metadata.readableBytes());
+                measure(6, p);
+            } else if (message instanceof S08PacketPlayerPosLook p) {
+                measure(8, p);
+            } else if (message instanceof S12PacketEntityVelocity p && p.func_149412_c() == receiver) {
+                // Other entities' knockback must not be attributed to this player's control.
+                measure(10, p);
             }
         }
         ctx.fireChannelRead(message);
+    }
+
+    private void measure(int slot, net.minecraft.network.Packet packet) throws java.io.IOException {
+        scratch.clear();
+        packet.writePacketData(scratch);
+        add(slot, scratch.readableBytes());
     }
 
     private void count(String id, int size) {

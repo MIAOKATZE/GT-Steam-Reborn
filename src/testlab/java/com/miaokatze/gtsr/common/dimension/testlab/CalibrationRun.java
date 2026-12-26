@@ -31,12 +31,15 @@ import com.miaokatze.gtsr.common.api.enums.MetaTileEntityID;
 import com.miaokatze.gtsr.common.machine.MTESpacetimeCalibration;
 import com.miaokatze.gtsr.common.structure.MachineShape;
 
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 import gregtech.api.GregTechAPI;
 import gregtech.api.enums.ItemList;
 import gregtech.api.metatileentity.BaseMetaTileEntity;
 import gregtech.api.metatileentity.implementations.MTEHatchOutput;
 
 /** One owned flat save, one real controller. Sample at server END before replenishing or draining the hatches. */
+@SideOnly(Side.CLIENT)
 final class CalibrationRun {
 
     static final int FILL = 64, BLOCKED = 65, RETRY = 66, POWER = 67, RESTORE = 68, RETURN = 69;

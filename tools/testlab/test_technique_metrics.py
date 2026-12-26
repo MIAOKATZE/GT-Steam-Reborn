@@ -49,6 +49,17 @@ class TechniqueMetricsTest(unittest.TestCase):
                                  for c in metrics.CHANNELS for x in "NB"}))
         result = metrics.client_times(track, boss, client)
         self.assertEqual(result["traffic"]["combat"], [39, 3510])
+        self.assertNotIn("velocity", result["traffic"])
+        for i, row in enumerate(track):
+            row.update(positionN=i + 4, positionB=(i + 4) * 33, velocityN=7, velocityB=70)
+        traffic = metrics.client_times(track, boss, client)["traffic"]
+        self.assertEqual(traffic["position"], [39, 1287])
+        self.assertEqual(traffic["velocity"], [0, 0])
+        self.assertEqual(traffic["combat"], result["traffic"]["combat"])
+        del track[0]["velocityB"]
+        with self.assertRaisesRegex(ValueError, "Incomplete player motion"):
+            metrics.client_times(track, boss, client)
+        track[0]["velocityB"] = 70
         self.assertEqual(result["frame"]["action"]["p95"], 39)
         self.assertEqual(result["render"]["idle"]["p50"], 0.2)
         self.assertIsNone(result["read"])

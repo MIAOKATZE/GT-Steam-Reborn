@@ -23,8 +23,11 @@ import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 
 /** Player controls in the owned single-player film only. No desktop input, weapon tick or synthetic shot. */
+@SideOnly(Side.CLIENT)
 public final class CourtFirearms {
 
     private static final int LEFT = 1, RIGHT = 4;

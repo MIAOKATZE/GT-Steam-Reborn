@@ -36,7 +36,11 @@ import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossReadout;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.SceneBossSignal;
 
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+
 /** Keep one continuous native mix. Only the changing scene windows allocate BGRA storage. */
+@SideOnly(Side.CLIENT)
 final class PassageFilm {
 
     final PassageRoute route;
