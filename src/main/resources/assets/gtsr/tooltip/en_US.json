@@ -8171,15 +8171,6 @@
             "text": "§7Canister splits within §e4 blocks§7 of the target. Each fragment hits separately.§r"
           },
           {
-            "type": "dynamic",
-            "binding": "weapon.blast",
-            "columns": [
-              "Standard and Drum",
-              "Distance from center (blocks)",
-              "Damage"
-            ]
-          },
-          {
             "type": "line",
             "binding": "weaponKeys",
             "text": "§7[key:%2$s] Switch ammo    [key:%1$s] Switch mode§r"

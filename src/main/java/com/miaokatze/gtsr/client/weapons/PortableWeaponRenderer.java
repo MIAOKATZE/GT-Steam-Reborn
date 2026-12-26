@@ -103,10 +103,12 @@ public final class PortableWeaponRenderer implements IItemRenderer, IResourceMan
             GL11.glColor4f(1, 1, 1, 1);
             if (type == ItemRenderType.INVENTORY) {
                 GL11.glTranslatef(8, 8, 0);
-                GL11.glScalef(5.7F, -5.7F, 5.7F);
-                GL11.glRotatef(65, 0, 1, 0);
-                GL11.glRotatef(-15, 1, 0, 0);
-                GL11.glTranslatef(0, .05F, -.07F);
+                // Only ammo cases use this branch. Face the calibre plate towards the slot and Core item chips.
+                GL11.glDisable(GL11.GL_LIGHTING);
+                GL11.glScalef(14, -14, 14);
+                GL11.glRotatef(20, 1, 0, 0);
+                GL11.glRotatef(150, 0, 1, 0);
+                GL11.glTranslatef(0, -.02F, 0);
             } else if (type == ItemRenderType.EQUIPPED_FIRST_PERSON || type == ItemRenderType.EQUIPPED) {
                 // Ammo packs retain native item placement; held weapons never enter this branch.
                 GL11.glTranslatef(.55F, .4F, .2F);

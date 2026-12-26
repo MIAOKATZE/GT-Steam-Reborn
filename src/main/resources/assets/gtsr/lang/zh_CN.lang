@@ -3547,6 +3547,7 @@ enchantment.gtsr.diffusion=扩散
 enchantment.gtsr.duration=持续
 enchantment.gtsr.tearing=撕裂
 enchantment.gtsr.quenching=淬火
+gtsr.weapon.key.comma=逗号
 key.gtsr.weapon.fire_mode=切换便携武器模式
 gtsr.weapon.mode.standard=普通
 gtsr.weapon.mode.suppression=压制

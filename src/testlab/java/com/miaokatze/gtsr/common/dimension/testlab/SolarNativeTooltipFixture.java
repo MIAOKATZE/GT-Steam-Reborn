@@ -813,17 +813,16 @@ public final class SolarNativeTooltipFixture {
             String tier = row.get("tier")
                 .getAsString();
             require(!actionPending && tier.equals(current.get("tier")), "Actual weapon tooltip tier");
-            boolean detail = "DETAIL".equals(tier);
             int tables = "QUICK".equals(tier) ? 0 : 1;
             require(layouts.size() == tables, "All weapon tables must render");
+            String text = String.valueOf(current.get("allTexts"));
+            require(!text.contains("[,]") && !text.contains("gtsr.weapon.key."), "Readable mode key");
             require(
                 current.get("componentClasses")
                     .toString()
                     .contains("NativeInputComponent"),
                 "Native weapon keycaps");
-            require(
-                ((List<?>) current.get("nativeCharts")).size() == (detail && targetIndex == 2 ? 1 : 0),
-                "QLZ04 blast curve");
+            require(((List<?>) current.get("nativeCharts")).isEmpty(), "Weapon pages must use tables only");
             caseVerified = true;
         } else if (centerScript) {
             String text = String.valueOf(current.get("allTexts"));

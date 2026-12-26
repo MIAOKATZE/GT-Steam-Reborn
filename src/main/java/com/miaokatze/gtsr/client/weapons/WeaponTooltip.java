@@ -22,7 +22,6 @@ import com.miaokatze.gtsr.common.weapons.WeaponKind;
 import com.miaokatze.gtsr.common.weapons.WeaponMode;
 import com.miaokatze.gtsr.common.weapons.WeaponShotEnchantments;
 import com.miaokatze.miaokatzecore.api.tooltip.component.NativeTooltipPage;
-import com.miaokatze.miaokatzecore.api.tooltip.component.TooltipChart;
 import com.miaokatze.miaokatzecore.api.tooltip.component.TooltipTable;
 
 /** Read the hovered gun, even in NEI. Never create a chamber or assign an inventory pack while rendering. */
@@ -56,12 +55,6 @@ public final class WeaponTooltip {
         List<String> columns = new ArrayList<>();
         block.getAsJsonArray("columns")
             .forEach(e -> columns.add(e.getAsString()));
-        if ("weapon.blast".equals(
-            block.get("binding")
-                .getAsString())) {
-            blast(page, stack, columns);
-            return;
-        }
         int active = WeaponController.mode(stack, kind);
         List<List<String>> rows = new ArrayList<>();
         if (kind == WeaponKind.SINGULARITY) {
@@ -162,32 +155,6 @@ public final class WeaponTooltip {
         return block.getAsJsonArray(key)
             .get(index)
             .getAsString();
-    }
-
-    private static void blast(NativeTooltipPage page, ItemStack stack, List<String> captions) {
-        WeaponKind kind = WeaponKind.QLZ04;
-        double radius = EntityWeaponProjectile.blastRadius(kind, WeaponMode.STANDARD);
-        double[] x = { 0, 1, 1.5, radius };
-        double[][] y = new double[2][x.length];
-        List<String> names = new ArrayList<>(), values = new ArrayList<>();
-        for (int row = 0; row < 2; row++) {
-            int mode = row == 0 ? WeaponMode.STANDARD : WeaponMode.DRUM;
-            float damage = WeaponEnchantments.damage(kind, mode, stack);
-            for (int i = 0; i < x.length; i++)
-                y[row][i] = EntityWeaponProjectile.blastDamage(kind, damage, x[i] * x[i]);
-            names.add(WeaponHud.modeLabel(kind, mode));
-            values.add(number(y[row][2]));
-        }
-        double peak = Math.max(y[0][0], y[1][0]);
-        page.block(
-            TooltipChart.lines(captions.get(0), captions.get(1), captions.get(2), x, names, y)
-                .range(radius, peak)
-                .plot(
-                    new double[] { 0, 1, radius },
-                    new double[] { 0, peak / 2, peak },
-                    x[2],
-                    values,
-                    new int[] { 0xebb371, 0x7ed5c5 }));
     }
 
     private static String seconds(int ticks) {

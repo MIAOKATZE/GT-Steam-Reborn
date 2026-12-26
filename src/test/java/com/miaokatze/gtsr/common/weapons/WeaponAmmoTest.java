@@ -39,7 +39,6 @@ import com.miaokatze.gtsr.BaseSparseWorld;
 import com.miaokatze.gtsr.client.weapons.WeaponTooltip;
 import com.miaokatze.miaokatzecore.api.firearm.Trigger;
 import com.miaokatze.miaokatzecore.api.tooltip.component.NativeTooltipPage;
-import com.miaokatze.miaokatzecore.api.tooltip.component.TooltipChart;
 import com.miaokatze.miaokatzecore.api.tooltip.component.TooltipTable;
 
 import cpw.mods.fml.common.registry.FMLControlledNamespacedRegistry;
@@ -116,7 +115,7 @@ class WeaponAmmoTest {
                     }
                 }
             }
-            assertEquals(20, bindings);
+            assertEquals(19, bindings);
         }
     }
 
@@ -144,11 +143,6 @@ class WeaponAmmoTest {
         assertEquals(before, gun.getTagCompound());
         List<?> components = (List<?>) get(page, "blocks");
         Object last = components.get(components.size() - 1);
-        if (last instanceof TooltipChart graph) {
-            assertEquals(40.5, graph.value(0, graph.probeIndex), .001);
-            assertEquals(32.4, graph.value(1, graph.probeIndex), .001);
-            return;
-        }
         var rows = ((TooltipTable) last).rows();
         if (kind != WeaponKind.SINGULARITY) assertTrue(
             rows.get(mode)

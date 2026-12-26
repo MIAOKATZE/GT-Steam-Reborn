@@ -8171,15 +8171,6 @@
             "text": "§7霰榴弹在目标前 §e4 格§7内分裂，伤害按命中片数计算。§r"
           },
           {
-            "type": "dynamic",
-            "binding": "weapon.blast",
-            "columns": [
-              "普通与轮毂榴弹",
-              "距爆心 (格)",
-              "伤害 (点)"
-            ]
-          },
-          {
             "type": "line",
             "binding": "weaponKeys",
             "text": "§7[key:%2$s] 切换弹药    [key:%1$s] 切换模式§r"

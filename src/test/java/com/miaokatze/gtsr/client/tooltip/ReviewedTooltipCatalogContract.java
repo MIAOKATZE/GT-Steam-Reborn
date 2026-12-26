@@ -154,7 +154,6 @@ public final class ReviewedTooltipCatalogContract {
                                         "turbine.fuels",
                                         "turbine.chart",
                                         "weapon.stats",
-                                        "weapon.blast",
                                         "credit")
                                     .contains(
                                         b.get("binding")
@@ -396,7 +395,6 @@ public final class ReviewedTooltipCatalogContract {
                                         "turbine.fuels",
                                         "turbine.chart",
                                         "weapon.stats",
-                                        "weapon.blast",
                                         "credit")
                                     .contains(
                                         b.get("binding")

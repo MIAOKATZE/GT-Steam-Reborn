@@ -183,7 +183,8 @@ public final class WeaponKeys {
 
     private String label(KeyBinding key) {
         if (!usable(key)) return "";
-        if (key.getKeyCode() == Keyboard.KEY_COMMA && (!combos || Chords.plain(key))) return ",";
+        if (key.getKeyCode() == Keyboard.KEY_COMMA && (!combos || Chords.plain(key)))
+            return StatCollector.translateToLocal("gtsr.weapon.key.comma");
         return combos ? Chords.label(key) : GameSettings.getKeyDisplayString(key.getKeyCode());
     }
 

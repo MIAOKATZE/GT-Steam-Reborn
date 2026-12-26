@@ -13,6 +13,21 @@ PACK = ROOT / "modelpack"
 
 
 class ModelPackContracts(unittest.TestCase):
+    def test_weapon_portraits_match_the_shipped_models(self):
+        textures = RESOURCES / "assets/gtsr/textures"
+        meshes = PACK / "weapon/assets/gtsr/models/weapons"
+        portraits = set()
+        for gun in ("LM12", "T20", "QLZ04", "Singularity", "Containment"):
+            with self.subTest(gun=gun):
+                self.assertTrue((meshes / f"{gun.lower()}.weaponmesh").is_file())
+                self.assertTrue((textures / "weapons" / f"{gun.lower()}.png").is_file())
+                png = (textures / "items" / f"Portable{gun}.png").read_bytes()
+                self.assertEqual(png[:8], bytes.fromhex("89504e470d0a1a0a"))
+                # IHDR: 64 × 64, 8-bit RGBA. Keep the five factory silhouettes distinct.
+                self.assertEqual(png[16:26], bytes.fromhex("00000040 00000040 08 06"))
+                self.assertNotIn(sha256(png).digest(), portraits)
+                portraits.add(sha256(png).digest())
+
     def test_published_artwork(self):
         active = set((RESOURCES / "assets/gtsr/liminal/active-models.txt").read_text().split())
         rules = json.loads((ROOT / "LICENSES/asset-scope.json").read_bytes())["rules"]

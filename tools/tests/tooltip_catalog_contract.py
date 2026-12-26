@@ -68,8 +68,6 @@ for language in ('zh_CN', 'en_US'):
                 assert ('[key:%2$s]' in keys[0]) == (name != 'PortableContainment')
                 live = [b['binding'] for b in blocks if b['type'] == 'dynamic']
                 tables = ['weapon.stats'] if tier != 'quick' else []
-                if tier == 'detail' and name == 'PortableQLZ04':
-                    tables.append('weapon.blast')
                 assert live == tables, (language, name, tier, live)
             if name in ('PortableContainment', 'ContainmentAmmo'):
                 text = json.dumps(blocks, ensure_ascii=False)
