@@ -155,13 +155,15 @@ final class WeaponMotion {
     static Vec3 singleHand(float reload, float remote) {
         Vec3 body = WeaponPose.singularityReloadBody(reload);
         Vec3 rest = support(WeaponKind.SINGULARITY).addVector(0, 0, body.zCoord);
-        if (remote > 0)
-            return mix(rest, WeaponPose.remoteHand(remote), phase(remote, 0, .20F) - phase(remote, .80F, 1));
-        if (reload <= 0 || reload >= .80F) return rest;
-        Vec3 slide = WeaponPose.singularityReloadBarrel(reload);
-        Vec3 core = SingularityModel.intakeOffset(reload)
-            .addVector(-.146 + slide.xCoord, .076875 + slide.yCoord, -.74 + body.zCoord + slide.zCoord);
-        return mix(rest, core, phase(reload, 0, .12F) - phase(reload, .62F, .80F));
+        if (reload > 0 && reload < .80F) {
+            Vec3 slide = WeaponPose.singularityReloadBarrel(reload);
+            Vec3 core = SingularityModel.intakeOffset(reload)
+                .addVector(-.146 + slide.xCoord, .076875 + slide.yCoord, -.74 + body.zCoord + slide.zCoord);
+            rest = mix(rest, core, phase(reload, 0, .12F) - phase(reload, .62F, .80F));
+        }
+        // The remote lock lasts 50 ticks, but the palm is free to catch the moving cartridge after the impulse.
+        if (remote <= 0 || remote >= .48F) return rest;
+        return mix(rest, WeaponPose.remoteHand(remote), phase(remote, 0, .18F) - phase(remote, .27F, .48F));
     }
 
     static float cellReach(float age) {

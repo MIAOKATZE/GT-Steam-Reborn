@@ -1,6 +1,7 @@
 """Capture a queue of boss casts on one private, lease-owned integrated client.
 
 Use --boss auditions --shot <weapon queue> to precede the range with foundry, guard, hive and throne takes, then revisit five minor encounters.
+Use --boss passage for the four-phase route and reactor follow-up. --no-sentences skips the death window.
 Use --boss score for two natural loop boundaries per arena, no --shot and sparse frame receipts.
 Use --boss roster --shot tools/testlab/roster.json for a single-player queue of live minor encounters.
 Roster ranges are from the sole player's start. The lead looks down +Z and the player looks down -Z.
@@ -99,7 +100,8 @@ def read_shots(paths, boss="dc-10"):
                 dict(skill=8, phase=2, end=124, before=24, warm=100, pitch=-14),
                 dict(skill=8, phase=2, end=124, before=24, warm=60,
                      eye=[-20, 7.4, 15], look=[-8, 4.5, 1], inputs=[
-                         {"key": "right", "from": 0, "until": 26, "distance": 5.45}]),
+                         {"key": "forward", "from": -9, "until": -6},
+                         {"key": "forward", "from": -4, "until": 26, "distance": 8.2}]),
                 *guns, *tail]
     if boss == "roster":
         return roster_shots(shots)
@@ -159,7 +161,11 @@ def verify_helper():
 
 
 def capture(args):
-    if args.boss == "score":
+    if args.boss == "passage":
+        requested = args.scores or ("dc-02", "dc-08", "dc-10", "archive")
+        shots = ["do-02" if code == "archive" else code
+                 for code in ("dc-02", "dc-08", "dc-10", "archive") if code in requested]
+    elif args.boss == "score":
         from score_mix import plan_scores
         shots = plan_scores(args.scores)
     else:
@@ -171,8 +177,11 @@ def capture(args):
     run = str(uuid.uuid4())
     plan = root / "plan.json"
     health = args.health_boost or {"dc-10": 11, "dc-02": 32, "roster": 18}.get(args.boss, 64)
-    host.write(plan, dict(scriptOnly="gtsr-royal-film-v1", runId=run, boss=args.boss, healthBoost=health,
-                          shots=shots, review=args.review))
+    plan_fields = dict(scriptOnly="gtsr-royal-film-v1", runId=run, boss=args.boss, healthBoost=health,
+                       shots=shots, review=args.review)
+    if args.boss == "passage":
+        plan_fields["sentences"] = not args.no_sentences
+    host.write(plan, plan_fields)
     env = dict(os.environ, **openal().wave_output(root), PYTHONDONTWRITEBYTECODE="1")
     options = ["--mod", "gtsr", "--lane", "client", "--case", "ui", "--client-plan", str(plan), "--prepare",
                "--bundle", str(args.bundle.resolve(strict=True)), "--evidence", str(root / "evidence"),
@@ -229,6 +238,10 @@ def encode(folder, ffmpeg, frames, count, fps, width, height):
 def export(root, ffmpeg):
     source = root / "game.wav"
     rate, align, start, length = openal().wave_data(source)
+    if read(root / "plan.json").get("boss") == "passage":
+        from passage import review_route
+        review_route(root, rate, align, start, length, ffmpeg, encode, rows)
+        return
     if read(root / "plan.json").get("boss") == "score":
         from score_mix import review
         review(root, rate, align, start, length)
@@ -340,9 +353,10 @@ if __name__ == "__main__":
     parser.add_argument("--bundle", type=Path)
     parser.add_argument("--health-boost", type=int, choices=range(1, 201), metavar="LEVEL",
                         help="Health Boost level for this private survival actor (1..200)")
-    parser.add_argument("--boss", choices=("dc-02", "dc-08", "dc-10", "do-02", "do-01", "terminal", "walk", "roster", "score", "auditions"), default="dc-10")
+    parser.add_argument("--boss", choices=("dc-02", "dc-08", "dc-10", "do-02", "do-01", "terminal", "walk", "roster", "score", "auditions", "passage"), default="dc-10")
+    parser.add_argument("--no-sentences", action="store_true", help="Passage only, skip 15-hit death and respawn")
     parser.add_argument("--scores", nargs="+", choices=("dc-02", "dc-08", "dc-10", "archive"),
-                        help="Score subset. archive always includes both challenges in order.")
+                        help="Score or passage subset. archive always includes both challenges in order.")
     parser.add_argument("--shot", action="append", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--ffmpeg", type=Path)
@@ -353,9 +367,11 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.export:
         export(args.output.resolve(strict=True), args.ffmpeg)
-    elif args.boss == "score" and (not args.bundle or args.shot or args.health_boost or args.review):
-        parser.error("Use --boss score --bundle <bundle> without shots, health or review overrides")
-    elif args.boss != "score" and (not args.bundle or (not args.shot and args.boss != "terminal") or args.scores or not 0 <= args.review <= 180):
+    elif args.no_sentences and args.boss != "passage":
+        parser.error("--no-sentences is only valid for --boss passage")
+    elif args.boss in ("score", "passage") and (not args.bundle or args.shot or args.health_boost or args.review):
+        parser.error("Use --boss score or passage and --bundle <bundle> without shots, health or review overrides")
+    elif args.boss not in ("score", "passage") and (not args.bundle or (not args.shot and args.boss != "terminal") or args.scores or not 0 <= args.review <= 180):
         parser.error("Choose --export or give --bundle, at least one --shot and 0-180 review seconds")
     else:
         capture(args)

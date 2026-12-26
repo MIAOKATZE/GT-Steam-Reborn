@@ -126,7 +126,32 @@ class WeaponMotionTest {
             samePoint(core.addVector(-.146, 0, 0), WeaponMotion.singleHand(reload, 0));
         }
         samePoint(WeaponMotion.support(WeaponKind.SINGULARITY), WeaponMotion.singleHand(1, 0));
-        samePoint(WeaponPose.remoteHand(.5F), WeaponMotion.singleHand(0, .5F));
+        samePoint(WeaponPose.remoteHand(.2F), WeaponMotion.singleHand(0, .2F));
+    }
+
+    @Test
+    void remoteCrushClearsTheSightAndHandsBackToTheActualReload() {
+        for (int tick = 0; tick <= WeaponKind.SINGULARITY.reloadTicks; tick++) {
+            float reload = tick / (float) WeaponKind.SINGULARITY.reloadTicks;
+            WeaponView view = new WeaponView(
+                Vec3.createVectorHelper(0, 0, 0),
+                Vec3.createVectorHelper(1, 0, 0),
+                Vec3.createVectorHelper(0, 1, 0),
+                Vec3.createVectorHelper(0, 0, -1),
+                .45F * WeaponMotion.reach(reload));
+            for (int sample = 0; sample <= 96; sample++) {
+                float remote = sample / 200F;
+                Vec3 local = WeaponMotion.singleHand(reload, remote);
+                Vec3 palm = view.point(local);
+                // Circumradius of a .15-square sleeve plus a clear cone around the reticle.
+                assertTrue(Math.hypot(palm.xCoord, palm.yCoord) > Math.sqrt(2) * .075 - .04 * palm.zCoord);
+                if (sample == 40) {
+                    Vec3 focus = view.point(local.addVector(.07, .21, -.025));
+                    assertTrue(focus.xCoord < -.23 && focus.zCoord < -.5);
+                }
+            }
+            samePoint(WeaponMotion.singleHand(reload, 0), WeaponMotion.singleHand(reload, .48F));
+        }
     }
 
     @Test

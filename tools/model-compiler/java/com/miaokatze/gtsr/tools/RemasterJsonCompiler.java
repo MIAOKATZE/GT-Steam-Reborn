@@ -53,7 +53,7 @@ public final class RemasterJsonCompiler {
                 }
                 original = bytes.toByteArray();
             }
-            byte[] encoded = CriticalJsonData.compile(new ByteArrayInputStream(original));
+            byte[] encoded = CriticalJsonData.compilePrefab(new ByteArrayInputStream(original));
             byte[] decoded = CriticalJsonData.read(new ByteArrayInputStream(encoded)).getBytes(StandardCharsets.UTF_8);
             // This independent byte comparison includes field/row order, exact numbers and escapes.
             if (!Arrays.equals(original, decoded)) throw new IOException("Remaster JSON bytes changed: " + file);

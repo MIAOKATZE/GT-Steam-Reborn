@@ -24,7 +24,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterRuntime;
 final class CombatAudition {
 
     private static final int ROOM = 7;
-    private final transient RaidArena site = new RaidArena();
+    private final transient RaidArena site;
     private transient Entity target;
     private transient int chunks = -1;
     private transient volatile int speaker = -1;
@@ -34,7 +34,14 @@ final class CombatAudition {
     private float beforeHit, afterHit;
 
     CombatAudition(boolean foundry) {
+        this.site = new RaidArena();
         this.foundry = foundry;
+    }
+
+    CombatAudition(RaidArena court) {
+        site = court;
+        foundry = false;
+        chunks = 0;
     }
 
     int[] start(WorldServer world, Map<String, Object> report) {
@@ -52,9 +59,11 @@ final class CombatAudition {
             chunks++;
             return null;
         }
-        int[] door = ForgottenLakeEncounterStructure.platformEntrance(a[0], a[2], dims[0], dims[1], ROOM);
-        door[0] += Integer.signum(room[0] - door[0]) * 3;
-        return door;
+        // Stand inside the eighth barracks, facing the first shield. The diagonal entrance
+        // looks into a standard bearer's plinth if the listener is displaced to the east.
+        int[] listener = ForgottenLakeEncounterStructure.guardPosition(a[0], a[2], dims[0], dims[1], ROOM, 0);
+        listener[2] += 3;
+        return listener;
     }
 
     void sample(EntityPlayerMP actor, WorldServer world, int tick) {
@@ -98,7 +107,7 @@ final class CombatAudition {
 
     private void guard(EntityPlayerMP actor, WorldServer world, int tick) {
         if (target == null) {
-            double best = 400;
+            double best = 3.15 * 3.15;
             for (Object object : world.loadedEntityList) {
                 if (!(object instanceof EntityResidualOathguard guard) || !guard.isEntityAlive()
                     || !site.owner()
@@ -113,7 +122,12 @@ final class CombatAudition {
             }
         }
         if (tick == 30) {
-            require(target != null && !actor.capabilities.disableDamage, "No visible platform guard");
+            require(
+                target != null && target.isEntityAlive()
+                    && actor.canEntityBeSeen(target)
+                    && actor.getDistanceSqToEntity(target) <= 3.15 * 3.15
+                    && !actor.capabilities.disableDamage,
+                "No visible platform guard in reach");
             require(target.attackEntityFrom(DamageSource.causePlayerDamage(actor), 3F), "Could not alert the guard");
         }
         if (target instanceof EntityResidualOathguard guard && tick > 30) {
@@ -121,7 +135,10 @@ final class CombatAudition {
             if (age == 0 && swing < 0) swing = tick;
             if (swing >= 0 && struck < 0 && age == EntityResidualOathguard.WINDUP) struck = tick;
         }
-        if (tick == 149) require(swing >= 0 && struck - swing == EntityResidualOathguard.WINDUP, "No guard strike");
+        if (tick == 149) {
+            require(swing >= 0 && struck - swing == EntityResidualOathguard.WINDUP, "No guard strike");
+            System.out.println("ROYAL SENTRY " + speaker + " swing=" + swing + " struck=" + struck);
+        }
     }
 
     int aim(EntityPlayer player) {

@@ -263,13 +263,13 @@
         "encounter": [
             {
                 "path": "assets/gtsr/liminal/dc-02/models/dc-02.rigmesh",
-                "sha256": "c7bb34eb68683f72528d6204b2f99cc95f5231707631b06d1480021bedd8a6ea",
-                "bytes": 320580
+                "sha256": "8df850dd4e138081068fda7e348bdc83103ed2d218b665b18d957efbc0e0edb0",
+                "bytes": 249070
             },
             {
                 "path": "assets/gtsr/liminal/dc-08/models/dc-08.rigmesh",
-                "sha256": "3f23f2d65a8d9b69e89bb58573a481caabd7ecf96824bd9e6f415850c81b3067",
-                "bytes": 427080
+                "sha256": "368bf0438cc163614889286b3ba34254e1d1fb5c37e88f0f56c7267a0c1a17cd",
+                "bytes": 338977
             },
             {
                 "path": "assets/gtsr/liminal/dc-10/models/dc-10.mtl",
@@ -278,83 +278,83 @@
             },
             {
                 "path": "assets/gtsr/liminal/dc-10/models/dc-10.rigmesh",
-                "sha256": "1b94f4a7d3599e01e2985948b721784841cba15e51a3745ec6c86bbc2d79aacd",
-                "bytes": 454742
+                "sha256": "0c83b16e77e340217ef067c9d37cc42df7602a9cdbd6e272fe299d07254a9a50",
+                "bytes": 351515
             },
             {
                 "path": "assets/gtsr/liminal/di-01/models/di-01.rigmesh",
-                "sha256": "504c70ee6858e5c0488b8e3f553d82cbf20259ba717232320cfce118b8316bb0",
-                "bytes": 56422
+                "sha256": "2c72adbc875d4ed21bd4c43d7583b9ec802b897243228b0bcdbc8b062f3ad9a6",
+                "bytes": 48470
             },
             {
                 "path": "assets/gtsr/liminal/di-02/models/di-02.rigmesh",
-                "sha256": "111e1eef156083cbca58099fadd6d8bed707150f8ded8145752582378fcc9841",
-                "bytes": 85833
+                "sha256": "5c68d2b9ccdf816f18c2b7232ea6318fa01084c96910fc19e1f6f7f7971d183a",
+                "bytes": 73877
             },
             {
                 "path": "assets/gtsr/liminal/di-04/models/di-04.rigmesh",
-                "sha256": "a2ad10e761edc8441aeb807d61bc7cf69f2439d1b9a2d871dcb3327289a07254",
-                "bytes": 44798
+                "sha256": "f54ca457016be38709e94e6e822c17c2b6d39b775b989e936038f9babd142c40",
+                "bytes": 38625
             },
             {
                 "path": "assets/gtsr/liminal/di-05/models/di-05.rigmesh",
-                "sha256": "6e0e8b45f1cffa45c821867d2bfeff9b6436a38b73deafcfd360066f7a645a64",
-                "bytes": 76032
+                "sha256": "500b35c89884426aefc60c7d74a4fdff2d1d79154f552ba98941b344bd829ffb",
+                "bytes": 62411
             },
             {
                 "path": "assets/gtsr/liminal/di-07/models/di-07.rigmesh",
-                "sha256": "4981860d5fae9e33f90889407102f6e83c3592e5b1e48acc0caa2f283e487e39",
-                "bytes": 100109
+                "sha256": "0acaf554f3a3d13f0a8ca5ba4edaf0afb7cb3fca87dc9b410fb26a36133aee95",
+                "bytes": 77428
             },
             {
                 "path": "assets/gtsr/liminal/di-08/models/di-08.rigmesh",
-                "sha256": "0c252d4d38d1c5b80a1ba8910cd4a0081f4044e187a7df599f23a7bcdf8d5ae0",
-                "bytes": 42034
+                "sha256": "920584200a5b9b96270ac6ce50e88e558f3df71d830d8232bbda41ce17d4fdc7",
+                "bytes": 35947
             },
             {
                 "path": "assets/gtsr/liminal/di-10/models/di-10.rigmesh",
-                "sha256": "81e7704e95106e8208bcf3e96053ef7e90aa39c894b6a4b4ba9940d1e4568cd2",
-                "bytes": 83085
+                "sha256": "bcc9745c71b8948f21634b448253aed041ea77544ca1602869a7c2031ff142b2",
+                "bytes": 67351
             },
             {
                 "path": "assets/gtsr/liminal/di-11/models/di-11.rigmesh",
-                "sha256": "187bd129d6e78d83b3945da0525c068a89366788d01cbbee14de97b4f663c0df",
-                "bytes": 63875
+                "sha256": "83d9f3e4e7eba181ce724288bfc143d39c544151ce77af84ee9f6afaf5888995",
+                "bytes": 53639
             },
             {
                 "path": "assets/gtsr/liminal/di-12/models/di-12.rigmesh",
-                "sha256": "67245b161f2c2af17e23a4870245cf06630a746d659ebe0a28fd9d04a02b0e29",
-                "bytes": 51065
+                "sha256": "6ad289348bb325183da9d994f798897d3678beb6ff3f73f18d0f6a56ccd71fe1",
+                "bytes": 44274
             },
             {
                 "path": "assets/gtsr/liminal/di-13/models/di-13.rigmesh",
-                "sha256": "08b97e385a4156af407fdd08e255a3702eff1152614d8c60d80dec3689483ba8",
-                "bytes": 50747
+                "sha256": "5f455e584169ee22c59baa1b00e19ee59c237b1b53ee956cd801d5890a8e151d",
+                "bytes": 43074
             },
             {
                 "path": "assets/gtsr/liminal/do-01/models/do-01.rigmesh",
-                "sha256": "9fd6694f715dc207f5e43c979521538a48d613699aec2765ebee9efd458d29b2",
-                "bytes": 924600
+                "sha256": "3cb85a15f8e87f704558f763ea6c41df056322c48aa2dca3a389d51e145c0a6c",
+                "bytes": 775848
             },
             {
                 "path": "assets/gtsr/liminal/do-02/models/do-02.rigmesh",
-                "sha256": "57ff8f557b116ceee952f7ebd39f28af9c5b7ee62c53d268e8c43debad24594f",
-                "bytes": 313031
+                "sha256": "37ea573d92ea9c158c17a6a554012d6080b49918851bd4824d2276e3366fd819",
+                "bytes": 263947
             },
             {
                 "path": "assets/gtsr/liminal/dr-01/models/dr-01.rigmesh",
-                "sha256": "1f93a73fc01e9ec13b8012c83309e3c1b2784fb5629a9c3a6f109e49d59b286d",
-                "bytes": 36878
+                "sha256": "6b14be3506f6f87cf71e6a6f46af43a433532d338c3b549771f44746f1b580a1",
+                "bytes": 31790
             },
             {
                 "path": "assets/gtsr/liminal/dr-03/models/dr-03.rigmesh",
-                "sha256": "146a51c5496636f91dc2a5c10764dc84bd6fcd2bc2c3662abd3573b7b546e3c9",
-                "bytes": 51357
+                "sha256": "1b88f13f1c4c90ddcc8a609cb9150e61b3d5c510aee24dcde2dbad5513592670",
+                "bytes": 43330
             },
             {
                 "path": "assets/gtsr/liminal/dr-04/models/dr-04.rigmesh",
-                "sha256": "cf2949de6469eebe596ca45fb4691f0120b0e12ecd28331e656cd10c7afbe531",
-                "bytes": 17807
+                "sha256": "f8ec3d6a9996edffb2d8edc321676762f4aba33ab837e5c5f9a8f0e85fddb4b1",
+                "bytes": 15730
             },
             {
                 "path": "assets/gtsr/liminal/dr-09/models/dr-09.mtl",
@@ -363,43 +363,43 @@
             },
             {
                 "path": "assets/gtsr/liminal/dr-09/models/dr-09.rigmesh",
-                "sha256": "9f58b83600f914dc61bc828d5bc2e9216def768e51ee73e4ad9fafac0eecee32",
-                "bytes": 45539
+                "sha256": "0dcba3fee7124665fed36a9bc587fe63e29c11752b7fbc2f332d503cf9597316",
+                "bytes": 38002
             },
             {
                 "path": "assets/gtsr/liminal/dr-11/models/dr-11.rigmesh",
-                "sha256": "071917e2731756e49e6b912de0b103942310ac426bcb1f14174601e222a46069",
-                "bytes": 42769
+                "sha256": "75c0e7baa0f73f2e27227e5775b563ed792b5b3d92591d9babb5e63a11297c1a",
+                "bytes": 36141
             },
             {
                 "path": "assets/gtsr/liminal/dr-12/models/dr-12.rigmesh",
-                "sha256": "b78ab0e39e5282b75abb50f2f64213a3ec145eeeb6c5fe7649d3dd061e2b2ce6",
-                "bytes": 52146
+                "sha256": "9cd483225c819b564841dc02c42540ea02e3c44b7756847090827721018c0e0b",
+                "bytes": 43820
             },
             {
                 "path": "assets/gtsr/liminal/dr-14/models/dr-14.rigmesh",
-                "sha256": "4d84a603d49eabeed67e12b37fad7ce0ec49e41fc9ff94bdd89a83d2dca1da3a",
-                "bytes": 43185
+                "sha256": "f8073248e2a480be2d1761714e976d0375081d358c6022c8cb84c97a752fb25e",
+                "bytes": 34951
             },
             {
                 "path": "assets/gtsr/liminal/dr-15/models/dr-15.rigmesh",
-                "sha256": "4bc8e8eac6e521a416f8fc25f71ec41f182334de2434fe9d69c2921a9350706e",
-                "bytes": 14935
+                "sha256": "abed178b8786703910524b018d611664a94e8285b620ccf1407272ab4c4e0a6e",
+                "bytes": 12398
             },
             {
                 "path": "assets/gtsr/liminal/dr-17/models/dr-17.rigmesh",
-                "sha256": "4c6115ebfeb70c8d666fadf8a96e3b7876915059bd56985a54b3b63a2733239d",
-                "bytes": 52067
+                "sha256": "b81ca03c9a0ec5c7f409e52f198e57665efa2813e3448636f301a6034b424bd2",
+                "bytes": 43310
             },
             {
                 "path": "assets/gtsr/liminal/dr-18/models/dr-18.rigmesh",
-                "sha256": "1caad000ec660779245418a6963102de4dc766508037f0c4e01303390e38177c",
-                "bytes": 19853
+                "sha256": "3f3d7969811127d056ef01185cf1be1fb0ba2a7143a64d16784a1974e041cea3",
+                "bytes": 16104
             },
             {
                 "path": "assets/gtsr/liminal/dr-20/models/dr-20.rigmesh",
-                "sha256": "74fcac12f0e8612a00a14a94ccd28da07029bde8dfd29635b677bb8e8cebd619",
-                "bytes": 31698
+                "sha256": "f49935ebde72485156c49ff5608b70aee2708ccf5db069eb94069956bca40cc1",
+                "bytes": 25686
             }
         ],
         "weapon": [

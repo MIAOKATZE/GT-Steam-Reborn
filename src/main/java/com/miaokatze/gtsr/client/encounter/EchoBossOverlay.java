@@ -50,12 +50,8 @@ public final class EchoBossOverlay extends Gui {
             }
             return;
         }
-        Entity subject = mc.theWorld == null ? null : mc.theWorld.getEntityByID(scene.entity);
-        if (subject instanceof EntityOldEcho) {
-            EntityOldEcho echo = (EntityOldEcho) subject;
-            if (!scene.site.equals(echo.getEncounterId()) || !scene.code.equals(echo.getKind().code)) subject = null;
-        } else if (!(subject instanceof EntitySilentKing) || scene.kind != 1
-            || !scene.site.equals(((EntitySilentKing) subject).getEncounterId())) subject = null;
+        Entity subject = mc.theWorld == null ? null
+            : BossReadout.tracked(scene, mc.theWorld.getEntityByID(scene.entity));
         float hp = scene.visibleHealth(event.partialTicks);
         String caption = null;
         if (scene.state == 0) {

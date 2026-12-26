@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 import hashlib
+from io import BytesIO
 import json
 from pathlib import Path
 import re
@@ -62,12 +63,55 @@ def class_inventory(root: Path, source_set: str) -> set[str]:
     return result
 
 
+def quest_leaves(base: zipfile.ZipFile, full: zipfile.ZipFile, root: Path):
+    """The testlab parity check compares the two archives. Also compare each native leaf with its author bytes."""
+    prefix = "assets/gtsr/bqquests/"
+    source = root / "src/main/resources"
+    index = prefix + "index.json"
+    bundle = prefix + "leaves.zip"
+    branches = tuple(prefix + name + "/" for name in ("Quests", "QuestLines"))
+    if not (source / index).is_file() and MOD + "crossmod/bq/BqQuestInjector.class" not in base.namelist():
+        return
+    for jar in (base, full):
+        # The runtime deliberately recognizes loose directory entries, including empty ones.
+        if any(name.startswith(branches) for name in jar.namelist()):
+            raise ValueError("Loose BQ resources in runtime JAR")
+    data = (source / index).read_bytes()
+    if base.read(index) != data:
+        raise ValueError("Changed BQ manifest")
+    expected = {p.relative_to(source).as_posix(): p for branch in branches
+                for p in (source / branch).rglob("*") if p.is_file()}
+    if any(not name.endswith(".json") for name in expected):
+        raise ValueError("Unexpected non-JSON BQ leaf")
+    required = set()
+    for line in json.loads(data)["questLines"]:
+        required.add(line["lineFile"])
+        for entry in line["entries"]:
+            required.update((entry["questFile"], entry["entryFile"]))
+    missing = required.difference(expected)
+    if missing:
+        raise ValueError(f"Missing BQ source: {sorted(missing)[:3]}")
+    with zipfile.ZipFile(BytesIO(base.read(bundle))) as inner:
+        names = entries(inner)
+        if names != expected.keys() or not 0 < len(names) <= 8192:
+            raise ValueError(f"BQ archive inventory: {sorted(names ^ expected.keys())[:3]}")
+        remaining = 32 * 1024 * 1024
+        for path, original in expected.items():
+            item = inner.getinfo(path)
+            if not 0 < item.file_size <= min(remaining, 4 * 1024 * 1024) or item.compress_type != zipfile.ZIP_STORED:
+                raise ValueError(f"Invalid BQ archive entry: {path}")
+            if inner.read(item) != original.read_bytes():
+                raise ValueError(f"Changed BQ leaf: {path}")
+            remaining -= item.file_size
+
+
 def verify(normal: Path, testlab: Path, *, root: Path = ROOT, release: bool = False,
            expected_commit: str | None = None) -> dict:
     if any(p.name.endswith(("-dev.jar", "-sources.jar")) for p in (normal, testlab)):
         raise ValueError("Use reobfuscated JARs only")
     with zipfile.ZipFile(normal) as base, zipfile.ZipFile(testlab) as full:
         a, b = entries(base), entries(full)
+        quest_leaves(base, full, root)
         meta, replacement = manifest(base), manifest(full)
         variant = "miaokatze-testlab-variant"
         if variant in meta or replacement.pop(variant, None) != "replacement" or meta != replacement:

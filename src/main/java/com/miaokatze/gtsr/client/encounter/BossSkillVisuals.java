@@ -15,6 +15,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.util.StatCollector;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossReadout;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 
 /** Cast counters drive short particle bursts. The title reads the current action even between announcements. */
@@ -145,18 +146,7 @@ public final class BossSkillVisuals {
     }
 
     static String title(Entity entity, String code, String name) {
-        int primary = 0, secondary = 0;
-        if (entity instanceof EntitySilentKing) {
-            EntitySilentKing king = (EntitySilentKing) entity;
-            if (king.getLockTicks() == 0) {
-                primary = king.getSkillId();
-                if (king.getMeteorTicks() >= 0) secondary = EntitySilentKing.SKILL_CROWN;
-            }
-        } else if (entity instanceof EntityOldEcho) {
-            EntityOldEcho echo = (EntityOldEcho) entity;
-            if (echo.getPhaseLockTicks() == 0) primary = echo.getSkillId();
-        }
-        return heading(code, name, primary, secondary);
+        return heading(code, name, BossReadout.primary(entity), BossReadout.secondary(entity));
     }
 
     static String heading(String code, String name, int primary, int secondary) {

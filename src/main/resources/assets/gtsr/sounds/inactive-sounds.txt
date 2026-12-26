@@ -1,3 +1,7 @@
+assets/gtsr/sounds/combat/creature_attack.ogg
+assets/gtsr/sounds/combat/creature_death.ogg
+assets/gtsr/sounds/combat/creature_hurt.ogg
+assets/gtsr/sounds/combat/creature_idle.ogg
 assets/gtsr/sounds/combat/entity_di-03_attack.ogg
 assets/gtsr/sounds/combat/entity_di-03_death.ogg
 assets/gtsr/sounds/combat/entity_di-03_hurt.ogg
@@ -54,3 +58,4 @@ assets/gtsr/sounds/combat/entity_dr-19_attack.ogg
 assets/gtsr/sounds/combat/entity_dr-19_death.ogg
 assets/gtsr/sounds/combat/entity_dr-19_hurt.ogg
 assets/gtsr/sounds/combat/entity_dr-19_idle.ogg
+assets/gtsr/sounds/combat/king_throne_lift_1.ogg

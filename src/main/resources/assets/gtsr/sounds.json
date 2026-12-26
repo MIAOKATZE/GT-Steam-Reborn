@@ -192,7 +192,7 @@
     "category": "hostile",
     "sounds": [
       {
-        "name": "gtsr:combat/creature_attack",
+        "name": "gtsr:combat/creature_slag_ridge_hunter_attack",
         "stream": false
       }
     ]
@@ -201,7 +201,7 @@
     "category": "hostile",
     "sounds": [
       {
-        "name": "gtsr:combat/creature_death",
+        "name": "gtsr:combat/creature_slag_ridge_hunter_death",
         "stream": false
       }
     ]
@@ -210,7 +210,7 @@
     "category": "hostile",
     "sounds": [
       {
-        "name": "gtsr:combat/creature_hurt",
+        "name": "gtsr:combat/creature_slag_ridge_hunter_hurt",
         "stream": false
       }
     ]
@@ -219,7 +219,7 @@
     "category": "hostile",
     "sounds": [
       {
-        "name": "gtsr:combat/creature_idle",
+        "name": "gtsr:combat/creature_slag_ridge_hunter_idle",
         "stream": false
       }
     ]
@@ -2906,7 +2906,8 @@
     "category": "hostile",
     "sounds": [
       {
-        "name": "gtsr:combat/king_throne_lift_1",
+        "name": "gtsr:combat/king_throne_lift_3",
+        "volume": 0.7943,
         "stream": false
       }
     ]

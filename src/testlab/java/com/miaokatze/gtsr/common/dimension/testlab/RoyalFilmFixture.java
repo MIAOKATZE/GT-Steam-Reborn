@@ -38,6 +38,7 @@ import net.minecraft.world.WorldSettings;
 import net.minecraftforge.client.event.sound.PlaySoundEvent17;
 import net.minecraftforge.common.DimensionManager;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 
 import org.lwjgl.opengl.GL11;
@@ -127,6 +128,7 @@ public final class RoyalFilmFixture {
     private volatile int stableTicks;
     private long previousTick;
     private final ScoreCircuit circuit;
+    private final PassageFilm passage;
     private ISound score;
     private SoundCategory category;
     private int poll, exitTicks;
@@ -178,6 +180,7 @@ public final class RoyalFilmFixture {
             settings.get("boss")
                 .getAsString())) {
             circuit = null;
+            passage = null;
             auditions = false;
             terminal = new CalibrationRun(root, hooks, report);
             scene = null;
@@ -194,11 +197,14 @@ public final class RoyalFilmFixture {
         circuit = settings.has("boss") && "score".equals(
             settings.get("boss")
                 .getAsString()) ? new ScoreCircuit(root, wave, save, report, settings.getAsJsonArray("shots")) : null;
+        passage = settings.has("boss") && "passage".equals(
+            settings.get("boss")
+                .getAsString()) ? new PassageFilm(root, save, wave, report, settings) : null;
         auditions = settings.has("boss") && "auditions".equals(
             settings.get("boss")
                 .getAsString());
         walking = survey || auditions;
-        scene = circuit != null || ensemble ? null
+        scene = circuit != null || passage != null || ensemble ? null
             : auditions ? new FilmStage("dc-08")
                 : survey ? new FilmStage("do-02")
                     : new FilmStage(
@@ -208,7 +214,12 @@ public final class RoyalFilmFixture {
             .getAsInt() : scene != null && !survey && scene.arena == RaidArena.Arena.KING ? 11 : 32;
         require(healthBoost > 0 && healthBoost <= 200, "Invalid survival health boost");
         report.put("healthBoost", healthBoost);
-        if (circuit != null) {
+        if (passage != null) {
+            report.put("boss", "passage");
+            report.put(
+                "scope",
+                "Survival, Resistance V, Health Boost 64, assisted admission and player hits, native casts");
+        } else if (circuit != null) {
             report.put("boss", "score");
             report.remove("healthBoost");
             report
@@ -663,6 +674,10 @@ public final class RoyalFilmFixture {
                 "The host must own this world");
         }
         if (actor.ticksExisted < 50) return;
+        if (passage != null) {
+            passage.route.tick((EntityPlayerMP) players.get(0));
+            return;
+        }
         if (circuit != null) {
             require(actor == players.get(0), "Listener changed");
             circuit.route.tick(actor);
@@ -925,6 +940,12 @@ public final class RoyalFilmFixture {
         nextTake = 0;
     }
 
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void passageDeath(LivingDeathEvent event) {
+        if (passage != null && event.entityLiving instanceof EntityPlayerMP player)
+            passage.route.died(player, event.source);
+    }
+
     public void serverStopping(Object server) {
         closing = true;
     }
@@ -948,10 +969,11 @@ public final class RoyalFilmFixture {
         if (closing) {
             if (opened && !returned && mc.getIntegratedServer() != null && failure == null) return;
             finished = true;
-            if (circuit != null) {
-                totalFrames = circuit.count;
+            if (circuit != null || passage != null) {
+                totalFrames = circuit != null ? circuit.count : passage.count;
                 try {
-                    circuit.close(mc.gameSettings);
+                    if (passage != null) passage.close(mc.gameSettings);
+                    else circuit.close(mc.gameSettings);
                     report.put("localMixRestored", true);
                 } catch (Exception e) {
                     if (failure == null) failure = e;
@@ -978,7 +1000,8 @@ public final class RoyalFilmFixture {
                 TestLabProfileSupport.launchFlatWorld(mc, 61312138L, save, "Calibration");
                 return;
             }
-            if (circuit != null) circuit.begin(mc.gameSettings);
+            if (passage != null) passage.begin(mc.gameSettings);
+            else if (circuit != null) circuit.begin(mc.gameSettings);
             else {
                 mc.gameSettings.setSoundLevel(SoundCategory.MUSIC, 0);
                 mc.gameSettings.setSoundLevel(SoundCategory.MASTER, .8F);
@@ -992,7 +1015,13 @@ public final class RoyalFilmFixture {
                 mc,
                 61312138L,
                 save,
-                circuit != null ? "score" : rosterActive ? "roster" : walks.isEmpty() ? scene.arena.prefab : "walk");
+                passage != null ? "passage"
+                    : circuit != null ? "score"
+                        : rosterActive ? "roster" : walks.isEmpty() ? scene.arena.prefab : "walk");
+            return;
+        }
+        if (passage != null) {
+            if (passage.tick(mc)) closing = true;
             return;
         }
         if (circuit != null) {
@@ -1232,6 +1261,7 @@ public final class RoyalFilmFixture {
                     poll = 0;
                 }
             }
+            if (passage != null && event.result != null && !event.isCanceled()) passage.sound(event.result);
             if (event.result == null || seen == 0
                 || rosterActive && (take != seen || cast < -roster.get(seen - rosterOffset - 1).before)) return;
             String key = event.result.getPositionedSoundLocation()
@@ -1299,20 +1329,20 @@ public final class RoyalFilmFixture {
     }
 
     public void render(boolean before) throws Exception {
-        if (circuit != null) {
+        if (circuit != null || passage != null) {
             if (!before && !finished
                 && !closing
                 && mc != null
-                && circuit.frame()
                 && mc.thePlayer != null
                 && mc.theWorld != null
-                && mc.currentScreen == null) {
+                && (passage != null ? passage.frame(mc) : circuit.frame() && mc.currentScreen == null)) {
                 int w = mc.displayWidth, h = mc.displayHeight;
                 require(w >= 960 && h >= 540 && (long) w * h <= 1920 * 1080, "Unexpected viewport");
                 if (pixels == null) pixels = ByteBuffer.allocateDirect(w * h * 4);
                 require(pixels.capacity() == w * h * 4, "Unexpected score frame size");
                 readPixels(w, h);
-                circuit.capture(pixels, w, h);
+                if (passage != null) passage.capture(mc, pixels);
+                else circuit.capture(pixels, w, h);
             }
             return;
         }

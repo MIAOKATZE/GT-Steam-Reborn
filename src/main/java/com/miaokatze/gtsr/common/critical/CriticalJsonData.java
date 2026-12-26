@@ -33,7 +33,7 @@ public final class CriticalJsonData {
     public static final int MAX_DEPTH = 128, MAX_NODES = 2000000, MAX_DICT = 65536;
     private static final Pattern NUMBER = Pattern.compile("-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?");
     private static final int NIL = 0, FALSE = 1, TRUE = 2, INTEGER = 3, NUMBER_REF = 4, STRING_REF = 5, ARRAY = 6,
-        OBJECT = 7, ROWS = 8;
+        OBJECT = 7, ROWS = 8, RUNS = 9, INLINE_STRING = 10;
 
     private CriticalJsonData() {}
 
@@ -62,6 +62,15 @@ public final class CriticalJsonData {
     }
 
     public static byte[] compile(InputStream input) throws IOException {
+        return compile(input, false);
+    }
+
+    /** Only prefab builds opt in. The ordinary model compiler keeps its original bytes. */
+    public static byte[] compilePrefab(InputStream input) throws IOException {
+        return compile(input, true);
+    }
+
+    private static byte[] compile(InputStream input, boolean prefab) throws IOException {
         byte[] original = bounded(input, MAX_BYTES);
         Parser parser = new Parser(utf8(original));
         Node root = parser.value(0);
@@ -69,15 +78,18 @@ public final class CriticalJsonData {
         if (parser.at != parser.s.length()) throw bad("Trailing JSON data");
         LinkedHashMap<String, Integer> dictionary = new LinkedHashMap<>();
         collect(root, dictionary);
+        // Keep rare literals next to their repeated context so ZIP can match whole records.
+        if (prefab && root.kind == OBJECT) dictionary.entrySet()
+            .removeIf(
+                e -> e.getValue() < 3 && e.getKey()
+                    .charAt(0) == '"');
+        int index = 0;
+        for (Map.Entry<String, Integer> e : dictionary.entrySet()) e.setValue(index++);
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
         DataOutputStream body = new DataOutputStream(buffer);
         varint(body, dictionary.size());
-        for (String token : dictionary.keySet()) {
-            byte[] raw = token.getBytes(StandardCharsets.UTF_8);
-            varint(body, raw.length);
-            body.write(raw);
-        }
-        write(body, root, dictionary);
+        for (String token : dictionary.keySet()) writeToken(body, token);
+        if (!prefab || !writeRuns(body, root)) write(body, root, dictionary);
         byte[] payload = buffer.toByteArray();
         if (payload.length > MAX_BYTES) throw bad("Compiled payload too large");
         StringBuilder json = new StringBuilder();
@@ -380,15 +392,139 @@ public final class CriticalJsonData {
         if (n.children != null) {
             for (Node child : n.children) collect(child, dict);
         } else if (n.kind == STRING_REF || n.kind == NUMBER_REF && compactInteger(n.token) == null) {
-            if (!dict.containsKey(n.token)) {
+            Integer occurrences = dict.get(n.token);
+            if (occurrences == null) {
                 if (dict.size() >= MAX_DICT) throw bad("Dictionary limit");
-                dict.put(n.token, dict.size());
+                dict.put(n.token, 1);
+            } else if (occurrences < 3) dict.put(n.token, occurrences + 1);
+        }
+    }
+
+    private static void writeToken(DataOutputStream out, String token) throws IOException {
+        byte[] raw = token.getBytes(StandardCharsets.UTF_8);
+        varint(out, raw.length);
+        out.write(raw);
+    }
+
+    private static String inlineString(DataInputStream in, int bytes) throws IOException {
+        if (bytes < 2 || bytes > in.available()) throw bad("Inline string size");
+        byte[] raw = new byte[bytes];
+        in.readFully(raw);
+        String token = utf8(raw);
+        if (!isValidStringToken(token)) throw bad("Invalid inline string");
+        return token;
+    }
+
+    // A local 16 x 16 column. The signed gap from the previous X-run's end preserves unsorted rows too.
+    private static boolean writeRuns(DataOutputStream out, Node root) throws IOException {
+        if (root.kind != ARRAY || root.children.size() < 16) return false;
+        int[] values = new int[5], packed = new int[3 * root.children.size()];
+        int x0 = 0, z0 = 0, cursor = 0, i = 0;
+        for (Node row : root.children) {
+            if (row.kind != ARRAY || row.children.size() != 5) return false;
+            for (int j = 0; j < 5; j++) {
+                Node cell = row.children.get(j);
+                Integer value = cell.kind == NUMBER_REF ? compactInteger(cell.token) : null;
+                if (value == null) return false;
+                values[j] = value;
+            }
+            int x = values[0], y = values[1], z = values[2], length = values[3];
+            if (i == 0) {
+                x0 = x & ~15;
+                z0 = z & ~15;
+            }
+            if ((x & ~15) != x0 || (z & ~15) != z0
+                || y < -1048576
+                || y >= 1048576
+                || length < 1
+                || length > 16 - (x & 15)
+                || values[4] < 0) return false;
+            int start = (y << 8) | ((z & 15) << 4) | (x & 15);
+            packed[i++] = zigzag(start - cursor);
+            packed[i++] = length;
+            packed[i++] = values[4];
+            cursor = start + length;
+        }
+        out.writeByte(RUNS);
+        varint(out, root.children.size());
+        varint(out, zigzag(x0));
+        varint(out, zigzag(z0));
+        for (int value : packed) varint(out, value);
+        return true;
+    }
+
+    private static int zigzag(int n) {
+        return (n << 1) ^ (n >> 31);
+    }
+
+    private static int signed(DataInputStream in) throws IOException {
+        int n = varint(in);
+        return (n >>> 1) ^ -(n & 1);
+    }
+
+    private static void checkTable(int kind, int rows, int columns, int depth, int nodes, int limit)
+        throws IOException {
+        if (depth + 2 > MAX_DEPTH || rows < 16
+            || columns < 1
+            || columns > 32
+            || (long) rows * (columns + 1) > MAX_NODES - nodes
+            || (long) rows * columns > limit
+            || kind == RUNS && (depth != 0 || 12L * rows + 1 > limit)) throw bad("Row table limit");
+    }
+
+    private static void readTable(DataInputStream in, int kind, int rows, String[] dict, int[][] cells, int[] kinds)
+        throws IOException {
+        if (kind == RUNS) {
+            readRuns(in, rows, cells, kinds);
+            return;
+        }
+        for (int column = 0; column < cells.length; column++) {
+            int columnKind = in.readUnsignedByte(), previous = 0;
+            if (columnKind > STRING_REF) throw bad("Invalid row column type");
+            kinds[column] = columnKind;
+            if (columnKind >= INTEGER) cells[column] = new int[rows];
+            for (int row = 0; row < rows; row++) {
+                if (columnKind == INTEGER) {
+                    long current = (long) previous + signed(in);
+                    if (current < -1073741824L || current > 1073741823L) throw bad("Row integer overflow");
+                    previous = (int) current;
+                    cells[column][row] = previous;
+                } else if (columnKind == STRING_REF || columnKind == NUMBER_REF) {
+                    int ref = varint(in);
+                    if (ref >= dict.length) throw bad("Row dictionary reference");
+                    String token = dict[ref];
+                    if ((token.charAt(0) == '"') != (columnKind == STRING_REF)) throw bad("Row dictionary token type");
+                    cells[column][row] = ref;
+                }
             }
         }
     }
 
+    private static void readRuns(DataInputStream in, int rows, int[][] cells, int[] kinds) throws IOException {
+        int x0 = signed(in), z0 = signed(in), cursor = 0;
+        if (((x0 | z0) & 15) != 0 || rows > in.available() / 3) throw bad("Invalid run column");
+        for (int column = 0; column < 5; column++) {
+            kinds[column] = INTEGER;
+            cells[column] = new int[rows];
+        }
+        for (int i = 0; i < rows; i++) {
+            cursor += signed(in);
+            int length = varint(in), palette = varint(in);
+            if (cursor < -(1 << 28) || cursor >= (1 << 28)
+                || length < 1
+                || length > 16 - (cursor & 15)
+                || palette > 1073741823) throw bad("Invalid run bounds");
+            cells[0][i] = x0 + (cursor & 15);
+            cells[1][i] = cursor >> 8;
+            cells[2][i] = z0 + ((cursor >>> 4) & 15);
+            cells[3][i] = length;
+            cells[4][i] = palette;
+            cursor += length;
+        }
+    }
+
     private static void write(DataOutputStream out, Node n, Map<String, Integer> dict) throws IOException {
-        int[] columns = rowColumns(n);
+        int[] columns = rowColumns(n, dict);
         if (columns != null) {
             out.writeByte(ROWS);
             varint(out, n.children.size());
@@ -400,7 +536,7 @@ public final class CriticalJsonData {
                     Node value = row.children.get(column);
                     if (columns[column] == INTEGER) {
                         int current = compactInteger(value.token), delta = current - previous;
-                        varint(out, (delta << 1) ^ (delta >> 31));
+                        varint(out, zigzag(delta));
                         previous = current;
                     } else if (columns[column] == NUMBER_REF || columns[column] == STRING_REF)
                         varint(out, dict.get(value.token));
@@ -409,9 +545,12 @@ public final class CriticalJsonData {
             return;
         }
         Integer value = n.kind == NUMBER_REF ? compactInteger(n.token) : null;
-        if (value != null) {
+        if (n.kind == STRING_REF && !dict.containsKey(n.token)) {
+            out.writeByte(INLINE_STRING);
+            writeToken(out, n.token);
+        } else if (value != null) {
             out.writeByte(INTEGER);
-            varint(out, (value << 1) ^ (value >> 31));
+            varint(out, zigzag(value));
         } else {
             out.writeByte(n.kind);
             if (n.children != null) {
@@ -421,7 +560,7 @@ public final class CriticalJsonData {
         }
     }
 
-    private static int[] rowColumns(Node n) {
+    private static int[] rowColumns(Node n, Map<String, Integer> dict) {
         if (n.kind != ARRAY || n.children.size() < 16) return null;
         Node first = n.children.get(0);
         if (first.kind != ARRAY || first.children.isEmpty() || first.children.size() > 32) return null;
@@ -438,6 +577,7 @@ public final class CriticalJsonData {
                 if (value.children != null) return null;
                 int kind = value.kind == NUMBER_REF && compactInteger(value.token) != null ? INTEGER : value.kind;
                 if (kind != kinds[i]) return null;
+                if (kind == STRING_REF && !dict.containsKey(value.token)) return null;
                 if (kind == INTEGER) {
                     int current = compactInteger(value.token);
                     long delta = (long) current - previous[i];
@@ -602,7 +742,7 @@ public final class CriticalJsonData {
         void value(int depth, boolean key) throws IOException {
             if (depth > MAX_DEPTH || ++nodes > MAX_NODES) throw bad("Decoded structure limit");
             int kind = in.readUnsignedByte();
-            if (key && kind != STRING_REF) throw bad("Nonstring object key");
+            if (key && kind != STRING_REF && kind != INLINE_STRING) throw bad("Nonstring object key");
             if (kind == NIL) appendAscii("null");
             else if (kind == FALSE) appendAscii("false");
             else if (kind == TRUE) appendAscii("true");
@@ -615,38 +755,17 @@ public final class CriticalJsonData {
                 String s = dict[ref];
                 if ((s.charAt(0) == '"') != (kind == STRING_REF)) throw bad("Dictionary token type");
                 appendDict(ref);
-            } else if (kind == ROWS) {
-                int rows = varint(in), columns = varint(in);
-                if (depth + 2 > MAX_DEPTH || rows < 16
-                    || columns < 1
-                    || columns > 32
-                    || (long) rows * (columns + 1) > MAX_NODES - nodes
-                    || (long) rows * columns > limit) throw bad("Row table limit");
+            } else if (kind == INLINE_STRING) {
+                int bytes = varint(in);
+                addBytes(bytes);
+                out.append(inlineString(in, bytes));
+            } else if (kind == ROWS || kind == RUNS) {
+                int rows = varint(in), columns = kind == RUNS ? 5 : varint(in);
+                checkTable(kind, rows, columns, depth, nodes, limit);
                 nodes += rows * (columns + 1);
                 int[][] cells = new int[columns][];
                 int[] kinds = new int[columns];
-                for (int column = 0; column < columns; column++) {
-                    int columnKind = in.readUnsignedByte(), previous = 0;
-                    if (columnKind > STRING_REF) throw bad("Invalid row column type");
-                    kinds[column] = columnKind;
-                    if (columnKind >= INTEGER) cells[column] = new int[rows];
-                    for (int row = 0; row < rows; row++) {
-                        if (columnKind == INTEGER) {
-                            int n = varint(in), delta = (n >>> 1) ^ -(n & 1);
-                            long current = (long) previous + delta;
-                            if (current < -1073741824L || current > 1073741823L) throw bad("Row integer overflow");
-                            previous = (int) current;
-                            cells[column][row] = previous;
-                        } else if (columnKind == STRING_REF || columnKind == NUMBER_REF) {
-                            int ref = varint(in);
-                            if (ref >= dict.length) throw bad("Row dictionary reference");
-                            String token = dict[ref];
-                            if ((token.charAt(0) == '"') != (columnKind == STRING_REF))
-                                throw bad("Row dictionary token type");
-                            cells[column][row] = ref;
-                        }
-                    }
-                }
+                readTable(in, kind, rows, dict, cells, kinds);
                 appendChar('[');
                 for (int row = 0; row < rows; row++) {
                     if (row > 0) appendChar(',');
@@ -715,7 +834,7 @@ public final class CriticalJsonData {
         void value(int depth, boolean key) throws IOException {
             if (depth > MAX_DEPTH || ++nodes > MAX_NODES) throw bad("Decoded structure limit");
             int kind = in.readUnsignedByte();
-            if (key && kind != STRING_REF) throw bad("Nonstring object key");
+            if (key && kind != STRING_REF && kind != INLINE_STRING) throw bad("Nonstring object key");
             if (kind == NIL) {
                 addBytes(4);
                 visitor.visitNull();
@@ -739,38 +858,19 @@ public final class CriticalJsonData {
                 if (key) visitor.visitKey(unescaped(ref));
                 else if (kind == STRING_REF) visitor.visitString(unescaped(ref));
                 else visitor.visitNumber(s);
-            } else if (kind == ROWS) {
-                int rows = varint(in), columns = varint(in);
-                if (depth + 2 > MAX_DEPTH || rows < 16
-                    || columns < 1
-                    || columns > 32
-                    || (long) rows * (columns + 1) > MAX_NODES - nodes
-                    || (long) rows * columns > limit) throw bad("Row table limit");
+            } else if (kind == INLINE_STRING) {
+                int bytes = varint(in);
+                addBytes(bytes);
+                String s = unescapeString(inlineString(in, bytes));
+                if (key) visitor.visitKey(s);
+                else visitor.visitString(s);
+            } else if (kind == ROWS || kind == RUNS) {
+                int rows = varint(in), columns = kind == RUNS ? 5 : varint(in);
+                checkTable(kind, rows, columns, depth, nodes, limit);
                 nodes += rows * (columns + 1);
                 int[][] cells = new int[columns][];
                 int[] kinds = new int[columns];
-                for (int column = 0; column < columns; column++) {
-                    int columnKind = in.readUnsignedByte(), previous = 0;
-                    if (columnKind > STRING_REF) throw bad("Invalid row column type");
-                    kinds[column] = columnKind;
-                    if (columnKind >= INTEGER) cells[column] = new int[rows];
-                    for (int row = 0; row < rows; row++) {
-                        if (columnKind == INTEGER) {
-                            int n = varint(in), delta = (n >>> 1) ^ -(n & 1);
-                            long current = (long) previous + delta;
-                            if (current < -1073741824L || current > 1073741823L) throw bad("Row integer overflow");
-                            previous = (int) current;
-                            cells[column][row] = previous;
-                        } else if (columnKind == STRING_REF || columnKind == NUMBER_REF) {
-                            int ref = varint(in);
-                            if (ref >= dict.length) throw bad("Row dictionary reference");
-                            String token = dict[ref];
-                            if ((token.charAt(0) == '"') != (columnKind == STRING_REF))
-                                throw bad("Row dictionary token type");
-                            cells[column][row] = ref;
-                        }
-                    }
-                }
+                readTable(in, kind, rows, dict, cells, kinds);
                 addBytes(2 + (rows - 1));
                 visitor.beginArray(rows);
                 int rowOverhead = 2 + (columns - 1);

@@ -3,7 +3,10 @@
 
 package com.miaokatze.gtsr.crossmod.bq;
 
+import java.io.BufferedInputStream;
 import java.io.BufferedReader;
+import java.io.ByteArrayInputStream;
+import java.io.DataInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
@@ -13,6 +16,7 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -20,6 +24,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -97,7 +103,8 @@ import gregtech.api.util.GTUtility;
 public final class BqQuestInjector {
 
     /** jar 内任务清单资源路径（index 声明文件树，规避 1.7.10 jar 目录枚举坑） */
-    private static final String INDEX_RESOURCE = "assets/gtsr/bqquests/index.json";
+    private static final String ROOT = "assets/gtsr/bqquests/";
+    private static final String INDEX_RESOURCE = ROOT + "index.json";
 
     /** 世界侧版本戳文件名（位于 BQ_Settings.curWorldDir 下），记录最近一次注入所用定义版本 */
     private static final String STAMP_FILE_NAME = "gtsr-injected.json";
@@ -231,7 +238,7 @@ public final class BqQuestInjector {
             }
             // A missing/corrupt asset is not an intentional deletion. Resolve and validate the
             // entire pack before changing live definitions, pruning entries, or stamping success.
-            Map<String, NBTTagCompound> resources = prepareResources(lines, BqQuestInjector::readNbtResource);
+            Map<String, NBTTagCompound> resources = readDefinitions(lines);
             Set<UUID> pruneCandidates = new HashSet<>();
             Set<UUID> progressTargets = new HashSet<>();
             int questCount = 0;
@@ -295,6 +302,47 @@ public final class BqQuestInjector {
         } catch (Throwable t) {
             GTSteamReborn.LOG.error("[BQ] 任务注入失败（不影响 GTSR 主功能）", t);
         }
+    }
+
+    /** One native pack per import. Never merge a partial loose override with a different archived revision. */
+    private static Map<String, NBTTagCompound> readDefinitions(JsonArray lines) throws IOException {
+        ClassLoader loader = BqQuestInjector.class.getClassLoader();
+        boolean loose = loader.getResource(ROOT + "Quests/") != null
+            || loader.getResource(ROOT + "QuestLines/") != null;
+        InputStream archive = loose ? null : loader.getResourceAsStream(ROOT + "leaves.zip");
+        if (archive == null) return prepareResources(lines, BqQuestInjector::readNbtResource);
+
+        // Store only bytes until Core requests a path in manifest order. No world or pack cache survives preflight.
+        Map<String, byte[]> leaves = new HashMap<>();
+        int remaining = 32 * 1024 * 1024;
+        try (ZipInputStream zip = new ZipInputStream(new BufferedInputStream(archive))) {
+            DataInputStream input = new DataInputStream(zip);
+            for (ZipEntry leaf; (leaf = zip.getNextEntry()) != null;) {
+                String path = leaf.getName();
+                long length = leaf.getSize();
+                if (leaf.isDirectory() && length == 0) continue;
+                if (leaf.getMethod() != ZipEntry.STORED || length <= 0
+                    || length > remaining
+                    || length > 4 * 1024 * 1024
+                    || leaves.size() >= 8192
+                    || !(path.startsWith(ROOT + "Quests/") || path.startsWith(ROOT + "QuestLines/"))
+                    || !path.endsWith(".json")
+                    || path.contains("/../")
+                    || path.indexOf('\\') >= 0
+                    || leaves.containsKey(path)) throw new IOException("Invalid BQ archive entry: " + path);
+                byte[] bytes = new byte[(int) length];
+                input.readFully(bytes);
+                zip.closeEntry();
+                leaves.put(path, bytes);
+                remaining -= bytes.length;
+            }
+        }
+        if (leaves.isEmpty()) throw new IOException("Empty BQ archive");
+        return prepareResources(lines, path -> {
+            byte[] bytes = leaves.get(path);
+            if (bytes == null) throw new IllegalStateException("Missing BQ archive entry: " + path);
+            return definition(readJsonResource(path, new ByteArrayInputStream(bytes)));
+        });
     }
 
     /** Preflight custom packs as well as the bundled pack; an explicitly empty entries list is valid. */
@@ -519,7 +567,10 @@ public final class BqQuestInjector {
      * @return NBT 化的定义，资源缺失或解析失败返回 null
      */
     private static NBTTagCompound readNbtResource(String path) {
-        JsonObject json = readJsonResource(path);
+        return definition(readJsonResource(path));
+    }
+
+    private static NBTTagCompound definition(JsonObject json) {
         if (json == null) {
             return null;
         }
@@ -633,8 +684,13 @@ public final class BqQuestInjector {
      * @return 解析结果，资源缺失或解析失败返回 null
      */
     private static JsonObject readJsonResource(String path) {
-        InputStream is = BqQuestInjector.class.getClassLoader()
-            .getResourceAsStream(path);
+        return readJsonResource(
+            path,
+            BqQuestInjector.class.getClassLoader()
+                .getResourceAsStream(path));
+    }
+
+    private static JsonObject readJsonResource(String path, InputStream is) {
         if (is == null) {
             GTSteamReborn.LOG.warn("[BQ] 资源不存在: {}", path);
             return null;

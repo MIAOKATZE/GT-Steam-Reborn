@@ -189,13 +189,10 @@ public final class RigMeshDataContracts {
         } while (value != 0);
     }
 
-    /** Independent binary fixture: a literal unit triangle, raw scalars 0 and 1, no Java writer involved. */
-    private static byte[] literalBinary(int vertexIndex, boolean degenerate, boolean duplicateGroup)
-        throws IOException {
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        DataOutputStream out = new DataOutputStream(bytes);
+    /** Literal unit triangle, raw scalars 0 and 1. Independent of the production writer. */
+    private static void header(DataOutputStream out, int version) throws IOException {
         out.writeInt(0x4753524d);
-        out.writeByte(1);
+        out.writeByte(version);
         out.write(new byte[32]);
         varint(out, 2);
         out.writeLong(0);
@@ -204,6 +201,13 @@ public final class RigMeshDataContracts {
         for (int n : new int[] { 0, 0, 0, 1, 0, 0, 0, 1, 0 }) varint(out, n);
         varint(out, 3);
         for (int n : new int[] { 0, 1, 1, 1, 0, 0 }) varint(out, n);
+    }
+
+    private static byte[] literalBinary(int vertexIndex, boolean degenerate, boolean duplicateGroup)
+        throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        DataOutputStream out = new DataOutputStream(bytes);
+        header(out, 1);
         varint(out, duplicateGroup ? 2 : 1);
         for (int g = 0; g < (duplicateGroup ? 2 : 1); g++) {
             varint(out, 4);
@@ -216,12 +220,60 @@ public final class RigMeshDataContracts {
         return bytes.toByteArray();
     }
 
+    private static void splitPlanes() throws Exception {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        DataOutputStream out = new DataOutputStream(bytes);
+        header(out, 2);
+        varint(out, 2);
+        varint(out, 4);
+        out.writeBytes("root");
+        for (int n : new int[] { 2, 3, 3 }) varint(out, n);
+        varint(out, 4);
+        out.writeBytes("leaf");
+        for (int n : new int[] { 1, 3 }) varint(out, n);
+        int start = bytes.size();
+        // Position groups [0 1 2, 1 0 2] [0 2 1]. UV groups [2 1 0, 1 2 1] [0 1 2].
+        out.write(new byte[] { 0, 2, 2, 1, 1, 4, 0, 4, 1 });
+        out.write(new byte[] { 4, 1, 1, 2, 2, 1, 0, 2, 2 });
+        byte[] good = bytes.toByteArray();
+        RigMeshData model = binary(good);
+        check(
+            Arrays.equals(
+                model.groups()
+                    .get("root"),
+                new int[] { 0, 2, 1, 1, 2, 0, 1, 1, 0, 2, 2, 1 }),
+            "Deltas continue across polygon boundaries in both planes");
+        check(
+            Arrays.equals(
+                model.groups()
+                    .get("leaf"),
+                new int[] { 0, 0, 2, 1, 1, 2 }),
+            "Position and UV accumulators reset at each group");
+        check(Arrays.equals(compiled(model), good), "Canonical independent v2 fixture");
+        for (int i = 0; i < good.length; i++) {
+            byte[] cut = Arrays.copyOf(good, i);
+            rejected("V2 truncation " + i, () -> binary(cut));
+        }
+        rejected("V2 trailing data", () -> binary(Arrays.copyOf(good, good.length + 1)));
+        for (int[] mutation : new int[][] { { 0, 1 }, { 3, 2 }, { 2, 0 }, { 9, 1 }, { 10, 2 }, { 15, 1 } }) {
+            byte[] invalid = good.clone();
+            invalid[start + mutation[0]] = (byte) mutation[1];
+            rejected("Bad plane index or degenerate fan " + mutation[0], () -> binary(invalid));
+        }
+        byte[] noncanonical = good.clone();
+        noncanonical[start] = (byte) 128;
+        noncanonical[start + 1] = 0;
+        rejected("V2 overlong zero", () -> binary(noncanonical));
+    }
+
     private static void malformedBinary() throws Exception {
         byte[] good = literalBinary(0, false, false);
         RigMeshData mesh = binary(good);
         exact(mesh.positions(), new double[] { 0, 0, 0, 1, 0, 0, 0, 1, 0 }, "Independent binary position table");
         exact(mesh.texCoords(), new double[] { 0, 1, 1, 1, 0, 0 }, "Independent binary UV table");
         check(mesh.triangles() == 1, "Independent binary triangle");
+        byte[] upgraded = compiled(mesh);
+        check(upgraded[4] == 2 && resolvedDigest(binary(upgraded)).equals(resolvedDigest(mesh)), "V1 to V2");
         for (int i = 0; i < good.length; i++) {
             final byte[] cut = Arrays.copyOf(good, i);
             rejected("Truncation " + i, () -> binary(cut));
@@ -230,7 +282,7 @@ public final class RigMeshDataContracts {
         magic[0] = 0;
         rejected("Magic", () -> binary(magic));
         byte[] version = good.clone();
-        version[4] = 2;
+        version[4] = 3;
         rejected("Version", () -> binary(version));
         byte[] trailing = Arrays.copyOf(good, good.length + 1);
         rejected("Trailing byte", () -> binary(trailing));
@@ -488,6 +540,7 @@ public final class RigMeshDataContracts {
             throw new IllegalArgumentException("<assets/gtsr/liminal> <golden.tsv> <active-models.txt>");
         fixtures();
         malformedBinary();
+        splitPlanes();
         resourceReload();
         formClock();
         Path root = Paths.get(args[0]);
@@ -521,6 +574,17 @@ public final class RigMeshDataContracts {
                 code + " Golden source identity");
             RigMeshData original = RigMeshData.readObj(new ByteArrayInputStream(source));
             RigMeshData loaded = binary(compiled(original));
+            exact(loaded.positions(), original.positions(), code + " Complete position table");
+            exact(loaded.texCoords(), original.texCoords(), code + " Complete UV table");
+            for (Map.Entry<String, int[]> group : original.groups()
+                .entrySet()) {
+                check(
+                    Arrays.equals(
+                        group.getValue(),
+                        loaded.groups()
+                            .get(group.getKey())),
+                    code + " Complete indices for " + group.getKey());
+            }
             int faces = Integer.parseInt(fields[7]);
             for (RigMeshData value : new RigMeshData[] { original, loaded }) {
                 check(resolvedDigest(value).equals(fields[2]), code + " Independent resolved xyz/UV bit/order digest");

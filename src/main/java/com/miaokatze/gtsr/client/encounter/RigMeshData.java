@@ -3,6 +3,7 @@
 
 package com.miaokatze.gtsr.client.encounter;
 
+import java.io.BufferedInputStream;
 import java.io.BufferedReader;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
@@ -30,7 +31,7 @@ import java.util.Map;
 public final class RigMeshData {
 
     public static final int MAGIC = 0x4753524d;
-    public static final int VERSION = 1;
+    public static final int VERSION = 2;
     public static final int MAX_INPUT_BYTES = 64 * 1024 * 1024;
     public static final int MAX_LINE_CHARS = 1024 * 1024;
     public static final int MAX_GROUPS = 4096;
@@ -167,9 +168,10 @@ public final class RigMeshData {
 
     /** Reads a bounded GSRM stream, validating indices, geometry, counts and the complete stream before publication. */
     public static RigMeshData readCompiled(InputStream input) throws IOException {
-        DataInputStream in = new DataInputStream(new LimitedInputStream(input));
+        DataInputStream in = new DataInputStream(new BufferedInputStream(new LimitedInputStream(input)));
         require(in.readInt() == MAGIC, "Invalid rig mesh magic");
-        require(in.readUnsignedByte() == VERSION, "Unsupported rig mesh version");
+        int version = in.readUnsignedByte();
+        require(version == 1 || version == VERSION, "Unsupported rig mesh version");
         byte[] digest = new byte[32];
         in.readFully(digest);
         int scalarCount = readVarInt(in, MAX_SCALARS);
@@ -187,7 +189,7 @@ public final class RigMeshData {
         double[] texCoords = readCoordinates(in, scalars, texCount * 2, MAX_TEX_COORDINATE);
         int groupCount = readVarInt(in, MAX_GROUPS);
         require(groupCount > 0, "Empty group table");
-        LinkedHashMap<String, GroupBuilder> groups = new LinkedHashMap<>();
+        LinkedHashMap<String, int[]> groups = new LinkedHashMap<>(), sizes = new LinkedHashMap<>();
         int triangles = 0, faces = 0;
         for (int g = 0; g < groupCount; g++) {
             int nameLength = readVarInt(in, MAX_GROUP_NAME_BYTES);
@@ -199,25 +201,68 @@ public final class RigMeshData {
             require(!groups.containsKey(group), "Duplicate group " + group);
             int faceCount = readVarInt(in, MAX_FACES);
             require(faceCount > 0 && faces <= MAX_FACES - faceCount, "Face count out of range");
-            GroupBuilder out = new GroupBuilder();
-            groups.put(group, out);
+            int start = triangles;
+            GroupBuilder legacy = version == 1 ? new GroupBuilder() : null;
+            int[] lengths = legacy == null ? new int[faceCount] : null;
             for (int f = 0; f < faceCount; f++) {
                 int corners = readVarInt(in, MAX_FACE_CORNERS);
                 require(corners >= 3, "Polygon has fewer than three corners");
                 require(triangles <= MAX_TRIANGLES - (corners - 2), "Too many triangles");
-                int[] polygon = new int[corners * 2];
-                for (int i = 0; i < corners; i++) {
-                    polygon[i * 2] = readVarInt(in, positionCount - 1);
-                    polygon[i * 2 + 1] = readVarInt(in, texCount - 1);
-                }
-                addPolygon(out, polygon, corners, positions);
                 triangles += corners - 2;
+                if (legacy == null) {
+                    lengths[f] = corners;
+                } else {
+                    int[] polygon = new int[corners * 2];
+                    for (int i = 0; i < corners; i++) {
+                        polygon[i * 2] = readVarInt(in, positionCount - 1);
+                        polygon[i * 2 + 1] = readVarInt(in, texCount - 1);
+                    }
+                    addPolygon(legacy, polygon, corners, positions);
+                }
             }
+            groups.put(group, legacy == null ? new int[(triangles - start) * 6] : legacy.indices.toArray());
+            sizes.put(group, legacy == null ? lengths : legacy.sizes.toArray());
             faces += faceCount;
         }
         require(triangles > 0, "Empty compiled mesh");
+        // V2 stores topology first. Each plane has exactly sum(face lengths) deltas, resetting at each group.
+        if (version == VERSION) {
+            for (int plane = 0; plane < 2; plane++) {
+                int count = plane == 0 ? positionCount : texCount;
+                for (Map.Entry<String, int[]> group : groups.entrySet()) {
+                    readPlane(in, group.getValue(), sizes.get(group.getKey()), plane, count, positions);
+                }
+            }
+        }
         require(in.read() == -1, "Trailing rig mesh data");
-        return finish(positions, texCoords, groups, digest, triangles);
+        return new RigMeshData(positions, texCoords, groups, sizes, digest, triangles);
+    }
+
+    /** Rebuild the original triangle fans directly in the final alternating index buffer. */
+    private static void readPlane(DataInputStream in, int[] indices, int[] sizes, int plane, int count,
+        double[] positions) throws IOException {
+        int previous = 0, at = plane;
+        for (int corners : sizes) {
+            int first = readIndex(in, previous, count);
+            previous = readIndex(in, first, count);
+            for (int i = 2; i < corners; i++) {
+                int next = readIndex(in, previous, count);
+                if (plane == 0) validateTriangle(positions, first, previous, next);
+                indices[at] = first;
+                indices[at + 2] = previous;
+                indices[at + 4] = next;
+                previous = next;
+                at += 6;
+            }
+        }
+    }
+
+    private static int readIndex(DataInputStream in, int previous, int count) throws IOException {
+        // As in WeaponModelData, ZigZag encodes signed deltas. Both tables cap at 500,000 elements.
+        int encoded = readVarInt(in, 2 * (count - 1));
+        int index = previous + ((encoded >>> 1) ^ -(encoded & 1));
+        require(index >= 0 && index < count, "Invalid rig mesh index");
+        return index;
     }
 
     /** Writes full double raw bits and original polygons; this method does not close the caller's stream. */
@@ -241,16 +286,23 @@ public final class RigMeshData {
                 .getBytes(StandardCharsets.UTF_8);
             writeVarInt(out, name.length);
             out.write(name);
-            int[] sizes = faceSizes.get(group.getKey()), indices = group.getValue();
+            int[] sizes = faceSizes.get(group.getKey());
             writeVarInt(out, sizes.length);
-            int offset = 0;
-            for (int corners : sizes) {
-                writeVarInt(out, corners);
-                // First triangle gives corners 0 and 1; every fan triangle supplies the next corner.
-                writeCorner(out, indices, offset);
-                writeCorner(out, indices, offset + 2);
-                for (int t = 0; t < corners - 2; t++) writeCorner(out, indices, offset + t * 6 + 4);
-                offset += (corners - 2) * 6;
+            for (int corners : sizes) writeVarInt(out, corners);
+        }
+        for (int plane = 0; plane < 2; plane++) {
+            for (Map.Entry<String, int[]> group : groups.entrySet()) {
+                int[] indices = group.getValue();
+                int previous = 0, offset = plane;
+                for (int corners : faceSizes.get(group.getKey())) {
+                    // The first two corners start the fan. Only the last corner of each triangle is new.
+                    previous = writeIndex(out, previous, indices[offset]);
+                    previous = writeIndex(out, previous, indices[offset + 2]);
+                    for (int t = 2; t < corners; t++) {
+                        previous = writeIndex(out, previous, indices[offset + 4]);
+                        offset += 6;
+                    }
+                }
             }
         }
         out.flush();
@@ -264,9 +316,10 @@ public final class RigMeshData {
         }
     }
 
-    private static void writeCorner(DataOutputStream out, int[] indices, int offset) throws IOException {
-        writeVarInt(out, indices[offset]);
-        writeVarInt(out, indices[offset + 1]);
+    private static int writeIndex(DataOutputStream out, int previous, int index) throws IOException {
+        int delta = index - previous;
+        writeVarInt(out, (delta << 1) ^ (delta >> 31));
+        return index;
     }
 
     private static double[] readCoordinates(DataInputStream in, double[] scalars, int length, double bound)

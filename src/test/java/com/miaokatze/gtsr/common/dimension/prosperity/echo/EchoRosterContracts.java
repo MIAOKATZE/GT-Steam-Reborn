@@ -123,8 +123,10 @@ public final class EchoRosterContracts {
         verifyBossHud(resources.resolve("assets/gtsr"));
         String sounds = text(resources.resolve("assets/gtsr/sounds.json"));
         Set<String> inactive = lines(resources.resolve("assets/gtsr/sounds/inactive-sounds.txt"));
-        check(inactive.size() == 56, "Exact inactive OGG set size");
         Set<String> expectedInactive = new HashSet<>();
+        expectedInactive.add("assets/gtsr/sounds/combat/king_throne_lift_1.ogg");
+        for (String event : Arrays.asList("attack", "death", "hurt", "idle"))
+            expectedInactive.add("assets/gtsr/sounds/combat/creature_" + event + ".ogg");
         for (String[] pair : retired) for (String event : Arrays.asList("attack", "death", "hurt", "idle")) {
             String key = "entity." + pair[0] + "." + event;
             Pattern alias = Pattern.compile(
@@ -181,7 +183,7 @@ public final class EchoRosterContracts {
         for (String name : inactive) check(Files.isRegularFile(resources.resolve(name)), "Retired author OGG retained");
         System.out.println(
             "ECHO_ROSTER PASS checks=" + checks()
-                + " wireSlots=39 activeMinor=21 models=26 soundAliases=56 ogg="
+                + " wireSlots=39 activeMinor=21 models=26 retiredEventAliases=56 sharedEvents=5 ogg="
                 + referenced.size());
     }
 

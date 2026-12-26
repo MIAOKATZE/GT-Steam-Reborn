@@ -8,13 +8,10 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 
-import org.lwjgl.opengl.GL11;
-
 import com.miaokatze.gtsr.client.encounter.GlScope;
 import com.miaokatze.gtsr.common.weapons.PortableWeapons;
 import com.miaokatze.gtsr.common.weapons.Snapshot;
 import com.miaokatze.gtsr.common.weapons.WeaponKind;
-import com.miaokatze.miaokatzecore.client.fx.VoxelGeometry;
 
 final class SingularityWeaponFx {
 
@@ -29,79 +26,73 @@ final class SingularityWeaponFx {
                 p.posZ - RenderManager.renderPosZ) > 48 * 48) continue;
             float remote = PortableWeaponClient.remoteProgress(p, partial);
             float charge = PortableWeaponClient.chargeProgress(p, partial);
-            if (charge <= 0 && remote <= 0) continue;
+            if (charge <= 0 && (remote <= .11F || remote >= .28F)) continue;
             try (GlScope scope = new GlScope()) {
-                GL11.glDisable(GL11.GL_TEXTURE_2D);
-                GL11.glDisable(GL11.GL_LIGHTING);
-                GL11.glDisable(GL11.GL_CULL_FACE);
-                GL11.glEnable(GL11.GL_BLEND);
-                GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-                GL11.glDepthMask(false);
-                GL11.glTranslated(-RenderManager.renderPosX, -RenderManager.renderPosY, -RenderManager.renderPosZ);
-                GL11.glEnable(GL11.GL_DEPTH_TEST);
+                WeaponView pose = WeaponView.held(p, WeaponKind.SINGULARITY, partial);
                 Snapshot snapshot = PortableWeaponClient.snapshot(p);
-                boolean critical = snapshot != null && snapshot.ammoType == 1;
-                double time = p.ticksExisted + (double) partial;
-                if (charge > 0) chargeStreams(p, partial, time, critical, charge);
-                if (remote <= 0) continue;
-                Vec3 hand = PortableWeaponPlayerPose.leftHand(p, WeaponKind.SINGULARITY, partial);
-                stateCubes(
-                    WeaponView.held(p, WeaponKind.SINGULARITY, partial)
-                        .point(hand),
-                    time,
-                    snapshot != null && snapshot.remoteAmmoType == 1,
-                    remote);
-            }
-        }
-    }
-
-    private static void chargeStreams(EntityPlayer player, float partial, double time, boolean critical,
-        float progress) {
-        WeaponView pose = WeaponView.held(player, WeaponKind.SINGULARITY, partial);
-        Vec3 center = pose.muzzle(WeaponKind.SINGULARITY);
-        // The bright tips converge at the physical bore, with their dim wakes ahead of the gun.
-        int arms = FieldMesh.low() ? 2 : 3;
-        GL11.glBegin(GL11.GL_LINES);
-        try {
-            for (int i = 0; i < arms; i++) {
-                for (int k = 0; k < 6; k++) {
-                    for (int j = 0; j < 2; j++) {
-                        double t = (k + j) / 6D;
-                        double a = i * FieldMesh.TAU / arms + time * .18 - 1.8 * t * t;
-                        double radius = (.15 + .05 * progress) * (1 - .83 * t);
-                        double r = radius * Math.cos(a), u = radius * Math.sin(a), f = .32 * (1 - t);
-                        GL11.glColor4d(critical ? .75 : .46, critical ? .38 : .85, 1, (.2 + .7 * progress) * t);
-                        GL11.glVertex3d(
-                            center.xCoord + pose.right.xCoord * r + pose.up.xCoord * u + pose.forward.xCoord * f,
-                            center.yCoord + pose.right.yCoord * r + pose.up.yCoord * u + pose.forward.yCoord * f,
-                            center.zCoord + pose.right.zCoord * r + pose.up.zCoord * u + pose.forward.zCoord * f);
-                    }
+                if (charge > 0) {
+                    chargeStreams(
+                        pose,
+                        p.ticksExisted + (double) partial,
+                        snapshot != null && snapshot.ammoType == 1,
+                        charge);
+                } else {
+                    Vec3 hand = PortableWeaponPlayerPose.leftHand(p, WeaponKind.SINGULARITY, partial);
+                    Vec3 focus = pose.point(hand.addVector(.07, .21, -.025));
+                    // A miniature of the projectile pinches shut at the same tenth tick as the distant core opens.
+                    double open = FieldMesh.clamp((remote - .11) / .055);
+                    double pinch = FieldMesh.clamp((remote - .17) / .065);
+                    double radius = (.008 + .016 * open * (1 - pinch)) * pose.scale / .465;
+                    double alpha = open * FieldMesh.clamp((.28 - remote) / .08);
+                    horizon(
+                        at(focus),
+                        remote * 64 + pinch * 16,
+                        radius,
+                        snapshot != null && snapshot.remoteAmmoType == 1,
+                        alpha);
                 }
             }
-        } finally {
-            GL11.glEnd();
-        }
-        GL11.glColor4d(.03, .015, .05, .86);
-        VoxelGeometry.box(center.xCoord, center.yCoord, center.zCoord, .019 + .026 * progress);
-    }
-
-    private static void stateCubes(Vec3 center, double time, boolean critical, float progress) {
-        double radius = .24 * (1 - progress) + .05;
-        for (int cell = 0; cell < 4; cell++) {
-            double a = time * .25 + cell * Math.PI / 2;
-            double x = center.xCoord + Math.cos(a) * radius;
-            double y = center.yCoord + Math.sin(a * 1.5) * radius * .5;
-            double z = center.zCoord + Math.sin(a) * radius;
-            cube(Vec3.createVectorHelper(x, y, z), critical, .05);
         }
     }
 
-    private static void color(boolean critical) {
-        GL11.glColor4f(critical ? .72F : 1, critical ? .3F : 1, 1, .4F);
+    private static FieldMesh at(Vec3 center) {
+        return new FieldMesh(
+            center.xCoord - RenderManager.renderPosX,
+            center.yCoord - RenderManager.renderPosY,
+            center.zCoord - RenderManager.renderPosZ);
     }
 
-    private static void cube(Vec3 center, boolean critical, double halfSize) {
-        color(critical);
-        VoxelGeometry.box(center.xCoord, center.yCoord, center.zCoord, halfSize);
+    private static void horizon(FieldMesh mesh, double time, double radius, boolean critical, double alpha) {
+        double opacity = alpha * FieldMesh.clamp((mesh.distance() - .14) * 5);
+        PortableSingularityRenderer.drawCore(mesh, time, radius, radius * 4, critical, false, true, opacity);
+    }
+
+    private static void chargeStreams(WeaponView pose, double time, boolean critical, float progress) {
+        FieldMesh mesh = at(pose.muzzle(WeaponKind.SINGULARITY));
+        if (mesh.distance() < .14) return;
+        int arms = FieldMesh.low() ? 2 : 3;
+        int tint = PortableSingularityRenderer.color(critical);
+        double radius = .012 + .021 * progress;
+        // Thin tapered wakes curl into the bore. Their inner ends land on the growing horizon.
+        mesh.begin(true);
+        for (int i = 0; i < arms; i++) {
+            for (int k = 0; k <= 12; k++) {
+                double t = k / 12D;
+                double a = i * FieldMesh.TAU / arms + time * .18 - 2.64 * t * t;
+                double c = Math.cos(a), s = Math.sin(a);
+                double r = radius + (.11 + .046 * progress) * (1 - t);
+                double f = .32 * (1 - t);
+                double dx = pose.right.xCoord * c + pose.up.xCoord * s;
+                double dy = pose.right.yCoord * c + pose.up.yCoord * s;
+                double dz = pose.right.zCoord * c + pose.up.zCoord * s;
+                double x = r * dx + f * pose.forward.xCoord;
+                double y = r * dy + f * pose.forward.yCoord;
+                double z = r * dz + f * pose.forward.zCoord;
+                double w = .002 + .009 * t;
+                mesh.edge(k, x, y, z, x + w * dx, y + w * dy, z + w * dz, tint, (.17 + .71 * progress) * t, 0);
+            }
+        }
+        mesh.draw();
+        horizon(mesh, time, radius, critical, .45 + .5 * progress);
     }
 }

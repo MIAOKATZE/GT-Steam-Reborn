@@ -113,6 +113,34 @@ class SceneBossSignalTest {
     }
 
     @Test
+    void trackedTitleAdvancesBetweenSiteSnapshotsAndClearsOnShift() throws Exception {
+        EntitySilentKing king = allocate(EntitySilentKing.class);
+        SceneBossSignal s = scene(SceneBossSignal.KING);
+        s.health = 40_000;
+        DataWatcher watcher = watch(king, s);
+        watcher.updateObject(30, -1);
+        SceneBossSignal before = roundTrip(s);
+        for (int id = 1; id <= EntitySilentKing.SKILL_VERDICT; id++) {
+            watcher.updateObject(25, id);
+            assertEquals(0, before.skill);
+            assertEquals(id, BossReadout.primary(BossReadout.tracked(before, king)));
+            BossReadout.capture(s, king);
+            assertFalse(s.sameReading(before));
+            assertEquals(id, roundTrip(s).skill);
+            watcher.updateObject(29, 60);
+            BossReadout.capture(s, king);
+            assertEquals(0, roundTrip(s).skill);
+            assertEquals(0, BossReadout.primary(king));
+            watcher.updateObject(29, 0);
+        }
+        king.setEntityId(s.entity + 1);
+        assertNull(BossReadout.tracked(s, king));
+        king.setEntityId(s.entity);
+        watcher.updateObject(21, s.site + "-neighbor");
+        assertNull(BossReadout.tracked(s, king));
+    }
+
+    @Test
     void nearbyAndRemotePlayersSeeTheSameTelegraphPriority() throws Exception {
         EntitySilentKing king = allocate(EntitySilentKing.class);
         SceneBossSignal royal = scene(SceneBossSignal.KING);

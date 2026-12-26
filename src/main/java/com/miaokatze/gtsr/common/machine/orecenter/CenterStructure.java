@@ -2101,11 +2101,20 @@ public final class CenterStructure {
     static synchronized Shape optionalShape(String key) {
         Shape cached = SHAPES.get(key);
         if (cached != null) return cached;
-        InputStream resource = CenterStructure.class.getResourceAsStream("/assets/gtsr/orecenter/" + key + ".gz");
+        InputStream resource = openLayout(key);
         if (resource == null) return null;
         Shape result = readShape(key, resource);
         SHAPES.put(key, result);
         return result;
+    }
+
+    // Only the bytes are shared. Shape.name, cache identity and old ownership receipts keep the actual pad.
+    static InputStream openLayout(String key) {
+        String root = "/assets/gtsr/orecenter/";
+        InputStream exact = CenterStructure.class.getResourceAsStream(root + key + ".gz");
+        if (exact != null || !key.startsWith("module-2-")) return exact;
+        return CenterStructure.class
+            .getResourceAsStream(root + "module-1-" + key.substring("module-2-".length()) + ".gz");
     }
 
     /** Called after all mod registrations, before a world can tick. No unresolved palette enters SHAPES. */

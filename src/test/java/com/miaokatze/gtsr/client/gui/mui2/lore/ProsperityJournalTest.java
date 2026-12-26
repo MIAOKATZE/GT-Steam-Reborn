@@ -19,11 +19,13 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
+import com.google.gson.JsonObject;
 import com.miaokatze.gtsr.client.gui.mui2.lore.ProsperityJournalScreen.Model;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionCinematic;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.JournalChapter;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.JournalTab;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.LoreNetwork;
+import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterCatalog;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -199,6 +201,7 @@ class ProsperityJournalTest {
                 text.load(file);
             }
             Model reader = new Model(false, 0, 0, 0);
+            if (locale.equals("zh_CN")) checkWitnessLabels(text);
             int records = 0;
             for (String key : text.stringPropertyNames()) {
                 if (!key.startsWith("gtsr.record.")) continue;
@@ -270,6 +273,34 @@ class ProsperityJournalTest {
                             .isEmpty(),
                         key);
                 }
+            }
+        }
+    }
+
+    private static void checkWitnessLabels(Properties text) {
+        JsonObject hall = RemasterCatalog.get("fiction_expansion_project", 0).metadata;
+        for (int i = 0; i < FictionCinematic.REQUIRED.length; i++) {
+            String relic = FictionCinematic.REQUIRED[i];
+            String name = text.getProperty("item.prosperity." + relic + ".name");
+            for (String table : new String[] { "nodes", "witnessSlots", "futureLabelMarkers" }) {
+                JsonObject row = hall.getAsJsonArray(table)
+                    .get(i)
+                    .getAsJsonObject();
+                assertEquals(
+                    relic,
+                    row.get(table.equals("futureLabelMarkers") ? "id" : "relicId")
+                        .getAsString(),
+                    table);
+                assertEquals(
+                    name,
+                    row.get("label")
+                        .getAsString(),
+                    relic + " in " + table);
+                if (table.equals("nodes")) assertTrue(
+                    row.get("text")
+                        .getAsString()
+                        .startsWith(name + "\n"),
+                    relic);
             }
         }
     }

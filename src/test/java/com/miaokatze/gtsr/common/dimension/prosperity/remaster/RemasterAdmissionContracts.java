@@ -40,6 +40,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRui
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BlockSealedChest;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterRegistry;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalAdmissionContracts;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.TileEntitySealedChest;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.HistoryProgress;
 
@@ -47,7 +48,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.lore.HistoryProgress;
  * Replay the server completion boundary on the real authored slices. Non-interactive solids use full cubes.
  * No loot registries, AI ticks or network clients. Opening stops before item generation.
  */
-public final class RemasterAdmissionContracts extends BaseSparseWorld {
+public class RemasterAdmissionContracts extends BaseSparseWorld {
 
     private RemasterSite site;
     private RemasterData data;
@@ -75,6 +76,7 @@ public final class RemasterAdmissionContracts extends BaseSparseWorld {
                 RemasterBlock b = new FictionPedestalBlock(starter);
                 registry.put(b.id(), b);
             }
+            RoyalAdmissionContracts.verifyCourt();
             int sites = 0, boxes = 0, cages = 0, actors = 0;
             for (String id : RemasterCatalog.ids()) {
                 if ("forgotten_lake_court".equals(id)) continue;
@@ -103,7 +105,7 @@ public final class RemasterAdmissionContracts extends BaseSparseWorld {
         }
     }
 
-    private void init(String id) throws Exception {
+    protected final void initWorld() throws Exception {
         set(World.class, this, "theProfiler", new Profiler());
         set(World.class, this, "worldInfo", new WorldInfo(new NBTTagCompound()));
         set(World.class, this, "provider", allocate(WorldProviderProsperityRuins.class));
@@ -118,6 +120,10 @@ public final class RemasterAdmissionContracts extends BaseSparseWorld {
         blocks = new HashMap<>();
         reader = visitor();
         other = visitor();
+    }
+
+    private void init(String id) throws Exception {
+        initWorld();
         site = new RemasterSite(
             id,
             0,

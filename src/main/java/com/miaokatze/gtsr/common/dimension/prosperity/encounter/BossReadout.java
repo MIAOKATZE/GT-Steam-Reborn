@@ -35,22 +35,37 @@ public final class BossReadout {
         return State.NORMAL;
     }
 
-    static void capture(SceneBossSignal signal, Entity subject) {
-        if (subject == null || signal.state != 2) return;
-        if (subject instanceof EntitySilentKing) {
-            EntitySilentKing king = (EntitySilentKing) subject;
-            if (signal.kind != SceneBossSignal.KING || !"dc-10".equals(signal.code)
-                || !signal.site.equals(king.getEncounterId())) return;
-            signal.condition = state(king);
-            if (signal.condition == State.SHIFT) return;
-            signal.skill = king.getSkillId();
-            if (king.getMeteorTicks() >= 0) signal.secondary = EntitySilentKing.SKILL_CROWN;
-        } else if (subject instanceof EntityOldEcho) {
-            EntityOldEcho echo = (EntityOldEcho) subject;
-            if (signal.kind <= SceneBossSignal.KING || !signal.site.equals(echo.getEncounterId())
-                || !signal.code.equals(echo.getKind().code)) return;
-            signal.condition = state(echo);
-            if (signal.condition != State.SHIFT) signal.skill = echo.getSkillId();
+    /** Never substitute a reused entity id or an adjacent arena for the owner's snapshot. */
+    public static Entity tracked(SceneBossSignal signal, Entity entity) {
+        if (entity == null || signal == null || entity.getEntityId() != signal.entity) return null;
+        if (entity instanceof EntitySilentKing king) {
+            return signal.kind == SceneBossSignal.KING && "dc-10".equals(signal.code)
+                && signal.site.equals(king.getEncounterId()) ? king : null;
         }
+        if (entity instanceof EntityOldEcho echo) {
+            return signal.kind > SceneBossSignal.KING && signal.site.equals(echo.getEncounterId())
+                && signal.code.equals(echo.getKind().code) ? echo : null;
+        }
+        return null;
+    }
+
+    /** A tracked body owns the current cast. Site packets are sampled less often and may trail it. */
+    public static int primary(Entity subject) {
+        if (subject instanceof EntitySilentKing king && king.getLockTicks() == 0) return king.getSkillId();
+        if (subject instanceof EntityOldEcho echo && echo.getPhaseLockTicks() == 0) return echo.getSkillId();
+        return 0;
+    }
+
+    public static int secondary(Entity subject) {
+        return subject instanceof EntitySilentKing king && king.getLockTicks() == 0 && king.getMeteorTicks() >= 0
+            ? EntitySilentKing.SKILL_CROWN
+            : 0;
+    }
+
+    static void capture(SceneBossSignal signal, Entity subject) {
+        if (signal.state != 2 || tracked(signal, subject) == null) return;
+        signal.condition = state(subject);
+        signal.skill = primary(subject);
+        signal.secondary = secondary(subject);
     }
 }

@@ -152,11 +152,14 @@ public final class WeaponPose {
         return Vec3.createVectorHelper(0, .34, .28);
     }
 
-    /** Fifty-tick remote crush reaches at tick ten, holds, then returns during the final ten ticks. */
+    /** Extend outside the sight line, close at the tick-ten detonation, absorb the recoil at the elbow. */
     public static Vec3 remoteHand(float progress) {
-        double reach = progress < .2F ? progress * 5 : progress < .8F ? 1 : (1 - progress) * 5;
-        reach = Math.max(0, Math.min(1, reach));
-        return Vec3.createVectorHelper(-1.05 + .15 * reach, .28 + .5 * reach, .50 - .6 * reach);
+        double reach = smooth(progress * 5);
+        double recoil = smooth((progress - .2) / .07) - smooth((progress - .27) / .15);
+        return Vec3.createVectorHelper(
+            -1.07 - .07 * reach,
+            .045 + .19 * reach - .095 * recoil,
+            .13 - .51 * reach + .14 * recoil);
     }
 
     public static Vec3 localSupport() {

@@ -55,6 +55,15 @@ final class FieldWalk {
         return walk;
     }
 
+    static FieldWalk sentry(RaidArena court) {
+        FieldWalk walk = new FieldWalk();
+        walk.number = 3;
+        walk.site = "forgotten_lake_court";
+        walk.audition = new CombatAudition(court);
+        walk.capture = 150;
+        return walk;
+    }
+
     private int groundedSneakTicks;
     private transient volatile boolean crouched;
     private transient int unacknowledged;
@@ -261,14 +270,15 @@ final class FieldWalk {
         double x = start[0] + .5, z = start[2] + .5;
         // The first listener may still be in the overworld. Establish the correct world and load
         // the entry column before using its native block and entity collision checks.
+        boolean guard = audition != null && number == 3;
         if (audition != null) {
-            if (actor.worldObj != w) TestLabCommand.transfer(actor, w, x + 8, start[1] + 1, z, 0, 0);
+            TestLabCommand.transfer(actor, w, guard ? x : x + 8, start[1] + 1, z, 0, 0);
             RaidServer.load(w, start[0] >> 4, start[2] >> 4);
         }
         for (double dy : new double[] { 0, -.5, .5, -1, 1, -1.5, 1.5, -2, 2 }) {
             double y = start[1] + dy;
             if (!supported(w, actor, x, y, z)) continue;
-            TestLabCommand.transfer(actor, w, x, y, z, 0, 0);
+            TestLabCommand.transfer(actor, w, x, y, z, guard ? 180 : 0, 0);
             lastX = x;
             lastY = y;
             lastZ = z;

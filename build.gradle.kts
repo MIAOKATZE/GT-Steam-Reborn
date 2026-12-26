@@ -191,6 +191,11 @@ tasks.withType<Jar>().configureEach {
 
 tasks.named<ProcessResources>("processResources") {
     dependsOn(compileRemasterJson, if (modelMode == "pack") "validateModelPack" else "prepareModelPack")
+    // Pad 2 keeps its own layout if the generator ever gives it a different template.
+    filesMatching("assets/gtsr/orecenter/module-2-*.gz") {
+        val first = file.resolveSibling(name.replaceFirst("module-2-", "module-1-"))
+        if (first.isFile && file.readBytes().contentEquals(first.readBytes())) exclude()
+    }
     exclude("assets/gtsr/liminal/*/models/*.obj")
     exclude("assets/gtsr/critical/models/*.geometry.json")
     exclude("assets/gtsr/remaster/prefabs/**/*.json.gz")
@@ -201,6 +206,26 @@ tasks.named<ProcessResources>("processResources") {
     exclude(retiredCenterPreviewResources)
     modelGroups.forEach { from(runtimeModels.resolve(it)) }
     from(compiledRemasterJson)
+}
+
+// Keep the native authoring tree on the development classpath. Only the runtime JAR aggregates
+// leaves, so one outer DEFLATE stream can reuse their shared vocabulary. testlabJar inherits this spec.
+val questRoot = "assets/gtsr/bqquests"
+val packQuestLeaves = tasks.register<Zip>("packQuestLeaves") {
+    archiveFileName.set("leaves.zip")
+    destinationDirectory.set(layout.buildDirectory.dir("generated/quest-pack"))
+    entryCompression = ZipEntryCompression.STORED
+    isPreserveFileTimestamps = false
+    isReproducibleFileOrder = true
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+    from("src/main/resources") {
+        include("$questRoot/Quests/**/*.json", "$questRoot/QuestLines/**/*.json")
+    }
+}
+
+tasks.jar {
+    exclude("$questRoot/Quests/**", "$questRoot/QuestLines/**")
+    from(packQuestLeaves) { into(questRoot) }
 }
 
 // Author resources remain original OBJ/JSON files; only runtime resources use compiled representations.
@@ -517,6 +542,9 @@ mapOf(
         }
         if (name == "verifyCenterRecovery") {
             classpath += centerNativeInventoryContractRuntime
+            val layouts = layout.projectDirectory.dir("src/main/resources/assets/gtsr/orecenter")
+            inputs.dir(layouts)
+            systemProperty("gtsr.centerLayouts", layouts.asFile.absolutePath)
             providers.gradleProperty("gtnhContractJava").orNull?.let { setExecutable(it) }
             systemProperty("gtsr.centerFacingReport", layout.buildDirectory.file("reports/center-facing/report.json").get().asFile.absolutePath)
             if (providers.gradleProperty("centerFacingOnly").orNull == "true") {

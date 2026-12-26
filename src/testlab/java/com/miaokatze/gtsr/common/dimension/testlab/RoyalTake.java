@@ -113,13 +113,14 @@ final class RoyalTake {
             require(Math.hypot(t.eye[0] - t.look[0], t.eye[2] - t.look[2]) > 1, "Camera direction");
         }
         require(t.inputs != null && t.inputs.length <= 32, "Input budget exceeded");
+        boolean approach = plaza || arena == RaidArena.Arena.KING && t.skill == 8;
         t.bindings = new int[t.inputs.length];
         for (int i = 0; i < t.inputs.length; i++) {
             Input item = t.inputs[i];
             int j = 0;
             while (j < NAMES.length && !NAMES[j].equals(item.key)) j++;
             require(
-                j < (t.gun == null ? 6 : NAMES.length) && item.from >= (plaza ? -t.before : 0)
+                j < (t.gun == null ? 6 : NAMES.length) && item.from >= (approach ? -t.before : 0)
                     && item.until > item.from
                     && item.until <= t.end + 1
                     && item.distance >= 0

@@ -46,6 +46,12 @@ def read_bank(entries):
                 check(spec['category'] == 'master' and source.get('stream') is True,
                       event + ' must stream on the master channel')
             files.setdefault(BANK + name + '.ogg', set()).add(event)
+    for verb in ('attack', 'death', 'hurt', 'idle'):
+        key = 'creature.slag_ridge_hunter.' + verb
+        check(files[BANK + 'combat/' + key.replace('.', '_') + '.ogg'] == {key, 'creature.' + verb},
+              key + ' compatibility mapping')
+    lift = entries['king.throne.lift_1']['sounds']
+    check(len(lift) == 1 and lift[0]['volume'] == .7943, 'First lift must stay 2 dB below the second')
     for place in ('bough', 'cistern', 'cinder', 'vault'):
         key = 'scene.' + place
         check(entries[key]['category'] == 'ambient' and files[BANK + 'combat/scene_' + place + '.ogg'] == {key},
@@ -313,8 +319,11 @@ def verify(jar=None):
                 foundry[event] = pcm
             if event.startswith(('king.throne', 'king.crush')) or (
                     event.startswith('king.') and event.split('.')[1] in COMMANDS):
-                check(events == {event} and name == BANK + 'combat/' + event.replace('.', '_') + '.ogg',
-                      event + ' requires a dedicated cue')
+                lifts = {'king.throne.lift_1', 'king.throne.lift_3'}
+                shared = event in lifts
+                expected = 'king.throne.lift_3' if shared else event
+                check(events == (lifts if shared else {event}) and name == BANK + 'combat/' + expected.replace('.', '_') + '.ogg',
+                      event + ' has an unexpected recording')
                 king[event] = pcm
             if event.startswith('oathguard.'):
                 squads[event] = pcm
