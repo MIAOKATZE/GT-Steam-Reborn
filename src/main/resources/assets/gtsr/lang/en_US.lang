@@ -3552,7 +3552,6 @@ enchantment.gtsr.diffusion=Diffusion
 enchantment.gtsr.duration=Duration
 enchantment.gtsr.tearing=Tearing
 enchantment.gtsr.quenching=Quenching
-gtsr.weapon.key.comma=Comma
 key.gtsr.weapon.fire_mode=Switch portable weapon mode
 gtsr.weapon.mode.standard=Standard
 gtsr.weapon.mode.suppression=Suppression

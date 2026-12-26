@@ -149,35 +149,51 @@ class WeaponAmmoTest {
                 .get(0)
                 .startsWith("§b"));
         switch (kind) {
-            case LM12 -> {
-                assertEquals(
-                    "20",
-                    rows.get(0)
-                        .get(2));
-                assertEquals(
-                    "10",
-                    rows.get(1)
-                        .get(2));
-            }
-            case T20 -> {
-                assertEquals(
-                    "1",
-                    rows.get(0)
-                        .get(2));
-                assertEquals(
-                    "3",
-                    rows.get(1)
-                        .get(2));
-            }
-            case QLZ04 -> {
-                assertEquals(
-                    "4 × 30",
-                    rows.get(1)
-                        .get(1));
-                assertEquals(
-                    "300",
-                    rows.get(2)
-                        .get(3));
+            case LM12, T20, QLZ04 -> {
+                String[] rates = switch (kind) {
+                    case LM12 -> new String[] { "20", "10" };
+                    case T20 -> new String[] { "2.5", "2.5" };
+                    default -> new String[] { "1.67", "1.67", "5" };
+                };
+                assertEquals(rates.length, rows.size());
+                for (int i = 0; i < rates.length; i++) {
+                    assertEquals(
+                        rates[i],
+                        rows.get(i)
+                            .get(2));
+                    assertEquals(
+                        Integer.toString((int) kind.armorPenetration),
+                        rows.get(i)
+                            .get(3));
+                }
+                if (kind == WeaponKind.QLZ04) {
+                    assertEquals(
+                        "4 × 30",
+                        rows.get(1)
+                            .get(1));
+                    assertEquals(
+                        "12",
+                        rows.get(0)
+                            .get(4));
+                    assertEquals(
+                        "8",
+                        rows.get(2)
+                            .get(4));
+                    if (detail) assertEquals(
+                        "—",
+                        rows.get(1)
+                            .get(5));
+                }
+                if (kind == WeaponKind.T20 && detail) {
+                    assertEquals(
+                        "1",
+                        rows.get(0)
+                            .get(4));
+                    assertEquals(
+                        "3",
+                        rows.get(1)
+                            .get(4));
+                }
             }
             case SINGULARITY -> {
                 boolean unstable = mode == WeaponMode.ALTERNATE;
@@ -191,13 +207,23 @@ class WeaponAmmoTest {
             }
             case CONTAINMENT -> {
                 assertEquals(
-                    detail ? "45" : "180",
+                    "180",
                     rows.get(0)
                         .get(1));
                 assertEquals(
-                    detail ? "96" : "480",
+                    "480",
                     rows.get(1)
                         .get(1));
+                if (detail) {
+                    assertEquals(
+                        "45",
+                        rows.get(0)
+                            .get(2));
+                    assertEquals(
+                        "96",
+                        rows.get(1)
+                            .get(2));
+                }
             }
         }
     }

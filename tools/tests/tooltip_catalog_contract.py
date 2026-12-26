@@ -69,6 +69,12 @@ for language in ('zh_CN', 'en_US'):
                 live = [b['binding'] for b in blocks if b['type'] == 'dynamic']
                 tables = ['weapon.stats'] if tier != 'quick' else []
                 assert live == tables, (language, name, tier, live)
+                assert not re.search(r'引爆|过热|散热|热锁|遥爆|分裂|Fuse|Heat lock|Cooling|trigger after|splits within', text, re.I)
+                if name in ('PortableLM12', 'PortableT20', 'PortableQLZ04') and tier != 'quick':
+                    cols = next(b['columns'] for b in blocks if b.get('binding') == 'weapon.stats')
+                    assert cols[:4] == (['模式', '伤害/发', '射速 (发/秒)', '穿甲 (点)'] if language == 'zh_CN'
+                                        else ['Mode', 'Dmg/shot', 'Shots/s', 'Armor pen.'])
+                    assert '%5$s' not in text and 'RPM' not in text and '发/分' not in text
             if name in ('PortableContainment', 'ContainmentAmmo'):
                 text = json.dumps(blocks, ensure_ascii=False)
                 assert not re.search(r'\[key:[RV]\]|能量|energy|弹药节约|Ammunition Conservation', text, re.I), text

@@ -7824,8 +7824,8 @@
         "common": [
           {
             "type": "damage",
-            "text": "§7[item:gtsr:Ammo762Pack@0|7.62 mm 弹药包]    穿甲 §e%2$s§7 点    每包 §e%4$s 发§r",
-            "mimic": "§7[item:gtsr:MimicAmmo762Pack@0|7.62 mm 拟态弹药包]    穿甲 §e%2$s§7 点    每包 §e%4$s 发§r"
+            "text": "§7[item:gtsr:Ammo762Pack@0|7.62 mm 弹药包]    每包 §e%3$s 发§r",
+            "mimic": "§7[item:gtsr:MimicAmmo762Pack@0|7.62 mm 拟态弹药包]    每包 §e%3$s 发§r"
           },
           {
             "type": "dynamic",
@@ -7833,12 +7833,8 @@
             "columns": [
               "模式",
               "伤害/发",
-              "最高射速 (发/秒)",
-              "过热锁定"
-            ],
-            "lock": [
-              "§c是",
-              "§a否"
+              "射速 (发/秒)",
+              "穿甲 (点)"
             ]
           },
           {
@@ -7855,8 +7851,8 @@
         "detail": [
           {
             "type": "damage",
-            "text": "§7[item:gtsr:Ammo762Pack@0|7.62 mm 弹药包]    穿甲 §e%2$s§7 点    每包 §e%4$s 发§r",
-            "mimic": "§7[item:gtsr:MimicAmmo762Pack@0|7.62 mm 拟态弹药包]    穿甲 §e%2$s§7 点    每包 §e%4$s 发§r"
+            "text": "§7[item:gtsr:Ammo762Pack@0|7.62 mm 弹药包]    每包 §e%3$s 发§r",
+            "mimic": "§7[item:gtsr:MimicAmmo762Pack@0|7.62 mm 拟态弹药包]    每包 §e%3$s 发§r"
           },
           {
             "type": "dynamic",
@@ -7864,18 +7860,10 @@
             "columns": [
               "模式",
               "伤害/发",
-              "最高射速 (发/秒)",
-              "首发 (秒)",
-              "过热锁定"
-            ],
-            "lock": [
-              "§c是",
-              "§a否"
+              "射速 (发/秒)",
+              "穿甲 (点)",
+              "预转 (秒)"
             ]
-          },
-          {
-            "type": "line",
-            "text": "§7停火 §e1 秒§7后开始散热，降至 §e25%§7 解锁。§r"
           },
           {
             "type": "line",
@@ -7891,8 +7879,8 @@
         "quick": [
           {
             "type": "damage",
-            "text": "§7[item:gtsr:Ammo762Pack@0|7.62 mm 弹药包]    §b%3$s§7    伤害 §e%1$s§r",
-            "mimic": "§7[item:gtsr:MimicAmmo762Pack@0|7.62 mm 拟态弹药包]    §b%3$s§7    伤害 §e%1$s§r"
+            "text": "§7[item:gtsr:Ammo762Pack@0|7.62 mm 弹药包]    §b%2$s§7    伤害 §e%1$s§r",
+            "mimic": "§7[item:gtsr:MimicAmmo762Pack@0|7.62 mm 拟态弹药包]    §b%2$s§7    伤害 §e%1$s§r"
           },
           {
             "type": "line",
@@ -7971,8 +7959,8 @@
         "common": [
           {
             "type": "damage",
-            "text": "§7[item:gtsr:Ammo20Pack@0|20 mm 弹药包]    穿甲 §e%2$s§7 点    每包 §e%4$s 发§7    §e%5$s 发/秒§r",
-            "mimic": "§7[item:gtsr:MimicAmmo20Pack@0|20 mm 拟态弹药包]    穿甲 §e%2$s§7 点    每包 §e%4$s 发§7    §e%5$s 发/秒§r"
+            "text": "§7[item:gtsr:Ammo20Pack@0|20 mm 弹药包]    每包 §e%3$s 发§r",
+            "mimic": "§7[item:gtsr:MimicAmmo20Pack@0|20 mm 拟态弹药包]    每包 §e%3$s 发§r"
           },
           {
             "type": "dynamic",
@@ -7980,12 +7968,8 @@
             "columns": [
               "模式",
               "伤害/发",
-              "溅射半径 (格)",
-              "引爆条件"
-            ],
-            "fuses": [
-              "命中",
-              "距目标 §e1.5 格"
+              "射速 (发/秒)",
+              "穿甲 (点)"
             ]
           },
           {
@@ -8002,8 +7986,8 @@
         "detail": [
           {
             "type": "damage",
-            "text": "§7[item:gtsr:Ammo20Pack@0|20 mm 弹药包]    穿甲 §e%2$s§7 点    每包 §e%4$s 发§7    §e%5$s 发/秒§r",
-            "mimic": "§7[item:gtsr:MimicAmmo20Pack@0|20 mm 拟态弹药包]    穿甲 §e%2$s§7 点    每包 §e%4$s 发§7    §e%5$s 发/秒§r"
+            "text": "§7[item:gtsr:Ammo20Pack@0|20 mm 弹药包]    每包 §e%3$s 发§r",
+            "mimic": "§7[item:gtsr:MimicAmmo20Pack@0|20 mm 拟态弹药包]    每包 §e%3$s 发§r"
           },
           {
             "type": "dynamic",
@@ -8011,17 +7995,10 @@
             "columns": [
               "模式",
               "伤害/发",
-              "溅射半径 (格)",
-              "引爆条件"
-            ],
-            "fuses": [
-              "命中",
-              "距目标 §e1.5 格"
+              "射速 (发/秒)",
+              "穿甲 (点)",
+              "溅射半径 (格)"
             ]
-          },
-          {
-            "type": "line",
-            "text": "§7停火 §e1 秒§7后开始散热，降至 §e25%§7 解锁。§r"
           },
           {
             "type": "line",
@@ -8037,8 +8014,8 @@
         "quick": [
           {
             "type": "damage",
-            "text": "§7[item:gtsr:Ammo20Pack@0|20 mm 弹药包]    §b%3$s§7    伤害 §e%1$s§r",
-            "mimic": "§7[item:gtsr:MimicAmmo20Pack@0|20 mm 拟态弹药包]    §b%3$s§7    伤害 §e%1$s§r"
+            "text": "§7[item:gtsr:Ammo20Pack@0|20 mm 弹药包]    §b%2$s§7    伤害 §e%1$s§r",
+            "mimic": "§7[item:gtsr:MimicAmmo20Pack@0|20 mm 拟态弹药包]    §b%2$s§7    伤害 §e%1$s§r"
           },
           {
             "type": "line",
@@ -8117,8 +8094,8 @@
         "common": [
           {
             "type": "damage",
-            "text": "§7[item:gtsr:Ammo35Pack@0|35 mm 弹药包]    穿甲 §e%2$s§7 点§r",
-            "mimic": "§7[item:gtsr:MimicAmmo35Pack@0|35 mm 拟态弹药包]    穿甲 §e%2$s§7 点§r"
+            "text": "§7[item:gtsr:Ammo35Pack@0|35 mm 弹药包]    每包 §e%3$s 发§r",
+            "mimic": "§7[item:gtsr:MimicAmmo35Pack@0|35 mm 拟态弹药包]    每包 §e%3$s 发§r"
           },
           {
             "type": "dynamic",
@@ -8126,13 +8103,10 @@
             "columns": [
               "模式",
               "伤害/发",
-              "弹量 (发)",
-              "射速 (发/分)"
+              "射速 (发/秒)",
+              "穿甲 (点)",
+              "弹容 (发)"
             ]
-          },
-          {
-            "type": "line",
-            "text": "§7切换模式会重新装填。§r"
           },
           {
             "type": "line",
@@ -8148,8 +8122,8 @@
         "detail": [
           {
             "type": "damage",
-            "text": "§7[item:gtsr:Ammo35Pack@0|35 mm 弹药包]    穿甲 §e%2$s§7 点§r",
-            "mimic": "§7[item:gtsr:MimicAmmo35Pack@0|35 mm 拟态弹药包]    穿甲 §e%2$s§7 点§r"
+            "text": "§7[item:gtsr:Ammo35Pack@0|35 mm 弹药包]    每包 §e%3$s 发§r",
+            "mimic": "§7[item:gtsr:MimicAmmo35Pack@0|35 mm 拟态弹药包]    每包 §e%3$s 发§r"
           },
           {
             "type": "dynamic",
@@ -8157,18 +8131,11 @@
             "columns": [
               "模式",
               "伤害/发",
-              "弹量 (发)",
-              "射速 (发/分)",
+              "射速 (发/秒)",
+              "穿甲 (点)",
+              "弹容 (发)",
               "爆炸半径 (格)"
             ]
-          },
-          {
-            "type": "line",
-            "text": "§7切换模式会重新装填。§r"
-          },
-          {
-            "type": "line",
-            "text": "§7霰榴弹在目标前 §e4 格§7内分裂，伤害按命中片数计算。§r"
           },
           {
             "type": "line",
@@ -8184,8 +8151,8 @@
         "quick": [
           {
             "type": "damage",
-            "text": "§7[item:gtsr:Ammo35Pack@0|35 mm 弹药包]    §b%3$s§7    伤害 §e%1$s§r",
-            "mimic": "§7[item:gtsr:MimicAmmo35Pack@0|35 mm 拟态弹药包]    §b%3$s§7    伤害 §e%1$s§r"
+            "text": "§7[item:gtsr:Ammo35Pack@0|35 mm 弹药包]    §b%2$s§7    伤害 §e%1$s§r",
+            "mimic": "§7[item:gtsr:MimicAmmo35Pack@0|35 mm 拟态弹药包]    §b%2$s§7    伤害 §e%1$s§r"
           },
           {
             "type": "line",
@@ -8275,8 +8242,8 @@
               "[item:gtsr:SteamEntangledSingularity@0|普通奇点]",
               "[item:gtsr:CriticalSteamEntangledSingularity@0|临界奇点]"
             ],
-            "text": "§b普通§7牵引 §e%s 秒§7后爆炸。§d失稳§7蓄力 §e%s 秒§7，松手发射。§r",
-            "unstable": "§d失稳§7蓄满 §e%s 秒§7后松手，命中即爆。§r"
+            "text": "§b普通§7牵引 §e%s 秒§7    §d失稳§7蓄力 §e%s 秒§r",
+            "unstable": "§d失稳§7    蓄力 §e%s 秒§r"
           },
           {
             "type": "line",
@@ -8296,7 +8263,7 @@
             "columns": [
               "奇点",
               "牵引半径 (格)",
-              "伤害/秒",
+              "牵引伤害/秒",
               "爆炸半径 (格)",
               "物理 + 魔法"
             ],
@@ -8304,12 +8271,8 @@
               "[item:gtsr:SteamEntangledSingularity@0|普通奇点]",
               "[item:gtsr:CriticalSteamEntangledSingularity@0|临界奇点]"
             ],
-            "text": "§b普通§7牵引 §e%s 秒§7后爆炸。§d失稳§7蓄力 §e%s 秒§7，松手发射。§r",
-            "unstable": "§d失稳§7蓄满 §e%s 秒§7后松手，命中即爆。§r"
-          },
-          {
-            "type": "line",
-            "text": "§7飞行中再次按下扳机，§e0.5 秒§7后遥爆。§r"
+            "text": "§b普通§7牵引 §e%s 秒§7    §d失稳§7蓄力 §e%s 秒§r",
+            "unstable": "§d失稳§7    蓄力 §e%s 秒§r"
           },
           {
             "type": "line",
@@ -8325,7 +8288,7 @@
         "quick": [
           {
             "type": "line",
-            "text": "§b普通§7牵引后爆炸，§d失稳§7蓄力 §e3 秒§7后松手发射。§r"
+            "text": "§b普通§7牵引 §e16 秒§7    §d失稳§7蓄力 §e3 秒§r"
           },
           {
             "type": "line",
@@ -8350,7 +8313,7 @@
         "common": [
           {
             "type": "line",
-            "text": "§7从背包消耗 [item:gtsr:ContainmentAmmo@0|核约束弹药]，辐射无视护甲。§r"
+            "text": "§7[item:gtsr:ContainmentAmmo@0|核约束弹药]§r"
           },
           {
             "type": "dynamic",
@@ -8371,10 +8334,6 @@
           },
           {
             "type": "line",
-            "text": "§7射线松手后仍计时。§r"
-          },
-          {
-            "type": "line",
             "binding": "weaponKeys",
             "text": "§7[key:%1$s] 切换模式§r"
           },
@@ -8387,13 +8346,14 @@
         "detail": [
           {
             "type": "line",
-            "text": "§7从背包消耗 [item:gtsr:ContainmentAmmo@0|核约束弹药]，辐射无视护甲。§r"
+            "text": "§7[item:gtsr:ContainmentAmmo@0|核约束弹药]§r"
           },
           {
             "type": "dynamic",
             "binding": "weapon.stats",
             "columns": [
               "模式",
+              "伤害/秒",
               "伤害/次",
               "次数/秒",
               "每枚持续 (秒)",
@@ -8409,14 +8369,6 @@
           },
           {
             "type": "line",
-            "text": "§7约束场冷却 §e4 秒§7，自己的多个约束场伤害不叠加。§r"
-          },
-          {
-            "type": "line",
-            "text": "§7射线松手后仍计时。§r"
-          },
-          {
-            "type": "line",
             "binding": "weaponKeys",
             "text": "§7[key:%1$s] 切换模式§r"
           },
@@ -8429,7 +8381,7 @@
         "quick": [
           {
             "type": "line",
-            "text": "§7每枚 [item:gtsr:ContainmentAmmo@0|核约束弹药] 可展开 §e1 个§7约束场或维持 §e6 秒§7射线。§r"
+            "text": "§7[item:gtsr:ContainmentAmmo@0|核约束弹药]    约束场 §e12 秒§7    射线 §e6 秒§r"
           },
           {
             "type": "ammo"

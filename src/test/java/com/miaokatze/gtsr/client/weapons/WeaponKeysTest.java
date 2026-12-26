@@ -50,7 +50,7 @@ class WeaponKeysTest {
         KeyBinding mode = add("key.tacz.fire_mode", Keyboard.KEY_B);
         WeaponKeys keys = register(Collections.emptyMap());
         assertEquals(4, bindings.size());
-        assertEquals(net.minecraft.util.StatCollector.translateToLocal("gtsr.weapon.key.comma"), keys.modeLabel());
+        assertEquals(",", keys.modeLabel());
         KeyBinding.onTick(Keyboard.KEY_B);
         assertEquals(0, keys.press(Keyboard.KEY_B, false, false));
         assertTrue(mode.isPressed());

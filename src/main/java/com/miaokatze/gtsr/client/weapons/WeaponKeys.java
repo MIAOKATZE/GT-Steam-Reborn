@@ -183,8 +183,7 @@ public final class WeaponKeys {
 
     private String label(KeyBinding key) {
         if (!usable(key)) return "";
-        if (key.getKeyCode() == Keyboard.KEY_COMMA && (!combos || Chords.plain(key)))
-            return StatCollector.translateToLocal("gtsr.weapon.key.comma");
+        if (key.getKeyCode() == Keyboard.KEY_COMMA && (!combos || Chords.plain(key))) return ",";
         return combos ? Chords.label(key) : GameSettings.getKeyDisplayString(key.getKeyCode());
     }
 
@@ -203,6 +202,7 @@ public final class WeaponKeys {
     }
 
     private static String keycap(String text) {
+        if (",".equals(text)) return " §e§l,§r§7 ";
         return text.isEmpty() ? StatCollector.translateToLocal("miaokatzecore.keys.unbound") : text;
     }
 

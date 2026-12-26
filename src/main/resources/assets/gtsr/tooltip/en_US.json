@@ -7824,21 +7824,17 @@
         "common": [
           {
             "type": "damage",
-            "text": "§7[item:gtsr:Ammo762Pack@0|7.62 mm pack]    Ignores §e%2$s§7 armor    §e%4$s rounds/pack§r",
-            "mimic": "§7[item:gtsr:MimicAmmo762Pack@0|7.62 mm mimic pack]    Ignores §e%2$s§7 armor    §e%4$s rounds/pack§r"
+            "text": "§7[item:gtsr:Ammo762Pack@0|7.62 mm pack]    §e%3$s rounds/pack§r",
+            "mimic": "§7[item:gtsr:MimicAmmo762Pack@0|7.62 mm mimic pack]    §e%3$s rounds/pack§r"
           },
           {
             "type": "dynamic",
             "binding": "weapon.stats",
             "columns": [
               "Mode",
-              "Damage/shot",
-              "Max shots/s",
-              "Heat lock"
-            ],
-            "lock": [
-              "§cYes",
-              "§aNo"
+              "Dmg/shot",
+              "Shots/s",
+              "Armor pen."
             ]
           },
           {
@@ -7855,27 +7851,19 @@
         "detail": [
           {
             "type": "damage",
-            "text": "§7[item:gtsr:Ammo762Pack@0|7.62 mm pack]    Ignores §e%2$s§7 armor    §e%4$s rounds/pack§r",
-            "mimic": "§7[item:gtsr:MimicAmmo762Pack@0|7.62 mm mimic pack]    Ignores §e%2$s§7 armor    §e%4$s rounds/pack§r"
+            "text": "§7[item:gtsr:Ammo762Pack@0|7.62 mm pack]    §e%3$s rounds/pack§r",
+            "mimic": "§7[item:gtsr:MimicAmmo762Pack@0|7.62 mm mimic pack]    §e%3$s rounds/pack§r"
           },
           {
             "type": "dynamic",
             "binding": "weapon.stats",
             "columns": [
               "Mode",
-              "Damage/shot",
-              "Max shots/s",
-              "First shot (s)",
-              "Heat lock"
-            ],
-            "lock": [
-              "§cYes",
-              "§aNo"
+              "Dmg/shot",
+              "Shots/s",
+              "Armor pen.",
+              "Spin-up (s)"
             ]
-          },
-          {
-            "type": "line",
-            "text": "§7Cooling starts after §e1 s§7. Fire again at §e25%§7 heat.§r"
           },
           {
             "type": "line",
@@ -7891,8 +7879,8 @@
         "quick": [
           {
             "type": "damage",
-            "text": "§7[item:gtsr:Ammo762Pack@0|7.62 mm pack]    §b%3$s§7    Damage §e%1$s§r",
-            "mimic": "§7[item:gtsr:MimicAmmo762Pack@0|7.62 mm mimic pack]    §b%3$s§7    Damage §e%1$s§r"
+            "text": "§7[item:gtsr:Ammo762Pack@0|7.62 mm pack]    §b%2$s§7    Damage §e%1$s§r",
+            "mimic": "§7[item:gtsr:MimicAmmo762Pack@0|7.62 mm mimic pack]    §b%2$s§7    Damage §e%1$s§r"
           },
           {
             "type": "line",
@@ -7971,21 +7959,17 @@
         "common": [
           {
             "type": "damage",
-            "text": "§7[item:gtsr:Ammo20Pack@0|20 mm pack]    Ignores §e%2$s§7 armor    §e%4$s rounds/pack§7    §e%5$s shots/s§r",
-            "mimic": "§7[item:gtsr:MimicAmmo20Pack@0|20 mm mimic pack]    Ignores §e%2$s§7 armor    §e%4$s rounds/pack§7    §e%5$s shots/s§r"
+            "text": "§7[item:gtsr:Ammo20Pack@0|20 mm pack]    §e%3$s rounds/pack§r",
+            "mimic": "§7[item:gtsr:MimicAmmo20Pack@0|20 mm mimic pack]    §e%3$s rounds/pack§r"
           },
           {
             "type": "dynamic",
             "binding": "weapon.stats",
             "columns": [
               "Mode",
-              "Damage/shot",
-              "Splash radius (blocks)",
-              "Fuse"
-            ],
-            "fuses": [
-              "Impact",
-              "Within §e1.5 blocks"
+              "Dmg/shot",
+              "Shots/s",
+              "Armor pen."
             ]
           },
           {
@@ -8002,26 +7986,19 @@
         "detail": [
           {
             "type": "damage",
-            "text": "§7[item:gtsr:Ammo20Pack@0|20 mm pack]    Ignores §e%2$s§7 armor    §e%4$s rounds/pack§7    §e%5$s shots/s§r",
-            "mimic": "§7[item:gtsr:MimicAmmo20Pack@0|20 mm mimic pack]    Ignores §e%2$s§7 armor    §e%4$s rounds/pack§7    §e%5$s shots/s§r"
+            "text": "§7[item:gtsr:Ammo20Pack@0|20 mm pack]    §e%3$s rounds/pack§r",
+            "mimic": "§7[item:gtsr:MimicAmmo20Pack@0|20 mm mimic pack]    §e%3$s rounds/pack§r"
           },
           {
             "type": "dynamic",
             "binding": "weapon.stats",
             "columns": [
               "Mode",
-              "Damage/shot",
-              "Splash radius (blocks)",
-              "Fuse"
-            ],
-            "fuses": [
-              "Impact",
-              "Within §e1.5 blocks"
+              "Dmg/shot",
+              "Shots/s",
+              "Armor pen.",
+              "Splash (blocks)"
             ]
-          },
-          {
-            "type": "line",
-            "text": "§7Cooling starts after §e1 s§7. Fire again at §e25%§7 heat.§r"
           },
           {
             "type": "line",
@@ -8037,8 +8014,8 @@
         "quick": [
           {
             "type": "damage",
-            "text": "§7[item:gtsr:Ammo20Pack@0|20 mm pack]    §b%3$s§7    Damage §e%1$s§r",
-            "mimic": "§7[item:gtsr:MimicAmmo20Pack@0|20 mm mimic pack]    §b%3$s§7    Damage §e%1$s§r"
+            "text": "§7[item:gtsr:Ammo20Pack@0|20 mm pack]    §b%2$s§7    Damage §e%1$s§r",
+            "mimic": "§7[item:gtsr:MimicAmmo20Pack@0|20 mm mimic pack]    §b%2$s§7    Damage §e%1$s§r"
           },
           {
             "type": "line",
@@ -8117,22 +8094,19 @@
         "common": [
           {
             "type": "damage",
-            "text": "§7[item:gtsr:Ammo35Pack@0|35 mm pack]    Ignores §e%2$s§7 armor§r",
-            "mimic": "§7[item:gtsr:MimicAmmo35Pack@0|35 mm mimic pack]    Ignores §e%2$s§7 armor§r"
+            "text": "§7[item:gtsr:Ammo35Pack@0|35 mm pack]    §e%3$s rounds/pack§r",
+            "mimic": "§7[item:gtsr:MimicAmmo35Pack@0|35 mm mimic pack]    §e%3$s rounds/pack§r"
           },
           {
             "type": "dynamic",
             "binding": "weapon.stats",
             "columns": [
               "Mode",
-              "Damage/shot",
-              "Rounds",
-              "RPM"
+              "Dmg/shot",
+              "Shots/s",
+              "Armor pen.",
+              "Capacity"
             ]
-          },
-          {
-            "type": "line",
-            "text": "§7Changing modes reloads the launcher.§r"
           },
           {
             "type": "line",
@@ -8148,27 +8122,20 @@
         "detail": [
           {
             "type": "damage",
-            "text": "§7[item:gtsr:Ammo35Pack@0|35 mm pack]    Ignores §e%2$s§7 armor§r",
-            "mimic": "§7[item:gtsr:MimicAmmo35Pack@0|35 mm mimic pack]    Ignores §e%2$s§7 armor§r"
+            "text": "§7[item:gtsr:Ammo35Pack@0|35 mm pack]    §e%3$s rounds/pack§r",
+            "mimic": "§7[item:gtsr:MimicAmmo35Pack@0|35 mm mimic pack]    §e%3$s rounds/pack§r"
           },
           {
             "type": "dynamic",
             "binding": "weapon.stats",
             "columns": [
               "Mode",
-              "Damage/shot",
-              "Rounds",
-              "RPM",
-              "Blast radius (blocks)"
+              "Dmg/shot",
+              "Shots/s",
+              "Armor pen.",
+              "Capacity",
+              "Blast (blocks)"
             ]
-          },
-          {
-            "type": "line",
-            "text": "§7Changing modes reloads the launcher.§r"
-          },
-          {
-            "type": "line",
-            "text": "§7Canister splits within §e4 blocks§7 of the target. Each fragment hits separately.§r"
           },
           {
             "type": "line",
@@ -8184,8 +8151,8 @@
         "quick": [
           {
             "type": "damage",
-            "text": "§7[item:gtsr:Ammo35Pack@0|35 mm pack]    §b%3$s§7    Damage §e%1$s§r",
-            "mimic": "§7[item:gtsr:MimicAmmo35Pack@0|35 mm mimic pack]    §b%3$s§7    Damage §e%1$s§r"
+            "text": "§7[item:gtsr:Ammo35Pack@0|35 mm pack]    §b%2$s§7    Damage §e%1$s§r",
+            "mimic": "§7[item:gtsr:MimicAmmo35Pack@0|35 mm mimic pack]    §b%2$s§7    Damage §e%1$s§r"
           },
           {
             "type": "line",
@@ -8275,8 +8242,8 @@
               "[item:gtsr:SteamEntangledSingularity@0|Standard]",
               "[item:gtsr:CriticalSteamEntangledSingularity@0|Critical]"
             ],
-            "text": "§bStandard§7 pulls for §e%s s§7. §dUnstable§7 charges for §e%s s§7 and fires on release.§r",
-            "unstable": "§dUnstable§7 fires on release after §e%s s§7 and detonates on impact.§r"
+            "text": "§bStandard§7 pull §e%s s§7    §dUnstable§7 charge §e%s s§r",
+            "unstable": "§dUnstable§7    Charge §e%s s§r"
           },
           {
             "type": "line",
@@ -8296,7 +8263,7 @@
             "columns": [
               "Core",
               "Pull (blocks)",
-              "Dmg/s",
+              "Pull dmg/s",
               "Blast (blocks)",
               "Physical + magic"
             ],
@@ -8304,12 +8271,8 @@
               "[item:gtsr:SteamEntangledSingularity@0|Standard]",
               "[item:gtsr:CriticalSteamEntangledSingularity@0|Critical]"
             ],
-            "text": "§bStandard§7 pulls for §e%s s§7. §dUnstable§7 charges for §e%s s§7 and fires on release.§r",
-            "unstable": "§dUnstable§7 fires on release after §e%s s§7 and detonates on impact.§r"
-          },
-          {
-            "type": "line",
-            "text": "§7Press fire again in flight to trigger after §e0.5 s§7.§r"
+            "text": "§bStandard§7 pull §e%s s§7    §dUnstable§7 charge §e%s s§r",
+            "unstable": "§dUnstable§7    Charge §e%s s§r"
           },
           {
             "type": "line",
@@ -8325,7 +8288,7 @@
         "quick": [
           {
             "type": "line",
-            "text": "§bStandard§7 pulls, then detonates. §dUnstable§7 fires on release after §e3 s§7.§r"
+            "text": "§bStandard§7 pull §e16 s§7    §dUnstable§7 charge §e3 s§r"
           },
           {
             "type": "line",
@@ -8350,7 +8313,7 @@
         "common": [
           {
             "type": "line",
-            "text": "§7Uses [item:gtsr:ContainmentAmmo@0|Nuclear Containment Cell] from your inventory. Radiation ignores armor.§r"
+            "text": "§7[item:gtsr:ContainmentAmmo@0|Nuclear Containment Cell]§r"
           },
           {
             "type": "dynamic",
@@ -8371,10 +8334,6 @@
           },
           {
             "type": "line",
-            "text": "§7The beam timer continues after release.§r"
-          },
-          {
-            "type": "line",
             "binding": "weaponKeys",
             "text": "§7[key:%1$s] Switch mode§r"
           },
@@ -8387,16 +8346,17 @@
         "detail": [
           {
             "type": "line",
-            "text": "§7Uses [item:gtsr:ContainmentAmmo@0|Nuclear Containment Cell] from your inventory. Radiation ignores armor.§r"
+            "text": "§7[item:gtsr:ContainmentAmmo@0|Nuclear Containment Cell]§r"
           },
           {
             "type": "dynamic",
             "binding": "weapon.stats",
             "columns": [
               "Mode",
-              "Damage/hit",
+              "Dmg/s",
+              "Dmg/hit",
               "Hits/s",
-              "Seconds/cell",
+              "s/cell",
               "Reach"
             ],
             "ranges": [
@@ -8406,14 +8366,6 @@
           },
           {
             "type": "ammo"
-          },
-          {
-            "type": "line",
-            "text": "§7Field cooldown §e4 s§7. Your fields do not stack.§r"
-          },
-          {
-            "type": "line",
-            "text": "§7The beam timer continues after release.§r"
           },
           {
             "type": "line",
@@ -8429,7 +8381,7 @@
         "quick": [
           {
             "type": "line",
-            "text": "§7One [item:gtsr:ContainmentAmmo@0|Nuclear Containment Cell] powers §e1 field§7 or §e6 s§7 of beam fire.§r"
+            "text": "§7[item:gtsr:ContainmentAmmo@0|Nuclear Containment Cell]    Field §e12 s§7    Beam §e6 s§r"
           },
           {
             "type": "ammo"

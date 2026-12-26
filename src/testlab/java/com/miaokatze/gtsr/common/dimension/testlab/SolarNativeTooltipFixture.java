@@ -816,7 +816,7 @@ public final class SolarNativeTooltipFixture {
             int tables = "QUICK".equals(tier) ? 0 : 1;
             require(layouts.size() == tables, "All weapon tables must render");
             String text = String.valueOf(current.get("allTexts"));
-            require(!text.contains("[,]") && !text.contains("gtsr.weapon.key."), "Readable mode key");
+            require(!text.contains("[,]") && !text.contains("[逗号]") && !text.contains("[Comma]"), "Readable mode key");
             require(
                 current.get("componentClasses")
                     .toString()

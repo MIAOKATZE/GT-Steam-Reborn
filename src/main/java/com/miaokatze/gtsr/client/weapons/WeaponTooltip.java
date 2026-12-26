@@ -38,10 +38,8 @@ public final class WeaponTooltip {
             block.get(field)
                 .getAsString(),
             damage(kind, mode, gun),
-            number(WeaponEnchantments.penetration(kind, gun)),
             WeaponHud.modeLabel(kind, mode),
-            kind.capacity,
-            number(20D / WeaponMode.interval(kind, mode)));
+            kind.capacity);
     }
 
     private static String damage(WeaponKind kind, int mode, ItemStack gun) {
@@ -68,10 +66,11 @@ public final class WeaponTooltip {
                 if (kind == WeaponKind.CONTAINMENT) {
                     boolean beam = mode == WeaponMode.ALTERNATE;
                     double rate = 20D / (beam ? WeaponMode.interval(kind, mode) : EntityContainmentField.PERIOD);
-                    if (columns.size() == 5) {
+                    row.add(number(shot.radiationDamage(mode) * rate));
+                    if (columns.size() == 6) {
                         row.add(number(shot.radiationDamage(mode)));
                         row.add(number(rate));
-                    } else row.add(number(shot.radiationDamage(mode) * rate));
+                    }
                     row.add(
                         seconds(
                             beam ? WeaponController.BEAM_TICKS
@@ -83,25 +82,19 @@ public final class WeaponTooltip {
                             number(beam ? EntityContainmentField.RANGE : shot.fieldRadius())));
                 } else {
                     row.add(damage(kind, mode, stack));
-                    switch (kind) {
-                        case LM12 -> {
-                            row.add(number(20D / WeaponMode.lm12Interval(WeaponMode.lm12SpinLimit(mode), mode)));
-                            if (columns.size() == 5)
-                                row.add(seconds(WeaponMode.lm12SpinStart(mode) / WeaponMode.SPIN_STEP));
-                            row.add(cell(block, "lock", mode));
-                        }
-                        case T20 -> {
-                            row.add(number(EntityWeaponProjectile.blastRadius(kind, mode)));
-                            row.add(cell(block, "fuses", mode));
-                        }
-                        case QLZ04 -> {
-                            row.add(Integer.toString(WeaponMode.capacity(kind, mode)));
-                            row.add(number(1200D / WeaponMode.interval(kind, mode)));
-                            if (columns.size() == 5) row.add(
-                                mode == WeaponMode.ALTERNATE ? "—"
-                                    : number(EntityWeaponProjectile.blastRadius(kind, mode)));
-                        }
-                        default -> throw new IllegalArgumentException(kind.name());
+                    int interval = kind == WeaponKind.LM12
+                        ? WeaponMode.lm12Interval(WeaponMode.lm12SpinLimit(mode), mode)
+                        : WeaponMode.interval(kind, mode);
+                    row.add(number(20D / interval));
+                    row.add(number(WeaponEnchantments.penetration(kind, stack)));
+                    if (kind == WeaponKind.QLZ04) row.add(Integer.toString(WeaponMode.capacity(kind, mode)));
+                    if (columns.size() > row.size()) {
+                        row.add(switch (kind) {
+                            case LM12 -> seconds(WeaponMode.lm12SpinStart(mode) / WeaponMode.SPIN_STEP);
+                            case T20, QLZ04 -> kind == WeaponKind.QLZ04 && mode == WeaponMode.ALTERNATE ? "—"
+                                : number(EntityWeaponProjectile.blastRadius(kind, mode));
+                            default -> throw new IllegalArgumentException(kind.name());
+                        });
                     }
                 }
                 rows.add(row);
