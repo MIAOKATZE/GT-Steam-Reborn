@@ -523,8 +523,8 @@ public final class RoyalFilmFixture {
                 return;
             }
             require(actor.worldObj == court && actor.isEntityAlive(), "Lost the walker");
-            if (ready != index) {
-                require(++waitForEntry <= 400, "Client did not reach the entry");
+            if (ready != index || walk.awaitingShield(actor)) {
+                require(++waitForEntry <= 400, "Client not at entry or arrival protection still active");
                 return;
             }
             cast = elapsed++;

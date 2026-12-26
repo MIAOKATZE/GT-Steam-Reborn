@@ -122,12 +122,10 @@ final class CombatAudition {
             }
         }
         if (tick == 30) {
-            require(
-                target != null && target.isEntityAlive()
-                    && actor.canEntityBeSeen(target)
-                    && actor.getDistanceSqToEntity(target) <= 3.15 * 3.15
-                    && !actor.capabilities.disableDamage,
-                "No visible platform guard in reach");
+            require(!actor.capabilities.disableDamage && !actor.capabilities.isCreativeMode, "Protected listener");
+            require(target != null && target.isEntityAlive(), "No living platform guard in reach");
+            require(actor.canEntityBeSeen(target), "Lost sight of the guard");
+            require(actor.getDistanceSqToEntity(target) <= 3.15 * 3.15, "Guard moved out of reach");
             require(target.attackEntityFrom(DamageSource.causePlayerDamage(actor), 3F), "Could not alert the guard");
         }
         if (target instanceof EntityResidualOathguard guard && tick > 30) {

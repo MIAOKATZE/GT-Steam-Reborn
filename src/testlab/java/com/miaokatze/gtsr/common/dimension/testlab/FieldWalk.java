@@ -268,11 +268,11 @@ final class FieldWalk {
 
     void transfer(EntityPlayerMP actor, WorldServer w) {
         double x = start[0] + .5, z = start[2] + .5;
-        // The first listener may still be in the overworld. Establish the correct world and load
-        // the entry column before using its native block and entity collision checks.
+        // Enter outside the arrival shield radius, then check support at the actual listening point.
+        // Keep both transfers in one tick, as in RaidServer. No capability flags are changed.
         boolean guard = audition != null && number == 3;
         if (audition != null) {
-            TestLabCommand.transfer(actor, w, guard ? x : x + 8, start[1] + 1, z, 0, 0);
+            TestLabCommand.transfer(actor, w, x + 8, start[1] + 1, z, 0, 0);
             RaidServer.load(w, start[0] >> 4, start[2] >> 4);
         }
         for (double dy : new double[] { 0, -.5, .5, -1, 1, -1.5, 1.5, -2, 2 }) {
@@ -285,6 +285,10 @@ final class FieldWalk {
             return;
         }
         throw new IllegalStateException("Blocked entry " + site + " at " + x + "," + start[1] + "," + z);
+    }
+
+    boolean awaitingShield(EntityPlayerMP actor) {
+        return audition != null && actor.capabilities.disableDamage;
     }
 
     boolean atEntry(EntityPlayer p) {
