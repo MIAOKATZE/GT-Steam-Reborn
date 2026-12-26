@@ -24,7 +24,6 @@ import com.miaokatze.gtsr.client.encounter.GlScope;
 import com.miaokatze.gtsr.common.weapons.PortableWeapons;
 import com.miaokatze.gtsr.common.weapons.Snapshot;
 import com.miaokatze.gtsr.common.weapons.WeaponKind;
-import com.miaokatze.gtsr.common.weapons.WeaponMode;
 import com.miaokatze.gtsr.common.weapons.WeaponPose;
 import com.miaokatze.miaokatzecore.client.camera.WorldCameraHooks;
 import com.miaokatze.miaokatzecore.client.render.MatrixAttributeScope;
@@ -102,10 +101,6 @@ public final class PortableWeaponPlayerPose {
         if (kind == null) return;
         float partial = PortableWeaponClient.renderPartialTicks();
         Vec3 right = WeaponPose.localGrip();
-        if (kind == WeaponKind.SINGULARITY) {
-            Vec3 offset = WeaponPose.singularityReloadBody(PortableWeaponClient.reloadProgress(p, partial));
-            right = right.addVector(offset.xCoord, offset.yCoord, offset.zCoord);
-        }
         WeaponPose.Physical pose = model.bipedRightArm instanceof Sleeve sleeve ? sleeve.pose
             : WeaponPose.physical(p, kind, partial);
         // The model's head angle already includes RendererLivingEntity's mount and body-yaw correction.
@@ -119,15 +114,11 @@ public final class PortableWeaponPlayerPose {
     }
 
     static Vec3 leftHand(EntityPlayer p, WeaponKind kind, float partial) {
-        if (kind == WeaponKind.SINGULARITY) return WeaponMotion.singleHand(
-            PortableWeaponClient.reloadProgress(p, partial),
-            PortableWeaponClient.remoteProgress(p, partial));
+        if (kind == WeaponKind.SINGULARITY)
+            return WeaponMotion.singleHand(PortableWeaponClient.remoteProgress(p, partial));
         if (kind == WeaponKind.CONTAINMENT) return WeaponMotion.cellHand(ContainmentModel.cellAge(p, partial));
         Snapshot state = PortableWeaponClient.snapshot(p);
-        return WeaponMotion.feedHand(
-            kind,
-            state != null && state.mode == WeaponMode.DRUM,
-            PortableWeaponClient.reloadProgress(p, partial));
+        return WeaponMotion.feedHand(kind, state, PortableWeaponClient.reloadProgress(p, partial));
     }
 
     private static void aimArm(ModelRenderer arm, EntityPlayer p, WeaponPose.Physical pose, float partial, Vec3 local,
@@ -237,10 +228,6 @@ public final class PortableWeaponPlayerPose {
             GL11.glTranslated(-RenderManager.renderPosX, -RenderManager.renderPosY, -RenderManager.renderPosZ);
             Vec3 r = view.right;
             Vec3 grip = WeaponPose.localGrip(), support = leftHand(p, kind, partial);
-            if (kind == WeaponKind.SINGULARITY) {
-                Vec3 offset = WeaponPose.singularityReloadBody(PortableWeaponClient.reloadProgress(p, partial));
-                grip = grip.addVector(offset.xCoord, offset.yCoord, offset.zCoord);
-            }
             boolean modern = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH)
                 == GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT);
             Vec3 shoulder = view.point(Vec3.createVectorHelper(.46, -.10, .98));

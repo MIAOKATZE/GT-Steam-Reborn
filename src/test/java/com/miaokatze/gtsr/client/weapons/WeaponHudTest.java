@@ -64,7 +64,7 @@ class WeaponHudTest {
         assertTrue(WeaponHud.showWarning(state, .49f));
         assertFalse(WeaponHud.showWarning(state, .5f));
         assertFalse(WeaponHud.showWarning(state, 1));
-        assertTrue(WeaponHud.showReload(WeaponKind.SINGULARITY, state));
+        assertFalse(WeaponHud.showReload(WeaponKind.SINGULARITY, state));
         assertFalse(WeaponHud.showReload(WeaponKind.CONTAINMENT, state));
         state.inFlight = true;
         assertFalse(WeaponHud.showReload(WeaponKind.SINGULARITY, state));
@@ -122,7 +122,7 @@ class WeaponHudTest {
         Snapshot state = new Snapshot();
         assertEquals(WeaponHud.Alert.EMPTY, WeaponHud.alert(WeaponKind.SINGULARITY, state));
         state.reserve = 1;
-        assertEquals(WeaponHud.Alert.LOAD, WeaponHud.alert(WeaponKind.SINGULARITY, state));
+        assertEquals(WeaponHud.Alert.LOW, WeaponHud.alert(WeaponKind.SINGULARITY, state));
         state.inFlight = true;
         assertEquals(WeaponHud.Alert.NONE, WeaponHud.alert(WeaponKind.SINGULARITY, state));
         state.inFlight = false;

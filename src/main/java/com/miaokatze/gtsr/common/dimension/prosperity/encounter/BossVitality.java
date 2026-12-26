@@ -7,16 +7,16 @@ package com.miaokatze.gtsr.common.dimension.prosperity.encounter;
 public final class BossVitality {
 
     public static final int LAYER = 1000;
-    public static final int FOUNDRY = 50 * LAYER;
-    public static final int HIVE = 60 * LAYER;
-    public static final int KING = 80 * LAYER;
-    public static final int MIMETIC = 200 * LAYER;
-    public static final int COURT = 500 * LAYER;
+    public static final int FOUNDRY = 100 * LAYER;
+    public static final int HIVE = 160 * LAYER;
+    public static final int KING = 240 * LAYER;
+    public static final int MIMETIC = 500 * LAYER;
+    public static final int COURT = 999 * LAYER;
     public static final int SHIFT_TICKS = 60;
     public static final float RANGED_CAP = 20F;
 
-    public static final int ECHO_SCHEMA = 3;
-    static final int KING_SCHEMA = 7;
+    public static final int ECHO_SCHEMA = 4;
+    static final int KING_SCHEMA = 8;
 
     private BossVitality() {}
 
@@ -49,6 +49,7 @@ public final class BossVitality {
     public static float migrateKing(float oldHealth, int schema) {
         if (!(oldHealth > 0)) return 0;
         if (schema >= KING_SCHEMA) return Math.min(KING, oldHealth);
+        if (schema == 7) return rescale(oldHealth, 80000, KING);
         if (schema >= 5) return rescale(oldHealth, schema == 5 ? 120000 : 240000, KING);
         float old = schema == 0 ? oldHealth * 3 : oldHealth;
         if (schema < 4) old = old > 1500 ? 2400 + (old - 1500) * .4F : old * 1.6F;

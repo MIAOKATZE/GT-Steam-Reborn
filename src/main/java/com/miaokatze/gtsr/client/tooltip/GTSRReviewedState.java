@@ -54,7 +54,7 @@ final class GTSRReviewedState {
                         Locale.ROOT,
                         block.get("text")
                             .getAsString(),
-                        reading(WeaponEnchantments.damage(kind, stack)),
+                        reading(WeaponEnchantments.damage(kind, WeaponController.mode(stack, kind), stack)),
                         reading(WeaponEnchantments.penetration(kind, stack))));
             }
             case "charge" -> page.line(

@@ -12,7 +12,6 @@ import com.miaokatze.gtsr.common.weapons.Snapshot;
 import com.miaokatze.gtsr.common.weapons.WeaponController;
 import com.miaokatze.gtsr.common.weapons.WeaponKind;
 import com.miaokatze.gtsr.common.weapons.WeaponMode;
-import com.miaokatze.gtsr.common.weapons.WeaponPose;
 import com.miaokatze.miaokatzecore.client.render.MatrixAttributeScope;
 
 /** Project 1225. The shield opens about four tangential hinges. The muzzle remains on the physical bore. */
@@ -26,45 +25,72 @@ final class ContainmentModel {
         return cellAge(PortableWeaponClient.snapshot(player), partial);
     }
 
-    /** A pulse refreshes shotAge every four ticks. Only the start of a paid window cycles the carrier. */
+    /** Paid cells travel once, never on the intermediate four-tick beam pulses. Negative time is the next tray. */
     static float cellAge(Snapshot state, float partial) {
-        if (state == null || state.shotSerial <= 0) return 15;
+        if (state == null || state.shotSerial <= 0) return 16;
         boolean beam = state.shotInterval == ContainmentBeam.INTERVAL;
+        if (beam && state.beamTicks > 0
+            && state.beamTicks <= 12
+            && state.reserve > 0
+            && state.chargeTicks > 0
+            && state.mode == WeaponMode.ALTERNATE) return Math.min(0, partial - state.beamTicks);
         float age = beam ? WeaponController.BEAM_TICKS - state.beamTicks : state.shotAge;
-        return Math.max(0, Math.min(15, age + partial));
+        return Math.max(0, Math.min(16, age + partial));
     }
 
-    static float cellTravel(float age) {
-        float t = Math.max(0, Math.min(1, Math.min(age / 4, (12 - age) / 5)));
-        return t * t * (3 - 2 * t);
+    static Vec3 spent(float age) {
+        double t = Math.max(0, age);
+        return Vec3.createVectorHelper(-.095 * t, .09 * t - .027 * t * t, -.054 * t);
     }
 
-    static Vec3 cellOffset(float travel) {
-        return Vec3.createVectorHelper(-.245 * travel, -.055 * travel, 0);
+    static Vec3 incoming(float age) {
+        float fetch = WeaponMotion.ease((age - 3) / 5), seat = WeaponMotion.ease((age - 8) / 4);
+        return Vec3.createVectorHelper(-.44 * (1 - seat), -.63 * (1 - fetch), .052 * (1 - fetch));
     }
 
-    static void draw(EntityPlayer player, float partial, float reload, int mode) {
+    private static void cell(Vec3 travel, float roll, boolean projection) {
+        GL11.glPushMatrix();
+        GL11.glPushAttrib(
+            GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT | GL11.GL_DEPTH_BUFFER_BIT);
+        try {
+            GL11.glTranslated(travel.xCoord, travel.yCoord, travel.zCoord);
+            GL11.glTranslatef(-.225F, -.038F, .157F);
+            GL11.glRotatef(roll, 0, 0, 1);
+            GL11.glTranslatef(.225F, .038F, -.157F);
+            if (projection) {
+                GL11.glDisable(GL11.GL_LIGHTING);
+                GL11.glEnable(GL11.GL_BLEND);
+                GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE);
+                GL11.glDepthMask(false);
+                GL11.glColor4f(.28F, .85F, 1F, .42F);
+            }
+            part("cell");
+        } finally {
+            GL11.glPopAttrib();
+            GL11.glPopMatrix();
+        }
+    }
+
+    static void draw(EntityPlayer player, float partial, int mode) {
         Snapshot state = PortableWeaponClient.snapshot(player);
         boolean beam = mode == WeaponMode.ALTERNATE;
-        float travel = cellTravel(cellAge(state, partial));
+        float service = cellAge(state, partial);
+        float travel = WeaponMotion.cellReach(service);
         float age = PortableWeaponClient.shotAge(player, partial);
         float power = beam && state != null && state.chargeTicks > 0 && state.beamTicks > 0 ? 1
             : (float) FieldMesh.clamp(1 - age / (beam ? 7 : 16));
         float aperture = (beam ? 0 : 3) + (beam ? 4 : 9) * power + 2 * travel;
-
         part("body");
-        GL11.glPushMatrix();
-        try {
-            if (reload > 0 || travel > 0) {
-                Vec3 offset = reload > 0
-                    ? WeaponPose.reloadOffset(WeaponKind.CONTAINMENT, WeaponMotion.transfer(reload))
-                    : cellOffset(travel);
-                GL11.glTranslated(offset.xCoord, offset.yCoord, offset.zCoord);
-            }
+        if (service < 0) {
             part("cell");
-        } finally {
-            GL11.glPopMatrix();
-        }
+            double lift = WeaponMotion.ease(1 + service / 12);
+            cell(Vec3.createVectorHelper(-.44, -1.18 + .55 * lift, .052), -20, true);
+        } else if (service < 16) {
+            if (state.spentCell && service < 10) cell(spent(service), service * 17, false);
+            if (service >= 3) cell(incoming(service), -20 * (1 - WeaponMotion.ease((service - 3) / 5)), false);
+        } else if (state == null || state.beamTicks > 0 || state.shotAge < WeaponKind.CONTAINMENT.interval) {
+            part("cell");
+        } else if (state.reserve > 0) cell(incoming(16), 0, true);
         for (int i = 0; i < WINGS.length; i++) {
             GL11.glPushMatrix();
             try {

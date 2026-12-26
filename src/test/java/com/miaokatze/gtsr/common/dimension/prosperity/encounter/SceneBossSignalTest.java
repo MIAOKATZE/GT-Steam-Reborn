@@ -31,7 +31,7 @@ class SceneBossSignalTest {
 
     private static final UUID PLAYER = new UUID(23, -617);
     private static final String[] CODES = { "", "dc-10", "dc-08", "dc-02", "do-02", "do-01" };
-    private static final int[] LAYERS = { 0, 80, 60, 50, 200, 500 };
+    private static final int[] LAYERS = { 0, 240, 160, 100, 500, 999 };
 
     private static SceneBossSignal scene(int kind) {
         SceneBossSignal s = new SceneBossSignal();

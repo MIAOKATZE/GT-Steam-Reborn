@@ -3,7 +3,10 @@
 
 package com.miaokatze.gtsr.common.weapons;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
+import java.util.WeakHashMap;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
@@ -16,6 +19,7 @@ import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 
+import com.github.bsideup.jabel.Desugar;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EncounterHitboxes;
 
 import cpw.mods.fml.common.registry.IEntityAdditionalSpawnData;
@@ -26,11 +30,34 @@ public final class EntityContainmentField extends Entity implements IEntityAddit
 
     public static final int PERIOD = 5;
     public static final double RANGE = 100;
+    private static final Map<World, Pulses> PULSES = new WeakHashMap<>();
     private UUID owner;
     WeaponDamageSource.Launch launch;
     private WeaponShotEnchantments enchantments = new WeaponShotEnchantments();
     private int duration, age;
     private long deployed;
+
+    @Desugar
+    private record Hit(UUID shooter, UUID target) {}
+
+    /** Server thread only. Expire receipts on the next active pulse, never on an idle world tick. */
+    static final class Pulses {
+
+        private final Map<Hit, Long> hits = new HashMap<>();
+        private long tick;
+
+        void advance(long now) {
+            if (now == tick) return;
+            if (now < tick || now - tick >= PERIOD) hits.clear();
+            else hits.values()
+                .removeIf(previous -> now - previous >= PERIOD);
+            tick = now;
+        }
+
+        boolean claim(UUID shooter, UUID target) {
+            return hits.putIfAbsent(new Hit(shooter, target), tick) == null;
+        }
+    }
 
     public EntityContainmentField(World world) {
         super(world);
@@ -59,11 +86,11 @@ public final class EntityContainmentField extends Entity implements IEntityAddit
         Vec3 muzzle = pose.modelPoint(local.xCoord, local.yCoord, local.zCoord);
         Vec3 eye = WeaponPose.eye(player, 1);
         // The muzzle may have passed through a one-block wall when pressed up against it.
-        Vec3 obstruction = clip(world, eye, muzzle);
-        if (obstruction != null) return null;
+        if (clip(world, eye, muzzle) != null) return null;
         Vec3 aim = muzzle
             .addVector(pose.forward.xCoord * RANGE, pose.forward.yCoord * RANGE, pose.forward.zCoord * RANGE);
-        Vec3 wall = clip(world, muzzle, aim);
+        MovingObjectPosition block = clip(world, muzzle, aim);
+        Vec3 wall = block == null ? null : block.hitVec;
         Vec3 end = wall == null ? aim : wall;
         boolean beam = mode == WeaponMode.ALTERNATE;
         WeaponShotEnchantments frozen = new WeaponShotEnchantments(gun);
@@ -80,9 +107,10 @@ public final class EntityContainmentField extends Entity implements IEntityAddit
             Vec3 hit = EntityWeaponProjectile.proximityIntercept(bounds, muzzle, end, beam ? .40 : .10);
             if (hit == null) continue;
             // A thick beam must not wrap around the last face of a solid block.
-            if (wall != null && behind(bounds, muzzle, wall)) continue;
+            if (wall != null && behind(bounds, muzzle, wall) || !EntityWeaponProjectile.exposed(world, hit, bounds))
+                continue;
             if (beam) {
-                source.hit(target, WeaponKind.CONTAINMENT.damage * (1 + .2f * frozen.tearing));
+                source.hit(target, WeaponMode.damage(WeaponKind.CONTAINMENT, mode) * (1 + .2f * frozen.tearing));
             } else if (muzzle.squareDistanceTo(hit) < nearest) {
                 end = hit;
                 nearest = muzzle.squareDistanceTo(hit);
@@ -95,7 +123,9 @@ public final class EntityContainmentField extends Entity implements IEntityAddit
             field.enchantments = frozen;
             field.duration = 240 + 30 * frozen.duration;
             field.deployed = world.getTotalWorldTime();
-            field.setPosition(end.xCoord, end.yCoord, end.zCoord);
+            // A field placed on a wall must trace out from the incident side of either block face.
+            Vec3 origin = end == wall ? EntityWeaponProjectile.blastOrigin(block, end) : end;
+            field.setPosition(origin.xCoord, origin.yCoord, origin.zCoord);
             if (!world.spawnEntityInWorld(field)) {
                 field.setDead();
                 return null;
@@ -104,14 +134,13 @@ public final class EntityContainmentField extends Entity implements IEntityAddit
         return new Shot(muzzle, end);
     }
 
-    private static Vec3 clip(World world, Vec3 a, Vec3 b) {
-        MovingObjectPosition hit = world.func_147447_a(
+    private static MovingObjectPosition clip(World world, Vec3 a, Vec3 b) {
+        return world.func_147447_a(
             Vec3.createVectorHelper(a.xCoord, a.yCoord, a.zCoord),
             Vec3.createVectorHelper(b.xCoord, b.yCoord, b.zCoord),
             false,
             true,
             false);
-        return hit == null ? null : hit.hitVec;
     }
 
     public static boolean behind(AxisAlignedBB box, Vec3 from, Vec3 end) {
@@ -128,13 +157,20 @@ public final class EntityContainmentField extends Entity implements IEntityAddit
 
     private void pulse(EntityPlayer player) {
         double r = radius();
+        Vec3 center = Vec3.createVectorHelper(posX, posY, posZ);
+        Pulses pulses = PULSES.computeIfAbsent(worldObj, ignored -> new Pulses());
+        pulses.advance(worldObj.getTotalWorldTime());
         WeaponDamageSource source = radiation(this, player, enchantments);
         for (Object object : worldObj
             .getEntitiesWithinAABB(EntityLivingBase.class, EncounterHitboxes.candidates(boundingBox.expand(r, r, r)))) {
             EntityLivingBase target = (EntityLivingBase) object;
             if (target == player || !target.isEntityAlive()) continue;
-            if (EncounterHitboxes.distanceSquared(target, posX, posY, posZ) <= r * r)
-                source.hit(target, 210 * (1 + .2f * enchantments.tearing));
+            if (EncounterHitboxes.distanceSquared(target, posX, posY, posZ) <= r * r
+                && EntityWeaponProjectile.exposed(worldObj, center, EncounterHitboxes.attackBounds(target))
+                && pulses.claim(owner, target.getUniqueID()))
+                source.hit(
+                    target,
+                    WeaponMode.damage(WeaponKind.CONTAINMENT, WeaponMode.STANDARD) * (1 + .2f * enchantments.tearing));
         }
     }
 
@@ -150,7 +186,7 @@ public final class EntityContainmentField extends Entity implements IEntityAddit
     }
 
     public float radius() {
-        return 24 + enchantments.diffusion;
+        return 16 + enchantments.diffusion;
     }
 
     public boolean expired() {

@@ -217,8 +217,13 @@ public final class WeaponNetwork {
             b.writeFloat(s.spin);
             b.writeBoolean(s.focusing);
             b.writeBoolean(s.overheated);
-            int hud = (s.hit ? 1 : 0) | (s.inFlight ? 2 : 0) | (s.alternateAmmo ? 4 : 0);
+            int hud = (s.hit ? 1 : 0) | (s.inFlight ? 2 : 0)
+                | (s.alternateAmmo ? 4 : 0)
+                | (s.swappingFeed ? 8 : 0)
+                | (s.drawTicks > 0 ? 16 : 0)
+                | (s.spentCell ? 32 : 0);
             if (hud != 0) b.writeByte(hud);
+            if (s.drawTicks > 0) b.writeByte(s.drawTicks);
         }
 
         public void fromBytes(ByteBuf b) {
@@ -250,6 +255,9 @@ public final class WeaponNetwork {
             s.hit = (hud & 1) != 0;
             s.inFlight = (hud & 2) != 0;
             s.alternateAmmo = (hud & 4) != 0;
+            s.spentCell = (hud & 32) != 0;
+            s.swappingFeed = (hud & 8) != 0;
+            if ((hud & 16) != 0) s.drawTicks = b.readUnsignedByte();
         }
     }
 

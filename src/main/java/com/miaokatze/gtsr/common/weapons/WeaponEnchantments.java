@@ -253,9 +253,14 @@ public final class WeaponEnchantments extends Enchantment {
     }
 
     public static float damage(WeaponKind k, ItemStack s) {
+        return damage(k, WeaponMode.STANDARD, s);
+    }
+
+    /** Freeze the damage of a single hit, including a single pellet, before launch. */
+    public static float damage(WeaponKind k, int mode, ItemStack s) {
         int ap = level(s, piercing), fire = ap == 0 ? level(s, incendiary) : 0,
             hp = ap == 0 && fire == 0 ? level(s, hollowPoint) : 0;
-        return (float) new Modifiers(k.damage).add(0, .05 * (ap + fire) + .25 * hp, 1)
+        return (float) new Modifiers(WeaponMode.damage(k, mode)).add(0, .05 * (ap + fire) + .25 * hp, 1)
             .value();
     }
 

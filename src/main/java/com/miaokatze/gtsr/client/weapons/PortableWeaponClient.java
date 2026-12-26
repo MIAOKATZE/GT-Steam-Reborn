@@ -186,6 +186,8 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
         float previousSpinAngle, spinAngle;
         int previousDrum;
         long seated = -2;
+        float releasePower;
+        long releaseStart;
     }
 
     public static void register() {
@@ -326,8 +328,7 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
                 Snapshot prior = state.snapshot;
                 if (s.kind != WeaponKind.QLZ04.id || s.mode != WeaponMode.DRUM
                     || prior == null
-                    || prior.shotSerial != s.shotSerial
-                    || s.reloadTicks > 0) state.seated = -2;
+                    || prior.shotSerial != s.shotSerial) state.seated = -2;
                 else if (prior.kind == s.kind && prior.mode == s.mode
                     && prior.reloadTicks > 0
                     && s.magazine > prior.magazine) {
@@ -335,6 +336,23 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
                         state.previousDrum = prior.magazine;
                         state.seated = clock;
                     }
+                if (s.kind == WeaponKind.SINGULARITY.id && prior != null
+                    && prior.kind == s.kind
+                    && prior.mode == s.mode
+                    && prior.ammoType == s.ammoType
+                    && prior.chargeTicks > 0
+                    && prior.chargeDuration > 0
+                    && s.chargeTicks == 0) {
+                    state.releasePower = prior.shotSerial == s.shotSerial && prior.mode == WeaponMode.ALTERNATE
+                        ? clamp(prior.chargeTicks / (float) prior.chargeDuration)
+                        : 0;
+                    state.releaseStart = clock;
+                } else if (prior == null || s.kind != prior.kind
+                    || s.mode != prior.mode
+                    || s.ammoType != prior.ammoType
+                    || s.chargeTicks > 0
+                    || s.inFlight
+                    || s.remoteTicks > 0) state.releasePower = 0;
                 state.snapshot = s;
                 state.received = clock;
                 VISUALS.state(s, prior);
@@ -438,8 +456,23 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
         if (state == null || s == null
             || s.chargeTicks <= 0
             || s.chargeDuration <= 0
-            || player == Minecraft.getMinecraft().thePlayer && !buttons.firing) return 0;
+            || s.mode == WeaponMode.ALTERNATE && player == Minecraft.getMinecraft().thePlayer && !buttons.firing)
+            return 0;
         return clamp((s.chargeTicks + clock - state.received + partial) / s.chargeDuration);
+    }
+
+    static float corePower(EntityPlayer p, float partial) {
+        Snapshot s = snapshot(p);
+        if (s == null || s.kind != WeaponKind.SINGULARITY.id || s.inFlight || s.remoteTicks > 0) return 0;
+        State state = STATES.get(p.getEntityId());
+        float draw = clamp((s.drawTicks + partial) / WeaponMode.DRAW_TICKS);
+        float decay = Math.max(0, state.releasePower - (clock - state.releaseStart + partial) / 12F);
+        if (s.drawTicks <= 0) return decay;
+        float charge = s.mode == WeaponMode.ALTERNATE && s.chargeTicks > 0
+            ? clamp((s.chargeTicks + clock - state.received + partial) / WeaponMode.UNSTABLE_TICKS)
+            : 0;
+        float ready = draw * (.42F + .25F * (float) Math.sin(Math.PI * draw));
+        return ready + (1 - ready) * Math.max(charge, decay);
     }
 
     public static float remoteProgress(EntityPlayer player, float partial) {

@@ -108,7 +108,7 @@ public final class WeaponVisuals {
         if (kind == WeaponKind.CONTAINMENT || slotChanged)
             fields.trigger(p, active && firing && kind == WeaponKind.CONTAINMENT && !slotChanged);
         localMotorAllowed = active && kind == WeaponKind.LM12;
-        localChargeAllowed = active && firing && kind == WeaponKind.SINGULARITY && !slotChanged;
+        localChargeAllowed = active && kind == WeaponKind.SINGULARITY && !slotChanged;
         if (!localChargeAllowed) {
             MotorLoopSound charge = charges.remove(p.getEntityId());
             if (charge != null) stopCharge(charge);
@@ -200,8 +200,8 @@ public final class WeaponVisuals {
             float progress = PortableWeaponClient.chargeProgress(player, 1);
             double distance = Math.sqrt(mc.thePlayer.getDistanceSqToEntity(player));
             if (snapshot == null || snapshot.kind != WeaponKind.SINGULARITY.id
-                || snapshot.mode != 1
                 || progress < .02F
+                || snapshot.mode == 0 && progress >= 1
                 || distance >= 32
                 || player == mc.thePlayer && !localChargeAllowed) continue;
             int id = player.getEntityId();
@@ -212,7 +212,8 @@ public final class WeaponVisuals {
                 sound = new MotorLoopSound("gtsr:weapons.coilgun_charge");
                 charges.put(id, sound);
             }
-            sound.tick(player, .70F + .75F * progress, (.10F + .75F * progress) * (float) (1 - distance / 32));
+            float volume = snapshot.mode == 0 ? .32F * (1 - progress) : .10F + .56F * progress;
+            sound.tick(player, .70F + .75F * progress, volume * (float) (1 - distance / 32));
             if (start) mc.getSoundHandler()
                 .playSound(sound);
         }
@@ -228,14 +229,22 @@ public final class WeaponVisuals {
     }
 
     void state(Snapshot s, Snapshot prior) {
+        boolean charged = s.kind == WeaponKind.SINGULARITY.id && s.mode == 1
+            && prior != null
+            && s.kind == prior.kind
+            && prior.mode == s.mode
+            && s.chargeDuration > 0
+            && prior.chargeTicks < s.chargeDuration
+            && s.chargeTicks == s.chargeDuration;
         boolean hot = s.overheated && (prior == null || prior.kind != s.kind || !prior.overheated);
         String contact = WeaponMotion.handling(prior, s);
-        if (!hot && contact == null) return;
+        if (!hot && !charged && contact == null) return;
         Minecraft mc = Minecraft.getMinecraft();
         if (!(mc.theWorld.getEntityByID(s.entityId) instanceof EntityPlayer player) || !player.isEntityAlive()
             || mc.thePlayer.getDistanceSqToEntity(player) >= 16 * 16) return;
         WeaponKind kind = PortableWeapons.kind(player.getHeldItem());
         if (kind == null || kind.id != s.kind) return;
+        if (charged) sound(player.posX, player.posY, player.posZ, "containment_lock", .48F, 1.24F);
         if (hot && player == mc.thePlayer) sound(player.posX, player.posY, player.posZ, "barrel_overheat", .5F, 1);
         if (contact == null) return;
         float pitch = kind == WeaponKind.T20 ? .84F
@@ -288,17 +297,13 @@ public final class WeaponVisuals {
             sound(e.x, e.y, e.z, "containment_lock", .72F, 1);
             return;
         }
-        if (e.type == 2) {
-            sound(e.x, e.y, e.z, "reload_done", .4F, 1);
-            return;
-        }
         if (e.type == 1) {
             if (kind == WeaponKind.SINGULARITY) {
                 fields.collapse(e);
                 return;
             }
             if (kind != WeaponKind.LM12) {
-                QlzImpactFx.impact(mc.theWorld, e.x, e.y, e.z, kind == WeaponKind.T20 ? (e.mode == 1 ? 2.5F : 1F) : 2);
+                QlzImpactFx.impact(mc.theWorld, e.x, e.y, e.z, kind == WeaponKind.T20 ? (e.mode == 1 ? 3F : 1F) : 2);
                 mc.theWorld.playSound(e.x, e.y, e.z, "random.explode", .7F, 1.2F, false);
             }
             return;

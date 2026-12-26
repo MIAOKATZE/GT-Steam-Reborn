@@ -24,6 +24,7 @@ import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
 import net.minecraft.network.NetHandlerPlayServer;
 import net.minecraft.network.NetworkManager;
 import net.minecraft.server.MinecraftServer;
@@ -426,7 +427,7 @@ public final class WeaponAuditCommand extends CommandBase {
             ordinary.getItemDamage() == 0 && WeaponController.data(gun)
                 .getInteger("magazine") == 0 && ordinaryReserve(WeaponKind.QLZ04) == reserveBeforeRefund + 12,
             "QLZ full-pack refund preserves twelve paid ordinary rounds");
-        for (int i = 0; i < 39; i++) control(false, false, false);
+        for (int i = 1; i < 44; i++) control(false, false, false);
         require(
             mimic.getItemDamage() == 12 && WeaponController.data(gun)
                 .getInteger("magazine") == 12,
@@ -446,47 +447,81 @@ public final class WeaponAuditCommand extends CommandBase {
         require(ordinary.getItemDamage() == 20, "QLZ economy free rounds cannot be refunded as new ammunition");
     }
 
-    private void singularityMechanics() {
-        for (int i = 0; i < player.inventory.mainInventory.length; i++) player.inventory.mainInventory[i] = null;
-        player.inventory.currentItem = 0;
-        ItemStack gun = new ItemStack(PortableWeapons.weapons[3]);
-        player.inventory.mainInventory[0] = gun;
-        player.inventory.mainInventory[1] = GTSRItemList.SteamEntangledSingularity.get(4);
+    private void priorCore(boolean paid, boolean refund) {
+        ItemStack loose = setup(WeaponKind.SINGULARITY);
+        NBTTagCompound gun = WeaponController.data(player.getHeldItem());
+        gun.setInteger("loadedType", 1);
+        gun.setInteger("magazine", 1);
+        gun.setInteger("paidMagazine", paid ? 1 : 0);
+        if (paid) {
+            NBTTagList payments = new NBTTagList();
+            NBTTagCompound payment = new NBTTagCompound();
+            payment.setString("id", "");
+            payment.setInteger("paid", 1);
+            payments.appendTag(payment);
+            gun.setTag("magazinePayments", payments);
+        }
         control(false, true, false);
-        for (int i = 0; i < 98; i++) control(false, false, false);
         require(
-            WeaponController.data(gun)
-                .getInteger("magazine") == 0,
-            "1017 no load at tick 99");
+            capturedState.ammoType == 1 && capturedState.magazine == 1 && capturedState.reloadTicks == 0,
+            "1017 preserves an existing critical chamber over loose ordinary reserves");
+        if (refund) {
+            control(false, false, true);
+            int returned = 0;
+            for (ItemStack item : player.inventory.mainInventory)
+                if (PortableWeapons.matches(item, WeaponKind.SINGULARITY, 1)) returned += item.stackSize;
+            require(
+                returned == (paid ? 1 : 0) && capturedState.ammoType == 0,
+                "1017 returns only paid chambers when switching ammunition");
+        } else {
+            for (int i = 1; i < 15; i++) require(modeStep(true, false, false) == 0, "1017 draw gate");
+            require(
+                modeStep(true, false, false) == 1 && liveModeProjectile().critical(),
+                "1017 old chamber launches first on draw tick sixteen");
+            clearModeEntities();
+        }
+        require(
+            loose.stackSize == 4 && gun.getInteger("magazine") == 0
+                && gun.getInteger("paidMagazine") == 0
+                && gun.getTagList("magazinePayments", 10)
+                    .tagCount() == 0,
+            "1017 reconciles the old chamber exactly once");
+    }
+
+    private void singularityMechanics() {
+        for (boolean paid : new boolean[] { false, true }) {
+            priorCore(paid, false);
+            priorCore(paid, true);
+        }
+        ItemStack ordinary = setup(WeaponKind.SINGULARITY);
+        ItemStack criticalStack = GTSRItemList.CriticalSteamEntangledSingularity.get(4);
+        player.inventory.mainInventory[2] = criticalStack;
+        control(false, true, false);
+        for (int i = 1; i < 100; i++) control(false, false, false);
+        require(
+            capturedState.ammoType == 0 && capturedState.reloadTicks == 0
+                && capturedState.magazine == 0
+                && capturedState.drawTicks == 16
+                && ordinary.stackSize == 4
+                && criticalStack.stackSize == 4,
+            "1017 prefers ordinary cores, raises automatically and never prepays on reload");
+        player.inventory.mainInventory[2] = null;
         control(false, false, false);
-        require(
-            WeaponController.data(gun)
-                .getInteger("magazine") == 1 && player.inventory.mainInventory[1].stackSize == 3,
-            "1017 load at tick 100");
-        player.inventory.mainInventory[2] = GTSRItemList.CriticalSteamEntangledSingularity.get(4);
+        player.inventory.mainInventory[2] = criticalStack;
         control(false, false, false);
-        require(
-            WeaponController.data(gun)
-                .getInteger("ammoType") == 0,
-            "1017 type sticks when higher ammo arrives");
+        require(capturedState.ammoType == 0, "1017 type sticks when higher ammo arrives");
         control(false, false, true);
         require(
-            player.inventory.mainInventory[1].stackSize == 4 && WeaponController.data(gun)
-                .getInteger("magazine") == 0,
-            "1017 switch refunds paid round and starts reload");
-        for (int i = 0; i < 99; i++) control(false, false, false);
+            capturedState.ammoType == 1 && capturedState.drawTicks == 1 && capturedState.reloadTicks == 0,
+            "1017 switch restarts the draw without loading a chamber");
+        for (int i = 1; i < 15; i++) require(modeStep(true, false, false) == 0, "1017 switched draw gate");
         require(
-            WeaponController.data(gun)
-                .getInteger("loadedType") == 1,
-            "1017 switched critical reload");
-        control(true, false, false);
-        EntityWeaponProjectile projectile = null;
-        for (Object object : world.loadedEntityList)
-            if (object instanceof EntityWeaponProjectile && !((Entity) object).isDead)
-                projectile = (EntityWeaponProjectile) object;
-        require(projectile != null && projectile.critical(), "1017 critical projectile spawned");
-        owned.add(projectile);
-        require(capturedState.reloadTicks == 100, "1017 shot automatically starts full 100 tick reload");
+            modeStep(true, false, false) == 1 && ordinary.stackSize == 4 && criticalStack.stackSize == 3,
+            "1017 debits only the launched critical round");
+        EntityWeaponProjectile projectile = liveModeProjectile();
+        require(
+            projectile.critical() && capturedState.reloadTicks == 0 && capturedState.shotCooldown == 60,
+            "1017 critical shot has cooldown without reload");
         for (int i = 0; i < 12; i++) control(true, false, false);
         require(!projectile.isDead, "1017 held trigger does not remotely detonate");
         control(false, false, false);
@@ -494,7 +529,7 @@ public final class WeaponAuditCommand extends CommandBase {
         for (int i = 0; i < 8; i++) control(true, false, false);
         require(!projectile.isDead, "1017 remote gesture waits 9 ticks");
         control(true, false, false);
-        require(projectile.isDead, "1017 remote detonation at tick 10 during automatic reload");
+        require(projectile.isDead, "1017 remote detonation at tick 10");
         require(capturedState.remoteTicks == 40, "1017 remote action continues for forty ticks after trigger");
         int nodes = 0;
         for (Object object : world.loadedEntityList)
@@ -507,40 +542,18 @@ public final class WeaponAuditCommand extends CommandBase {
         for (Object object : world.loadedEntityList)
             if (object instanceof EntityWeaponSingularity && !((Entity) object).isDead) after++;
         require(after == nodes && nodes == 1, "1017 one remote action creates exactly one node");
-        // 12 held ticks + one release + 50 action ticks elapsed since the shot.
-        for (int i = 0; i < 36; i++) control(false, false, false);
+        for (int i = 0; i < 100; i++) require(modeStep(false, false, false) == 0, "1017 post-remote idle");
         require(
-            WeaponController.data(gun)
-                .getInteger("magazine") == 0,
-            "1017 automatic reload incomplete at shot plus 99");
-        control(false, false, false);
-        require(
-            WeaponController.data(gun)
-                .getInteger("magazine") == 1,
-            "1017 automatic reload finishes without firing at shot plus 100");
+            capturedState.magazine == 0 && capturedState.reloadTicks == 0
+                && criticalStack.stackSize == 3
+                && ordinary.stackSize == 4,
+            "1017 neither reloads nor consumes a second core after detonation");
         player.inventory.mainInventory[1] = null;
         player.inventory.mainInventory[2] = null;
-        control(true, false, false);
-        require(
-            capturedState.magazine == 0 && capturedState.reloadTicks == 0,
-            "1017 empty inventory cannot begin automatic reload");
-        for (int i = 0; i < 105; i++) control(false, false, false);
-        require(capturedState.magazine == 0, "1017 empty inventory cannot fabricate ammunition");
-        // control() advances only the controller: the empty-inventory shot has not ticked away.
-        // Remove this sub-fixture's projectile before later audits change the player pose/weapon.
-        for (Object object : new ArrayList<Object>(world.loadedEntityList))
-            if (object instanceof EntityWeaponProjectile) {
-                Entity projectileEntity = (Entity) object;
-                owned.add(projectileEntity);
-                projectileEntity.setDead();
-                world.removeEntity(projectileEntity);
-            }
-        for (Object object : new ArrayList<Object>(world.loadedEntityList))
-            if (object instanceof EntityWeaponSingularity) {
-                owned.add((Entity) object);
-                ((Entity) object).setDead();
-                world.removeEntity((Entity) object);
-            }
+        for (int i = 0; i < 105; i++) require(
+            modeStep(true, i == 0, false) == 0 && capturedState.magazine == 0 && capturedState.reloadTicks == 0,
+            "1017 empty inventory cannot fabricate ammunition");
+        clearModeEntities();
         for (boolean critical : new boolean[] { false, true }) {
             EntityCow center = cow(0, 0), outside = cow(critical ? 11 : 6, 0);
             center.getEntityAttribute(SharedMonsterAttributes.maxHealth)
@@ -555,15 +568,15 @@ public final class WeaponAuditCommand extends CommandBase {
                 critical);
             owned.add(node);
             world.spawnEntityInWorld(node);
-            for (int i = 0; i < 159; i++) node.onUpdate();
-            close(center.getHealth(), 300 - 7 * (critical ? 10 : 4), "1017 seven DOT ticks before end");
+            for (int i = 0; i < 319; i++) node.onUpdate();
+            close(center.getHealth(), 300 - 15 * (critical ? 10 : 4), "1017 fifteen DOT ticks before end");
             close(outside.getHealth(), 100, "1017 outside gravity radius");
-            require(!node.isDead, "1017 node lasts through tick 159");
+            require(!node.isDead, "1017 node lasts through tick 319");
             node.onUpdate();
-            require(node.isDead, "1017 node ends at tick 160");
+            require(node.isDead, "1017 node ends at tick 320");
             close(
                 center.getHealth(),
-                300 - 8 * (critical ? 10 : 4) - (critical ? 100 : 40) - (critical ? 30 : 10),
+                300 - 16 * (critical ? 10 : 4) - (critical ? 100 : 40) - (critical ? 30 : 10),
                 "1017 DOT plus physical and magic burst");
             center.setDead();
             outside.setDead();
@@ -574,7 +587,7 @@ public final class WeaponAuditCommand extends CommandBase {
             EntityWeaponSingularity restored = new EntityWeaponSingularity(world);
             restored.readFromNBT(saved);
             require(
-                restored.critical() == critical && restored.life() == 160,
+                restored.critical() == critical && restored.life() == 320 && restored.duration() == 320,
                 "1017 node NBT preserves type and lifetime");
             ByteBuf bytes = Unpooled.buffer();
             node.writeSpawnData(bytes);
@@ -647,7 +660,7 @@ public final class WeaponAuditCommand extends CommandBase {
                     new WeaponShotEnchantments(0, 0, 0, 0, 0, 3));
                 NBTTagCompound saved = new NBTTagCompound();
                 core.writeToNBT(saved);
-                saved.setInteger("age", deathPhase == 0 ? 19 : 159);
+                saved.setInteger("age", deathPhase == 0 ? 19 : core.duration() - 1);
                 core.readFromNBT(saved);
                 // Final tick also deals DOT; offset its four damage for the magic-only death fixture.
                 if (deathPhase == 2) target.getEntityAttribute(SharedMonsterAttributes.maxHealth)
@@ -836,7 +849,7 @@ public final class WeaponAuditCommand extends CommandBase {
                 projectile.enchantments());
             owned.add(node);
             require(
-                node.duration() == 160 + 30 * level && node.blockBudget() == 5 * level,
+                node.duration() == 320 + 30 * level && node.blockBudget() == 5 * level,
                 "1017 duration and actual block budget level " + level);
             close((float) node.absorptionRadius(), (critical ? 10 : 5) + level, "1017 diffusion radius");
             for (int i = 0; i < node.duration(); i++) node.onUpdate();
@@ -867,7 +880,9 @@ public final class WeaponAuditCommand extends CommandBase {
     private void newWeaponMechanics() {
         ItemStack gun = new ItemStack(PortableWeapons.weapons[WeaponKind.SINGULARITY.id]);
         require(PortableWeapons.kind(gun) == WeaponKind.SINGULARITY, "1017 registered");
-        require(WeaponKind.SINGULARITY.reloadTicks == 100, "1017 five-second reload");
+        require(
+            WeaponKind.SINGULARITY.reloadTicks == 0 && WeaponMode.DRAW_TICKS == 16 && WeaponMode.UNSTABLE_TICKS == 60,
+            "1017 draw and unstable charge without a reload");
         close((float) WeaponKind.SINGULARITY.projectileSpeed, .45f, "1017 old grenade speed at 30 percent");
         close((float) WeaponKind.SINGULARITY.gravity, .00315f, "1017 preserves old grenade spatial arc");
         for (WeaponEnchantments ench : new WeaponEnchantments[] { WeaponEnchantments.piercing,
@@ -918,7 +933,8 @@ public final class WeaponAuditCommand extends CommandBase {
 
     private void registrationAndEnchantments() {
         int[] capacities = { 500, 160, 60 };
-        float[] baseDamage = { 4, 20, 24 }, basePenetration = { 5, 8, 10 };
+        float[] baseDamage = { 6, 32, 60 }, basePenetration = { 5, 8, 16 };
+        float[][] hits = { { 6, 5 }, { 32, 22 }, { 60, 4, 48 } };
         WeaponEnchantments[] ench = { WeaponEnchantments.piercing, WeaponEnchantments.incendiary,
             WeaponEnchantments.hollowPoint, WeaponEnchantments.economy };
         for (int i = 0; i < ench.length; i++) {
@@ -946,10 +962,10 @@ public final class WeaponAuditCommand extends CommandBase {
             for (int e = 0; e < 3; e++) for (int level = 1; level <= 3; level++) {
                 ItemStack enchanted = gun.copy();
                 enchanted.addEnchantment(ench[e], level);
-                close(
-                    WeaponEnchantments.damage(k, enchanted),
-                    baseDamage[k.id] * (1 + (e == 2 ? .25f : .05f) * level),
-                    "ench damage");
+                for (int mode = 0; mode < hits[k.id].length; mode++) close(
+                    WeaponEnchantments.damage(k, mode, enchanted),
+                    hits[k.id][mode] * (1 + (e == 2 ? .25f : .05f) * level),
+                    "ench damage " + k + "/" + mode);
                 close(
                     WeaponEnchantments.penetration(k, enchanted),
                     basePenetration[k.id] * (1 + (e == 0 ? .2f : e == 2 ? -.1f : 0) * level),
@@ -1233,7 +1249,10 @@ public final class WeaponAuditCommand extends CommandBase {
                     && result.dimension == state.dimension
                     && result.remoteAmmoType == state.remoteAmmoType
                     && result.chargeTicks == state.chargeTicks
-                    && result.chargeDuration == state.chargeDuration,
+                    && result.chargeDuration == state.chargeDuration
+                    && result.drawTicks == state.drawTicks
+                    && result.swappingFeed == state.swappingFeed
+                    && result.reloadDuration == state.reloadDuration,
                 "actual Snapshot added fields roundtrip");
             bytes.release();
             WeaponNetwork.EffectPacket p = new WeaponNetwork.EffectPacket();
@@ -1384,8 +1403,7 @@ public final class WeaponAuditCommand extends CommandBase {
         int duration = k == WeaponKind.LM12 ? 70 : 30;
         for (int i = 1; i <= duration; i++) if (tick(true, false) > 0) firingTicks.add(i);
         require(!firingTicks.isEmpty(), "real firing produces entity " + k);
-        if (k == WeaponKind.LM12)
-            require(firingTicks.get(0) == 20, "LM12 doubled acceleration reaches spin gate at tick 20");
+        if (k == WeaponKind.LM12) require(firingTicks.get(0) == 10, "LM12 reaches spin gate at tick 10");
         else for (int i = 1; i < firingTicks.size(); i++) require(
             firingTicks.get(i) - firingTicks.get(i - 1) == (k == WeaponKind.T20 ? 8 : 12),
             "real shot interval " + k);
@@ -1561,7 +1579,11 @@ public final class WeaponAuditCommand extends CommandBase {
         p.onUpdate();
         require(p.isDead, "continuous segment finds real target");
         close(center.getHealth(), 100 - kind.damage, "direct hit");
-        close(near.getHealth(), kind == WeaponKind.QLZ04 ? 76 : 100, "radius two / T20 no AOE");
+        // The leading edge of the target is 0.1 blocks past the expanded direct-hit hull.
+        double lateral = near.boundingBox.minX - x;
+        double distance = Math.sqrt(lateral * lateral + .01);
+        float splash = kind == WeaponKind.QLZ04 ? (float) (60 * (1 - .65 * (distance - 1))) : 0;
+        close(near.getHealth(), 100 - splash, "outer grenade falloff / outside T20 standard radius");
         close(far.getHealth(), 100, "outside radius unaffected");
         require(
             world.getBlock(bx, 230, bz) == block && world.getBlockMetadata(bx, 230, bz) == metadata,
@@ -1637,21 +1659,22 @@ public final class WeaponAuditCommand extends CommandBase {
         require(capturedState.mode == 1, "LM C selects suppression on actual server");
         gunData.setBoolean("hot", true);
         gunData.setFloat("heat", 1);
-        for (int i = 0; i < 9; i++) require(modeStep(true, false, false) == 0, "suppression waits below spin20");
-        require(modeStep(true, false, false) == 1, "suppression shoots at spin20 despite hot NBT");
+        for (int i = 0; i < 5; i++) require(modeStep(true, false, false) == 0, "suppression waits below spin12");
+        require(modeStep(true, false, false) == 1, "suppression shoots at spin12 despite hot NBT");
         require(
-            capturedState.chargeTicks == 20 && capturedState.chargeDuration == 80,
-            "LM suppression pre-spin supplies cyan charge progress against full-spin80");
+            capturedState.chargeTicks == 12 && capturedState.chargeDuration == 60,
+            "LM suppression pre-spin supplies cyan charge progress against full-spin60");
         for (int i = 0; i < 85; i++) modeStep(true, false, false);
         require(
             capturedState.shotInterval == 2 && !capturedState.overheated && belt.getItemDamage() > 1,
             "suppression reaches interval2 and keeps firing while visually heated");
-        close(capturedState.spin, 1, "LM suppression visual spin saturates at full-speed80");
+        close(capturedState.spin, 1, "LM suppression visual spin saturates at full-speed60");
         modeStep(false, false, true);
         gunData.setBoolean("hot", true);
         gunData.setFloat("heat", 1);
         require(modeStep(true, false, false) == 0 && capturedState.overheated, "standard LM hot stops firing");
         clearModeEntities();
+        interruptedWheel();
         ItemStack pack = setup(WeaponKind.QLZ04);
         reload(WeaponKind.QLZ04);
         gunData = WeaponController.data(player.getHeldItem());
@@ -1660,11 +1683,23 @@ public final class WeaponAuditCommand extends CommandBase {
             int paid = gunData.getInteger("paidMagazine");
             int prior = pack.getItemDamage();
             modeStep(false, false, true);
+            int duration = mode == WeaponMode.DRUM ? 88 : 44;
             require(
-                capturedState.mode == mode && capturedState.magazine == 0 && capturedState.reloadTicks == 39,
+                capturedState.mode == mode && capturedState.magazine == 0
+                    && capturedState.reloadTicks == duration - 1
+                    && capturedState.reloadDuration == duration
+                    && capturedState.swappingFeed == (mode != 1),
                 "QLZ C clears magazine and begins reload mode=" + mode);
             require(pack.getItemDamage() == prior - paid, "QLZ mode switch refunds only paid rounds mode=" + mode);
-            for (int i = 0; i < 39; i++) modeStep(false, false, false);
+            for (int elapsed = 2; elapsed <= duration; elapsed++) {
+                require(modeStep(false, false, false) == 0, "QLZ mode change never fires");
+                int loaded = mode == WeaponMode.DRUM ? Math.min(8, Math.max(0, 1 + Math.floorDiv(elapsed - 30, 7)))
+                    : elapsed >= 31 ? 12 : 0;
+                require(
+                    capturedState.magazine == loaded && pack.getItemDamage() == spent + loaded
+                        && gunData.getInteger("paidMagazine") == loaded,
+                    "QLZ seat " + mode + "/" + elapsed);
+            }
             int capacity = mode == 2 ? 8 : 12;
             require(
                 capturedState.magazine == capacity && pack.getItemDamage() == spent + capacity,
@@ -1694,7 +1729,7 @@ public final class WeaponAuditCommand extends CommandBase {
         require(
             pack.getItemDamage() == 0 && ordinaryReserve(WeaponKind.QLZ04) == reserveBeforeRefund + paidBeforeRefund,
             "QLZ full ordinary pack preserves the exact paid refund remainder");
-        for (int i = 0; i < 39; i++) modeStep(false, false, false);
+        for (int i = 1; i < 44; i++) modeStep(false, false, false);
         gunData.setInteger("paidMagazine", 0);
         gunData.removeTag("magazinePayments");
         int before = pack.getItemDamage();
@@ -1712,6 +1747,40 @@ public final class WeaponAuditCommand extends CommandBase {
                 + " controls-serverTick heat cadence paid-refund segment-proximity fragments charge instant-blast");
     }
 
+    private void interruptedWheel() {
+        ItemStack pack = setup(WeaponKind.QLZ04);
+        NBTTagCompound gun = WeaponController.data(player.getHeldItem());
+        gun.setInteger("mode", WeaponMode.DRUM);
+        for (int tick = 1; tick <= 28; tick++) {
+            int loaded = tick / 7 - 1;
+            require(
+                modeStep(false, tick == 1, false) == 0 && capturedState.magazine == Math.max(0, loaded)
+                    && pack.getItemDamage() == capturedState.magazine,
+                "QLZ incremental wheel contact " + tick);
+        }
+        for (int i = 0; i <= 9; i++) require(
+            modeStep(true, false, false) == 0 && capturedState.reloadTicks == 9 - i
+                && capturedState.magazine == 3
+                && pack.getItemDamage() == 3,
+            "QLZ pressing fire closes the wheel before buying another round");
+        require(
+            modeStep(true, false, false) == 1 && capturedState.magazine == 2
+                && gun.getInteger("paidMagazine") == 2
+                && pack.getItemDamage() == 3,
+            "QLZ resumes after closing with the three seated rounds only");
+        clearModeEntities();
+        for (int tick = 1; tick <= 14; tick++) modeStep(false, tick == 1, false);
+        require(capturedState.magazine == 3 && pack.getItemDamage() == 4, "QLZ resumes at next empty chamber");
+        player.inventory.currentItem = 2;
+        controller.serverTick();
+        player.inventory.currentItem = 0;
+        for (int i = 0; i < 8; i++) require(modeStep(true, false, false) == 0, "QLZ latch survives a slot swap");
+        require(
+            modeStep(true, false, false) == 1 && capturedState.magazine == 2 && pack.getItemDamage() == 4,
+            "QLZ slot swap retains paid chambers without continuing the interrupted reload");
+        clearModeEntities();
+    }
+
     private void modeProjectileBehavior() {
         setup(WeaponKind.T20);
         // A diagonal miss lies inside an expanded cube but outside the exact 1.5-radius rounded target bounds.
@@ -1719,7 +1788,7 @@ public final class WeaponAuditCommand extends CommandBase {
         EntityWeaponProjectile miss = modeTrajectory(
             WeaponKind.T20,
             1,
-            16,
+            22,
             x - 3,
             corner.boundingBox.maxY + 1.2,
             corner.boundingBox.maxZ + 1.2,
@@ -1729,26 +1798,26 @@ public final class WeaponAuditCommand extends CommandBase {
         miss.onUpdate();
         require(!miss.isDead && corner.getHealth() == 100, "T20 diagonal proximity outside sphere does not trigger");
         clearModeEntities();
-        EntityCow center = cow(0, 3), splash = cow(2, 3);
-        EntityWeaponProjectile airburst = modeTrajectory(WeaponKind.T20, 1, 16, x, 230.6, z - 2, 0, 0, 10);
+        EntityCow center = cow(0, 3), splash = cow(2.8, 3);
+        EntityWeaponProjectile airburst = modeTrajectory(WeaponKind.T20, 1, 22, x, 230.6, z - 2, 0, 0, 10);
         airburst.onUpdate();
         require(airburst.isDead, "T20 fast segment crossing entire proximity sphere detonates");
-        close(center.getHealth(), 84, "T20 airburst physical damage16");
-        close(splash.getHealth(), 84, "T20 airburst radius2.5 actual off-axis splash");
+        close(center.getHealth(), 78, "T20 airburst physical damage22");
+        close(splash.getHealth(), 78, "T20 airburst radius3 actual off-axis splash");
         clearModeEntities();
         center = cow(0, 3);
         EntityCow near = cow(.8, 3), far = cow(1.8, 3);
-        EntityWeaponProjectile standard = modeTrajectory(WeaponKind.T20, 0, 20, x, 230.6, z, 0, 0, 5);
+        EntityWeaponProjectile standard = modeTrajectory(WeaponKind.T20, 0, 32, x, 230.6, z, 0, 0, 5);
         standard.onUpdate();
-        close(center.getHealth(), 80, "T20 standard physical damage20");
-        close(near.getHealth(), 80, "T20 standard radius1 actual splash");
+        close(center.getHealth(), 68, "T20 standard physical damage32");
+        close(near.getHealth(), 68, "T20 standard radius1 actual splash");
         close(far.getHealth(), 100, "T20 standard radius1 excludes distant entity");
         clearModeEntities();
         setup(WeaponKind.QLZ04);
         player.getHeldItem()
             .addEnchantment(Enchantment.looting, 3);
         EntityCow ahead = cow(0, 3.8);
-        EntityWeaponProjectile grenade = modeTrajectory(WeaponKind.QLZ04, 1, 24, x, 230.6, z, 0, 0, .2);
+        EntityWeaponProjectile grenade = modeTrajectory(WeaponKind.QLZ04, 1, 4, x, 230.6, z, 0, 0, .2);
         grenade.onUpdate();
         require(grenade.isDead, "QLZ shotgun detects entity in next forward4 before direct collision");
         int fragments = 0;
@@ -1802,18 +1871,18 @@ public final class WeaponAuditCommand extends CommandBase {
         try {
             require(world.setBlock(bx, by, bz, Blocks.stone, 0, 2), "mode wall fixture install");
             cow(0, 3.8);
-            EntityWeaponProjectile blocked = modeTrajectory(WeaponKind.QLZ04, 1, 24, x, 230.6, z, 0, 0, .2);
+            EntityWeaponProjectile blocked = modeTrajectory(WeaponKind.QLZ04, 1, 4, x, 230.6, z, 0, 0, .2);
             blocked.onUpdate();
             require(!blocked.isDead, "QLZ lookahead cannot airburst through nearer wall");
             clearModeEntities();
             EntityCow behind = cow(0, 3.8);
-            EntityWeaponProjectile shell = modeTrajectory(WeaponKind.T20, 1, 16, x, 230.6, z - 1, 0, 0, 10);
+            EntityWeaponProjectile shell = modeTrajectory(WeaponKind.T20, 1, 22, x, 230.6, z - 1, 0, 0, 10);
             shell.onUpdate();
             require(
                 shell.isDead && shell.posZ < bz,
                 "T20 nearest wall/proximity impact is resolved within flown segment");
             require(
-                world.getBlock(bx, by, bz) == Blocks.stone && behind.getHealth() <= 100,
+                world.getBlock(bx, by, bz) == Blocks.stone && behind.getHealth() == 100,
                 "mode projectile leaves terrain intact");
         } finally {
             world.setBlock(bx, by, bz, prior, metadata, 2);
@@ -1905,21 +1974,26 @@ public final class WeaponAuditCommand extends CommandBase {
             ItemStack gun = player.getHeldItem();
             gun.addEnchantment(WeaponEnchantments.quenching, 2);
             gun.addEnchantment(Enchantment.looting, 3);
-            player.inventory.mainInventory[1] = (critical ? GTSRItemList.CriticalSteamEntangledSingularity
+            ItemStack reserve = (critical ? GTSRItemList.CriticalSteamEntangledSingularity
                 : GTSRItemList.SteamEntangledSingularity).get(4);
+            player.inventory.mainInventory[1] = reserve;
             modeStep(false, false, true);
             modeStep(false, true, false);
-            for (int i = 0; i < 99; i++) modeStep(false, false, false);
             require(
-                capturedState.magazine == 1 && capturedState.mode == 1,
-                "1017 unstable loaded via production reload");
-            for (int i = 0; i < 99; i++) require(modeStep(true, false, false) == 0, "1017 partial hold cannot shoot");
+                capturedState.magazine == 0 && capturedState.mode == 1
+                    && capturedState.reloadTicks == 0
+                    && capturedState.chargeDuration == 60
+                    && reserve.stackSize == 4,
+                "1017 unstable reads loose cores without starting a mechanical reload");
+            for (int i = 0; i < 59; i++) require(modeStep(true, false, false) == 0, "1017 partial hold cannot shoot");
             require(
-                modeStep(false, false, false) == 0 && capturedState.magazine == 1,
-                "1017 early release cancels without consuming loaded ammunition");
-            for (int i = 0; i < 110; i++)
+                modeStep(false, false, false) == 0 && capturedState.chargeTicks == 0 && reserve.stackSize == 4,
+                "1017 early release on tick 59 cancels without consuming ammunition");
+            for (int i = 0; i < 70; i++)
                 require(modeStep(true, false, false) == 0, "1017 full hold never automatically fires");
-            require(capturedState.chargeTicks == 100, "1017 server charge saturates at100ticks");
+            require(
+                capturedState.chargeTicks == 60 && reserve.stackSize == 4,
+                "1017 server charge saturates at 60 ticks without prepayment");
             int cancelledSerial = player.getEntityData()
                 .getInteger("gtsr.weaponShotSerial");
             WeaponNetwork.Controls cancel = new WeaponNetwork.Controls();
@@ -1941,7 +2015,8 @@ public final class WeaponAuditCommand extends CommandBase {
                 cancelBytes.release();
             }
             require(
-                capturedState.chargeTicks == 0 && capturedState.magazine == 1
+                capturedState.chargeTicks == 0 && capturedState.magazine == 0
+                    && reserve.stackSize == 4
                     && player.getEntityData()
                         .getInteger("gtsr.weaponShotSerial") == cancelledSerial,
                 "1017 inventory GUI full-charge lost focus cancels instead of treating it as release-to-fire");
@@ -1952,12 +2027,12 @@ public final class WeaponAuditCommand extends CommandBase {
                 modeStep(true, false, false) == 0 && capturedState.chargeTicks == 0,
                 "1017 explicit cancel while trigger held blocks recharge until actual release");
             modeStep(false, false, false);
-            for (int i = 0; i < 100; i++) require(
+            for (int i = 0; i < 60; i++) require(
                 modeStep(true, false, false) == 0,
                 "1017 charge can restart after GUI cancel and actual trigger release");
             require(
-                modeStep(false, false, false) == 1 && capturedState.reloadTicks == 100,
-                "1017 full release creates one projectile and auto reloads");
+                modeStep(false, false, false) == 1 && capturedState.reloadTicks == 0 && reserve.stackSize == 3,
+                "1017 full release creates one projectile and spends one loose core");
             EntityWeaponProjectile shot = liveModeProjectile();
             require(
                 shot.mode() == 1 && shot.critical() == critical && shot.enchantments().looting == 3,
@@ -2009,7 +2084,7 @@ public final class WeaponAuditCommand extends CommandBase {
             close(
                 collisionTarget.getHealth(),
                 500 - (critical ? 260 : 100) * 1.4f,
-                "1017 unstable entity impact immediately applies final blast without eight-second pull");
+                "1017 unstable entity impact immediately applies final blast without a sustained pull");
             for (Object object : world.loadedEntityList) require(
                 !(object instanceof EntityWeaponSingularity) || ((Entity) object).isDead,
                 "1017 unstable collision also leaves no sustained node");
@@ -2021,16 +2096,21 @@ public final class WeaponAuditCommand extends CommandBase {
             controller.serverTick();
             player.inventory.currentItem = 0;
             require(
-                modeStep(false, false, false) == 0 && capturedState.chargeTicks == 0 && capturedState.magazine == 1,
+                modeStep(false, false, false) == 0 && capturedState.chargeTicks == 0 && reserve.stackSize == 3,
                 "1017 equipment change cancels charge without spending round");
             for (int i = 0; i < 30; i++) modeStep(true, false, false);
             require(
                 modeStep(true, false, true) == 0 && capturedState.mode == 0
-                    && capturedState.chargeTicks == 0
-                    && capturedState.magazine == 1
-                    && modeStep(true, false, false) == 0
-                    && capturedState.magazine == 1,
-                "1017 C cancels unfinished charge and blocks held fire until release");
+                    && capturedState.chargeDuration == 16
+                    && reserve.stackSize == 3,
+                "1017 C cancels unfinished charge and returns to the draw gauge");
+            for (int i = 0; i < 20; i++) require(
+                modeStep(true, false, false) == 0 && reserve.stackSize == 3,
+                "1017 held trigger stays disarmed even after the draw completes");
+            modeStep(false, false, false);
+            require(
+                modeStep(true, false, false) == 1 && reserve.stackSize == 2,
+                "1017 fresh press fires the raised standard shot");
             clearModeEntities();
         }
     }

@@ -277,7 +277,8 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
                 if (distance <= nearest) {
                     // A near miss behind cover cannot fire the fuse. A direct path farther along the
                     // same high-speed step can still reach the exposed part of the target.
-                    if (weapon == WeaponKind.T20 && !exposed(worldObj, contact, bounds)) {
+                    if ((weapon == WeaponKind.T20 || weapon == WeaponKind.QLZ04)
+                        && !exposed(worldObj, contact, bounds)) {
                         if (!airburst) continue;
                         MovingObjectPosition direct = bounds.calculateIntercept(start, probeEnd);
                         if (direct == null || start.squareDistanceTo(direct.hitVec) >= nearest) continue;
@@ -329,10 +330,10 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
         }
         EntityLivingBase source = credit();
         if (!fragment && weapon == WeaponKind.QLZ04 && mode == WeaponMode.ALTERNATE) {
-            splitFragments(at);
+            splitFragments(blastOrigin(hit, at));
         } else if (!fragment && (weapon == WeaponKind.QLZ04 || weapon == WeaponKind.T20)) {
-            double radius = weapon == WeaponKind.T20 ? (mode == WeaponMode.ALTERNATE ? 2.5 : 1) : 2;
-            Vec3 origin = weapon == WeaponKind.T20 ? blastOrigin(hit, at) : at;
+            double radius = blastRadius(weapon, mode);
+            Vec3 origin = blastOrigin(hit, at);
             List<?> nearby = worldObj.getEntitiesWithinAABB(
                 EntityLivingBase.class,
                 EncounterHitboxes.candidates(
@@ -346,13 +347,11 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
             for (Object o : nearby) {
                 EntityLivingBase e = (EntityLivingBase) o;
                 if (excludes(e, true)) continue;
-                if (e != hit.entityHit) {
-                    if (EncounterHitboxes.distanceSquared(e, at.xCoord, at.yCoord, at.zCoord) > radius * radius)
-                        continue;
-                    if (weapon == WeaponKind.T20 && !exposed(worldObj, origin, EncounterHitboxes.attackBounds(e)))
-                        continue;
-                }
-                applyDamage(e, damage, penetration, fire, this, source);
+                double distanceSq = e == hit.entityHit ? 0
+                    : EncounterHitboxes.distanceSquared(e, at.xCoord, at.yCoord, at.zCoord);
+                if (distanceSq > radius * radius
+                    || e != hit.entityHit && !exposed(worldObj, origin, EncounterHitboxes.attackBounds(e))) continue;
+                applyDamage(e, blastDamage(weapon, damage, distanceSq), penetration, fire, this, source);
             }
         } else if (hit.entityHit instanceof EntityLivingBase)
             applyDamage((EntityLivingBase) hit.entityHit, damage, penetration, fire, this, source);
@@ -369,6 +368,16 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
             effect.z = at.zCoord;
             WeaponNetwork.effect(worldObj, effect);
         }
+    }
+
+    static double blastRadius(WeaponKind kind, int mode) {
+        return kind == WeaponKind.T20 ? (mode == WeaponMode.ALTERNATE ? 3 : 1) : 2;
+    }
+
+    /** Inside the blast radius only. Direct hits have zero distance regardless of the fuse offset. */
+    static float blastDamage(WeaponKind kind, float damage, double distanceSq) {
+        if (kind != WeaponKind.QLZ04 || distanceSq <= 1) return damage;
+        return (float) (damage * (1 - .65 * (Math.sqrt(distanceSq) - 1)));
     }
 
     /** Start just outside the struck face. Keep the true impact for damage radius and visuals. */
@@ -459,7 +468,7 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
             child.shooterId = shooterId;
             child.shotEnchantments = shotEnchantments;
             child.critical = critical;
-            child.damage = 4F * (damage / WeaponKind.QLZ04.damage);
+            child.damage = damage;
             child.penetration = penetration;
             child.fire = fire;
             child.visualOrigin = Vec3.createVectorHelper(at.xCoord, at.yCoord, at.zCoord);
@@ -554,7 +563,7 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
         n.setDouble("directionY", direction.yCoord);
         n.setDouble("directionZ", direction.zCoord);
         n.setInteger("flightAge", ticksExisted);
-        n.setFloat("damage", damage);
+        n.setFloat(pelletCarrier() ? "pelletDamage" : "damage", damage);
         n.setFloat("penetration", penetration);
         n.setInteger("fire", fire);
         n.setBoolean("initialObstructionPending", initialObstructionPending);
@@ -584,7 +593,9 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
             ? Vec3.createVectorHelper(n.getDouble("directionX"), n.getDouble("directionY"), n.getDouble("directionZ"))
             : null;
         ticksExisted = Math.max(0, n.getInteger("flightAge"));
-        damage = n.getFloat("damage");
+        // Older unsplit cartridges stored the enchanted 24-point parent, not its four-point pellets.
+        damage = !pelletCarrier() ? n.getFloat("damage")
+            : n.hasKey("pelletDamage") ? n.getFloat("pelletDamage") : n.getFloat("damage") / 6;
         penetration = n.getFloat("penetration");
         fire = n.getInteger("fire");
         initialObstructionPending = n.getBoolean("initialObstructionPending");
@@ -600,6 +611,10 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
         } catch (IllegalArgumentException ignored) {
             shooterId = null;
         }
+    }
+
+    private boolean pelletCarrier() {
+        return !fragment && weapon == WeaponKind.QLZ04 && mode == WeaponMode.ALTERNATE;
     }
 
     @Override

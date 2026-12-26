@@ -146,7 +146,7 @@ class WeaponAmmoTest {
             n.setString("loadedPack", "linked");
             WeaponController.data(belt)
                 .setString("id", "linked");
-            int limit = mode == WeaponMode.ALTERNATE ? 80 : 160;
+            int limit = mode == WeaponMode.ALTERNATE ? 60 : 120;
             trigger.press(0, true);
             for (int t = 1; t <= 100; t++) {
                 invoke(controller, "update", new Class<?>[] { session }, state);

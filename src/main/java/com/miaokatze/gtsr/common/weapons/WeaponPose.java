@@ -166,44 +166,9 @@ public final class WeaponPose {
         return Vec3.createVectorHelper(0, -.28, -.30);
     }
 
-    /** Single right-hand recharge: ease back, hold while charging, then ease forward. */
-    public static Vec3 singularityReloadBody(float progress) {
-        double amount = progress < .2 ? smooth(progress / .2) : progress < .75 ? 1 : 1 - smooth((progress - .75) / .25);
-        return Vec3.createVectorHelper(0, 0, .18 * amount);
-    }
-
-    public static Vec3 singularityReloadBarrel(float progress) {
-        if (progress <= .2 || progress >= .75) return Vec3.createVectorHelper(0, 0, 0);
-        double envelope = Math.sin((progress - .2) / .55 * Math.PI);
-        return Vec3.createVectorHelper(
-            .007 * envelope * Math.sin(progress * Math.PI * 40),
-            .005 * envelope * Math.sin(progress * Math.PI * 46),
-            .002 * envelope * Math.sin(progress * Math.PI * 52));
-    }
-
     private static double smooth(double value) {
         value = Math.max(0, Math.min(1, value));
         return value * value * (3 - 2 * value);
-    }
-
-    /** Fetch ammunition outside the left torso, then approach the feed only from its left side. */
-    public static Vec3 reloadOffset(WeaponKind kind, float progress) {
-        if (progress <= 0 || progress >= 1) return Vec3.createVectorHelper(0, 0, 0);
-        double reach = progress < .25 ? progress / .25 : progress < .65 ? 1 : (1 - progress) / .35;
-        // The QLZ drum and box slide through the same open side of the receiver.
-        // Keep both end faces between the two seats throughout the exchange.
-        if (kind == WeaponKind.QLZ04) return Vec3.createVectorHelper(-1.05 * reach, -.16 * reach, 0);
-        double fetch = progress < .25 ? progress / .25 : progress < .65 ? (.65 - progress) / .4 : 0;
-        return Vec3.createVectorHelper(-1.35 * reach, -.45 * fetch, -.35 * fetch);
-    }
-
-    /** Left feed attachments sit ahead of the torso, including while ammunition is fetched. */
-    public static Vec3 attachmentOffset(WeaponKind kind, String part, float progress) {
-        if (!"magazine".equals(part) && !"belt".equals(part)) return Vec3.createVectorHelper(0, 0, 0);
-        if (kind == WeaponKind.QLZ04) return reloadOffset(kind, progress);
-        Vec3 movement = "belt".equals(part) ? reloadOffset(kind, progress) : Vec3.createVectorHelper(0, 0, 0);
-        // The imported attachment's rear edge is local Z=.42; -.1 places it at world forward=.1496.
-        return movement.addVector(0, 0, -.1);
     }
 
     public static Vec3 muzzle(EntityPlayer p, WeaponKind kind) {

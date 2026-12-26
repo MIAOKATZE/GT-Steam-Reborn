@@ -78,6 +78,10 @@ final class WeaponHud {
             return state.reserve == 0 ? Alert.EMPTY : state.reserve == 1 ? Alert.LOW : Alert.NONE;
         }
         if (state.reloadTicks > 0 || state.inFlight || state.remoteTicks > 0) return Alert.NONE;
+        if (kind == WeaponKind.SINGULARITY) {
+            int cores = state.magazine + state.reserve;
+            return cores == 0 ? Alert.EMPTY : cores == 1 ? Alert.LOW : Alert.NONE;
+        }
         if (state.magazine == 0) return state.reserve > 0 ? Alert.LOAD : Alert.EMPTY;
         int capacity = WeaponMode.capacity(kind, state.mode);
         if (state.magazine <= capacity / 5) return Alert.LOW;
@@ -88,9 +92,7 @@ final class WeaponHud {
     static int rpm(WeaponKind kind, Snapshot state) {
         if (kind == WeaponKind.CONTAINMENT || kind == WeaponKind.SINGULARITY) return 0;
         // shotInterval describes the previous round, even after switching mode or spinning down.
-        int interval = kind == WeaponKind.LM12
-            ? WeaponMode
-                .lm12Interval(Math.max(state.mode == WeaponMode.ALTERNATE ? 20 : 40, state.chargeTicks), state.mode)
+        int interval = kind == WeaponKind.LM12 ? WeaponMode.lm12Interval(state.chargeTicks, state.mode)
             : WeaponMode.interval(kind, state.mode);
         return Math.round(1200f / interval);
     }
@@ -104,7 +106,8 @@ final class WeaponHud {
     }
 
     static boolean showReload(WeaponKind kind, Snapshot state) {
-        return kind != WeaponKind.CONTAINMENT && state.reloadTicks == 0
+        return kind != WeaponKind.CONTAINMENT && kind != WeaponKind.SINGULARITY
+            && state.reloadTicks == 0
             && !state.inFlight
             && state.remoteTicks == 0
             && state.magazine <= WeaponMode.capacity(kind, state.mode) / 5
@@ -142,7 +145,7 @@ final class WeaponHud {
         Snapshot old = previous;
         previous = state;
         if (sameReadout(kind, old, state)) return;
-        boolean direct = kind == WeaponKind.CONTAINMENT;
+        boolean direct = kind == WeaponKind.CONTAINMENT || kind == WeaponKind.SINGULARITY;
         // Opening controls or language settings clears this panel. Never scan the binding list per shot.
         if (old == null) {
             held = kind;
@@ -151,7 +154,7 @@ final class WeaponHud {
             reload = key.isEmpty() ? "" : hint(key) + label("reload");
         }
         if (old == null || old.alternateAmmo != state.alternateAmmo) {
-            String key = direct || !state.alternateAmmo ? "" : WeaponKeys.current.ammoLabel();
+            String key = kind == WeaponKind.CONTAINMENT || !state.alternateAmmo ? "" : WeaponKeys.current.ammoLabel();
             ammo = hint(key) + label("ammo." + ammoName(kind, state.ammoType));
         }
         int rate = rpm(kind, state);
@@ -165,7 +168,7 @@ final class WeaponHud {
             label("stock"),
             WeaponMode.capacity(kind, state.mode),
             state.magazine,
-            spare(kind, state),
+            kind == WeaponKind.SINGULARITY ? state.magazine + state.reserve : spare(kind, state),
             direct);
         if (!direct) hud.layout(TACTICAL, 1, null, null, null, false);
     }
@@ -218,7 +221,8 @@ final class WeaponHud {
         if (state.chargeDuration > 0) {
             boolean spin = held == WeaponKind.LM12;
             float progress = spin ? state.spin : PortableWeaponClient.chargeProgress(mc.thePlayer, partial);
-            if (progress > 0) hud.charge(label(spin ? "spin" : "charge"), progress);
+            if (progress > 0 && (spin || state.mode == WeaponMode.ALTERNATE || progress < 1))
+                hud.charge(label(spin ? "spin" : "charge"), progress);
         } else if (held == WeaponKind.CONTAINMENT && state.mode == WeaponMode.ALTERNATE && state.beamTicks > elapsed) {
             int tenths = (int) Math.ceil((state.beamTicks - elapsed) / 2);
             String beam = StatCollector

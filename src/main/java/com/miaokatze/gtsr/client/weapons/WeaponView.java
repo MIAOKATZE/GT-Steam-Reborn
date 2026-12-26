@@ -42,10 +42,10 @@ public final class WeaponView {
     WeaponView(Vec3 eye, Vec3 r, Vec3 u, Vec3 f, float reach) {
         turn = null;
         scale = .465;
-        Vec3 offset = basis(r, u, f, .235, -.265 + .06 * reach, .46 + .168 * reach);
+        Vec3 offset = basis(r, u, f, .235 - .034 * reach, -.265 + .104 * reach, .46 + .194 * reach);
         origin = eye.addVector(offset.xCoord, offset.yCoord, offset.zCoord);
         // Roll the receiver out to expose the left-hand feed, leaving the bore direction unchanged.
-        double roll = Math.toRadians(13 * reach), c = Math.cos(roll), s = Math.sin(roll);
+        double roll = Math.toRadians(16 * reach), c = Math.cos(roll), s = Math.sin(roll);
         right = basis(r, u, f, CY * c, SP * SY * c - CP * s, CP * SY * c + SP * s);
         up = basis(r, u, f, CY * s, SP * SY * s + CP * c, CP * SY * s - SP * c);
         forward = basis(r, u, f, -SY, SP * CY, CP * CY);
@@ -77,12 +77,12 @@ public final class WeaponView {
                 WeaponPose.right(player, partial),
                 WeaponPose.up(player, partial),
                 WeaponPose.forward(player, partial),
-                (kind == WeaponKind.SINGULARITY ? .45F : 1)
-                    * WeaponMotion.reach(PortableWeaponClient.reloadProgress(player, partial)))
+                kind == WeaponKind.SINGULARITY ? .27F * PortableWeaponClient.corePower(player, partial)
+                    : WeaponMotion.reach(PortableWeaponClient.reloadProgress(player, partial)))
             : new WeaponView(WeaponPose.physical(player, kind, partial), player, partial);
         if (first && kind == WeaponKind.CONTAINMENT) {
             float age = ContainmentModel.cellAge(player, partial);
-            if (age > 0 && age < 15) rest = new WeaponView(rest, WeaponMotion.cellReach(age));
+            if (age < 16) rest = new WeaponView(rest, WeaponMotion.cellReach(age));
         }
         return GravityView.held(player) ? new WeaponView(rest, player, partial, first) : rest;
     }

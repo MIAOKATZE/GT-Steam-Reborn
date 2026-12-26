@@ -7834,26 +7834,29 @@
           {
             "type": "line",
             "binding": "weaponKeys",
-            "text": "§7[key:%2$s] Standard/mimic 7.62 mm  [key:%3$s] Reload §e2.5 s§7.§r"
+            "text": "§7[key:%2$s] 7.62 mm pack  [key:%3$s] Reload §e3.1 s§7 empty, §e2.5 s§7 with rounds left.§r"
           },
           {
             "type": "table",
             "columns": [
               "Mode",
-              "Spin-up",
+              "First shot",
+              "Base",
               "Max rate",
               "Heat lock"
             ],
             "rows": [
               [
                 "§6Standard",
-                "1 s",
+                "0.5 s",
+                "§e6",
                 "§e20 rounds/s",
                 "§cYes"
               ],
               [
                 "§bSuppression",
-                "0.5 s",
+                "0.3 s",
+                "§e5",
                 "§e10 rounds/s",
                 "§aNo"
               ]
@@ -7861,11 +7864,11 @@
           },
           {
             "type": "damage",
-            "text": "§7Each round deals §e%s§7 damage and ignores §e%s§7 armor points.§r"
+            "text": "§7Current mode · §e%s§7 damage, §e%s§7 armor penetration.§r"
           },
           {
             "type": "line",
-            "text": "§7Stop for §e1 s§7 to cool. Heat lock clears at §e25%§7.§r"
+            "text": "§7Standard locks on overheat. Cooling starts after §e1 s§7 of rest. Resumes at §e25%§7.§r"
           },
           {
             "type": "line",
@@ -7894,26 +7897,29 @@
           {
             "type": "line",
             "binding": "weaponKeys",
-            "text": "§7[key:%2$s] Standard/mimic 7.62 mm  [key:%3$s] Reload §e2.5 s§7.§r"
+            "text": "§7[key:%2$s] 7.62 mm pack  [key:%3$s] Reload §e3.1 s§7 empty, §e2.5 s§7 with rounds left.§r"
           },
           {
             "type": "table",
             "columns": [
               "Mode",
-              "Spin-up",
+              "First shot",
+              "Base",
               "Max rate",
               "Heat lock"
             ],
             "rows": [
               [
                 "§6Standard",
-                "1 s",
+                "0.5 s",
+                "§e6",
                 "§e20 rounds/s",
                 "§cYes"
               ],
               [
                 "§bSuppression",
-                "0.5 s",
+                "0.3 s",
+                "§e5",
                 "§e10 rounds/s",
                 "§aNo"
               ]
@@ -7921,11 +7927,11 @@
           },
           {
             "type": "damage",
-            "text": "§7Each round deals §e%s§7 damage and ignores §e%s§7 armor points.§r"
+            "text": "§7Current mode · §e%s§7 damage, §e%s§7 armor penetration.§r"
           },
           {
             "type": "line",
-            "text": "§7Stop for §e1 s§7 to cool. Heat lock clears at §e25%§7.§r"
+            "text": "§7Standard locks on overheat. Cooling starts after §e1 s§7 of rest. Resumes at §e25%§7.§r"
           },
           {
             "type": "line",
@@ -7987,7 +7993,7 @@
           {
             "type": "line",
             "binding": "weaponKeys",
-            "text": "§7[key:%2$s] Standard/mimic 7.62 mm  [key:%3$s] Reload §e2.5 s§7.§r"
+            "text": "§7[key:%2$s] 7.62 mm pack  [key:%3$s] Reload §e3.1 s§7 empty, §e2.5 s§7 with rounds left.§r"
           },
           {
             "type": "warning",
@@ -8075,7 +8081,7 @@
           {
             "type": "line",
             "binding": "weaponKeys",
-            "text": "§7[key:%2$s] Standard/mimic 20 mm  [key:%3$s] Reload §e2.5 s§7.§r"
+            "text": "§7[key:%2$s] 20 mm pack  [key:%3$s] Reload §e3.5 s§7 empty, §e2.8 s§7 with rounds left.§r"
           },
           {
             "type": "table",
@@ -8087,19 +8093,19 @@
             "rows": [
               [
                 "§6Standard",
-                "§e20",
+                "§e32",
                 "1 block"
               ],
               [
                 "§bAirburst",
-                "§e16",
-                "2.5 blocks"
+                "§e22",
+                "3 blocks"
               ]
             ]
           },
           {
             "type": "damage",
-            "text": "§7Standard · §e%s§7 damage, §e%s§7 armor penetration, §e2.5 rounds/s§7.§r"
+            "text": "§7Current mode · §e%s§7 damage, §e%s§7 armor penetration. Fires §e2.5 rounds/s§7.§r"
           },
           {
             "type": "line",
@@ -8136,7 +8142,7 @@
           {
             "type": "line",
             "binding": "weaponKeys",
-            "text": "§7[key:%2$s] Standard/mimic 20 mm  [key:%3$s] Reload §e2.5 s§7.§r"
+            "text": "§7[key:%2$s] 20 mm pack  [key:%3$s] Reload §e3.5 s§7 empty, §e2.8 s§7 with rounds left.§r"
           },
           {
             "type": "table",
@@ -8148,19 +8154,19 @@
             "rows": [
               [
                 "§6Standard",
-                "§e20",
+                "§e32",
                 "1 block"
               ],
               [
                 "§bAirburst",
-                "§e16",
-                "2.5 blocks"
+                "§e22",
+                "3 blocks"
               ]
             ]
           },
           {
             "type": "damage",
-            "text": "§7Standard · §e%s§7 damage, §e%s§7 armor penetration, §e2.5 rounds/s§7.§r"
+            "text": "§7Current mode · §e%s§7 damage, §e%s§7 armor penetration. Fires §e2.5 rounds/s§7.§r"
           },
           {
             "type": "line",
@@ -8230,7 +8236,7 @@
           {
             "type": "line",
             "binding": "weaponKeys",
-            "text": "§7[key:%2$s] Standard/mimic 20 mm  [key:%3$s] Reload §e2.5 s§7.§r"
+            "text": "§7[key:%2$s] 20 mm pack  [key:%3$s] Reload §e3.5 s§7 empty, §e2.8 s§7 with rounds left.§r"
           },
           {
             "type": "warning",
@@ -8308,7 +8314,7 @@
         "common": [
           {
             "type": "line",
-            "text": "§aDeals §e4×§a damage to the Rampart Breaker. Other blasts deal §e2×§a.§r"
+            "text": "§aDeals §e5×§a damage to the Rampart Breaker. Other blasts deal §e2×§a.§r"
           },
           {
             "type": "line",
@@ -8318,7 +8324,7 @@
           {
             "type": "line",
             "binding": "weaponKeys",
-            "text": "§7[key:%2$s] Standard/mimic 35 mm  [key:%3$s] Reload §e2 s§7.§r"
+            "text": "§7[key:%2$s] 35 mm pack  [key:%3$s] Load one by one in Drum. Hold [left:Left] to close and fire.§r"
           },
           {
             "type": "table",
@@ -8333,33 +8339,33 @@
                 "§6Standard",
                 "12",
                 "12 ticks",
-                "2-block blast radius"
+                "60 damage, radius 2"
               ],
               [
                 "§bCanister",
                 "12",
                 "12 ticks",
-                "30 fragments"
+                "30 × 4 damage"
               ],
               [
                 "§dDrum",
                 "8",
                 "4 ticks",
-                "2-block blast radius"
+                "48 damage, radius 2"
               ]
             ]
           },
           {
             "type": "damage",
-            "text": "§7Standard and Drum deal §e%s§7 damage and ignore §e%s§7 armor points.§r"
+            "text": "§7Current damage §e%s§7 (per fragment in Canister), ignores §e%s§7 armor.§r"
           },
           {
             "type": "line",
-            "text": "§7Canister splits at §e4 blocks§7. Each fragment deals §e4§7 damage.§r"
+            "text": "§7Canister splits within §e4 blocks§7. Standard and Drum lose damage toward the blast edge.§r"
           },
           {
             "type": "line",
-            "text": "§7Changing modes unloads and reloads the magazine. No heat limit.§r"
+            "text": "§7Changing modes reloads. Box reloads take §e2.2 s§7 empty or §e1.8 s§7 with rounds left.§r"
           },
           {
             "type": "line",
@@ -8378,7 +8384,7 @@
         "detail": [
           {
             "type": "line",
-            "text": "§aDeals §e4×§a damage to the Rampart Breaker. Other blasts deal §e2×§a.§r"
+            "text": "§aDeals §e5×§a damage to the Rampart Breaker. Other blasts deal §e2×§a.§r"
           },
           {
             "type": "line",
@@ -8388,7 +8394,7 @@
           {
             "type": "line",
             "binding": "weaponKeys",
-            "text": "§7[key:%2$s] Standard/mimic 35 mm  [key:%3$s] Reload §e2 s§7.§r"
+            "text": "§7[key:%2$s] 35 mm pack  [key:%3$s] Load one by one in Drum. Hold [left:Left] to close and fire.§r"
           },
           {
             "type": "table",
@@ -8403,33 +8409,33 @@
                 "§6Standard",
                 "12",
                 "12 ticks",
-                "2-block blast radius"
+                "60 damage, radius 2"
               ],
               [
                 "§bCanister",
                 "12",
                 "12 ticks",
-                "30 fragments"
+                "30 × 4 damage"
               ],
               [
                 "§dDrum",
                 "8",
                 "4 ticks",
-                "2-block blast radius"
+                "48 damage, radius 2"
               ]
             ]
           },
           {
             "type": "damage",
-            "text": "§7Standard and Drum deal §e%s§7 damage and ignore §e%s§7 armor points.§r"
+            "text": "§7Current damage §e%s§7 (per fragment in Canister), ignores §e%s§7 armor.§r"
           },
           {
             "type": "line",
-            "text": "§7Canister splits at §e4 blocks§7. Each fragment deals §e4§7 damage.§r"
+            "text": "§7Canister splits within §e4 blocks§7. Standard and Drum lose damage toward the blast edge.§r"
           },
           {
             "type": "line",
-            "text": "§7Changing modes unloads and reloads the magazine. No heat limit.§r"
+            "text": "§7Changing modes reloads. Box reloads take §e2.2 s§7 empty or §e1.8 s§7 with rounds left.§r"
           },
           {
             "type": "line",
@@ -8437,7 +8443,7 @@
           },
           {
             "type": "line",
-            "text": "§7Fragments retain penetration and burn effects, but their damage stays fixed.§r"
+            "text": "§7An empty Drum takes §e3.6 s§7 to fill. Damage, penetration and fire apply to each fragment.§r"
           },
           {
             "type": "table",
@@ -8481,7 +8487,7 @@
         "quick": [
           {
             "type": "line",
-            "text": "§aDeals §e4×§a damage to the Rampart Breaker. Other blasts deal §e2×§a.§r"
+            "text": "§aDeals §e5×§a damage to the Rampart Breaker. Other blasts deal §e2×§a.§r"
           },
           {
             "type": "line",
@@ -8491,7 +8497,7 @@
           {
             "type": "line",
             "binding": "weaponKeys",
-            "text": "§7[key:%2$s] Standard/mimic 35 mm  [key:%3$s] Reload §e2 s§7.§r"
+            "text": "§7[key:%2$s] 35 mm pack  [key:%3$s] Load one by one in Drum. Hold [left:Left] to close and fire.§r"
           },
           {
             "type": "warning",
@@ -8569,12 +8575,12 @@
         "common": [
           {
             "type": "line",
-            "text": "§aCharged hits make the Silent King take §e5×§a damage for §e60 s§a.§r"
+            "text": "§aUnstable makes the Silent King take §e2×§a damage for §e120 s§a. Hits refresh the timer.§r"
           },
           {
             "type": "line",
             "binding": "weaponKeys",
-            "text": "§7[key:%2$s] Regular/critical ammo  [key:%3$s] Reload §e5 s§7  [key:%1$s] Mode§r"
+            "text": "§7Readies in §e0.8 s§7. Only firing spends a core. [key:%2$s] Ammo  [key:%1$s] Mode§r"
           },
           {
             "type": "table",
@@ -8587,11 +8593,11 @@
               [
                 "§6Standard",
                 "[left:Left click]",
-                "Pull for 8 s, then blast"
+                "Pull for 16 s, then blast"
               ],
               [
                 "§dUnstable",
-                "Hold [left:Left click] 5 s, release",
+                "Hold [left:Left click] 3 s, release",
                 "Instant blast, 2× radius & damage"
               ]
             ]
@@ -8632,7 +8638,7 @@
           },
           {
             "type": "line",
-            "text": "§6Pull to interrupt the King’s cast. This always enrages him.§r"
+            "text": "§6Each Standard pull can interrupt the King once. This enrages him.§r"
           },
           {
             "type": "line",
@@ -8659,12 +8665,12 @@
         "detail": [
           {
             "type": "line",
-            "text": "§aCharged hits make the Silent King take §e5×§a damage for §e60 s§a.§r"
+            "text": "§aUnstable makes the Silent King take §e2×§a damage for §e120 s§a. Hits refresh the timer.§r"
           },
           {
             "type": "line",
             "binding": "weaponKeys",
-            "text": "§7[key:%2$s] Regular/critical ammo  [key:%3$s] Reload §e5 s§7  [key:%1$s] Mode§r"
+            "text": "§7Readies in §e0.8 s§7. Only firing spends a core. [key:%2$s] Ammo  [key:%1$s] Mode§r"
           },
           {
             "type": "table",
@@ -8677,11 +8683,11 @@
               [
                 "§6Standard",
                 "[left:Left click]",
-                "Pull for 8 s, then blast"
+                "Pull for 16 s, then blast"
               ],
               [
                 "§dUnstable",
-                "Hold [left:Left click] 5 s, release",
+                "Hold [left:Left click] 3 s, release",
                 "Instant blast, 2× radius & damage"
               ]
             ]
@@ -8722,7 +8728,7 @@
           },
           {
             "type": "line",
-            "text": "§6Pull to interrupt the King’s cast. This always enrages him.§r"
+            "text": "§6Each Standard pull can interrupt the King once. This enrages him.§r"
           },
           {
             "type": "line",
@@ -8757,11 +8763,11 @@
               ],
               [
                 "Destruction",
-                "+5 blocks broken per tick during pull"
+                "+5 blocks/tick for 8 s, extended by Duration"
               ],
               [
                 "Ammunition Conservation",
-                "10% chance to keep the ammo on reload"
+                "10% chance to save the core on firing"
               ]
             ]
           },
@@ -8782,20 +8788,20 @@
         "quick": [
           {
             "type": "line",
-            "text": "§aCharged hits make the Silent King take §e5×§a damage for §e60 s§a.§r"
+            "text": "§aUnstable makes the Silent King take §e2×§a damage for §e120 s§a. Hits refresh the timer.§r"
           },
           {
             "type": "line",
             "binding": "weaponKeys",
-            "text": "§7[key:%2$s] Regular/critical ammo  [key:%3$s] Reload §e5 s§7  [key:%1$s] Mode§r"
+            "text": "§7Readies in §e0.8 s§7. Only firing spends a core. [key:%2$s] Ammo  [key:%1$s] Mode§r"
           },
           {
             "type": "line",
-            "text": "§7Standard pulls before exploding. In Unstable, hold [left:Left click] for §e5 s§7 and release.§r"
+            "text": "§7Standard pulls for §e16 s§7. In Unstable, hold [left:Left] for §e3 s§7 and release.§r"
           },
           {
             "type": "line",
-            "text": "§6Pull to interrupt the King’s cast. This always enrages him.§r"
+            "text": "§6Each Standard pull can interrupt the King once. This enrages him.§r"
           },
           {
             "type": "warning",
@@ -8827,7 +8833,7 @@
           },
           {
             "type": "line",
-            "text": "§7Convulsions become rarer and stop in the final phase.§r"
+            "text": "§7Convulsions cannot recur for §e5 s§7 after they end. The final phase is immune.§r"
           },
           {
             "type": "line",
@@ -8850,20 +8856,20 @@
               [
                 "§6Field",
                 "1 field",
-                "§e210§r every 5 ticks",
-                "24-block radius"
+                "§e45§r every 5 ticks",
+                "16-block radius"
               ],
               [
                 "§bBeam",
                 "6 s of beam",
-                "§e720§r every 4 ticks",
+                "§e96§r every 4 ticks",
                 "100 blocks"
               ]
             ]
           },
           {
             "type": "line",
-            "text": "§7Fields last §e12 s§7 and have a §e4 s§7 cooldown.§r"
+            "text": "§7Lasts §e12 s§7. Cooldown §e4 s§7. Solid walls block damage. Your own fields do not stack.§r"
           },
           {
             "type": "line",
@@ -8901,7 +8907,7 @@
           },
           {
             "type": "line",
-            "text": "§7Convulsions become rarer and stop in the final phase.§r"
+            "text": "§7Convulsions cannot recur for §e5 s§7 after they end. The final phase is immune.§r"
           },
           {
             "type": "line",
@@ -8924,20 +8930,20 @@
               [
                 "§6Field",
                 "1 field",
-                "§e210§r every 5 ticks",
-                "24-block radius"
+                "§e45§r every 5 ticks",
+                "16-block radius"
               ],
               [
                 "§bBeam",
                 "6 s of beam",
-                "§e720§r every 4 ticks",
+                "§e96§r every 4 ticks",
                 "100 blocks"
               ]
             ]
           },
           {
             "type": "line",
-            "text": "§7Fields last §e12 s§7 and have a §e4 s§7 cooldown.§r"
+            "text": "§7Lasts §e12 s§7. Cooldown §e4 s§7. Solid walls block damage. Your own fields do not stack.§r"
           },
           {
             "type": "line",

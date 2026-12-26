@@ -941,12 +941,12 @@ final class SilentKingSkillContracts {
         check(damage() == 0, "cancelled combo cannot resume");
     }
 
-    private float meleeLoss() {
+    private float meleeLoss(EntityPlayer attacker) {
         float before = king.getHealth();
         king.hurtResistantTime = 0;
         check(
             king.attackEntityFrom(
-                DamageSource.causePlayerDamage(player)
+                DamageSource.causePlayerDamage(attacker)
                     .setDamageBypassesArmor(),
                 10),
             "melee");
@@ -956,13 +956,15 @@ final class SilentKingSkillContracts {
     private void singularity() throws Exception {
         player.inventory = new net.minecraft.entity.player.InventoryPlayer(player);
         check(!king.pullBySingularity() && !king.isEnraged(), "no interrupt while idle");
-        check(meleeLoss() == 10, "base damage");
+        check(meleeLoss(player) == 10, "base damage");
         king.chargedSingularityHit();
-        for (int tick = 0; tick <= 1200; tick++) {
-            if (tick == 599 || tick == 600 || tick == 1199) king.readEntityFromNBT(save());
+        for (int tick = 0; tick <= 2400; tick++) {
+            if (tick == 599 || tick == 600 || tick == 1199 || tick == 2399) king.readEntityFromNBT(save());
             boolean immune = tick >= 600 && tick < 1200;
-            check(king.isPullImmune() == immune && king.isSingularityExposed() == (tick < 1200), "HUD " + tick);
-            if (tick == 0 || tick == 1199 || tick == 1200) check(meleeLoss() == (tick < 1200 ? 50 : 10), "x5 window");
+            check(king.isSingularityExposed() == (tick < 2400), "singularity HUD " + tick);
+            if (tick == 0 || tick == 2399 || tick == 2400)
+                check(meleeLoss(player) == (tick < 2400 ? 20 : 10), "x2 window");
+            if (tick <= 1200) check(king.isPullImmune() == immune, "pull HUD " + tick);
             if (tick == 0 || tick == 19 || tick == 599 || tick == 600 || tick == 1199 || tick == 1200) {
                 if (king.getSkillId() == 0) cast(10);
                 check(king.pullBySingularity() != immune && king.isEnraged(), "interrupt cycle " + tick);
@@ -970,6 +972,14 @@ final class SilentKingSkillContracts {
             }
             invoke(king, "tickSingularity", NO_ARGS);
         }
+        king.chargedSingularityHit();
+        invoke(king, "tickSingularity", NO_ARGS);
+        king.chargedSingularityHit();
+        EntityPlayer teammate = join();
+        teammate.inventory = new net.minecraft.entity.player.InventoryPlayer(teammate);
+        check(
+            save().getInteger("singularityWindow") == 2400 && meleeLoss(player) == 20 && meleeLoss(teammate) == 20,
+            "refresh party vulnerability without stacking");
     }
 
     private void cancel() throws Exception {

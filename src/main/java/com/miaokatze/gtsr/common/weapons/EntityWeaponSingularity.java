@@ -23,7 +23,8 @@ import io.netty.buffer.ByteBuf;
 /** Stationary, server-owned gravity node. It deliberately affects teammates and other players. */
 public final class EntityWeaponSingularity extends Entity implements IEntityAdditionalSpawnData {
 
-    private boolean critical, unstable;
+    private boolean critical, unstable, interrupted;
+    private int baseDuration = 320;
     private UUID owner;
     WeaponDamageSource.Launch launch;
     private int age, blockCursor, blockSweepRemaining, blockSweepCooldown;
@@ -59,7 +60,7 @@ public final class EntityWeaponSingularity extends Entity implements IEntityAddi
     }
 
     public int duration() {
-        return 160 + 30 * shotEnchantments.duration;
+        return baseDuration + 30 * shotEnchantments.duration;
     }
 
     public double absorptionRadius() {
@@ -89,6 +90,15 @@ public final class EntityWeaponSingularity extends Entity implements IEntityAddi
 
     public int blockBudget() {
         return 5 * shotEnchantments.destruction;
+    }
+
+    // Longer combat control must not double the terrain removal allowance.
+    boolean canAbsorbBlocks() {
+        return age <= 160 + 30 * shotEnchantments.duration && blockBudget() > 0;
+    }
+
+    void interrupt(EntitySilentKing king) {
+        if (!interrupted && !unstable) interrupted = king.pullBySingularity();
     }
 
     public boolean critical() {
@@ -122,7 +132,7 @@ public final class EntityWeaponSingularity extends Entity implements IEntityAddi
             return;
         }
         double radius = absorptionRadius();
-        if (!(worldObj.provider instanceof WorldProviderProsperityRuins)) absorbBlocks(radius);
+        if (!(worldObj.provider instanceof WorldProviderProsperityRuins) && canAbsorbBlocks()) absorbBlocks(radius);
         for (Object object : worldObj.getEntitiesWithinAABBExcludingEntity(
             this,
             EncounterHitboxes.candidates(boundingBox.expand(radius, radius, radius)))) {
@@ -131,7 +141,7 @@ public final class EntityWeaponSingularity extends Entity implements IEntityAddi
             if (EncounterHitboxes.distanceSquared(target, posX, posY, posZ) > radius * radius) continue;
             if (target instanceof EntitySilentKing) {
                 // The throne is anchored. Its cast, rather than its large collision box, is pulled off course.
-                ((EntitySilentKing) target).pullBySingularity();
+                interrupt((EntitySilentKing) target);
             } else if (!(target instanceof EntityResidualOathguard)) {
                 double dx = posX - target.posX, dy = posY - (target.posY + target.height * .5), dz = posZ - target.posZ;
                 double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
@@ -155,7 +165,6 @@ public final class EntityWeaponSingularity extends Entity implements IEntityAddi
     /** Resume a bounded sweep instead of sorting the full sphere every tick. Air never consumes the removal budget. */
     private void absorbBlocks(double radius) {
         int budget = blockBudget();
-        if (budget == 0) return;
         if (blockSweepCooldown > 0) {
             blockSweepCooldown--;
             return;
@@ -237,6 +246,8 @@ public final class EntityWeaponSingularity extends Entity implements IEntityAddi
         n.setInteger("blockCursor", blockCursor);
         n.setBoolean("critical", critical);
         n.setBoolean("unstable", unstable);
+        n.setBoolean("interrupted", interrupted);
+        n.setInteger("baseDuration", baseDuration);
         n.setInteger("age", age);
         if (owner != null) n.setString("owner", owner.toString());
     }
@@ -248,6 +259,9 @@ public final class EntityWeaponSingularity extends Entity implements IEntityAddi
         blockCursor = Math.max(0, n.getInteger("blockCursor"));
         critical = n.getBoolean("critical");
         unstable = n.getBoolean("unstable");
+        interrupted = n.getBoolean("interrupted");
+        // Existing active nodes already paid for an eight-second lifetime. Don't extend them on load.
+        baseDuration = n.getInteger("baseDuration") == 320 ? 320 : 160;
         age = n.getInteger("age");
         try {
             owner = n.hasKey("owner") ? UUID.fromString(n.getString("owner")) : null;
@@ -262,6 +276,7 @@ public final class EntityWeaponSingularity extends Entity implements IEntityAddi
         b.writeBoolean(critical);
         b.writeBoolean(unstable);
         b.writeInt(age);
+        b.writeShort(baseDuration);
     }
 
     @Override
@@ -270,5 +285,6 @@ public final class EntityWeaponSingularity extends Entity implements IEntityAddi
         critical = b.readBoolean();
         unstable = b.readBoolean();
         age = b.readInt();
+        baseDuration = b.readUnsignedShort();
     }
 }

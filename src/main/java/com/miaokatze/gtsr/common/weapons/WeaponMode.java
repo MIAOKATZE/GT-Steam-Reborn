@@ -8,6 +8,8 @@ public final class WeaponMode {
 
     public static final int STANDARD = 0, ALTERNATE = 1, DRUM = 2;
 
+    public static final int DRAW_TICKS = 16, UNSTABLE_TICKS = 60;
+
     private WeaponMode() {}
 
     public static int count(WeaponKind kind) {
@@ -36,13 +38,29 @@ public final class WeaponMode {
         return kind.gravity * (kind == WeaponKind.SINGULARITY && mode == ALTERNATE ? 2 : 1);
     }
 
+    /** A projectile, one canister fragment or one radiation pulse. Singularity damage uses its two separate stages. */
+    public static float damage(WeaponKind kind, int mode) {
+        if (kind == WeaponKind.CONTAINMENT && mode == STANDARD) return 45;
+        if (mode == ALTERNATE) {
+            if (kind == WeaponKind.LM12) return 5;
+            if (kind == WeaponKind.T20) return 22;
+            if (kind == WeaponKind.QLZ04) return 4;
+        }
+        if (kind == WeaponKind.QLZ04 && mode == DRUM) return 48;
+        return kind.damage;
+    }
+
     static int lm12SpinLimit(int mode) {
-        return mode == ALTERNATE ? 80 : 160;
+        return mode == ALTERNATE ? 60 : 120;
+    }
+
+    static int lm12SpinStart(int mode) {
+        return mode == ALTERNATE ? 12 : 20;
     }
 
     public static int lm12Interval(int spin, int mode) {
-        return mode == ALTERNATE
-            ? Math.max(2, Math.min(16, Math.round(2f / (.125f + .875f * Math.min(1, (spin - 20) / 60f)))))
-            : Math.max(1, Math.min(8, Math.round(1f / (.125f + .875f * Math.min(1, (spin - 40) / 120f)))));
+        int start = lm12SpinStart(mode);
+        float fraction = Math.max(0, Math.min(1, (spin - start) / (float) (lm12SpinLimit(mode) - start)));
+        return Math.round((mode == ALTERNATE ? 2 : 1) / (.125F + .875F * fraction));
     }
 }

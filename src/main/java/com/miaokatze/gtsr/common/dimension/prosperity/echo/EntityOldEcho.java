@@ -103,7 +103,8 @@ public class EntityOldEcho extends EntityEncounterBase
     private final EchoIndustrialCombat industrialCombat = new EchoIndustrialCombat(this);
     private MimeticCombat mimetic;
     private CourtCombat court;
-    private int convulsion, resistanceClock;
+    private static final int CONVULSION_TICKS = 100, RECOVERY_TICKS = 100;
+    private int convulsion, convulsionRecovery, resistanceClock;
     private boolean reactorScar;
     private static final int EXPOSED = 1, CONVULSION = 2, RESISTANT = 4, PROVOKED = 8, TRACKING = 16, SCAR = 32;
     private int summonBudget = 8, summonedLifetime;
@@ -193,12 +194,24 @@ public class EntityOldEcho extends EntityEncounterBase
         status(TRACKING, tracking);
     }
 
+    private boolean immuneToConvulsion(int phase) {
+        return convulsionRecovery > 0 || MimeticCombat.resistant(phase, resistanceClock);
+    }
+
     private void updateResistance() {
         int phase = getCombatPhase();
         if (phase == 4) convulsion = 0;
         status(CONVULSION, convulsion > 0);
-        status(RESISTANT, convulsion == 0 && MimeticCombat.resistant(phase, resistanceClock));
+        status(RESISTANT, convulsion == 0 && immuneToConvulsion(phase));
         status(SCAR, reactorScar);
+    }
+
+    void tickResistance() {
+        if (convulsion > 0) {
+            if (--convulsion == 0) convulsionRecovery = RECOVERY_TICKS;
+        } else if (convulsionRecovery > 0) convulsionRecovery--;
+        resistanceClock = (resistanceClock + 1) % 240;
+        updateResistance();
     }
 
     /** The IC2 hook supplies the actual capped power only after its native ray test hit this body. */
@@ -762,7 +775,7 @@ public class EntityOldEcho extends EntityEncounterBase
         if (getKind() == EchoKind.DR09 && ranged && !explosive && !hiveCounter && squad.blocks(source.getEntity()))
             amount *= .55F;
         if (getKind() == EchoKind.DC02) {
-            if (explosive) amount *= weapon == WeaponKind.QLZ04 ? 4 : 2;
+            if (explosive) amount *= weapon == WeaponKind.QLZ04 ? 5 : 2;
             else if (ranged) {
                 industrialCombat.damaged(source, true);
                 return false;
@@ -785,13 +798,11 @@ public class EntityOldEcho extends EntityEncounterBase
             && isMimeticBattle()
             && "gtsr.radiation".equals(source.getDamageType())
             && isEntityAlive()
-            && getCombatPhase() < 4
-            && (convulsion > 0 || !MimeticCombat.resistant(getCombatPhase(), resistanceClock))) {
-            if (convulsion == 0) {
-                if (mimetic != null) mimetic.disrupt();
-                playSound("gtsr:entity.do-02.tremor", 1, 1);
-            }
-            convulsion = 100;
+            && convulsion == 0
+            && !immuneToConvulsion(getCombatPhase())) {
+            if (mimetic != null) mimetic.disrupt();
+            playSound("gtsr:entity.do-02.tremor", 1, 1);
+            convulsion = CONVULSION_TICKS;
             updateResistance();
         }
         if (counter && accepted && before > getHealth()) expose(false);
@@ -957,11 +968,7 @@ public class EntityOldEcho extends EntityEncounterBase
             initializeEcho(getKind(), "", posX, posY, posZ, false);
         }
         if (getKind().isHeavy()) industrialCombat.tickTimers();
-        if (isMimeticBattle()) {
-            if (convulsion > 0) convulsion--;
-            resistanceClock = (resistanceClock + 1) % 240;
-            updateResistance();
-        }
+        if (isMimeticBattle()) tickResistance();
         if (tickIndustrialRevival()) return;
         if (tickPhaseTransition()) return;
         if (industrialBoss())
@@ -1269,6 +1276,7 @@ public class EntityOldEcho extends EntityEncounterBase
         if (isMajorBoss()) n.setInteger("echoVitality", BossVitality.ECHO_SCHEMA);
         if (isMimeticBattle()) {
             n.setInteger("mimeticConvulsion", convulsion);
+            n.setInteger("mimeticRecovery", convulsionRecovery);
             n.setInteger("mimeticResistance", resistanceClock);
             n.setBoolean("reactorScar", reactorScar);
             if (mimetic != null) mimetic.write(n);
@@ -1402,7 +1410,8 @@ public class EntityOldEcho extends EntityEncounterBase
                 }
                 mimetic = new MimeticCombat(this);
                 mimetic.read(n);
-                convulsion = Math.max(0, Math.min(100, n.getInteger("mimeticConvulsion")));
+                convulsion = Math.max(0, Math.min(CONVULSION_TICKS, n.getInteger("mimeticConvulsion")));
+                convulsionRecovery = Math.max(0, Math.min(RECOVERY_TICKS, n.getInteger("mimeticRecovery")));
                 resistanceClock = Math.floorMod(n.getInteger("mimeticResistance"), 240);
                 reactorScar = n.getBoolean("reactorScar");
                 updateResistance();

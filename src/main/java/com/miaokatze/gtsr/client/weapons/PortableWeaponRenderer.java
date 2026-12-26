@@ -68,6 +68,7 @@ public final class PortableWeaponRenderer implements IItemRenderer, IResourceMan
     @Override
     public void onResourceManagerReload(IResourceManager manager) {
         WeaponModelLoader.reload();
+        SingularityWeaponFx.CHARGE.reset();
         LISTS.clear();
     }
 
@@ -182,15 +183,16 @@ public final class PortableWeaponRenderer implements IItemRenderer, IResourceMan
         Snapshot state = PortableWeaponClient.snapshot(player);
         int mode = state == null ? WeaponController.mode(stack, kind) : state.mode;
         if (kind == WeaponKind.CONTAINMENT) {
-            ContainmentModel.draw(player, partial, reload, mode);
+            ContainmentModel.draw(player, partial, mode);
             return;
         }
         if (kind == WeaponKind.SINGULARITY) {
-            SingularityModel.draw(player, partial, reload);
+            SingularityModel.draw(player, partial);
             return;
         }
         String key = kind.modelKey;
         part(key, "body");
+        FeedMotion motion = FeedMotion.sample(kind, state, reload);
         float fire = WeaponMotion.recoil(kind, PortableWeaponClient.shotAge(player, partial));
         GL11.glPushMatrix();
         try {
@@ -207,7 +209,7 @@ public final class PortableWeaponRenderer implements IItemRenderer, IResourceMan
         }
         GL11.glPushMatrix();
         try {
-            GL11.glTranslatef(0, 0, WeaponMotion.bolt(reload, fire));
+            GL11.glTranslatef(0, 0, motion == null ? fire * .075F : motion.bolt());
             part(key, "charging_handle");
         } finally {
             GL11.glPopMatrix();
@@ -226,45 +228,90 @@ public final class PortableWeaponRenderer implements IItemRenderer, IResourceMan
         if (!launcher) {
             GL11.glPushMatrix();
             try {
-                if (reload > 0) {
-                    Vec3 box = WeaponMotion.hopper(reload);
-                    GL11.glTranslated(box.xCoord, box.yCoord, box.zCoord);
-                }
-                part(key, "magazine");
-            } finally {
-                GL11.glPopMatrix();
-            }
-            GL11.glPushMatrix();
-            try {
                 float hinge = WeaponMotion.hinge(kind);
                 GL11.glTranslatef(-.14F, hinge, 0);
-                GL11.glRotatef(WeaponMotion.cover(reload), 0, 0, 1);
+                GL11.glRotatef(motion == null ? 0 : motion.cover(), 0, 0, 1);
                 GL11.glTranslatef(.14F, -hinge, 0);
                 part(key, "cover");
             } finally {
                 GL11.glPopMatrix();
             }
         }
+        boolean loaded = state == null || state.magazine > 0;
+        if (motion == null) {
+            feed(kind, mode == WeaponMode.DRUM, null, 0, player, partial, fire, loaded);
+            return;
+        }
+        Vec3 old = motion.outgoing();
+        if (old != null) feed(kind, motion.fromWheel, old, motion.tumble(), player, partial, 0, loaded);
+        if (motion.wheel) {
+            Vec3 carrier = motion.carrier();
+            if (carrier != null) feed(kind, true, carrier, 0, player, partial, 0, true);
+            Vec3 incoming = motion.round();
+            if (incoming != null) {
+                bind("bullet_he");
+                grenade(incoming.xCoord, incoming.yCoord, incoming.zCoord);
+            }
+        } else {
+            Vec3 fresh = motion.incoming();
+            if (fresh != null) feed(kind, false, fresh, motion.cant(), player, partial, 0, true);
+        }
+    }
+
+    /** Old and new parts have separate transforms. Never reverse the drop path to insert the replacement. */
+    private static void feed(WeaponKind kind, boolean wheel, Vec3 delta, float angle, EntityPlayer player,
+        float partial, float fire, boolean loaded) {
+        String key = kind.modelKey;
         GL11.glPushMatrix();
         try {
-            String feed = launcher ? "magazine" : "belt";
-            Vec3 offset = WeaponMotion.feedOffset(kind, reload);
-            GL11.glTranslated(offset.xCoord, offset.yCoord, offset.zCoord);
-            if (launcher && mode == WeaponMode.DRUM) {
+            if (delta != null) GL11.glTranslated(delta.xCoord, delta.yCoord, delta.zCoord);
+            if (angle != 0) {
+                float x = kind == WeaponKind.QLZ04 ? 0 : kind == WeaponKind.LM12 ? -.18F : -.21F;
+                GL11.glTranslatef(x, -.15F, .13F);
+                GL11.glRotatef(angle, 0, 0, 1);
+                GL11.glRotatef(angle * .47F, 1, 0, 0);
+                GL11.glTranslatef(-x, .15F, -.13F);
+            }
+            if (wheel) {
                 part(key, "cradle");
                 float rotation = PortableWeaponClient.drumAngle(player, partial);
-                GL11.glTranslatef(WeaponMotion.DRUM_X, WeaponMotion.DRUM_Y, 0);
+                GL11.glTranslatef(0, WeaponMotion.DRUM_Y, 0);
                 GL11.glRotatef(rotation, 0, 0, 1);
-                GL11.glTranslatef(-WeaponMotion.DRUM_X, -WeaponMotion.DRUM_Y, 0);
+                GL11.glTranslatef(0, -WeaponMotion.DRUM_Y, 0);
                 part(key, "drum");
-            } else {
-                if (!launcher && reload <= 0) {
-                    // The 20 mm belt has twice the link pitch. Keep the bottom round in the hopper.
-                    float travel = (kind == WeaponKind.T20 ? .024F : .011F) * fire;
-                    GL11.glTranslatef(travel, .16F * travel, 0);
+                Snapshot state = PortableWeaponClient.snapshot(player);
+                if (state != null && state.mode == WeaponMode.DRUM && state.magazine > 0) {
+                    bind("bullet_he");
+                    for (int slot = 1; slot <= Math.min(8, state.magazine); slot++) {
+                        double a = slot * (Math.PI / 4);
+                        grenade(.145 * Math.sin(a), WeaponMotion.DRUM_Y + .145 * Math.cos(a), .13);
+                    }
+                    bind(key);
                 }
-                part(key, feed);
+            } else {
+                part(key, "magazine");
+                if (kind != WeaponKind.QLZ04 && loaded) {
+                    float travel = (kind == WeaponKind.T20 ? .024F : .011F) * fire;
+                    GL11.glTranslatef(travel, .16F * travel, -.1F);
+                    part(key, "belt");
+                }
             }
+        } finally {
+            GL11.glPopMatrix();
+        }
+    }
+
+    private static void grenade(double x, double y, double z) {
+        GL11.glPushMatrix();
+        try {
+            GL11.glTranslated(x, y, z);
+            GL11.glRotatef(180, 0, 1, 0);
+            GL11.glScalef(
+                WeaponMotion.ROUND_RADIUS_SCALE,
+                WeaponMotion.ROUND_RADIUS_SCALE,
+                WeaponMotion.ROUND_LENGTH_SCALE);
+            GL11.glTranslatef(0, -WeaponMotion.ROUND_AXIS_Y, 0);
+            part("bullet_he", "projectile");
         } finally {
             GL11.glPopMatrix();
         }

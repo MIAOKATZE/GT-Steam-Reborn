@@ -36,6 +36,7 @@ public class EntitySilentKing extends EntityEncounterBase {
 
     public static final int DORMANT = 0, AWAKENING = 1, ACTIVE = 2, RECOVERING = 3, DEFEATED = 4;
     public static final int ALERT_RADIUS = 55, AWAKENING_TICKS = 200;
+    private static final int SINGULARITY_TICKS = 120 * 20;
     public static final float MAX_HEALTH = BossVitality.KING;
     public static final int GRAVITY_WINDUP_TICKS = 14, METEOR_WARNING_TICKS = 14, METEOR_TRACKING_TICKS = 28,
         METEOR_IMPACT_TICKS = 84;
@@ -150,7 +151,7 @@ public class EntitySilentKing extends EntityEncounterBase {
 
     public void chargedSingularityHit() {
         if (worldObj.isRemote || !isEntityAlive() || getEncounterState() != ACTIVE) return;
-        singularityWindow = 1200;
+        singularityWindow = SINGULARITY_TICKS;
         syncSingularity(isEnraged());
     }
 
@@ -308,7 +309,7 @@ public class EntitySilentKing extends EntityEncounterBase {
             && EncounterHitboxes.attackDistanceSq(player, this) < 36;
         float before = getHealth();
         if (counter) amount += MAX_HEALTH * .025F;
-        if (isSingularityExposed()) amount *= 5;
+        if (isSingularityExposed()) amount *= 2;
         boolean accepted = super.attackEntityFrom(source, amount);
         if (counter && accepted && getHealth() < before && isExposed()) {
             exposed = 0;
@@ -1601,7 +1602,7 @@ public class EntitySilentKing extends EntityEncounterBase {
         nextSkill = Math.min(160, Math.max(35, n.getInteger("nextSkill")));
         dataWatcher.updateObject(27, n.hasKey("kingPhase") ? Math.max(1, Math.min(4, n.getInteger("kingPhase"))) : 1);
         pullCycle = Math.max(0, Math.min(1200, n.getInteger("pullCycle")));
-        singularityWindow = Math.max(0, Math.min(1200, n.getInteger("singularityWindow")));
+        singularityWindow = Math.max(0, Math.min(SINGULARITY_TICKS, n.getInteger("singularityWindow")));
         syncSingularity(pullCycle > 0 || n.getBoolean("enraged"));
         lock(Math.max(0, Math.min(BossVitality.SHIFT_TICKS, n.getInteger("lockTicks"))));
         absentTicks = Math.max(0, n.getInteger("absentTicks"));

@@ -17,6 +17,7 @@ import com.miaokatze.gtsr.common.weapons.Snapshot;
 import com.miaokatze.gtsr.common.weapons.WeaponKind;
 import com.miaokatze.gtsr.common.weapons.WeaponMode;
 import com.miaokatze.gtsr.common.weapons.WeaponPose;
+import com.miaokatze.gtsr.common.weapons.WeaponReload;
 
 class WeaponMotionTest {
 
@@ -38,10 +39,10 @@ class WeaponMotionTest {
                 prior = s;
             }
             String expected = switch (kind) {
-                case T20, LM12 -> "5/magazine_reload 13/feed_out 25/feed_guide 33/feed_seat 39/drum_stop 42/feed_guide";
-                case QLZ04 -> "5/magazine_reload 14/feed_out 21/feed_guide 32/feed_seat";
-                case SINGULARITY -> "12/magazine_reload 42/feed_guide 62/feed_seat 75/drum_stop";
-                case CONTAINMENT -> "";
+                case LM12 -> "4/magazine_reload 17/feed_out 26/feed_guide 36/feed_seat 46/drum_stop 55/feed_guide 58/drum_stop";
+                case T20 -> "6/magazine_reload 20/feed_out 30/feed_guide 43/feed_seat 54/drum_stop 63/feed_guide 66/drum_stop";
+                case QLZ04 -> "4/magazine_reload 12/feed_out 20/feed_guide 31/feed_seat 37/feed_guide 40/drum_stop";
+                case SINGULARITY, CONTAINMENT -> "";
             };
             assertEquals(expected, String.join(" ", timeline));
         }
@@ -76,30 +77,67 @@ class WeaponMotionTest {
     }
 
     @Test
-    void beltTailStaysInTheBoxAndTheHandChangesPartsOnlyAtRest() {
-        for (WeaponKind kind : new WeaponKind[] { WeaponKind.LM12, WeaponKind.T20 }) {
-            boolean heavy = kind == WeaponKind.T20;
-            // Local OBJ hopper lip and lowest round, before the independent offsets.
-            double lip = heavy ? -.074 : -.063, bottom = heavy ? -.131 : -.114;
-            for (int frame = 0; frame <= 500; frame++) {
-                float reload = frame / 500F;
-                Vec3 box = WeaponMotion.hopper(reload), belt = WeaponMotion.feedOffset(kind, reload);
-                assertTrue(box.yCoord + lip - (belt.yCoord + bottom) > .026);
-                assertTrue(Math.abs(box.xCoord - belt.xCoord) < .019);
-                assertEquals(-.1, belt.zCoord - box.zCoord, 1e-9);
-                if (box.xCoord < 0) assertEquals(-64, WeaponMotion.cover(reload), 1e-6);
-                Vec3 hand = WeaponMotion.feedHand(kind, false, reload);
-                if (reload >= .26F && reload <= .66F)
-                    samePoint(belt.addVector(heavy ? -.368 : -.301, heavy ? .017 : -.009, .241), hand);
-                if (reload >= .84F && reload <= .94F) {
-                    assertEquals(0, WeaponMotion.cover(reload), 1e-6);
-                    assertEquals(.421 + WeaponMotion.bolt(reload, 0), hand.zCoord, 1e-7);
+    void oldBoxFallsAfterReleaseAndTheReplacementArrivesOnThePaymentTick() {
+        for (WeaponKind kind : new WeaponKind[] { WeaponKind.LM12, WeaponKind.T20, WeaponKind.QLZ04 }) {
+            for (int loaded = 0; loaded <= 1; loaded++) {
+                int duration = WeaponReload.duration(kind, 0, loaded, 100);
+                FeedMotion m = new FeedMotion(kind, 0, false, duration, 0);
+                samePoint(m.hand(), WeaponMotion.support(kind));
+                for (int i = 0; i <= duration * 8; i++) {
+                    float age = i / 8F;
+                    FeedMotion feed = new FeedMotion(kind, 0, false, duration, age);
+                    if (age < m.fetch) assertNull(feed.incoming());
+                    if (age >= m.release + 10) assertNull(feed.outgoing());
+                    if (age > m.release && age < m.release + 10) {
+                        assertTrue(feed.tumble() > 0);
+                        assertTrue(feed.outgoing().xCoord < -.4);
+                    }
+                    if (age >= m.seat) samePoint(feed.incoming(), Vec3.createVectorHelper(0, 0, 0));
+                    if (age >= m.release && age <= m.seat && !m.launcher) assertEquals(-73, feed.cover(), .0001);
+                    if (loaded > 0) assertEquals(0, feed.bolt());
+                    assertTrue(
+                        Double.isFinite(
+                            feed.hand()
+                                .lengthVector()));
                 }
+                FeedMotion gap = new FeedMotion(kind, 0, false, duration, m.fetch - .1F);
+                assertTrue(gap.outgoing().yCoord < -.3);
+                FeedMotion overlap = new FeedMotion(kind, 0, false, duration, m.fetch);
+                assertTrue(overlap.incoming().yCoord < -.8);
+                assertTrue(
+                    overlap.outgoing()
+                        .squareDistanceTo(overlap.incoming()) > .12);
+                FeedMotion end = new FeedMotion(kind, 0, false, duration, duration);
+                samePoint(end.hand(), WeaponMotion.support(kind));
+                assertEquals(0, end.bolt(), 1e-6);
+                assertEquals(0, end.cover(), 1e-6);
             }
-            assertTrue(WeaponMotion.hopper(.42F).xCoord < -.7);
-            samePoint(WeaponMotion.hopper(.42F), WeaponMotion.hopper(.50F));
-            assertEquals(1, WeaponMotion.recoil(kind, heavy ? .55F : .24F), 1e-6);
-            assertEquals(0, WeaponMotion.recoil(kind, heavy ? 3.6F : 1), 1e-6);
+            assertEquals(1, WeaponMotion.recoil(kind, kind == WeaponKind.LM12 ? .24F : .55F), 1e-6);
+            assertEquals(0, WeaponMotion.recoil(kind, 4), 1e-6);
+        }
+    }
+
+    @Test
+    void partialWheelAgreesWithTheServerAndNeverExchangesTheAxle() {
+        WeaponKind k = WeaponKind.QLZ04;
+        for (int missing = 1; missing <= 8; missing++) for (boolean swap : new boolean[] { true, false }) {
+            int prefix = WeaponReload.prefix(2, swap);
+            int duration = WeaponReload.duration(k, 2, 8 - missing, 60) + prefix;
+            for (int i = 0; i < missing; i++) {
+                int contact = 14 + 7 * i + prefix;
+                FeedMotion feed = new FeedMotion(k, 2, swap, duration, contact - .001F);
+                assertTrue(WeaponReload.contact(k, 2, duration - prefix, contact - prefix));
+                assertNull(feed.outgoing());
+                Vec3 local = feed.carrier()
+                    .subtract(feed.round());
+                assertEquals(.145, Math.hypot(local.xCoord, local.yCoord - WeaponMotion.DRUM_Y), 1e-5);
+                assertEquals(.13, local.zCoord, 1e-5);
+                assertEquals(local.xCoord, local.yCoord - WeaponMotion.DRUM_Y, 1e-5);
+            }
+            FeedMotion closed = new FeedMotion(k, 2, swap, duration, duration);
+            samePoint(WeaponMotion.support(k), closed.hand());
+            samePoint(Vec3.createVectorHelper(0, 0, 0), closed.carrier());
+            assertNull(closed.round());
         }
     }
 
@@ -117,31 +155,21 @@ class WeaponMotionTest {
     }
 
     @Test
-    void palmRidesTheSingleCoreThroughBothStagesOfInsertion() {
-        for (int frame = 12; frame <= 62; frame++) {
-            float reload = frame / 100F;
-            Vec3 body = WeaponPose.singularityReloadBody(reload), slide = WeaponPose.singularityReloadBarrel(reload);
-            Vec3 core = SingularityModel.intakeOffset(reload)
-                .addVector(slide.xCoord, slide.yCoord + .076875, slide.zCoord + body.zCoord - .74);
-            samePoint(core.addVector(-.146, 0, 0), WeaponMotion.singleHand(reload, 0));
-        }
-        samePoint(WeaponMotion.support(WeaponKind.SINGULARITY), WeaponMotion.singleHand(1, 0));
-        samePoint(WeaponPose.remoteHand(.2F), WeaponMotion.singleHand(0, .2F));
-    }
-
-    @Test
-    void remoteCrushClearsTheSightAndHandsBackToTheActualReload() {
-        for (int tick = 0; tick <= WeaponKind.SINGULARITY.reloadTicks; tick++) {
-            float reload = tick / (float) WeaponKind.SINGULARITY.reloadTicks;
+    void remoteCrushReturnsToTheInsulatedGripWithoutFetchingACore() {
+        assertEquals(0, WeaponKind.SINGULARITY.reloadTicks);
+        samePoint(WeaponMotion.support(WeaponKind.SINGULARITY), WeaponMotion.singleHand(0));
+        samePoint(WeaponPose.remoteHand(.2F), WeaponMotion.singleHand(.2F));
+        for (int tick = 0; tick <= WeaponMode.DRAW_TICKS; tick++) {
+            float charge = tick / (float) WeaponMode.DRAW_TICKS;
             WeaponView view = new WeaponView(
                 Vec3.createVectorHelper(0, 0, 0),
                 Vec3.createVectorHelper(1, 0, 0),
                 Vec3.createVectorHelper(0, 1, 0),
                 Vec3.createVectorHelper(0, 0, -1),
-                .45F * WeaponMotion.reach(reload));
+                .27F * charge);
             for (int sample = 0; sample <= 96; sample++) {
                 float remote = sample / 200F;
-                Vec3 local = WeaponMotion.singleHand(reload, remote);
+                Vec3 local = WeaponMotion.singleHand(remote);
                 Vec3 palm = view.point(local);
                 // Circumradius of a .15-square sleeve plus a clear cone around the reticle.
                 assertTrue(Math.hypot(palm.xCoord, palm.yCoord) > Math.sqrt(2) * .075 - .04 * palm.zCoord);
@@ -150,7 +178,7 @@ class WeaponMotionTest {
                     assertTrue(focus.xCoord < -.23 && focus.zCoord < -.5);
                 }
             }
-            samePoint(WeaponMotion.singleHand(reload, 0), WeaponMotion.singleHand(reload, .48F));
+            samePoint(WeaponMotion.singleHand(0), WeaponMotion.singleHand(.48F));
         }
     }
 
@@ -163,21 +191,21 @@ class WeaponMotionTest {
             Vec3.createVectorHelper(0, 0, -1),
             0);
         Vec3 tip = hip.muzzle(WeaponKind.CONTAINMENT);
-        for (int frame = 0; frame <= 120; frame++) {
+        for (int frame = -96; frame <= 128; frame++) {
             float age = frame / 8F;
             WeaponView view = new WeaponView(hip, WeaponMotion.cellReach(age));
             samePoint(tip, view.muzzle(WeaponKind.CONTAINMENT));
             assertEquals(0, view.forward.dotProduct(view.up), 1e-9);
             assertEquals(0, view.forward.dotProduct(view.right), 1e-9);
-            if (age >= 2 && age <= 12) {
-                Vec3 cell = ContainmentModel.cellOffset(ContainmentModel.cellTravel(age));
+            if (age >= 8 && age <= 12) {
+                Vec3 cell = ContainmentModel.incoming(age);
                 Vec3 hand = WeaponMotion.cellHand(age);
-                samePoint(cell.addVector(-.314, -.040, .157), hand);
+                samePoint(cell.addVector(-.379, -.156, .132), hand);
                 Vec3 palm = view.point(hand);
                 assertTrue(Math.abs(palm.yCoord) < -palm.zCoord * Math.tan(Math.toRadians(35)));
             }
         }
-        samePoint(WeaponMotion.support(WeaponKind.CONTAINMENT), WeaponMotion.cellHand(15));
+        samePoint(WeaponMotion.support(WeaponKind.CONTAINMENT), WeaponMotion.cellHand(16));
     }
 
     private static void samePoint(Vec3 expected, Vec3 actual) {

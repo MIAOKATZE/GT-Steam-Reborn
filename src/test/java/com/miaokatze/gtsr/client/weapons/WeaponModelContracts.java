@@ -124,6 +124,19 @@ public final class WeaponModelContracts {
                         "sled");
                     drumSeat(decoded);
                 }
+                if (source.endsWith("bullet_he.obj")) {
+                    double front = 1, back = 0;
+                    for (float[] vertex : decoded.positions) {
+                        double z = .13 - vertex[2] * WeaponMotion.ROUND_LENGTH_SCALE;
+                        front = Math.min(z, front);
+                        back = Math.max(z, back);
+                        check(
+                            Math.hypot(vertex[0], vertex[1] - WeaponMotion.ROUND_AXIS_Y)
+                                * WeaponMotion.ROUND_RADIUS_SCALE < .044,
+                            "HE shell clears the wheel bore");
+                    }
+                    check(front >= .008 && back > .252 && back < .26, "visible primer, fuze inside the rotor");
+                }
                 if (source.endsWith("containment.obj")) {
                     assembly(
                         decoded,
@@ -228,25 +241,19 @@ public final class WeaponModelContracts {
                 kind + " shot origin");
             check(WeaponView.flight(world, world, view, kind, 0, 4) == world, kind + " shot rejoins flight");
         }
-        float last = 0;
-        for (int frame = 0; frame <= 1000; frame++) {
-            float reload = frame / 1000F;
-            float transfer = WeaponMotion.transfer(reload);
-            check(transfer >= last && transfer <= 1, "one-way transfer clock");
-            last = transfer;
-            if (WeaponMotion.feedOffset(WeaponKind.T20, reload).xCoord < 0)
-                check(WeaponMotion.cover(reload) == -64, "feed clears raised cover");
-            if (transfer > 0 && transfer < 1) {
-                Vec3 slide = WeaponPose.attachmentOffset(WeaponKind.QLZ04, "magazine", transfer);
-                check(slide.zCoord == 0 && slide.yCoord <= 0 && slide.xCoord < 0, "side withdrawal between seats");
-                for (boolean drum : new boolean[] { true, false }) {
-                    Vec3 grip = slide.addVector(drum ? -.212 : -.123, WeaponMotion.DRUM_Y, .130);
-                    Vec3 hand = WeaponMotion.feedHand(WeaponKind.QLZ04, drum, reload);
-                    check(grip.squareDistanceTo(hand) < 1e-10, "hand follows outer feed face");
-                }
+        for (WeaponKind kind : new WeaponKind[] { WeaponKind.LM12, WeaponKind.T20, WeaponKind.QLZ04 }) {
+            for (int frame = 0; frame <= kind.reloadTicks * 10; frame++) {
+                FeedMotion motion = new FeedMotion(kind, 0, false, kind.reloadTicks, frame / 10F);
+                Vec3 old = motion.outgoing(), next = motion.incoming();
+                if (old != null && motion.tumble() == 0 && kind == WeaponKind.QLZ04)
+                    check(old.zCoord == 0, "withdraw between seats before turning");
+                if (next != null && motion.tick >= motion.seat)
+                    check(next.lengthVector() < 1e-8, "replacement seats on payment");
+                if (old != null && next != null) check(old.squareDistanceTo(next) > .12, "independent magazine paths");
+                if (motion.tick == kind.reloadTicks)
+                    check(motion.cover() == 0 && motion.bolt() == 0, "latched after reload");
             }
         }
-        check(WeaponMotion.cover(1) == 0 && WeaponMotion.bolt(1, 0) == 0 && last == 1, "latched after reload");
         for (int shots = 1; shots <= 8; shots++) {
             check(WeaponMotion.drum(8 - shots, 0) == WeaponMotion.drum(9 - shots, 3), "continuous indexing");
             check(WeaponMotion.drum(8 - shots, 3) == -45 * shots, "one chamber per shot");

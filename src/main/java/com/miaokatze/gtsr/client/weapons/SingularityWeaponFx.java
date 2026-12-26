@@ -15,7 +15,9 @@ import com.miaokatze.gtsr.common.weapons.WeaponKind;
 
 final class SingularityWeaponFx {
 
-    /** Charge and remote crush. The only reload visual is the actual cartridge in SingularityModel. */
+    static final ChargeShader CHARGE = new ChargeShader();
+
+    /** Auto-raise, unstable draw and the remote hand impulse use the same view as the weapon. */
     static void renderState(World world, float partial) {
         for (Object object : world.playerEntities) {
             EntityPlayer p = (EntityPlayer) object;
@@ -25,7 +27,7 @@ final class SingularityWeaponFx {
                 p.posY - RenderManager.renderPosY,
                 p.posZ - RenderManager.renderPosZ) > 48 * 48) continue;
             float remote = PortableWeaponClient.remoteProgress(p, partial);
-            float charge = PortableWeaponClient.chargeProgress(p, partial);
+            float charge = PortableWeaponClient.corePower(p, partial);
             if (charge <= 0 && (remote <= .11F || remote >= .28F)) continue;
             try (GlScope scope = new GlScope()) {
                 WeaponView pose = WeaponView.held(p, WeaponKind.SINGULARITY, partial);
@@ -68,11 +70,15 @@ final class SingularityWeaponFx {
     }
 
     private static void chargeStreams(WeaponView pose, double time, boolean critical, float progress) {
-        FieldMesh mesh = at(pose.muzzle(WeaponKind.SINGULARITY));
-        if (mesh.distance() < .14) return;
+        // The core must clear the front shroud in the hip view. Only move the field, never the shot.
+        double lead = .23 + .12 * progress;
+        Vec3 tip = pose.muzzle(WeaponKind.SINGULARITY);
+        FieldMesh mesh = at(
+            tip.addVector(lead * pose.forward.xCoord, lead * pose.forward.yCoord, lead * pose.forward.zCoord));
+        if (mesh.distance() < .24) return;
         int arms = FieldMesh.low() ? 2 : 3;
         int tint = PortableSingularityRenderer.color(critical);
-        double radius = .012 + .021 * progress;
+        double radius = .016 + .032 * progress;
         // Thin tapered wakes curl into the bore. Their inner ends land on the growing horizon.
         mesh.begin(true);
         for (int i = 0; i < arms; i++) {
@@ -80,19 +86,30 @@ final class SingularityWeaponFx {
                 double t = k / 12D;
                 double a = i * FieldMesh.TAU / arms + time * .18 - 2.64 * t * t;
                 double c = Math.cos(a), s = Math.sin(a);
-                double r = radius + (.11 + .046 * progress) * (1 - t);
-                double f = .32 * (1 - t);
+                double r = radius + (.073 + .057 * progress) * Math.sin(Math.PI * (1 - t) * .80);
+                double f = -lead * (1 - t);
                 double dx = pose.right.xCoord * c + pose.up.xCoord * s;
                 double dy = pose.right.yCoord * c + pose.up.yCoord * s;
                 double dz = pose.right.zCoord * c + pose.up.zCoord * s;
                 double x = r * dx + f * pose.forward.xCoord;
                 double y = r * dy + f * pose.forward.yCoord;
                 double z = r * dz + f * pose.forward.zCoord;
-                double w = .002 + .009 * t;
-                mesh.edge(k, x, y, z, x + w * dx, y + w * dy, z + w * dz, tint, (.17 + .71 * progress) * t, 0);
+                double w = .004 + .010 * t;
+                mesh.edge(
+                    k,
+                    x,
+                    y,
+                    z,
+                    x + w * dx,
+                    y + w * dy,
+                    z + w * dz,
+                    tint,
+                    (.23 + .67 * progress) * (.4 + .6 * t),
+                    0);
             }
         }
         mesh.draw();
-        horizon(mesh, time, radius, critical, .45 + .5 * progress);
+        if (!CHARGE.draw(radius * 5.1, time / 20, progress, critical))
+            horizon(mesh, time, radius, critical, .45 + .5 * progress);
     }
 }
