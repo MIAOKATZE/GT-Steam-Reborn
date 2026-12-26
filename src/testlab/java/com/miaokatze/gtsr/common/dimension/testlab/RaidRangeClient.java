@@ -20,6 +20,7 @@ import com.miaokatze.gtsr.common.weapons.EntityWeaponSingularity;
 import com.miaokatze.gtsr.common.weapons.PortableWeapons;
 import com.miaokatze.gtsr.common.weapons.Snapshot;
 import com.miaokatze.gtsr.common.weapons.WeaponKind;
+import com.miaokatze.gtsr.common.weapons.WeaponMode;
 import com.miaokatze.gtsr.common.weapons.WeaponNetwork;
 
 import cpw.mods.fml.common.eventhandler.EventPriority;
@@ -108,7 +109,7 @@ public final class RaidRangeClient {
         if (!equipped) return false;
         Snapshot s = PortableWeaponClient.snapshot(shooter);
         boolean changeFeed = stage.switching() && stage.kind == WeaponKind.QLZ04;
-        boolean load = stage.equip() && stage.kind != WeaponKind.CONTAINMENT || changeFeed;
+        boolean load = stage.equip() && stage.kind.reloadTicks > 0 || changeFeed;
         int shots = s == null || stage.equip() ? 0 : s.shotSerial - baseline;
         if (pilot) {
             WeaponNetwork.sendControls(
@@ -134,7 +135,7 @@ public final class RaidRangeClient {
         report.put("beamTicks", s.beamTicks);
         report.put("weaponHud", customHud);
         if (load && s.reloadTicks > 0
-            && s.reloadDuration == stage.kind.reloadTicks
+            && s.reloadDuration == (stage == Stage.QLZ04_DRUM ? 88 : stage.kind.reloadTicks)
             && !reloadSeen
             && PortableWeaponClient.reloadProgress(shooter, 0) > .25F) {
             if (changeFeed) {
@@ -161,6 +162,10 @@ public final class RaidRangeClient {
             if (s.reserve != stock) return false;
         }
         if (stage.minimumShots > 0 && (!effectSeen || s.shotAge < 10)) return false;
+        if (stage == Stage.P1017_LOAD) {
+            if (s.drawTicks < WeaponMode.DRAW_TICKS) return false;
+            report.put("drawTicks", s.drawTicks);
+        }
         if (stage == Stage.P1017_FIRE && !(projectileSeen && nodeSeen)) return false;
         if (stage == Stage.P1225_FIELD && !fieldSeen) return false;
         if (stage == Stage.P1225_SWITCH && s.shotCooldown != 0) return false;

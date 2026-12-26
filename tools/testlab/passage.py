@@ -57,8 +57,8 @@ def inspect(code, native, client, result, sentences, windows):
     maximum = int(float(first["max"]))
     result.update(owner=first["owner"], body=first["body"], hp=maximum, phases=[])
     check(first["body"] == kill["body"] and float(kill["hp"]) == 0, "Non-native kill")
-    check(maximum == {"dc-02": 50000, "dc-08": 60000, "dc-10": 80000,
-                      "do-02": 200000, "do-01": 500000}[code], "Maximum health")
+    check(maximum == {"dc-02": 100000, "dc-08": 160000, "dc-10": 240000,
+                      "do-02": 500000, "do-01": 999000}[code], "Maximum health")
     active = [r for r in client if r["scene"] == code and r["entity"] == first["body"] and r["state"] == "2"]
     check(any(r["grounded"] == "true" and r["flying"] == r["allowFly"] == "false" for r in active),
           "No native flight lock")

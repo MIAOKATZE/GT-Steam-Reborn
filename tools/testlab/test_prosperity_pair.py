@@ -484,15 +484,16 @@ class PairTest(unittest.TestCase):
                 for n in (*range(10, 43), *range(50, 65)):
                     data[f"step-{n}"] = dict(world=42, pilot=[42], watch=[42], stage=str(n), site="site",
                                               entity=11, kind="boss", uuid="body", state=2, phase=1, skill=tick,
-                                              hp=50000, max=50000, layers=50, binding="battle")
-                data["step-32"].update(nativeRays=True, glassIntact=True, scar=True, before=200000, after=180000)
+                                              hp=100000, max=100000, layers=100, binding="battle")
+                data["step-32"].update(nativeRays=True, glassIntact=True, scar=True, before=500000, after=450000,
+                                       hp=450000, max=500000, layers=450)
                 for n in (13, 23):
                     data[f"step-{n}"].update(spawn=[-3, 50, 5], atRespawn=[42, -2.5, 50, 5.5, 20])
                     data[f"step-{n + 1}"]["escapeDimension"] = 0
                 for n, maximum, samples in (
-                        (51, 50000, [(1, 241.37981, 1), (34, 8173.91357, 9), (39, 9375.8125, 10)]),
-                        (56, 60000, [(1, 289.45673, 1), (36, 10385.44238, 11), (36, 10385.44238, 11)]),
-                        (61, 80000, [(1, 400.995, 1), (32, 12800.83984, 13), (25, 10000.875, 11)])):
+                        (51, 100000, [(1, 481.76443, 1), (34, 16346.99023, 17), (39, 18750.8125, 19)]),
+                        (56, 160000, [(1, 770.22595, 1), (36, 27693.13477, 28), (36, 27693.13477, 28)]),
+                        (61, 240000, [(1, 1200.995, 2), (32, 38400.83984, 39), (25, 30000.875, 31)])):
                     age, hp, layers = samples[tick - 1]
                     data[f"step-{n}"].update(state=1, revivalTicks=age, hp=hp, max=maximum, layers=layers)
                 for n in (54, 59, 64):
@@ -500,7 +501,7 @@ class PairTest(unittest.TestCase):
         if lane == "tree":
             for r in reports.values():
                 for n in range(70, 87):
-                    r[f"step-{n}"] = dict(layout=4, cleared=True, skill=3, phase=n-81, layers=(86-n)*20)
+                    r[f"step-{n}"] = dict(layout=4, cleared=True, skill=3, phase=n-81, layers=(86-n)*60)
                 r["step-87"] = dict(room=8, returnMs=150)
             for n, remaining in enumerate((29, 25, 20, 16, 13, 9, 4, 0), 73):
                 reports["server"][f"step-{n}"].update(remaining=remaining, entryRadius=9.5)
@@ -550,7 +551,7 @@ class PairTest(unittest.TestCase):
                 ("GtsrWatch", 21, "entity", 0), ("GtsrWatch", 23, "world", 0),
                 ("server", 13, "atRespawn", [0, -2.5, 50, 5.5, 20]), ("server", 24, "escapeDimension", 42),
                 ("server", 32, "nativeRays", False), ("server", 32, "glassIntact", False),
-                ("server", 32, "scar", False), ("server", 32, "after", 200000),
+                ("server", 32, "scar", False), ("server", 32, "after", 500000),
                 ("server", 36, "binding", "new"), ("GtsrPilot", 51, "hp", 100),
                 ("GtsrWatch", 53, "layers", 1), ("GtsrPilot", 64, "departedEntity", 0)):
             with self.subTest(actor=actor, step=step, key=key), \

@@ -160,6 +160,8 @@ final class FilmStage {
             state.setString("CustomName", "缄王");
             state.setBoolean("initialGuards", true);
             state.setInteger("kingPhase", shot.phase);
+            // One independent target per camera. Within a take, every refresh is a real shot.
+            if (shot.gun != null) state.setInteger("singularityWindow", 0);
             state.setInteger("guardWaveTicks", 0);
             state.setInteger("lockTicks", 0);
             state.setFloat("HealF", EntitySilentKing.MAX_HEALTH * (5 - shot.phase) * .25F);

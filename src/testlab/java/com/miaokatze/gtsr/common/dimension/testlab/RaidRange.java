@@ -74,7 +74,6 @@ final class RaidRange {
         int magazine(int shots) {
             switch (kind) {
                 case SINGULARITY:
-                    return 1; // Wait for the real automatic reload as well.
                 case CONTAINMENT:
                     return 0;
                 case QLZ04:
@@ -87,7 +86,7 @@ final class RaidRange {
         int reserve(int shots, int qlzSpent) {
             switch (kind) {
                 case SINGULARITY:
-                    return 1 - shots;
+                    return 2 - shots;
                 case CONTAINMENT:
                     return this == P1225_EQUIP ? 4 : this == P1225_FIELD || this == P1225_SWITCH ? 3 : 1;
                 case QLZ04:

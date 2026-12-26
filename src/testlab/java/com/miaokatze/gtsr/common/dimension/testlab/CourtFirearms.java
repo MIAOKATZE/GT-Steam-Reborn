@@ -31,7 +31,7 @@ public final class CourtFirearms {
     private final Minecraft mc;
     private final Field buttons, display;
     private final int perspective;
-    private final boolean use;
+    private final boolean use, hidden;
     private boolean saved, focus, displayFocus;
     private int savedMouse, last, wanted;
     private Exception failure;
@@ -59,6 +59,8 @@ public final class CourtFirearms {
         display = TestLabReflect.findField(Class.forName("org.lwjglx.opengl.Display"), "displayFocused");
         perspective = mc.gameSettings.thirdPersonView;
         use = mc.gameSettings.keyBindUseItem.getIsKeyPressed();
+        hidden = mc.gameSettings.hideGUI;
+        if (third) mc.gameSettings.hideGUI = true;
         mc.gameSettings.thirdPersonView = third ? 1 : 0;
         FMLCommonHandler.instance()
             .bus()
@@ -153,5 +155,6 @@ public final class CourtFirearms {
             .unregister(this);
         KeyBinding.setKeyBindState(mc.gameSettings.keyBindUseItem.getKeyCode(), use);
         mc.gameSettings.thirdPersonView = perspective;
+        mc.gameSettings.hideGUI = hidden;
     }
 }

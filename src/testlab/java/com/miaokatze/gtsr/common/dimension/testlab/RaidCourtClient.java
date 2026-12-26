@@ -15,6 +15,7 @@ import net.minecraft.util.MovingObjectPosition;
 import com.miaokatze.gtsr.client.encounter.EncounterSignals;
 import com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRuins;
 import com.miaokatze.gtsr.common.dimension.prosperity.architecture.RuinsArchitecture;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossVitality;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterStructure;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.SceneBossSignal;
@@ -149,7 +150,8 @@ final class RaidCourtClient {
             || signal.state != 2
             || !(mc.theWorld.getEntityByID(signal.entity) instanceof EntitySilentKing king)) return false;
         look(king.posX - p.posX, king.posZ - p.posZ, scoped ? 2 : -11);
-        if (king.getCombatPhase() != step - 81 || signal.layers() != (86 - step) * 20) return false;
+        int expected = BossVitality.layers((86 - step) * BossVitality.KING / 4F, BossVitality.LAYER);
+        if (king.getCombatPhase() != step - 81 || signal.layers() != expected) return false;
         if (signal.skill > 0 && cast == 0) {
             cast = ticks;
             report.put("skill", signal.skill);

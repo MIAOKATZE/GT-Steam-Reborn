@@ -189,9 +189,11 @@ final class TestLabPortableFirearms {
     }
 
     private boolean projectile(WeaponKind kind) {
+        if (kind == WeaponKind.QLZ04 && age > kind.reloadTicks) return wheel(age - kind.reloadTicks);
         int fired = input(age >= kind.reloadTicks, age == 0, false, false);
-        boolean loaded = age + 1 >= kind.reloadTicks;
-        boolean shot = age == kind.reloadTicks + (kind == WeaponKind.LM12 ? 19 : 0);
+        int seat = kind == WeaponKind.LM12 ? 36 : kind == WeaponKind.T20 ? 43 : 31;
+        boolean loaded = age + 1 >= seat;
+        boolean shot = age == kind.reloadTicks + (kind == WeaponKind.LM12 ? 9 : 0);
         var gun = WeaponController.data(actor.getHeldItem());
         require(fired == (shot ? 1 : 0) && (range.shot != null) == shot, kind + " firing tick " + age);
         if (kind == WeaponKind.QLZ04) {
@@ -210,23 +212,46 @@ final class TestLabPortableFirearms {
             range.shot instanceof EntityWeaponProjectile round && round.kind() == kind && !round.critical(),
             "Wrong projectile " + kind);
         report.put("firearms." + kind.modelKey + ".firstShotTick", age + 1);
-        return true;
+        return kind != WeaponKind.QLZ04;
+    }
+
+    private boolean wheel(int tick) {
+        // Leave the straight magazine, switch through buckshot and close after the third paid detent.
+        int elapsed = tick - 2;
+        int fired = input(elapsed >= 45, false, false, tick == 1 || tick == 3);
+        var gun = WeaponController.data(actor.getHeldItem());
+        int paid = elapsed < 30 ? 0 : elapsed < 37 ? 1 : elapsed < 44 ? 2 : 3;
+        boolean shot = elapsed == 55;
+        require(
+            gun.getInteger("mode") == (tick < 3 ? WeaponMode.ALTERNATE : WeaponMode.DRUM)
+                && gun.getInteger("magazine") == paid - fired
+                && gun.getInteger("paidMagazine") == paid - fired
+                && supply.getItemDamage() == 1 + paid
+                && fired == (shot ? 1 : 0)
+                && (range.shot != null) == shot,
+            "QLZ04 interrupted wheel payment " + tick);
+        if (shot) {
+            require(
+                range.shot instanceof EntityWeaponProjectile round && round.mode() == WeaponMode.DRUM,
+                "QLZ04 interrupted wheel shot");
+            report.put("firearms.qlz04.closedAfter", paid);
+        }
+        return shot;
     }
 
     private boolean singularity(boolean critical) {
-        // Switch from default critical to ordinary, then back on the same gun. Each reload takes 100 ticks.
-        int t = age - 100;
+        // Release the preceding gun and test that pressing reload cannot prepay a core.
+        int t = age - 1;
         // Ordinary: switch to standard mid-charge, keep holding, release, then press again.
-        // Critical: refuse the first full release, wait five idle ticks, then charge and release afresh.
-        boolean held = t >= 0 && (critical ? t < 100 || t >= 106 && t < 206 : t != 15);
-        boolean shot = t == (critical ? 206 : 16);
-        range.reject = critical && t == 100;
-        int fired = input(held, false, age == 0, t == 0 || !critical && t == 10);
+        // Critical: release one tick early, veto the next full release, then charge and release afresh.
+        boolean held = t >= 0 && (critical ? t < 59 || t >= 60 && t < 120 || t >= 126 && t < 186 : t != 15);
+        boolean shot = t == (critical ? 186 : 16);
+        range.reject = critical && t == 120;
+        int fired = input(held, age == 0, critical && age == 0, t == 0 || !critical && t == 10);
         var gun = WeaponController.data(actor.getHeldItem());
-        int loaded = t >= -1 && !shot ? 1 : 0;
         require(
-            supply.stackSize == (t >= -1 ? 0 : 1) && gun.getInteger("magazine") == loaded
-                && gun.getInteger("paidMagazine") == loaded
+            supply.stackSize == (shot ? 0 : 1) && gun.getInteger("magazine") == 0
+                && gun.getInteger("paidMagazine") == 0
                 && gun.getInteger("ammoType") == (critical ? 1 : 0),
             "1017 payment " + stage + "/" + age);
         require(
@@ -245,21 +270,26 @@ final class TestLabPortableFirearms {
     }
 
     private boolean containment() {
-        int fired = input(true, false, false, age == 0 || age == 124);
+        if (age == 0) {
+            require(input(false, false, false, false) == 0, "Release previous trigger");
+            return false;
+        }
+        int tick = age - 1;
+        int fired = input(true, false, false, tick == 0 || tick == 124);
         ItemStack gun = actor.getHeldItem();
         long now = range.getTotalWorldTime();
-        if (age == 0) beamStart = now;
-        require(now - beamStart == age, "1225 world clock drift");
+        if (tick == 0) beamStart = now;
+        require(now - beamStart == tick, "1225 world clock drift");
         require(
             WeaponController.data(gun)
                 .getInteger("magazine") == 0,
             "1225 unexpectedly chambered");
-        if (age < 124) {
+        if (tick < 124) {
             require(
                 WeaponController.mode(gun, WeaponKind.CONTAINMENT) == WeaponMode.ALTERNATE && range.shot == null
-                    && fired == (age % 4 == 0 ? 1 : 0)
-                    && supply.stackSize == (age < 120 ? 2 : 1)
-                    && WeaponController.beamRemaining(gun, now) == 120 - age % 120,
+                    && fired == (tick % 4 == 0 ? 1 : 0)
+                    && supply.stackSize == (tick < 120 ? 2 : 1)
+                    && WeaponController.beamRemaining(gun, now) == 120 - tick % 120,
                 "1225 beam payment " + age);
             pulses += fired;
             return false;
@@ -268,7 +298,8 @@ final class TestLabPortableFirearms {
             fired == 1 && supply.stackSize == 0
                 && actor.inventory.mainInventory[1] == null
                 && range.shot instanceof EntityContainmentField field
-                && field.duration() == 240,
+                && field.duration() == 240
+                && field.radius() == 16,
             "1225 field must pay separately during a paid beam window");
         report.put("firearms.1225.beamPulses", pulses);
         report.put("firearms.1225.roundsSpent", 3 - supply.stackSize);

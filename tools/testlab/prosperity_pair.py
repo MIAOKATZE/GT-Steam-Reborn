@@ -525,7 +525,8 @@ def check_pair(receipts, run, lane):
     if lane in ("boss", "all"):
         pulse = server["step-32"]
         require(all(pulse.get(k) is True for k in ("nativeRays", "glassIntact", "scar"))
-                and pulse["before"] == 200000 and pulse["after"] == 180000, "step-32: IC2 protection or damage mismatch")
+                and pulse["before"] == pulse["max"] == 500000 and pulse["after"] == pulse["hp"] == 450000,
+                "step-32: IC2 protection or damage mismatch")
         for step, role in ((13, "pilot"), (23, "watch")):
             row = server[f"step-{step}"]
             x, y, z = row["spawn"]
@@ -561,7 +562,7 @@ def check_pair(receipts, run, lane):
         require(server["step-70"]["layout"] == 4, "Wrong court layout")
         for n in range(82, 86):
             row = server[f"step-{n}"]
-            require(row["phase"] == n - 81 and row["layers"] == (86 - n) * 20, "Wrong royal phase")
+            require(row["phase"] == n - 81 and row["layers"] == (86 - n) * 60, "Wrong royal phase")
             require(all(v[f"step-{n}"].get("skill", 0) > 0 for v in receipts.values()), "No royal cast")
         aim = receipts["GtsrWatch"]["step-84"]
         skill, tick, focus = (aim.get(k) for k in ("aimSkill", "aimTick", "focusProgress"))

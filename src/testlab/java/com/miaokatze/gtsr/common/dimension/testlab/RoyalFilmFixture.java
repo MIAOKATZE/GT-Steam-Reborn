@@ -311,12 +311,12 @@ public final class RoyalFilmFixture {
         append(
             "server",
             "take\tcast\twallMs\tskill\tclock\tx\ty\tz\thp\tweight\tground\tmeteor\tphase"
-                + "\tbossX\tbossY\tbossZ\texposure\tshots\tbrood\tpending\tsinger\twarning\tsingerHP");
+                + "\tbossX\tbossY\tbossZ\texposure\tshots\tbrood\tpending\tsinger\twarning\tsingerHP\tbossHP\tunstableTicks");
         if (scene.tribunal()) append("judgment", "cast\tclip\tprovoked\ttracking\tsentences\tcount\tplanes");
         if (scene.mimetic()) append("archive", "cast\tclip\thp\tconvulsion\tresistant\tscar\tlocked\tmarks");
         if (current.gun != null) append(
             "weapon",
-            "take\tcast\twallMs\tinput\tkind\tmode\tammo\tloaded\treserve\tserial\treload\tfocus\theat\tspin\tcharge\tbeam\thit\tremote\tflight\tfocusing");
+            "take\tcast\twallMs\tinput\tkind\tmode\tammo\tloaded\treserve\tserial\treload\tfocus\theat\tspin\tcharge\tbeam\thit\tremote\tflight\tfocusing\tdraw\tduration\tswap\tspent");
         if (current.turn) append("gaze", "cast\tyaw\tpitch\tinside\tsameFloor\tfacing\thp");
         append("sounds", "take\tcast\twallMs\twaveBytes\tsound");
     }
@@ -845,7 +845,9 @@ public final class RoyalFilmFixture {
                 scene.pending(),
                 scene.target,
                 scene.warning(),
-                scene.targetHealth()));
+                scene.targetHealth(),
+                scene.boss.getHealth(),
+                current.gun != null ? TestLabReflect.field(scene.boss, "singularityWindow") : 0));
         if (++elapsed > current.end) {
             require(scene.skill() == 0 && scene.meteor() < 0 && !weight, "Capture ended during an attack");
             if (current.weapon() != null) require(RaidRange.serial(actor) > serial, "Weapon did not fire");
@@ -1150,6 +1152,16 @@ public final class RoyalFilmFixture {
         if (firearms != null) {
             firearms.input(inputs);
             Snapshot s = PortableWeaponClient.snapshot(mc.thePlayer);
+            if (s != null && current.gun == WeaponKind.SINGULARITY
+                && cast >= 0
+                && !report.containsKey("chargeShaderLinked" + seen)) {
+                Object shader = TestLabReflect
+                    .field(Class.forName("com.miaokatze.gtsr.client.weapons.SingularityWeaponFx"), "CHARGE");
+                Object program = TestLabReflect.field(shader, "program");
+                report.put(
+                    "chargeShaderLinked" + seen,
+                    program != null && (int) TestLabReflect.call(program, "getProgram") > 0);
+            }
             if (s != null) append(
                 "weapon",
                 row(
@@ -1172,7 +1184,11 @@ public final class RoyalFilmFixture {
                     s.hit,
                     s.remoteTicks,
                     s.inFlight,
-                    s.focusing));
+                    s.focusing,
+                    s.drawTicks,
+                    s.reloadDuration,
+                    s.swappingFeed,
+                    s.spentCell));
         }
     }
 
