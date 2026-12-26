@@ -155,18 +155,53 @@ class WeaponMotionTest {
     }
 
     @Test
+    void servicingTheFeedKeepsTheReceiverAtTheHipAndOutOfTheSightLine() {
+        WeaponView hip = firstPerson(0);
+        for (int i = 0; i <= 1000; i++) {
+            WeaponView view = firstPerson(WeaponMotion.reach(i / 1000F));
+            samePoint(hip.forward, view.forward);
+            assertEquals(hip.origin.zCoord, view.origin.zCoord, 1e-9);
+            assertEquals(hip.origin.xCoord, view.origin.xCoord, 1e-9);
+            assertTrue(view.origin.yCoord >= hip.origin.yCoord && view.origin.yCoord <= hip.origin.yCoord + .015);
+            assertTrue(view.up.dotProduct(hip.up) >= Math.cos(Math.toRadians(8)));
+            assertTrue(view.point(WeaponPose.localGrip()).yCoord < -.09);
+        }
+    }
+
+    @Test
+    void bothFeedsPassThroughTheFrameEvenWhenTheStockStaysPut() {
+        for (WeaponKind kind : new WeaponKind[] { WeaponKind.LM12, WeaponKind.T20, WeaponKind.QLZ04 }) {
+            for (int loaded = 0; loaded <= 1; loaded++) {
+                int duration = WeaponReload.duration(kind, 0, loaded, 100);
+                FeedMotion timing = new FeedMotion(kind, 0, false, duration, 0);
+                for (int tick : new int[] { timing.release, timing.seat - 5 }) {
+                    FeedMotion feed = new FeedMotion(kind, 0, false, duration, tick);
+                    WeaponView view = firstPerson(WeaponMotion.reach(tick / (float) duration));
+                    Vec3 palm = view.point(feed.hand());
+                    assertTrue(palm.xCoord < 0 && palm.yCoord < -.11);
+                    assertTrue(Math.abs(palm.yCoord) < -palm.zCoord * Math.tan(Math.toRadians(35)));
+                }
+            }
+        }
+    }
+
+    private static WeaponView firstPerson(float reach) {
+        return new WeaponView(
+            Vec3.createVectorHelper(0, 0, 0),
+            Vec3.createVectorHelper(1, 0, 0),
+            Vec3.createVectorHelper(0, 1, 0),
+            Vec3.createVectorHelper(0, 0, -1),
+            reach);
+    }
+
+    @Test
     void remoteCrushReturnsToTheInsulatedGripWithoutFetchingACore() {
         assertEquals(0, WeaponKind.SINGULARITY.reloadTicks);
         samePoint(WeaponMotion.support(WeaponKind.SINGULARITY), WeaponMotion.singleHand(0));
         samePoint(WeaponPose.remoteHand(.2F), WeaponMotion.singleHand(.2F));
         for (int tick = 0; tick <= WeaponMode.DRAW_TICKS; tick++) {
             float charge = tick / (float) WeaponMode.DRAW_TICKS;
-            WeaponView view = new WeaponView(
-                Vec3.createVectorHelper(0, 0, 0),
-                Vec3.createVectorHelper(1, 0, 0),
-                Vec3.createVectorHelper(0, 1, 0),
-                Vec3.createVectorHelper(0, 0, -1),
-                .27F * charge);
+            WeaponView view = firstPerson(.27F * charge);
             for (int sample = 0; sample <= 96; sample++) {
                 float remote = sample / 200F;
                 Vec3 local = WeaponMotion.singleHand(remote);
@@ -184,23 +219,20 @@ class WeaponMotionTest {
 
     @Test
     void servicingOneCellKeepsTheBeamTipFixedAndThePalmInFrame() {
-        WeaponView hip = new WeaponView(
-            Vec3.createVectorHelper(0, 0, 0),
-            Vec3.createVectorHelper(1, 0, 0),
-            Vec3.createVectorHelper(0, 1, 0),
-            Vec3.createVectorHelper(0, 0, -1),
-            0);
+        WeaponView hip = firstPerson(0);
         Vec3 tip = hip.muzzle(WeaponKind.CONTAINMENT);
         for (int frame = -96; frame <= 128; frame++) {
             float age = frame / 8F;
             WeaponView view = new WeaponView(hip, WeaponMotion.cellReach(age));
             samePoint(tip, view.muzzle(WeaponKind.CONTAINMENT));
+            assertTrue(view.origin.zCoord >= hip.origin.zCoord - 1e-9);
+            assertTrue(view.origin.yCoord <= hip.origin.yCoord + .015);
             assertEquals(0, view.forward.dotProduct(view.up), 1e-9);
             assertEquals(0, view.forward.dotProduct(view.right), 1e-9);
             if (age >= 8 && age <= 12) {
                 Vec3 cell = ContainmentModel.incoming(age);
                 Vec3 hand = WeaponMotion.cellHand(age);
-                samePoint(cell.addVector(-.379, -.156, .132), hand);
+                samePoint(cell.addVector(-.379, -.026, .074), hand);
                 Vec3 palm = view.point(hand);
                 assertTrue(Math.abs(palm.yCoord) < -palm.zCoord * Math.tan(Math.toRadians(35)));
             }

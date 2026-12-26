@@ -214,7 +214,7 @@ public final class PortableWeaponPlayerPose {
         }
     }
 
-    /** Split the skin at the elbows and at the right wrist. The fist stays square to the top handle. */
+    /** Split the skin at both wrists so the forearms clear the receiver and the exposed belt. */
     static void renderArms(AbstractClientPlayer p, WeaponKind kind, float partial, WeaponView view) {
         try (GlScope scope = new GlScope()) {
             Minecraft.getMinecraft()
@@ -245,13 +245,24 @@ public final class PortableWeaponPlayerPose {
                 modern,
                 view.up);
             shoulder = view.point(Vec3.createVectorHelper(-1.28, -.10, .98));
+            // Keep the elbow low when the hand reaches over the cover or works the bolt.
             elbow = view.point(
                 Vec3.createVectorHelper(
                     support.xCoord * .5 - .83,
-                    support.yCoord - .24,
+                    Math.min(-.46, support.yCoord - .26),
                     Math.min(.60, support.zCoord + .43)));
             segment(shoulder, elbow, true, 0, 6, .075, modern, r);
-            segment(elbow, view.point(support), true, 6, 6, .075, modern, r);
+            wrist = view.point(WeaponMotion.supportWrist(support));
+            segment(elbow, wrist, true, 6, 3, .058, modern, view.up);
+            segment(
+                wrist,
+                view.point(WeaponMotion.supportKnuckles(support)),
+                true,
+                9,
+                3,
+                view.scale * WeaponMotion.FIST_HALF,
+                modern,
+                view.up);
         }
     }
 
@@ -269,7 +280,7 @@ public final class PortableWeaponPlayerPose {
         GL11.glPushMatrix();
         try {
             PortableWeaponRenderer.multiply(x, y, z, 1, from);
-            double overlap = left && row != 0 ? .0375 : !left && row == 5 ? .012 : 0;
+            double overlap = row == 5 || row == 6 ? .012 : 0;
             GL11.glScaled(radius * .5, (length + overlap) / 6, radius * .5);
             skinSegment(left, row, rows, modern);
         } finally {
@@ -295,7 +306,9 @@ public final class PortableWeaponPlayerPose {
         skinFace(SKIN[1], u + 12, y, u + 16, y + rows, height, mirror);
         skinFace(SKIN[2], u, y, u + 4, y + rows, height, mirror);
         skinFace(SKIN[3], u + 8, y, u + 12, y + rows, height, mirror);
-        skinFace(SKIN[4], u + 4, v, u + 8, v + 4, height, mirror);
+        // A bent wrist exposes the back of the hand, not the shoulder patch.
+        int cap = row == 9 ? u + 8 : u + 4;
+        skinFace(SKIN[4], cap, v, cap + 4, v + 4, height, mirror);
         skinFace(SKIN[5], u + 8, v + 4, u + 12, v, height, mirror);
         GL11.glEnd();
     }

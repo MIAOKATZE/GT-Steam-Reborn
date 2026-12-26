@@ -14,6 +14,7 @@ final class FeedMotion {
 
     // Each fill turns the wheel +45 degrees, bringing this opening onto the top firing axis.
     private static final double PORT = .145 * Math.sqrt(.5);
+    private static final double WHEEL_X = -.66, WHEEL_Y = .29;
     final WeaponKind kind;
     final boolean wheel, fromWheel, heavy, launcher, empty;
     final int duration, seat, release, fetch;
@@ -70,11 +71,19 @@ final class FeedMotion {
         if (t >= letGo + 10) return null;
         float clear = step(t, wheel ? 2 : launcher ? 4 : open, letGo);
         double flight = Math.max(0, t - letGo);
-        double left = launcher ? .455 : heavy ? .51 : .48;
+        Vec3 releasePoint = clearFeed(clear);
         return Vec3.createVectorHelper(
-            -left * clear - (heavy ? .043 : .068) * flight,
-            (launcher ? -.032 : .055) * clear + .026 * flight - .023 * flight * flight,
-            (launcher ? 0 : -.087) * clear - .034 * flight);
+            releasePoint.xCoord - (heavy ? .043 : .068) * flight,
+            releasePoint.yCoord + .026 * flight - .028 * flight * flight,
+            releasePoint.zCoord - .034 * flight);
+    }
+
+    // Draw straight out of the guide first. Bring the loose box alongside the receiver.
+    private Vec3 clearFeed(float clear) {
+        return Vec3.createVectorHelper(
+            (launcher ? -.56 : heavy ? -.54 : -.50) * clear,
+            (launcher ? .215 : heavy ? .18 : .19) * step(clear, .62F, 1),
+            (launcher ? 0 : -.09) * clear);
     }
 
     float tumble() {
@@ -85,13 +94,13 @@ final class FeedMotion {
     /** Bring a different part from below the elbow. Level it before the last straight slide. */
     Vec3 incoming() {
         if (wheel || tick < fetch) return null;
-        float lift = step(tick, fetch, seat - (heavy ? 6 : 4));
+        float lift = step(tick, fetch, seat - (heavy ? 6 : 5));
         float push = step(tick, seat - 4, seat);
-        float clear = 1 - push;
-        double left = (launcher ? .43 : heavy ? .54 : .48) + .2 * (1 - lift);
-        double rise = (launcher ? -.045 : heavy ? .067 : .09) - .99 * (1 - lift);
-        return Vec3
-            .createVectorHelper(-left * clear, rise * clear, (launcher ? 0 : -.09) * lift * clear + .075 * (1 - lift));
+        return mix(stowed(), clearFeed(1 - push), lift);
+    }
+
+    private Vec3 stowed() {
+        return Vec3.createVectorHelper(launcher ? -.76 : heavy ? -.74 : -.70, -.96, .075);
     }
 
     float cant() {
@@ -109,7 +118,8 @@ final class FeedMotion {
             if (approach <= 0) return null;
             return Vec3.createVectorHelper(-.64 * (1 - approach), -.46 * (1 - approach), 0);
         }
-        return Vec3.createVectorHelper(-.46 * swing(), -.118 * swing(), 0);
+        float open = swing();
+        return Vec3.createVectorHelper(WHEEL_X * open, WHEEL_Y * step(open, .65F, 1), 0);
     }
 
     /** The visible round reaches the outside chamber on the exact server contact. */
@@ -119,8 +129,8 @@ final class FeedMotion {
         float reach = step(t, 1, 5);
         float slide = step(t, 5, 7);
         return Vec3.createVectorHelper(
-            -.46 + PORT - .39 * (1 - reach),
-            WeaponMotion.DRUM_Y - .118 + PORT - .42 * (1 - reach),
+            WHEEL_X + PORT - .39 * (1 - reach),
+            WeaponMotion.DRUM_Y + WHEEL_Y + PORT - .42 * (1 - reach),
             .13 + .17 * (1 - reach) + .17 * (1 - slide));
     }
 
@@ -132,8 +142,11 @@ final class FeedMotion {
     private Vec3 gripCover() {
         double angle = Math.toRadians(cover()), c = Math.cos(angle), s = Math.sin(angle);
         double x = heavy ? -.156 : -.124, y = heavy ? -.008 : -.014;
-        return Vec3
-            .createVectorHelper(-.14 + x * c - y * s, WeaponMotion.hinge(kind) + x * s + y * c, heavy ? .129 : .150);
+        // Pinch the rear lip. Reaching across the middle sends the wrist through the exposed rounds.
+        return Vec3.createVectorHelper(
+            -.185 + x * c - y * s,
+            WeaponMotion.hinge(kind) + x * s + y * c + .043,
+            heavy ? .344 : .284);
     }
 
     Vec3 hand() {
@@ -146,18 +159,8 @@ final class FeedMotion {
             return launcher ? mix(rest, grip, step(tick, 0, 4)) : mix(gripCover(), grip, step(tick, open, open + 3));
         }
         if (tick < fetch) {
-            Vec3 last = boxGrip(
-                Vec3.createVectorHelper(
-                    launcher ? -.455 : heavy ? -.51 : -.48,
-                    launcher ? -.032 : .055,
-                    launcher ? 0 : -.087),
-                fromWheel);
-            Vec3 first = boxGrip(
-                Vec3.createVectorHelper(
-                    launcher ? -.63 : heavy ? -.74 : -.68,
-                    launcher ? -1.035 : heavy ? -.923 : -.9,
-                    .075),
-                false);
+            Vec3 last = boxGrip(clearFeed(1), fromWheel);
+            Vec3 first = boxGrip(stowed(), false);
             return mix(last, first, step(tick, release, fetch));
         }
         Vec3 grip = boxGrip(incoming(), false);
@@ -175,7 +178,7 @@ final class FeedMotion {
         if (tick < 0) {
             float t = tick + prefix;
             if (t <= 8) return mix(rest, boxGrip(outgoing(), false), step(t, 0, 2));
-            Vec3 hand = Vec3.createVectorHelper(-.613, WeaponMotion.DRUM_Y - .032, .13);
+            Vec3 hand = boxGrip(clearFeed(1), false);
             Vec3 cradle = carrier();
             if (cradle == null)
                 return mix(hand, Vec3.createVectorHelper(-.893, WeaponMotion.DRUM_Y - .46, .13), step(t, 8, 11));
@@ -186,9 +189,10 @@ final class FeedMotion {
             return mix(prefix > 0 ? boxGrip(Vec3.createVectorHelper(0, 0, 0), true) : rest, grip, step(tick, 0, 5));
         Vec3 shell = round();
         if (shell != null) {
-            Vec3 palm = shell.addVector(-.136, -.077, .024);
+            Vec3 palm = shell.addVector(-.099, -.06, .113);
             float t = tick % WeaponReload.STEP;
-            Vec3 previous = Vec3.createVectorHelper(-.46 + PORT - .136, WeaponMotion.DRUM_Y - .118 + PORT - .077, .154);
+            Vec3 previous = Vec3
+                .createVectorHelper(WHEEL_X + PORT - .099, WeaponMotion.DRUM_Y + WHEEL_Y + PORT - .06, .243);
             return mix(tick < 14 ? grip : previous, palm, step(t, 0, 1.75F));
         }
         float last = duration - WeaponReload.CLOSE;

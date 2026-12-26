@@ -42,10 +42,10 @@ public final class WeaponView {
     WeaponView(Vec3 eye, Vec3 r, Vec3 u, Vec3 f, float reach) {
         turn = null;
         scale = .465;
-        Vec3 offset = basis(r, u, f, .235 - .034 * reach, -.265 + .104 * reach, .46 + .194 * reach);
+        Vec3 offset = basis(r, u, f, .235, -.265 + .014 * reach, .46);
         origin = eye.addVector(offset.xCoord, offset.yCoord, offset.zCoord);
-        // Roll the receiver out to expose the left-hand feed, leaving the bore direction unchanged.
-        double roll = Math.toRadians(16 * reach), c = Math.cos(roll), s = Math.sin(roll);
+        // Keep the stock planted. The feed clears the receiver on the left, below the sight.
+        double roll = Math.toRadians(7 * reach), c = Math.cos(roll), s = Math.sin(roll);
         right = basis(r, u, f, CY * c, SP * SY * c - CP * s, CP * SY * c + SP * s);
         up = basis(r, u, f, CY * s, SP * SY * s + CP * c, CP * SY * s - SP * c);
         forward = basis(r, u, f, -SY, SP * CY, CP * CY);
@@ -91,7 +91,7 @@ public final class WeaponView {
     WeaponView(WeaponView rest, float service) {
         scale = rest.scale;
         turn = null;
-        double tilt = Math.toRadians(6 * service), roll = Math.toRadians(16 * service);
+        double tilt = Math.toRadians(service), roll = Math.toRadians(7 * service);
         double c = Math.cos(tilt), s = Math.sin(tilt);
         forward = basis(rest.right, rest.up, rest.forward, 0, -s, c);
         right = basis(rest.right, rest.up, rest.forward, Math.cos(roll), -c * Math.sin(roll), -s * Math.sin(roll));

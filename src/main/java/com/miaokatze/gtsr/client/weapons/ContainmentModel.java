@@ -45,7 +45,8 @@ final class ContainmentModel {
 
     static Vec3 incoming(float age) {
         float fetch = WeaponMotion.ease((age - 3) / 5), seat = WeaponMotion.ease((age - 8) / 4);
-        return Vec3.createVectorHelper(-.44 * (1 - seat), -.63 * (1 - fetch), .052 * (1 - fetch));
+        return Vec3
+            .createVectorHelper(-.44 * (1 - seat), .094 * (fetch - seat) - .63 * (1 - fetch), .052 * (1 - fetch));
     }
 
     private static void cell(Vec3 travel, float roll, boolean projection) {

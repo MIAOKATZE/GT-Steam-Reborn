@@ -200,6 +200,7 @@ public final class WeaponModelContracts {
         for (WeaponModelData.Group group : model.groups)
             check(!group.faces.isEmpty() && parts.remove(group.name), "unique " + kind + " part " + group.name);
         check(parts.isEmpty(), "missing " + kind + " parts " + parts);
+        if (kind == WeaponKind.LM12 || kind == WeaponKind.T20) coverClearance(model, kind);
         WeaponView view = new WeaponView(
             Vec3.createVectorHelper(0, 0, 0),
             Vec3.createVectorHelper(1, 0, 0),
@@ -230,6 +231,24 @@ public final class WeaponModelContracts {
         check(
             points > 0 && Math.abs(x / points - muzzle.xCoord) < 1E-6 && Math.abs(y / points - muzzle.yCoord) < 1E-6,
             kind + " axis");
+    }
+
+    private static void coverClearance(WeaponModelData model, WeaponKind kind) {
+        double belt = Double.NEGATIVE_INFINITY, lip = Double.NEGATIVE_INFINITY;
+        for (WeaponModelData.Group group : model.groups) {
+            if (!group.name.equals("belt") && !group.name.equals("cover")) continue;
+            for (WeaponModelData.Polygon face : group.faces) for (int index : face.positions) {
+                double z = model.positions[index][2];
+                if (group.name.equals("belt")) belt = Math.max(belt, z - .1);
+                else lip = Math.max(lip, z);
+            }
+        }
+        for (int frame = 0; frame <= kind.reloadTicks * 8; frame++) {
+            FeedMotion m = new FeedMotion(kind, 0, false, kind.reloadTicks, frame / 8F);
+            if (m.tick < 3 || m.tick > m.latch - 2 || m.tick > m.open && m.tick < m.seat + 4) continue;
+            double front = WeaponMotion.supportKnuckles(m.hand()).zCoord - WeaponMotion.FIST_HALF;
+            check(front > belt && front < lip, kind + " palm on rear lip, clear of cartridges");
+        }
     }
 
     private static void animation() {

@@ -33,6 +33,14 @@ final class WeaponMotion {
         return grip.addVector(-.094, .014, 0);
     }
 
+    static Vec3 supportWrist(Vec3 contact) {
+        return contact.addVector(-.165, 0, .07);
+    }
+
+    static Vec3 supportKnuckles(Vec3 contact) {
+        return contact.addVector(.065, 0, .07);
+    }
+
     /** No sound on a stale, cancelled or newly observed reload. */
     static String handling(Snapshot before, Snapshot now) {
         if (before == null || before.kind != now.kind || before.mode != now.mode) return null;
@@ -140,7 +148,7 @@ final class WeaponMotion {
         Vec3 rest = support(WeaponKind.CONTAINMENT);
         if (age >= 16) return rest;
         Vec3 palm = ContainmentModel.incoming(age)
-            .addVector(-.379, -.156, .132);
+            .addVector(-.379, -.026, .074);
         return mix(rest, palm, phase(age, 0, 4) - phase(age, 12, 16));
     }
 
