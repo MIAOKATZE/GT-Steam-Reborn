@@ -25,7 +25,6 @@ import com.miaokatze.gtsr.common.dimension.prosperity.block.BlockProsperityCanop
 import com.miaokatze.gtsr.common.dimension.prosperity.block.BlockProsperityNaturalBase;
 import com.miaokatze.gtsr.common.dimension.prosperity.block.BlockProsperityNaturalTop;
 import com.miaokatze.gtsr.common.dimension.prosperity.block.BlockProsperityRoostGlow;
-import com.miaokatze.gtsr.common.dimension.prosperity.block.BlockProsperityRustLeaves;
 import com.miaokatze.gtsr.common.dimension.prosperity.block.BlockProsperityRustLog;
 import com.miaokatze.gtsr.common.dimension.prosperity.block.BlockProsperitySurface;
 import com.miaokatze.gtsr.common.dimension.prosperity.block.BlockProsperityTuft;
@@ -150,12 +149,12 @@ public class BlockLoader {
             "gtsr:prosperity_rust_log_side",
             "gtsr:prosperity_rust_log_top");
         GameRegistry.registerBlock(BlocksGTSR.prosperityRustLog, "ProsperityRustLog");
-        BlocksGTSR.prosperityRustLeaves = new BlockProsperityRustLeaves(
+        BlocksGTSR.prosperityRustLeaves = new BlockProsperityCanopyLeaves(
             "ProsperityRustLeaves",
-            "gtsr:prosperity_rust_leaves");
+            "gtsr:prosperity_rust_leaves",
+            null,
+            0xD88852);
         GameRegistry.registerBlock(BlocksGTSR.prosperityRustLeaves, "ProsperityRustLeaves");
-        // P17-SB1：木 3 档 + 花 4 + 草 2（plan §0-Q3/§2-3；全部非表层 top，不进 SurfaceGate 名册；
-        // 世界生成消费方＝S-B2，本片零生成接线。新类仅 BlockProsperityCanopyLeaves 一支）。
         BlocksGTSR.prosperityCopperLog = new BlockProsperityRustLog(
             "ProsperityCopperLog",
             "gtsr:prosperity_copper_log_side",
@@ -164,7 +163,8 @@ public class BlockLoader {
         BlocksGTSR.prosperityCopperLeaves = new BlockProsperityCanopyLeaves(
             "ProsperityCopperLeaves",
             "gtsr:prosperity_copper_leaves_side",
-            "gtsr:prosperity_copper_leaves_top");
+            "gtsr:prosperity_copper_leaves_top",
+            0x60B89F);
         GameRegistry.registerBlock(BlocksGTSR.prosperityCopperLeaves, "ProsperityCopperLeaves");
         BlocksGTSR.prosperityBrassLog = new BlockProsperityRustLog(
             "ProsperityBrassLog",
@@ -174,7 +174,8 @@ public class BlockLoader {
         BlocksGTSR.prosperityBrassLeaves = new BlockProsperityCanopyLeaves(
             "ProsperityBrassLeaves",
             "gtsr:prosperity_brass_leaves_side",
-            "gtsr:prosperity_brass_leaves_top");
+            "gtsr:prosperity_brass_leaves_top",
+            0xEDC965);
         GameRegistry.registerBlock(BlocksGTSR.prosperityBrassLeaves, "ProsperityBrassLeaves");
         BlocksGTSR.prosperityMarshLog = new BlockProsperityRustLog(
             "ProsperityMarshLog",
@@ -184,7 +185,8 @@ public class BlockLoader {
         BlocksGTSR.prosperityMarshLeaves = new BlockProsperityCanopyLeaves(
             "ProsperityMarshLeaves",
             "gtsr:prosperity_marsh_leaves_side",
-            "gtsr:prosperity_marsh_leaves_top");
+            "gtsr:prosperity_marsh_leaves_top",
+            0x99AA60);
         GameRegistry.registerBlock(BlocksGTSR.prosperityMarshLeaves, "ProsperityMarshLeaves");
         BlocksGTSR.prosperityFlowerRust = new BlockProsperityTuft(
             "ProsperityFlowerRust",
@@ -229,12 +231,6 @@ public class BlockLoader {
         // 消费方 = ChunkProviderProsperityRuins.baseBlockOf；非表层 top，不进 SurfaceGate 名册。
         BlocksGTSR.prosperityStone = new BlockProsperityStone("ProsperityStone", "gtsr:prosperity_stone");
         GameRegistry.registerBlock(BlocksGTSR.prosperityStone, "ProsperityStone");
-        // v1.20.43 P22-B S2（p21 §4）：岛心巨树三件套——垂天玄柯（rust 骨架换谱复用 BlockProsperityRustLog）、
-        // 漱玉清羽（冠叶复用 BlockProsperityCanopyLeaves，tint 随锈叶父类）、旧栖晴晕（新类
-        // BlockProsperityRoostGlow：circuits 料 + setLightLevel(0.9375F)=光 14 + 硬度 0.0F + 无碰撞 +
-        // 十字渲染；v1.20.44 P24-A2 起贴图 = vanilla 全透明 ⇒ 不可见载体 + randomDisplayTick 纯光点光效，
-        // 零自有 PNG/mcmeta）。meta 恒 0、ItemBlock 三全零；全部非表层 top，
-        // 不进 SurfaceGate 名册（DIM78_SIZE 恒 5）；世界生成消费方 = S3 树趟 / S4 光趟，本片零接线。
         BlocksGTSR.prosperityZenithLog = new com.miaokatze.gtsr.common.dimension.prosperity.architecture.BlockZenithLog(
             "ProsperityZenithLog",
             "gtsr:prosperity_zenith_log_side",
@@ -244,7 +240,8 @@ public class BlockLoader {
         BlocksGTSR.prosperityJadeLeaves = new BlockProsperityCanopyLeaves(
             "ProsperityJadeLeaves",
             "gtsr:prosperity_jade_leaves_side",
-            "gtsr:prosperity_jade_leaves_top");
+            "gtsr:prosperity_jade_leaves_top",
+            0x79BDB4);
         GameRegistry.registerBlock(BlocksGTSR.prosperityJadeLeaves, "ProsperityJadeLeaves");
         BlocksGTSR.prosperityRoostGlow = new BlockProsperityRoostGlow("ProsperityRoostGlow");
         GameRegistry.registerBlock(BlocksGTSR.prosperityRoostGlow, "ProsperityRoostGlow");

@@ -144,10 +144,10 @@ public final class BlocksGTSR {
     // ==== v1.20.43 P22-B S2：dim78 岛心巨树三件套（p21 §4.1 名册；BlockLoader.initBlocks 注册期
     // 写入；全部独立 Block ID、meta 恒 0；世界生成消费方 = S3 巨树重放趟 / S4 光源趟，本片零接线）====
 
-    /** 垂天玄柯（巨树主干/巨大侧枝原木；复用 BlockProsperityRustLog 骨架，锈木换谱）。 */
+    /** 垂天玄柯，岛心巨树的主干和侧枝。 */
     public static Block prosperityZenithLog;
 
-    /** 漱玉清羽（巨树冠层叶块；复用 BlockProsperityCanopyLeaves side/top 双图标 + 锈叶 tint 继承）。 */
+    /** 漱玉清羽，岛心巨树的冠层。 */
     public static Block prosperityJadeLeaves;
 
     /**

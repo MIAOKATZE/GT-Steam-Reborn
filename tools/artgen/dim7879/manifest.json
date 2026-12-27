@@ -21,7 +21,7 @@
     "placeholder_state": "17 张 prosperity_* 占位 = 既有贴图字节拷贝（steppe/forest/swamp 复用 prosperity_surface_* 调色板；tuft 2 张误用 rust_grass 全不透明贴图）；18 张 shattered_* 占位 = 程序化纯色噪声。本轮同名同路径覆写。",
     "style_anchor": "tools/artgen/dim1/manifest.json + gen_dim1_blocks.py（同调色板派生纪律：一切明暗阶 shade(基色, 锚点, t)，t 值全进 DERIVED_RULES，脚本零硬编码色值）。跨域共享色值沿用同名锚点（DARK_ANCHOR/LIGHT_ANCHOR/GLINT/RUST_OXIDE/RUST_DIRT/BRASS_SAND）。",
     "biome_color_source": "Java 常量同步抄录：BiomeRustedSteppe.java:31 = 0x8A7B4A / BiomeGearworkForest.java:32 = 0x4E8A6E / BiomeBrassWastes.java:31 = 0xB08D3E / BiomeFumaroleSwamp.java:31 = 0x4A5732",
-    "tint_consumers": "BlockProsperityTuft.colorMultiplier / BlockProsperityRustLeaves.colorMultiplier（3×3 邻域群系草色均值）→ 本 manifest 中 tuft_* 与 rust_leaves 的贴图为**中性乘色底**（近灰），实际色相由渲染期乘色产生；BlockProsperityNaturalTop / BlockShatteredSurfaceTop 不 tint → top 贴图自带烘焙色。",
+    "tint_consumers": "草丛使用 3×3 群系草色均值。树冠以树种色和本格群系叶色 3 比 1 混合。两者均乘在中性贴图上。BlockProsperityNaturalTop 和 BlockShatteredSurfaceTop 使用烘焙色。",
     "no_timestamp": "本文件与产物一律不含时间戳，禁用 random/time/datetime（脚本内 AST 自检，两个源文件都扫）。",
     "no_mcmeta": "本轮 35 张全部为静态单帧 16x16；占位目录下无对应 .png.mcmeta，不做动画帧带（dim1 先例同款）。"
   },

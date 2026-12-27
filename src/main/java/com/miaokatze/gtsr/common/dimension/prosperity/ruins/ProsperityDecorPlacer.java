@@ -8,6 +8,7 @@ import static com.miaokatze.gtsr.common.dimension.framework.GTSRChunkProviderBas
 import java.util.Random;
 
 import net.minecraft.block.Block;
+import net.minecraft.block.material.Material;
 import net.minecraft.init.Blocks;
 import net.minecraft.world.World;
 
@@ -36,11 +37,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.river.GTSRVoronoiRiverFiel
  * {@link #DEFAULT_TIER}＝<b>逐字段等于改前</b>，故降级态与改造前逐位重合，也不构成第二真值源。
  * <b>抑制一律写成档表里该群系的档值 = 0</b>（plan §2 第 8 条），本类不存在任何身份等值判断。
  * <p>
- * <b>两条禁路的落实</b>：① 分流<b>不</b>按地表方块比选 —— {@link #tuftForGround} 的 top 成员比较
- * 次数与四员映射一字未动（{@code SurfaceGateUnifyCheck} 钉死 4 处 / E 别名 3 员 /
- * 本文件 {@code isNaturalTop(} 恰 5 处），新花与新草的可落地面复用该选择器的"返回非空"判定，
- * 树与沙走 {@link #naturalTopAt} 这个<b>只含一处</b> {@code isNaturalTop(} 调用的私有谓词；
- * ② 不用原版花（{@code BlockBush} 随机 tick 自我删除，P17-B/S-B §1 已证）。
+ * 花草只落在四种自然地表，不进入工业地坪。树与沙的地面选择由 {@link #naturalTopAt} 统一处理。
  * <p>
  * 确定性：全部随机从 chunk 级哈希派生（盐 {@link #SALT_DECOR}，RuinedMachinePlacer/
  * ProsperitySurfaceScatter 同款 splitmix 范式），同 seed 同坐标跨 chunk 重算一致；禁用 populate 裸
@@ -60,7 +57,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.river.GTSRVoronoiRiverFiel
  * 只认四自然 top ⇒ {@code prosperitySurface} 上不长草（<b>P17 S-B2 起新花/新草同守这条窄口径</b>）。
  * 碎石用原版 gravel（CityVariants 'g' 键先例；BlockFalling 属性要求必须贴地，逐块独立找地表）。
  * <p>
- * 跨界协议：树冠跨度 = 该档 {@code canopyRadius}（改前恒 2 → 现 1..3）⇒ 干位钳制在 chunk 内
+ * 跨界协议：普通树冠半径按树档和独立随机数确定（2 至 5 格）⇒ 干位钳制在 chunk 内
  * {@code radius .. 15-radius}（{@link #placeTree}），冠层任何一格都不出 chunk；
  * ChunkClampedSink 零越界丢弃；草丛/花/沙砾落点单格不跨界。
  */
@@ -98,15 +95,7 @@ public final class ProsperityDecorPlacer {
      */
     static final long SALT_ISLAND_TREE = 0x49534C4E44L;
 
-    /**
-     * 盐 "tfrm"（0x7466726D 截断；v1.20.48 P25 S4 普通树趟<b>同型三抖动</b>的唯一派生盐）：每棵
-     * 普通树按 {@code chunkSeed(worldSeed, chunkX, chunkZ) ^ 本盐 ^ 树序号} 派生 formRand（与
-     * {@link #SALT_ISLAND_TREE} 的锚点槽派生同一条独立盐纪律，多一棵树就多 XOR 一个掷骰下标），
-     * 冠半径 ±1 / 冠形三变体 / 干高带宽抖动的<b>全部</b>掷骰只消费本流 ⇒ 共享 {@code rand} 的
-     * 取数点位与顺序一位不动（placeTreePass 普通段之后的植被/碎石/沙砾三趟随机流不受树形影响，
-     * H-3 同款）。<b>确定性</b>：同 seed 同 chunk 同树序 ⇒ 同 formRand 种子 ⇒ 同一串固定顺序的
-     * 取数（半径抖动 → 冠形选型 → 干高抖动 → 疏叶跳点）⇒ 同树逐位一致。
-     */
+    /** Independent radius, height, branch and foliage noise per ordinary tree or shrub. */
     private static final long SALT_TREE_FORM = 0x7466726DL;
 
     /**
@@ -131,14 +120,8 @@ public final class ProsperityDecorPlacer {
      */
     public static final int GROTTO_LANDING_ROLLS = 48;
 
-    /**
-     * <b>树线</b>（v1.20.49 P26-B4 ③）：接地高度门——{@code naturalTopAt ≥ 100} 的列不落树
-     * （脊上森林不上树、裸岩带）。破顶解封后森林脊峰 150~165、山地碎坡顶可达 ~140+，本门把
-     * 木本让位给裸岩观感；普通树按<b>树位列</b>精确判，巨树档按 chunk 中心列判（形态学接地归
-     * {@code MegaTreeForms} 内部，本类只在掷中后预筛——山脊穿角的残留巨树属该粒度的已知边界，
-     * 登记读数），岛心树链路<b>形式同挂</b>（锚点 y0=72 恒不触发 ⇒ 保单一约定）。
-     */
-    private static final int TREE_LINE_MIN_Y = 100;
+    /** Both normal and giant trees test the actual stem site, leaving the bare-rock ridge exposed. */
+    static final int TREE_LINE_MIN_Y = 100;
 
     /**
      * 本类所属维度键（P4：门的显式维度入参）。取 L1 账本同一词汇 {@link SurfaceGate#DIM78}
@@ -218,7 +201,7 @@ public final class ProsperityDecorPlacer {
      * （平原 4..6 &lt; 沼泽 7..10 &lt; 森林 11..16），机检 T1 组钉；</li>
      * <li>{@code canopyRadius}：冠层水平半径（改前恒 2）；干位按它内收 ⇒ 零越界；</li>
      * <li>{@code woodPrimary/woodSecondary/woodMixDenom}：木种与混生概率（次档 = {@link #WOOD_NONE} ⇒ 不掷）；
-     * 树形由木种决定（见 {@link #canopyFor}）⇒ "种类样式多一点"落在同一 chunk 内的两种干色两副冠形；</li>
+     * 树形由木种决定（见 {@link ProsperityTree}）⇒ "种类样式多一点"落在同一 chunk 内的两种干色两副冠形；</li>
      * <li>{@code grassRolls/flowerRolls/sandRolls}：植被趟的尝试次数（改前草 2-4、花 0、沙 0）。</li>
      * </ul>
      */
@@ -991,39 +974,20 @@ public final class ProsperityDecorPlacer {
         }
     }
 
-    /**
-     * 单株灌木（T7 灌木档的形态本体，Highlands WorldGenHighlandsShrub 形态参数化）：单干 1-2 节 +
-     * 干顶两叶盘（r2 缺角盘 + r1 小盘）。整柱空气门与普通树同款（占用即整株跳过）；干位按叶盘半径
-     * {@link #SHRUB_RADIUS} 内收。
-     * <p>
-     * <b>v1.20.41 P20 S6</b>：本方法是原 {@code placeShrub} 的<b>取位段被上收到
-     * {@link #placeShrubEvent}</b> 之后剩下的形态体，形态/空气门/取数对象逐字未动（唯一变化是
-     * "用哪个 {@code Random}"：主株传共享流、簇内附加株传独立流，见 {@link #placeShrubEvent}）。
-     * <p>
-     * <b>枯竭河床 bail（v1.20.48 P25 D6，S3 移交）</b>：方法体首行一行
-     * {@link GTSRVoronoiRiverField#isDryRiverColumn} 门——枯竭河床群系禁树禁灌木（与
-     * {@link #placeTree} 的树位门同位同口径）。
-     */
+    /** Low offset clumps use their own shape seed so a shrub never changes the following tree roll. */
     private static void placeShrubAt(World world, long worldSeed, StructureBuilder builder, Random rand, int x, int z,
         int surfaceY, VegTier tier) {
-        if (GTSRVoronoiRiverField.isDryRiverColumn(worldSeed, x, z)) {
+        if (surfaceY >= TREE_LINE_MIN_Y || GTSRVoronoiRiverField.isDryRiverColumn(worldSeed, x, z)) {
             return; // 枯竭河床群系禁灌木（P25 D6，S3 移交；与 placeTree 同位）
         }
         final int wood = pickWood(rand, tier);
         final int trunkHeight = 1 + rand.nextInt(2);
-        for (int i = 1; i <= trunkHeight; i++) {
-            if (!world.isAirBlock(x, surfaceY + i, z)) {
-                return;
-            }
-        }
-        final Block log = logOf(wood);
-        final Block leaves = leavesOf(wood);
-        final int topY = surfaceY + trunkHeight;
-        placeLeafDisc(builder, world, x, topY, z, 2, leaves);
-        placeLeafDisc(builder, world, x, topY + 1, z, 1, leaves);
-        for (int i = 1; i <= trunkHeight; i++) {
-            builder.setBlock(x, surfaceY + i, z, log, 0, BlockSink.FLAG_POPULATE);
-        }
+        Random shape = new Random(GTSRWorldgenHash.cellSeed(worldSeed, x, z, SALT_TREE_FORM));
+        ProsperityTree tree = new ProsperityTree(world, shape, x, surfaceY, z, SHRUB_RADIUS, trunkHeight, false);
+        int dir = 2 * shape.nextInt(4);
+        tree.crown(0, trunkHeight, 0, 1 + shape.nextInt(2), 1, 0);
+        tree.crown(ProsperityTree.DX[dir], 1, ProsperityTree.DZ[dir], 1, 1, 0);
+        tree.plant(builder, logOf(wood), leavesOf(wood));
     }
 
     /** 木种主/次档的按株选取（次档关闭 ⇒ 不掷，恒主档）。 */
@@ -1034,295 +998,91 @@ public final class ProsperityDecorPlacer {
         return rand.nextInt(tier.woodMixDenom) == 0 ? tier.woodSecondary : tier.woodPrimary;
     }
 
-    // ══════════════ v1.20.48 P25 S4：普通树同型三抖动（冠半径 ±1 / 冠形三变体 / 干高带宽）══════════════
-
-    /** 冠半径抖动分母（{@code formRand.nextInt(3) - 1} ⇒ −1/0/+1 各 1/3）。 */
-    private static final int CANOPY_RADIUS_JITTER_DENOM = 3;
-
-    /**
-     * 干高带宽抖动的<b>升档阈</b>：{@code trunkSpan ≥ 6} 的档（现仅齿轮森林 6）抖幅 ±2，其余档 ±1 ——
-     * 读的是<b>档值</b>不是身份（本类零身份等值判断的纪律不变）。抖后干高 = 原带对称平移 ≤2 格
-     * （均值不动），最大值 +2 ⇒ BAND_TRUNK_MEAN/MAX 的重钉量级不超 ±2（重钉归批 2）。抖后最小
-     * 可达干高 = 各档 {@code trunkMin − 1} ≥ 3（四群系 trunkMin 最小 4）⇒ 永不落进 P17
-     * "≤2 竖段计入灌木"的计数口径（DEFAULT_TIER 的 trunkMin=3 属身份不可得的降级档，生产取不到）。
-     */
-    private static final int TRUNK_JITTER_WIDE_SPAN = 6;
-
-    /** 冠形变体码（P25 S4 三抖动之一）：平顶 = 现有盘形骨架逐字保留（= 抖动前形态）。 */
-    private static final int CANOPY_FORM_FLAT = 0;
-    /** 冠形变体码：尖顶 = 现有冠<b>之上</b>加十字层 + 单格收尖（只动叶块写入形状，不动干高与株数）。 */
-    private static final int CANOPY_FORM_SPIRE = 1;
-    /** 冠形变体码：疏叶 = 冠层叶盘/十字逐格按 formRand 1/3 跳写（≈33.3% 留空，落在 25-35% 带内）。 */
-    private static final int CANOPY_FORM_SPARSE = 2;
-    /** 冠形选型分母（{@code formRand.nextInt(3)} ⇒ 三变体等概率；四木种 × 三变体全可达）。 */
-    private static final int CANOPY_FORM_DENOM = 3;
-    /**
-     * 疏叶跳写分母（{@code formRand.nextInt(3) != 0} 才写）。沼泽伞骨 30% 垂格（canopyFor MARSH 臂的
-     * 共享 {@code rand} 骰）与四角/伞骨垂枝写入<b>不进</b>疏叶门——那些是 P17 钉过的既有形态面。
-     */
-    private static final int CANOPY_SPARSE_SKIP_DENOM = 3;
-
-    /**
-     * 单棵树：干位按<b>抖动后</b>冠半径内收（{@code radius .. 15-radius} ⇒ 冠层零跨 chunk——类注释
-     * 跨界协议的论证改用抖动后半径重述，仍然成立），整柱干空气门，占用即整树跳过；
-     * 干高 = {@code trunkMin + nextInt(trunkSpan) + 带宽抖动}。造型 = 木种决定冠形
-     * （{@link #canopyFor}）+ 抖动后冠半径 ⇒ 四群系四副骨架。
-     * <p>
-     * <b>v1.20.48 P25 S4</b>：① <b>枯竭河床 bail</b>（S3 移交，P25 D6）：掷出树位后一行
-     * {@link GTSRVoronoiRiverField#isDryRiverColumn} 门——枯竭河床群系禁树禁灌木；② <b>同型三抖动</b>
-     * （冠半径 ±1 / 冠形三变体 / 干高带宽 ±1~2）全部只消费独立盐 {@link #SALT_TREE_FORM} 的
-     * formRand（树序号入参 = placeTreePass 普通段的掷骰下标，同 seed 同 chunk 同序 ⇒ 同树逐位一致），
-     * 共享 {@code rand} 的取数点位与顺序一字不动（H-3）。
-     */
+    /** Shape noise is independent of the feature stream. The chosen radius is also the chunk margin. */
     private static void placeTree(World world, long worldSeed, StructureBuilder builder, Random rand, int chunkX,
         int chunkZ, VegTier tier, int treeOrdinal) {
-        final int radius = Math.max(1, tier.canopyRadius);
-        final Random formRand = new Random(
-            GTSRWorldgenHash.chunkSeed(worldSeed, chunkX, chunkZ) ^ SALT_TREE_FORM ^ treeOrdinal);
-        final int canopyRadius = Math.max(1, radius + formRand.nextInt(CANOPY_RADIUS_JITTER_DENOM) - 1);
-        final int x = (chunkX << 4) + canopyRadius + rand.nextInt(16 - 2 * canopyRadius);
-        final int z = (chunkZ << 4) + canopyRadius + rand.nextInt(16 - 2 * canopyRadius);
-        if (GTSRVoronoiRiverField.isDryRiverColumn(worldSeed, x, z)) {
-            return; // 枯竭河床群系禁树（P25 D6，S3 移交；与 placeShrubAt 同位）
-        }
-        final int surfaceY = naturalTopAt(world, x, z);
-        if (surfaceY < 0) {
-            return;
-        }
-        if (surfaceY >= TREE_LINE_MIN_Y) {
-            return; // P26-B4 ③ 树线：脊上森林不上树（≥100 裸岩带）
-        }
-        final int wood = pickWood(rand, tier);
-        final int canopyForm = formRand.nextInt(CANOPY_FORM_DENOM);
-        final int trunkJitterSpan = tier.trunkSpan >= TRUNK_JITTER_WIDE_SPAN ? 2 : 1;
-        final int trunkJitter = formRand.nextInt(2 * trunkJitterSpan + 1) - trunkJitterSpan;
-        final int trunkHeight = Math.max(1, tier.trunkMin + rand.nextInt(Math.max(1, tier.trunkSpan)) + trunkJitter);
-        for (int i = 1; i <= trunkHeight; i++) {
-            if (!world.isAirBlock(x, surfaceY + i, z)) {
-                return; // 让行纪律：整树跳过，不切结构
-            }
-        }
-        final Block log = logOf(wood);
-        final Block leaves = leavesOf(wood);
-        final int topY = surfaceY + trunkHeight;
-        canopyFor(wood, builder, world, x, topY, z, canopyRadius, rand, leaves, canopyForm, formRand);
-        // 干（冠层之后写，干格冠层让行已由 isAirBlock 保证，重写干位无副作用但按惯例后置）
-        for (int i = 1; i <= trunkHeight; i++) {
-            builder.setBlock(x, surfaceY + i, z, log, 0, BlockSink.FLAG_POPULATE);
-        }
-    }
-
-    /**
-     * 树形（P17 S-B2 "种类样式多一点"的落点）：一副冠形绑一个木种，r = 该档冠层半径（<b>P25 S4 起
-     * = 抖动后半径</b>，由 {@link #placeTree} 传入）。
-     * 全部格点相对干顶的偏移都 ≤ r，水平不越 chunk（干位已按抖动后半径内收），垂直由
-     * {@code MAX_SURFACE_Y} 与 ChunkClampedSink 的 y 域门兜底。
-     * <ul>
-     * <li>{@link #WOOD_RUST} 穹顶冠：干顶两层 (2r+1) 缺角 + 顶 3×3 + 十字（= 改前形，r=2 时逐字同）；</li>
-     * <li>{@link #WOOD_COPPER} 层叠塔冠：自上而下半径 1→r 的四层盘（针叶感，高干才压得住）；</li>
-     * <li>{@link #WOOD_BRASS} 广展穹冠：干顶三层 (2r+1)/(2r+1)/(2r-1) + 顶十字 + 四角垂枝；</li>
-     * <li>{@link #WOOD_MARSH} 平展伞冠：单层大平顶 + 顶小盘 + 四边下垂侧枝（沼泽"撑开的伞"）。</li>
-     * </ul>
-     * <b>v1.20.48 P25 S4 冠形三变体</b>（每木种内按 {@code formRand.nextInt(3)} 独立选型，四木种
-     * × 三变体全可达 ⇒ 每木种至少 2 冠形；变体只动叶块写入形状，不动干高概率与株数）：
-     * {@link #CANOPY_FORM_FLAT} 平顶 = 上表骨架逐字保留；{@link #CANOPY_FORM_SPIRE} 尖顶 = 骨架
-     * "现有顶"之上统一再抬两层（十字层 + 单格收尖）；{@link #CANOPY_FORM_SPARSE} 疏叶 = 骨架的
-     * 叶盘/十字经 {@link #canopyLeafDisc}/{@link #canopyCrossTop} 逐格 1/3 跳写（沼泽伞骨 30% 垂格
-     * 的共享 {@code rand} 骰与四角/伞骨垂枝写入<b>不进</b>疏叶门，保留不动）。
-     */
-    private static void canopyFor(int wood, StructureBuilder builder, World world, int x, int topY, int z, int r,
-        Random rand, Block leaves, int canopyForm, Random formRand) {
+        Random shape = new Random(GTSRWorldgenHash.chunkSeed(worldSeed, chunkX, chunkZ) ^ SALT_TREE_FORM ^ treeOrdinal);
+        int r = Math.max(2, tier.canopyRadius + shape.nextInt(3));
+        int x = (chunkX << 4) + r + rand.nextInt(16 - 2 * r);
+        int z = (chunkZ << 4) + r + rand.nextInt(16 - 2 * r);
+        if (GTSRVoronoiRiverField.isDryRiverColumn(worldSeed, x, z)) return;
+        int y = naturalTopAt(world, x, z);
+        if (y < 0 || y >= TREE_LINE_MIN_Y) return;
+        int wood = pickWood(rand, tier);
+        int phase = shape.nextInt(8);
+        int jitter = tier.trunkSpan >= 6 ? 2 : 1;
+        int h = Math
+            .max(3, tier.trunkMin + rand.nextInt(Math.max(1, tier.trunkSpan)) + shape.nextInt(2 * jitter + 1) - jitter);
+        ProsperityTree tree = new ProsperityTree(world, shape, x, y, z, r, h, wood == WOOD_MARSH);
         switch (wood) {
-            case WOOD_COPPER: {
-                // 塔冠：topY..topY-3（自上而下 1,1,2,r），顶一格收尖
-                canopyLeafDisc(builder, world, x, topY + 1, z, 0, leaves, canopyForm, formRand);
-                canopyLeafDisc(builder, world, x, topY, z, 1, leaves, canopyForm, formRand);
-                canopyLeafDisc(builder, world, x, topY - 1, z, 1, leaves, canopyForm, formRand);
-                canopyLeafDisc(builder, world, x, topY - 2, z, 2, leaves, canopyForm, formRand);
-                canopyLeafDisc(builder, world, x, topY - 3, z, Math.max(2, r), leaves, canopyForm, formRand);
-                if (canopyForm == CANOPY_FORM_SPIRE) {
-                    // 尖顶：塔顶之上十字层 + 单格收尖（只动叶块）
-                    placeCrossTop(builder, world, x, topY + 2, z, leaves);
-                    placeLeafIfAir(builder, world, x, topY + 3, z, leaves);
-                }
-                return;
-            }
-            case WOOD_BRASS: {
-                canopyLeafDisc(builder, world, x, topY + 2, z, 1, leaves, canopyForm, formRand);
-                canopyLeafDisc(builder, world, x, topY + 1, z, Math.max(1, r - 1), leaves, canopyForm, formRand);
-                canopyLeafDisc(builder, world, x, topY, z, r, leaves, canopyForm, formRand);
-                canopyLeafDisc(builder, world, x, topY - 1, z, r, leaves, canopyForm, formRand);
-                // 四角垂枝（对角各 1 格，跨度仍在 r 内；不进疏叶门——垂枝是 P17 既有形态面）
-                for (int d = -1; d <= 1; d += 2) {
-                    for (int e = -1; e <= 1; e += 2) {
-                        placeLeafIfAir(builder, world, x + d * r, topY - 2, z + e * r, leaves);
+            case WOOD_COPPER:
+                tree.spire(2 + shape.nextInt(2), 2);
+                break;
+            case WOOD_BRASS:
+                tree.umbrella(phase, 3 + shape.nextInt(3), r - 1, 2, 0);
+                break;
+            case WOOD_MARSH:
+                int shore = ProsperityTree.shore(world, x, y, z, phase);
+                if (shore >= 0) phase = shore;
+                if (h <= 6) {
+                    // Low river willows fork close to the bank, with long curtains on the water side.
+                    tree.branch(phase, Math.max(3, h - 2), r - 1, 1, 1, 1, 3);
+                    tree.branch(phase + 4, Math.max(3, h - 1), 1, 0, 1, 1, 1);
+                    tree.crown(0, h, 0, 2, 1, 2);
+                } else {
+                    for (int d = 0; d < 8; d += 2) {
+                        if (d == shore || shape.nextBoolean()) tree.root(ProsperityTree.DX[d], ProsperityTree.DZ[d], 2);
                     }
+                    tree.umbrella(phase, 3 + shape.nextInt(2), r - 1, 2, shore < 0 ? 2 : 3);
                 }
-                canopyCrossTop(builder, world, x, topY + 3, z, leaves, canopyForm, formRand);
-                if (canopyForm == CANOPY_FORM_SPIRE) {
-                    // 尖顶：现有顶（十字层）之上再抬两层（十字 + 单格收尖，只动叶块）
-                    placeCrossTop(builder, world, x, topY + 4, z, leaves);
-                    placeLeafIfAir(builder, world, x, topY + 5, z, leaves);
-                }
-                return;
-            }
-            case WOOD_MARSH: {
-                canopyLeafDisc(builder, world, x, topY + 1, z, 1, leaves, canopyForm, formRand);
-                canopyLeafDisc(builder, world, x, topY, z, r, leaves, canopyForm, formRand);
-                // 伞骨下垂：四正边各 1-2 格（30% 概率多挂一格）
-                for (int d = -1; d <= 1; d += 2) {
-                    for (int e = -1; e <= 1; e += 2) {
-                        placeLeafIfAir(builder, world, x + d * r, topY - 1, z + e * (r - 1), leaves);
-                        if (rand.nextInt(3) == 0) {
-                            placeLeafIfAir(builder, world, x + d * r, topY - 2, z + e * (r - 1), leaves);
-                        }
-                    }
-                }
-                if (canopyForm == CANOPY_FORM_SPIRE) {
-                    // 尖顶：伞面小盘之上十字 + 单格收尖（只动叶块；伞骨垂格与 30% 骰不动）
-                    placeCrossTop(builder, world, x, topY + 2, z, leaves);
-                    placeLeafIfAir(builder, world, x, topY + 3, z, leaves);
-                }
-                return;
-            }
-            default: {
-                // 穹顶冠（= 改前骨架，r=2 时格集合逐字相同）
-                for (int dy = -1; dy <= 0; dy++) {
-                    canopyLeafDisc(builder, world, x, topY + dy, z, r, leaves, canopyForm, formRand);
-                }
-                canopyLeafDisc(builder, world, x, topY + 1, z, Math.max(1, r - 1), leaves, canopyForm, formRand);
-                canopyCrossTop(builder, world, x, topY + 2, z, leaves, canopyForm, formRand);
-                if (canopyForm == CANOPY_FORM_SPIRE) {
-                    // 尖顶：穹顶十字之上再抬两层（十字 + 单格收尖，只动叶块）
-                    placeCrossTop(builder, world, x, topY + 3, z, leaves);
-                    placeLeafIfAir(builder, world, x, topY + 4, z, leaves);
-                }
-                return;
-            }
+                break;
+            default:
+                // A short trunk with a long windward fork and a smaller counterweight.
+                int fork = Math.max(3, h - 1);
+                tree.branch(phase, fork, r - 1, 1, 1, 1, 0);
+                tree.branch(phase + 3, fork, 1, 0, 1, 1, 0);
+                tree.crown(0, h + 1, 0, 1 + shape.nextInt(2), 1, 0);
         }
-    }
-
-    /**
-     * 一层冠：以干为心、半径 rr 的方盘，去掉 |dx|==rr 且 |dz|==rr 的四角（rr==0 ⇒ 单格）。
-     * 包内可见：{@link MegaTreeForms} 冠层盘共用（同一缺角剪形）。
-     */
-    static void placeLeafDisc(StructureBuilder builder, World world, int x, int y, int z, int rr, Block leaves) {
-        if (rr <= 0) {
-            placeLeafIfAir(builder, world, x, y, z, leaves);
-            return;
-        }
-        for (int dx = -rr; dx <= rr; dx++) {
-            for (int dz = -rr; dz <= rr; dz++) {
-                if (Math.abs(dx) == rr && Math.abs(dz) == rr) {
-                    continue; // 缺角（改前同款剪形）
-                }
-                placeLeafIfAir(builder, world, x + dx, y, z + dz, leaves);
-            }
-        }
-    }
-
-    /** 顶层十字（中心 + 四正各一格）。包内可见：{@link MegaTreeForms} 冠顶共用。 */
-    static void placeCrossTop(StructureBuilder builder, World world, int x, int y, int z, Block leaves) {
-        placeLeafIfAir(builder, world, x, y, z, leaves);
-        placeLeafIfAir(builder, world, x + 1, y, z, leaves);
-        placeLeafIfAir(builder, world, x - 1, y, z, leaves);
-        placeLeafIfAir(builder, world, x, y, z + 1, leaves);
-        placeLeafIfAir(builder, world, x, y, z - 1, leaves);
-    }
-
-    /**
-     * 冠形变体的叶盘消费面（v1.20.48 P25 S4 疏叶臂）：SPARSE 变体把 {@link #placeLeafDisc} 的格点
-     * 遍历换成逐格 {@code formRand} 1/3 跳写，其余变体（FLAT/SPIRE 的骨架盘）逐字转发。缺角剪形
-     * 与 {@code rr<=0} 单格退化均与 {@link #placeLeafDisc} 同款；跳写骰只消费树位 formRand
-     * （独立盐 {@link #SALT_TREE_FORM}），不碰共享 rand，也不改 {@link MegaTreeForms} 共用的包内口。
-     * 遍历顺序（外圈向内、先行后列）固定 ⇒ 同树跳点集逐位一致。
-     */
-    private static void canopyLeafDisc(StructureBuilder builder, World world, int x, int y, int z, int rr, Block leaves,
-        int canopyForm, Random formRand) {
-        if (canopyForm != CANOPY_FORM_SPARSE) {
-            placeLeafDisc(builder, world, x, y, z, rr, leaves);
-            return;
-        }
-        if (rr <= 0) {
-            canopyLeafIfAir(builder, world, x, y, z, leaves, formRand);
-            return;
-        }
-        for (int dx = -rr; dx <= rr; dx++) {
-            for (int dz = -rr; dz <= rr; dz++) {
-                if (Math.abs(dx) == rr && Math.abs(dz) == rr) {
-                    continue; // 缺角（placeLeafDisc 同款剪形）
-                }
-                canopyLeafIfAir(builder, world, x + dx, y, z + dz, leaves, formRand);
-            }
-        }
-    }
-
-    /** 十字层的疏叶消费面（同 {@link #canopyLeafDisc}：五格各自独立 1/3 跳写，非 SPARSE 逐字转发）。 */
-    private static void canopyCrossTop(StructureBuilder builder, World world, int x, int y, int z, Block leaves,
-        int canopyForm, Random formRand) {
-        if (canopyForm != CANOPY_FORM_SPARSE) {
-            placeCrossTop(builder, world, x, y, z, leaves);
-            return;
-        }
-        canopyLeafIfAir(builder, world, x, y, z, leaves, formRand);
-        canopyLeafIfAir(builder, world, x + 1, y, z, leaves, formRand);
-        canopyLeafIfAir(builder, world, x - 1, y, z, leaves, formRand);
-        canopyLeafIfAir(builder, world, x, y, z + 1, leaves, formRand);
-        canopyLeafIfAir(builder, world, x, y, z - 1, leaves, formRand);
-    }
-
-    /** 疏叶单格门：{@code formRand.nextInt(3) != 0} 才写（⇒ 1/3 留空，25-35% 带内的整数实现）。 */
-    private static void canopyLeafIfAir(StructureBuilder builder, World world, int x, int y, int z, Block leaves,
-        Random formRand) {
-        if (formRand.nextInt(CANOPY_SPARSE_SKIP_DENOM) != 0) {
-            placeLeafIfAir(builder, world, x, y, z, leaves);
-        }
+        tree.plant(builder, logOf(wood), leavesOf(wood));
     }
 
     // ═════════════════════════════ 植被趟（花 + 草）═════════════════════════════
 
-    /**
-     * 植被趟（P17 S-B2 新增，改前"花的设施数 = 0"）：花 {@code tier.flowerRolls} 次 +
-     * 草 {@code tier.grassRolls} 次；可落地面一律走 {@link #tuftForGround} 的"返回非空"判定
-     * （= 四群系自然 top，比框架门更窄 ⇒ 城内冻结板面上不长花草，改前纪律不变）。
-     * 草位上旧草（干燥系/湿生系二分）与新草（该档种）各半 ⇒ 六个草丛/花方块全员有真实消费者。
-     */
+    /** Spend the existing flower and grass rolls in small drifts, with sedges favoured at the waterline. */
     private static void placeVegetationPass(World world, StructureBuilder builder, Random rand, int chunkX, int chunkZ,
         VegTier tier, boolean shrubWood) {
-        final Block flower = flowerOf(tier.flowerKind);
-        for (int i = 0; flower != null && i < tier.flowerRolls; i++) {
-            placeCrossPlant(builder, world, rand, chunkX, chunkZ, flower, null);
+        Block flower = flowerOf(tier.flowerKind);
+        Block tuft = tuftOf(tier.grassKind);
+        int flowers = flower == null ? 0 : tier.flowerRolls;
+        int grass = tier.grassRolls + (shrubWood ? SHRUB_WOODLAND_GRASS_EXTRA : 0);
+        int anchorX = 0, anchorZ = 0;
+        for (int i = -flowers; i < grass; i++) {
+            int x, z;
+            if (i == -flowers || i % 3 == 0) {
+                x = anchorX = (chunkX << 4) + rand.nextInt(16);
+                z = anchorZ = (chunkZ << 4) + rand.nextInt(16);
+            } else {
+                int dir = rand.nextInt(8);
+                int distance = 1 + rand.nextInt(2);
+                x = anchorX + ProsperityTree.DX[dir] * distance;
+                z = anchorZ + ProsperityTree.DZ[dir] * distance;
+                if ((x >> 4) != chunkX || (z >> 4) != chunkZ) continue;
+            }
+            int y = findSurfaceY(world, x, z);
+            if (y <= 0 || y > MAX_SURFACE_Y) continue;
+            // Look through foliage for an open forest floor, never through logs, structures, water or soil.
+            Block top = world.getBlock(x, y, z);
+            while (y > 1 && (top == null || top.getMaterial() == Material.leaves || top.getMaterial() == Material.air))
+                top = world.getBlock(x, --y, z);
+            Block legacy = tuftForGround(top);
+            if (legacy == null || !world.isAirBlock(x, y + 1, z)) continue;
+            Block plant = flower;
+            if (i >= 0) {
+                boolean shore = tier.grassKind == GRASS_SEDGE && ProsperityTree.shore(world, x, y, z, 0) >= 0;
+                plant = tuft != null && (shore || rand.nextInt(LEGACY_TUFT_CHANCE_DENOM) != 0) ? tuft : legacy;
+            }
+            builder.setBlock(x, y + 1, z, plant, 0, BlockSink.FLAG_POPULATE);
         }
-        final Block newTuft = tuftOf(tier.grassKind);
-        // P26-B4 ⑫：灌木林域内草趟加密（6 → 9；域外 rolls 与档表逐字相同 ⇒ 随机流一位不动）
-        final int grassRolls = shrubWood ? tier.grassRolls + SHRUB_WOODLAND_GRASS_EXTRA : tier.grassRolls;
-        for (int i = 0; i < grassRolls; i++) {
-            // newTuft 为 null（离线未装配）时 placeCrossPlant 内部自动退化为旧草，不掷空方块
-            placeCrossPlant(builder, world, rand, chunkX, chunkZ, null, newTuft);
-        }
-    }
-
-    /**
-     * 单格十字植被落点（花 = {@code flower} 非空；草 = {@code flower==null} 且在 {@code newTuft} 位上
-     * 以 1/{@value #LEGACY_TUFT_CHANCE_DENOM} 概率回退旧草选择器）。
-     */
-    private static void placeCrossPlant(StructureBuilder builder, World world, Random rand, int chunkX, int chunkZ,
-        Block flower, Block newTuft) {
-        final int x = (chunkX << 4) + rand.nextInt(16);
-        final int z = (chunkZ << 4) + rand.nextInt(16);
-        final int surfaceY = findSurfaceY(world, x, z);
-        if (surfaceY <= 0 || surfaceY > MAX_SURFACE_Y) {
-            return;
-        }
-        final Block legacy = tuftForGround(world.getBlock(x, surfaceY, z));
-        if (legacy == null || !world.isAirBlock(x, surfaceY + 1, z)) {
-            return;
-        }
-        final Block plant = flower != null ? flower : (rand.nextInt(LEGACY_TUFT_CHANCE_DENOM) == 0 ? legacy : newTuft);
-        if (plant == null) {
-            return;
-        }
-        builder.setBlock(x, surfaceY + 1, z, plant, 0, BlockSink.FLAG_POPULATE);
     }
 
     /**
@@ -1672,7 +1432,7 @@ public final class ProsperityDecorPlacer {
             for (int dx = -rr; dx <= rr; dx++) {
                 for (int dz = -rr; dz <= rr; dz++) {
                     if ((dx == 0 && dz == 0) || (Math.abs(dx) == rr && Math.abs(dz) == rr)) {
-                        continue; // 中心已写；四角剪形（placeLeafDisc 同款）
+                        continue; // 中心已写；四角剪形
                     }
                     final int nx = x + dx;
                     final int nz = z + dz;
@@ -1712,7 +1472,7 @@ public final class ProsperityDecorPlacer {
      * 炭屑滩列（地形侧下挖的同一次门比较 ⇒ 单一真值），接地走 {@link #naturalTopAt}，枯竭河床
      * bail 与 placeTree/placeShrubAt 同位同口径（P25 D6：枯竭河床禁木）。
      * <p>
-     * 形态：每次命中掷 躺倒 marsh 木 {@code 2 + nextInt(4)} 格（四正方向随机、逐格空气门、
+     * 形态：每次命中掷 躺倒 marsh 木 {@code 2 + nextInt(4)} 格（四正方向中选择贴地连续段、
      * chunk 内钳制零越界）或 立枯桩 {@code 1 + nextInt(3)} 格。独立盐 {@link #SALT_MARSH_SNAG}
      * ⇒ 既有五趟随机流一位不动（H-3）；密度 = {@link #MARSH_SNAG_ROLLS_BY_ROSTER} × 命中率
      * （目标 0.5-1 件/chunk，读数登记 plan/tmp/p26-b4-readings.md）。
@@ -1749,24 +1509,32 @@ public final class ProsperityDecorPlacer {
         }
     }
 
-    /** 躺倒枯木：四正方向随机、长 2..5 格、逐格空气门 + chunk 内钳制（贴边截短、零越界）。 */
+    /** 躺倒枯木：从随机朝向开始，选择区块内完整贴地的最长一段，至少两格。 */
     private static void placeFallenMarshLog(World world, StructureBuilder builder, Random rand, int x, int z,
         int surfaceY, int baseX, int baseZ) {
         final int len = MARSH_SNAG_LOG_MIN + rand.nextInt(MARSH_SNAG_LOG_SPAN);
-        final int dir = rand.nextInt(4);
-        final int dx = dir == 0 ? 1 : (dir == 1 ? -1 : 0);
-        final int dz = dir == 2 ? 1 : (dir == 3 ? -1 : 0);
-        final Block log = logOf(WOOD_MARSH);
-        for (int i = 0; i < len; i++) {
-            final int nx = x + dx * i;
-            final int nz = z + dz * i;
-            if (nx < baseX || nx > baseX + 15 || nz < baseZ || nz > baseZ + 15) {
-                continue;
+        int first = rand.nextInt(4);
+        int best = 0, direction = 0;
+        for (int attempt = 0; attempt < 4 && best < len; attempt++) {
+            int dir = 2 * ((first + attempt) & 3);
+            int run = 0;
+            while (run < len) {
+                int px = x + run * ProsperityTree.DX[dir], pz = z + run * ProsperityTree.DZ[dir];
+                if (px < baseX || px > baseX + 15 || pz < baseZ || pz > baseZ + 15) break;
+                if (!world.isAirBlock(px, surfaceY + 1, pz) || !isNaturalTop(world.getBlock(px, surfaceY, pz))) break;
+                run++;
             }
-            if (!world.isAirBlock(nx, surfaceY + 1, nz)) {
-                continue;
+            if (run > best) {
+                best = run;
+                direction = dir;
             }
-            builder.setBlock(nx, surfaceY + 1, nz, log, 0, BlockSink.FLAG_POPULATE);
+        }
+        if (best < MARSH_SNAG_LOG_MIN) return;
+        int dx = ProsperityTree.DX[direction], dz = ProsperityTree.DZ[direction];
+        Block log = logOf(WOOD_MARSH);
+        for (int i = 0; i < best; i++) {
+            if (!builder.setBlock(x + dx * i, surfaceY + 1, z + dz * i, log, dx != 0 ? 4 : 8, BlockSink.FLAG_POPULATE))
+                break;
         }
     }
 
@@ -1864,15 +1632,7 @@ public final class ProsperityDecorPlacer {
         builder.setBlock(x, y, z, leaves, 0, BlockSink.FLAG_POPULATE);
     }
 
-    /**
-     * "这一列的地面是哪块自然 top，可以放树/沙"——{@link #isNaturalTop} 之上的<b>唯一</b>取列谓词
-     * （返回 surfaceY，不过门返回 -1）。本文件 {@code isNaturalTop(} 恰 5 处：定义 + 框架委托 +
-     * 本方法 1 处 + 碎石 2 处；新增趟全部经本方法，故 {@code SurfaceGateUnifyCheck} 的那条次数 pin
-     * <b>零改动</b>（多一处少一处都红，见其 :557-559）。
-     * <p>
-     * <b>T7 包内直通</b>：{@link MegaTreeForms} 巨树三形态的接地判定与水缘 ±2 邻列探测也走本谓词
-     * （仅放宽可见性，实现体一字未动，次数 pin 不受影响）。
-     */
+    /** Return the height of an exposed natural surface, or -1 for unsuitable columns. */
     static int naturalTopAt(World world, int x, int z) {
         final int surfaceY = findSurfaceY(world, x, z);
         if (surfaceY <= 0 || surfaceY > MAX_SURFACE_Y || !isNaturalTop(world.getBlock(x, surfaceY, z))) {

@@ -52,12 +52,7 @@ import com.miaokatze.gtsr.main.GTSteamReborn;
  * 归 P9"），现已改走本类的 {@link #ordinalAt(int, int)}（确定性纯函数采样），byte 平面读面在
  * <b>刷怪</b>这条路上已不存在。
  * <p>
- * 仍走旧口径的只剩三处——{@code BlockProsperityRustLeaves:74} / {@code BlockProsperitySurface:112} /
- * {@code BlockProsperityTuft:105} 三处树叶与草的<b>取色</b>路径（经
- * {@code World.getBiomeGenForCoords} 读 byte 平面；正常态与本类同源，故不影响生成，
- * 但在短表/空表降级态与旧区块上会取到他方群系的颜色）。三处均挂 plan 裁决项 U-A
- * （P13 旧路径删除与收束时一并裁决）。
- * 本片收口 L1 本体、{@code ProsperityWorldGenerator} 与上述表层/空气/天空色三处消费面。
+ * Leaf and grass tinting uses the client biome at the rendered block. It does not select terrain or spawns.
  */
 public final class GTSRBiomeAuthority {
 

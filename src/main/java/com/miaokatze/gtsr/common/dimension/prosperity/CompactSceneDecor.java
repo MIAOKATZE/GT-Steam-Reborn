@@ -10,6 +10,7 @@ import com.miaokatze.gtsr.common.blocks.BlocksGTSR;
 import com.miaokatze.gtsr.common.dimension.framework.structure.GTSRWorldgenHash;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterCatalog;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterPrefab;
+import com.miaokatze.gtsr.common.dimension.prosperity.ruins.ProsperityTree;
 
 /** Owner-chunk, native-material landscaping outside the complete authored solid/AIR envelope. */
 public final class CompactSceneDecor {
@@ -174,13 +175,7 @@ public final class CompactSceneDecor {
             for (int dz = -radius; dz <= radius; dz++)
                 for (int dx = -radius; dx <= radius; dx++) if (!world.isAirBlock(x + dx, y + dy, z + dz)) return;
         }
-        for (int dy = 1; dy <= height; dy++) air(world, x, y + dy, z, BlocksGTSR.prosperityCopperLog);
-        for (int dy = height - 1; dy <= height + 2; dy++)
-            for (int dz = -2; dz <= 2; dz++) for (int dx = -2; dx <= 2; dx++) {
-                int radius = dy == height + 2 ? 1 : 2;
-                if (dx * dx + dz * dz <= radius * radius + 1)
-                    air(world, x + dx, y + dy, z + dz, BlocksGTSR.prosperityCopperLeaves);
-            }
+        ProsperityTree.garden(world, x, y, z, height);
     }
 
     private static void air(World world, int x, int y, int z, Block block) {
