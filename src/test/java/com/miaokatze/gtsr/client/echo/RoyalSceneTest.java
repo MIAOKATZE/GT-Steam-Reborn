@@ -93,6 +93,24 @@ class RoyalSceneTest {
     }
 
     @Test
+    void deeperTilesDarkenWithoutWrappingPackedColors() {
+        for (int radius = 0; radius <= 7; radius++) {
+            for (int variation = 0; variation <= 10; variation++) {
+                double occlusion = VerdictScene.floorOcclusion(radius, variation / 10.);
+                for (int fade = 0; fade <= 10; fade++) {
+                    double previous = 1;
+                    for (int step = 0; step <= 20; step++) {
+                        double shade = VerdictScene.pitShade(occlusion, 1.72 * step / 20, fade / 10.);
+                        assertTrue(shade >= .28 && shade <= previous);
+                        if (fade == 0) assertEquals(1, shade);
+                        previous = shade;
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     void liftedFloorHasAViewDependentWallAndAFixedBed() {
         assertEquals(1.72, VerdictScene.pitDepth(0, 0, 0, 12, 0));
         assertEquals(.5, VerdictScene.pitDepth(6, 0, -4, 5, 0), 1E-6);

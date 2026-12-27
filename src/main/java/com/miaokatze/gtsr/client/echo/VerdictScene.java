@@ -111,6 +111,11 @@ final class VerdictScene extends BattlefieldScenes.Scene {
         return Math.min(1.72, eyeY * (Math.sqrt(b * b + a * inside) - b) / a);
     }
 
+    // A negative multiplier would wrap packed RGB channels at the bottom of the pit.
+    static double pitShade(double occlusion, double depth, double scar) {
+        return 1 - scar * (.12 + .32 * occlusion + .24 * depth);
+    }
+
     // Project the two courses of masonry onto the open tile. This also works under an external shader pack.
     private static void cutaway(RuinBatch b, Brick p, double top, double scar) {
         int n = b.detail == 0 ? 2 : 1;
@@ -122,7 +127,7 @@ final class VerdictScene extends BattlefieldScenes.Scene {
             if (depth <= 0) continue;
             boolean wall = depth < 1.72;
             Skin skin = wall ? depth < .67 ? Skin.CROWN : Skin.ROOT : Skin.PATINA;
-            double shade = 1 - scar * (p.occlusion * .4 + .21 + .37 * depth);
+            double shade = pitShade(p.occlusion, depth, scar);
             int topColor = RuinBatch.color(wall ? 0xffdda6 : 0x8bcebc, shade, .46 * scar * Math.exp(-depth * 3));
             int baseColor = RuinBatch.color(wall ? 0x96a798 : 0x73b0a3, shade * .86, 0);
             b.face(0xB000C0);
