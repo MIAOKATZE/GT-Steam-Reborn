@@ -10,6 +10,7 @@ import java.util.Map;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.particle.EntityCloudFX;
+import net.minecraft.client.particle.EntityFX;
 import net.minecraft.world.World;
 
 import com.gtnewhorizon.structurelib.alignment.enumerable.ExtendedFacing;
@@ -222,13 +223,24 @@ public final class CloudParticleQueue {
             pz = z + .5D + (world.rand.nextDouble() - .5D) * .8D;
         }
         if (request.scale() == 1F) {
-            world.spawnParticle("cloud", px, py, pz, 0D, .3D, 0D);
+            // Keep the native range and particle-setting checks, but retain the FX for its first frame.
+            EntityFX fx = Minecraft.getMinecraft().renderGlobal.doSpawnParticle("cloud", px, py, pz, 0D, .3D, 0D);
+            if (fx == null) return false;
+            initializePosition(fx);
         } else {
             EntityCloudFX fx = new EntityCloudFX(world, px, py, pz, 0D, .3D, 0D);
+            initializePosition(fx);
             fx.multipleParticleScaleBy(request.scale());
             Minecraft.getMinecraft().effectRenderer.addEffect(fx);
         }
         return true;
+    }
+
+    // END runs after updateEffects. EntityFX only seeds lastTickPos, but rendering interpolates from prevPos.
+    static void initializePosition(EntityFX fx) {
+        fx.prevPosX = fx.posX;
+        fx.prevPosY = fx.posY;
+        fx.prevPosZ = fx.posZ;
     }
 
     private static Vec3Impl offset(ExtendedFacing facing, Cell cell) {

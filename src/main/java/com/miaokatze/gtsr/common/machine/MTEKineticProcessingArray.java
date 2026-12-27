@@ -105,6 +105,7 @@ import gregtech.api.recipe.check.SimpleCheckRecipeResult;
 import gregtech.api.render.TextureFactory;
 import gregtech.api.structure.error.StructureError;
 import gregtech.api.structure.error.StructureErrorRegistry;
+import gregtech.api.structure.error.StructureErrors;
 import gregtech.api.util.ExoticEnergyInputHelper;
 import gregtech.api.util.GTModHandler;
 import gregtech.api.util.GTRecipe;
@@ -419,11 +420,7 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
                 RebuiltMachineMaterials.voltageChoices()
                     .size())
             .addChannel("material", 1, SHELL_CHOICES.size())
-            .addChannel(
-                "glass",
-                1,
-                RebuiltMachineGlass.choices()
-                    .size());
+            .addChannel(RebuiltMachineGlass.CHANNEL);
         if (shape != null) {
             shape.addTo(builder);
         } else {
@@ -462,16 +459,7 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
                         -1,
                         (t, tier) -> t.mCasingTier = tier,
                         t -> t.mCasingTier)))
-            .addElement(
-                'G',
-                withChannel(
-                    "glass",
-                    ofBlocksTiered(
-                        RebuiltMachineGlass::tier,
-                        RebuiltMachineGlass.choices(),
-                        -1,
-                        (t, tier) -> t.mGlassTier = tier,
-                        t -> t.mGlassTier)))
+            .addElement('G', RebuiltMachineGlass.element((t, tier) -> t.mGlassTier = tier, t -> t.mGlassTier))
             .addElement(
                 'C',
                 withChannel(
@@ -610,10 +598,12 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
         if (!checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors)) {
             return;
         }
-        if (mCasingTier <= 0 || mCasingTier > 12
-            || mGlassTier < mCasingTier
-            || RebuiltMachineMaterials.materialRank(mMaterialTier) == 0) {
+        if (mCasingTier <= 0 || mCasingTier > 12 || RebuiltMachineMaterials.materialRank(mMaterialTier) == 0) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
+            return;
+        }
+        if (mGlassTier < mCasingTier) {
+            errors.add(StructureErrors.glassTierNotEnough(mCasingTier));
             return;
         }
 

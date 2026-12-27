@@ -9,13 +9,20 @@ import com.miaokatze.gtsr.common.machine.base.MTEHubArrayBase;
 import com.miaokatze.gtsr.common.machine.base.HubMaterial;
 import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
 import com.miaokatze.gtsr.common.structure.RebuiltMachineMaterials;
-import com.miaokatze.gtsr.common.structure.RebuiltMachineGlass;
 import org.apache.commons.lang3.tuple.Pair;
+import java.util.ArrayList;
 import java.util.List;
 import gregtech.api.GregTechAPI;
+import gregtech.api.enums.GTValues;
+import gregtech.api.enums.VoltageIndex;
+import gregtech.api.structure.StructureChecker;
+import gregtech.api.structure.error.PositionedStructureError;
+import gregtech.api.structure.error.StructureError;
 import gregtech.api.util.CasingTier;
+import gregtech.api.util.GlassTier;
 import gregtech.common.GTMockWorld;
 import net.minecraft.block.Block;
+import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
 import net.minecraft.init.Items;
@@ -51,12 +58,10 @@ public final class Issue202StructureRegression {
         nextId = 3501;
         raw(GameData.getItemRegistry(), "IC2:blockAlloyGlass", new ItemBlock(GregTechAPI.sBlockGlass1));
         nextId = 3550;
-        Block glass = bartworks.API.BorosilicateGlass.getGlassBlock();
-        register("bartworks:BW_GlasBlocks", glass);
-        for (int i = 0; i < 10; i++) gregtech.api.util.GlassTier.addCustomGlass(glass, i, i + 3, i + 3);
+        registerGlass();
         var world = new GTMockWorld();
         var receipt = List.of("SteamFluidDrill", "CrustSteamBorer", "SteamHubArray", "WaterHubArray", "KineticProcessingArray");
-        var machines = new java.util.ArrayList<>(receipt);
+        var machines = new ArrayList<>(receipt);
         machines.addAll(List.of("AirCompressor", "AtmosphericCentrifuge", "GearSteamCompressor", "HeavySteamTurbine",
             "LargeCokeOven", "LargeGeothermalSteamBoiler", "LargeSolarOverpressureArray", "LargeSteamFurnace", "VeinSteamPyrolyzer"));
         for (String type : machines) {
@@ -71,6 +76,7 @@ public final class Issue202StructureRegression {
                 continue;
             }
             if (type.equals("KineticProcessingArray")) {
+                completeGlassRegistration(structure);
                 var rules = structure.getElements();
                 for (char symbol : new char[] { 'U', 'C', 'G' }) {
                     if (!java.util.Arrays.asList(elements).contains(rules.get(symbol)))
@@ -88,9 +94,8 @@ public final class Issue202StructureRegression {
                     Issue37Runtime.set(controller, machine, "mGlassTier", -1);
                     verify(type, controller, world, rules.get('U'), trigger, "casing", i, RebuiltMachineMaterials.voltageChoices());
                     verify(type, controller, world, rules.get('C'), trigger, "material", metal, RebuiltMachineMaterials.pipeChoices());
-                    verify(type, controller, world, rules.get('G'), trigger, "glass", window, RebuiltMachineGlass.choices());
-                    if (!field(controller, "mCasingTier").equals(i) || !field(controller, "mGlassTier").equals(window))
-                        throw new AssertionError("KPA voltage or glass setter");
+                    verifyGlass(type, controller, world, rules.get('G'), trigger, window);
+                    if (!field(controller, "mCasingTier").equals(i)) throw new AssertionError("KPA voltage setter");
                 }
             } else {
                 var choices = type.equals("CrustSteamBorer")
@@ -113,6 +118,109 @@ public final class Issue202StructureRegression {
                 }
             }
             System.out.println("RESULT PASS " + type);
+        }
+        for (String type : List.of("KineticProcessingArray", "MegaSteamTurbineArray")) {
+            Class<?> machine = Class.forName("com.miaokatze.gtsr.common.machine.MTE" + type);
+            for (String name : List.of(type, ControllerRevision.newName(type))) {
+                Object controller = machine.getConstructor(String.class).newInstance(name);
+                var structure = (StructureDefinition<Object>) machine.getMethod("getStructureDefinition").invoke(controller);
+                verifyGlassChannel(name, controller, structure, world);
+                System.out.println("RESULT PASS #215 " + name);
+            }
+        }
+    }
+
+    private static void registerGlass() throws Exception {
+        Block glass = bartworks.API.BorosilicateGlass.getGlassBlock();
+        register("bartworks:BW_GlasBlocks", glass);
+        for (int i = 0; i < GlassTier.getMaxTierIndex(); i++)
+            GlassTier.addCustomGlass(glass, i, VoltageIndex.HV + i, 0);
+        GlassTier.addCustomGlass(Blocks.glass, 0, VoltageIndex.HV, 1);
+        GlassTier.addCustomGlass(GregTechAPI.sBlockGlass1, 0, VoltageIndex.EV, 1);
+        GlassTier.addCustomGlass(GregTechAPI.sBlockGlass1, 10, VoltageIndex.EV, 2);
+        Method keys = GlassTier.RegisterGlassTiers.class.getDeclaredMethod("registerGlassLangKeys");
+        keys.setAccessible(true);
+        keys.invoke(null);
+    }
+
+    private static void completeGlassRegistration(StructureDefinition<Object> structure) throws Exception {
+        // Early structure queries must not freeze the list before the remaining mods register their variants.
+        var channel = structure.getChannelDefinition("glass");
+        if (channel == null || channel.getMaximumValue() != GlassTier.getMaxTierIndex())
+            throw new AssertionError("KPA missing primary glass range during init");
+        Block addon = new Block(net.minecraft.block.material.Material.glass) {};
+        register("fixture:addonGlass", addon);
+        GlassTier.addCustomGlass(addon, 0, VoltageIndex.HV, 2); // Shifts the reinforced glass index.
+        GlassTier.addCustomGlass(Blocks.stained_glass, 0, VoltageIndex.UHV, 1);
+        GlassTier.addCustomGlass(addon, 7, VoltageIndex.MAX, 2); // GTNL MAX glass.
+        GregTechAPI.sPostloadStarted = true;
+        if (channel.getMaximumValue() != GlassTier.getGlassList().size()
+            || GlassTier.getGlassChannelValue(Blocks.stained_glass, 0) <= 12
+            || GlassTier.getGlassChannelValue(addon, 7) <= 12)
+            throw new AssertionError("KPA lost late UHV or MAX glass registrations");
+    }
+
+    private static int verifyGlass(String name, Object controller, GTMockWorld world, IStructureElement<Object> element,
+        ItemStack trigger, int index) throws Exception {
+        verify(name, controller, world, element, trigger, "glass", index, GlassTier.getGlassList());
+        int tier = GlassTier.getGlassBlockTier(world.getBlock(2, 5, 3), world.getBlockMetadata(2, 5, 3));
+        if (!field(controller, "mGlassTier").equals(tier))
+            throw new AssertionError(name + " glass=" + index + " should set voltage tier " + tier);
+        return tier;
+    }
+
+    private static void verifyGlassChannel(String name, Object controller, StructureDefinition<Object> structure,
+        GTMockWorld world) throws Exception {
+        var channel = structure.getChannelDefinition("glass");
+        var glass = structure.getElements().get('G');
+        var choices = GlassTier.getGlassList();
+        if (channel == null || !structure.getExplicitChannelDefinitions().contains(channel)
+            || channel.getMaximumValue() != choices.size())
+            throw new AssertionError(name + " glass channel does not match GT's catalog");
+        Class<?> machine = controller.getClass();
+        for (int index = 1; index <= choices.size(); index++) {
+            var trigger = new ItemStack(Items.stick, 32);
+            ChannelDataAccessor.setChannelData(trigger, "glass", index);
+            Issue37Runtime.set(controller, machine, "mGlassTier", -1);
+            int tier = verifyGlass(name, controller, world, glass, trigger, index);
+            if (index == GlassTier.getGlassChannelValue(GregTechAPI.sBlockGlass1, 10)
+                && ControllerRevision.originalName(name).equals("KineticProcessingArray"))
+                verifyReinforcedVoltage(controller);
+
+            // A second pane may use any material at the same voltage, in either order.
+            for (var other : choices) {
+                world.setBlock(2, 5, 3, other.getLeft(), other.getRight(), 3);
+                boolean same = GlassTier.getGlassBlockTier(other.getLeft(), other.getRight()) == tier;
+                if (glass.check(controller, world, 2, 5, 3) != same
+                    || glass.couldBeValid(controller, world, 2, 5, 3, trigger) != same)
+                    throw new AssertionError(name + " mixed panes at glass=" + index + " with " + other);
+            }
+            var errors = new ArrayList<StructureError>();
+            var checker = new StructureChecker<>(controller, true, errors);
+            world.setBlockToAir(2, 5, 3);
+            String key = tier == VoltageIndex.MAX ? "GT5U.structure.tiered_glass" : GlassTier.getTierLangKeys().get(tier);
+            if (checker.visit(glass, world, 2, 5, 3, 0, 0, 0)
+                || !errors.equals(List.of(new PositionedStructureError(2, 5, 3, List.of(key)))))
+                throw new AssertionError(name + " missing pane description at tier " + tier);
+        }
+        Issue37Runtime.set(controller, machine, "mGlassTier", -1);
+        world.setBlock(2, 5, 3, Blocks.stone, 0, 3);
+        if (glass.check(controller, world, 2, 5, 3)) throw new AssertionError(name + " accepted stone");
+        // Without an explicit glass channel GT caps the master count at the last primary glass.
+        verifyGlass(name, controller, world, glass, new ItemStack(Items.stick, 32), GlassTier.getMaxTierIndex());
+    }
+
+    private static void verifyReinforcedVoltage(Object controller) throws Exception {
+        Class<?> machine = controller.getClass();
+        Issue37Runtime.set(controller, machine, "internalMachineStack", new ItemStack(Items.stick));
+        Issue37Runtime.set(controller, machine, "mMachineTier", VoltageIndex.IV);
+        Method voltage = machine.getDeclaredMethod("getMaxRecipeVoltage");
+        voltage.setAccessible(true);
+        for (int casing = VoltageIndex.MV; casing <= VoltageIndex.IV; casing++) {
+            Issue37Runtime.set(controller, machine, "mCasingTier", casing);
+            long expected = casing <= VoltageIndex.EV ? GTValues.V[casing] : 0L;
+            if (!voltage.invoke(controller).equals(expected))
+                throw new AssertionError("KPA reinforced glass should allow " + expected + "V with casing " + casing);
         }
     }
 

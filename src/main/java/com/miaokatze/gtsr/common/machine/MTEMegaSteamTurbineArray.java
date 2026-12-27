@@ -84,6 +84,7 @@ import gregtech.api.render.RenderOverlay;
 import gregtech.api.render.TextureFactory;
 import gregtech.api.structure.error.StructureError;
 import gregtech.api.structure.error.StructureErrorRegistry;
+import gregtech.api.structure.error.StructureErrors;
 import gregtech.api.util.GTModHandler;
 import gregtech.api.util.GTUtility;
 import gregtech.api.util.IGTHatchAdder;
@@ -698,9 +699,12 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
         MachineShape shape = machineShape();
         if (shape != null ? !checkVariableStructure(shape, errors) : !checkLegacyStructure(errors)) return;
         if (mCasingAmount < 1 || !MegaSteamTurbinePolicy.supportsCasing(mCasingTier)
-            || mGlassTier < mCasingTier
             || RebuiltMachineMaterials.materialRank(mMaterialTier) == 0) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
+            return;
+        }
+        if (mGlassTier < mCasingTier) {
+            errors.add(StructureErrors.glassTierNotEnough(mCasingTier));
             return;
         }
 
@@ -1139,6 +1143,8 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
             if (classifyFluid(fluid) != type || !seen.add(GTUtility.FluidId.create(fluid))) continue;
             total += GTSRHatchFluidAccess.probeFluidAmountAcross(mInputHatches, fluid, required - total);
             total += GTSRHatchFluidAccess.probeFluidAmountFromDuals(mDualInputHatches, fluid, required - total);
+            // Each fluid identity occurs once here. One simulation spans every matching paid local tank.
+            total += PipelessSteamSupport.drain(this, fluid, required - total, true);
             if (total >= required) return total;
         }
         for (MTEHatchCustomFluidBase hatch : mPressureSteamInputs) {

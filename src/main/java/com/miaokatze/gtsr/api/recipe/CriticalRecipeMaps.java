@@ -18,6 +18,7 @@ import com.miaokatze.gtsr.common.critical.CriticalEnergyMath;
 import com.miaokatze.gtsr.common.critical.CriticalMachineKind;
 import com.miaokatze.gtsr.common.critical.CriticalPlasmaCatalog;
 import com.miaokatze.gtsr.common.critical.CriticalSolarPolicy;
+import com.miaokatze.gtsr.common.critical.CriticalStellarPolicy;
 
 import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.RecipeMapBackend;
@@ -38,7 +39,7 @@ public final class CriticalRecipeMaps {
         .frontend((ui, nei) -> new CriticalRecipeFrontend(ui, nei, true))
         .build();
     public static final RecipeMap<RecipeMapBackend> stellarIrradiation = displayBuilder(
-        "gtsr.recipe.stellar_irradiation").maxIO(2, 2, 0, 1)
+        "gtsr.recipe.stellar_irradiation").maxIO(2, 2, 1, 1)
             .frontend(CriticalRecipeFrontend::new)
             .build();
 
@@ -111,7 +112,8 @@ public final class CriticalRecipeMaps {
             CriticalMachineKind.SUN,
             "sun",
             BigInteger.valueOf(
-                com.miaokatze.gtsr.common.critical.CriticalStellarPolicy.runEuPerTick(nativeEut, nativeTicks, 1)),
+                CriticalStellarPolicy
+                    .discountedEuPerTick(CriticalStellarPolicy.runEuPerTick(nativeEut, nativeTicks, 1), 1)),
             -1,
             0,
             1);
@@ -206,7 +208,7 @@ public final class CriticalRecipeMaps {
     private static RecipeMap<RecipeMapBackend> create(CriticalMachineKind kind) {
         return displayBuilder("gtsr.recipe.critical." + kind.key, kind == CriticalMachineKind.BATTERY)
             .maxIO(
-                kind == CriticalMachineKind.BATTERY ? 1 : 0,
+                0,
                 0,
                 kind == CriticalMachineKind.BATTERY ? 9 : kind == CriticalMachineKind.SUN ? 3 : 1,
                 kind == CriticalMachineKind.BATTERY ? 0 : 1)

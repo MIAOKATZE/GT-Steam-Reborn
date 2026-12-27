@@ -19,7 +19,7 @@ import gregtech.common.tileentities.machines.MTEHatchInputME;
 /** Real production chemical entry guard and real GT/GTSR type hierarchy; stops before any grid/world I/O. */
 public final class CriticalInputEligibilityRegression {
     public static void main(String[] args) throws Exception {
-        Issue37RegistrationRegression.launch("CriticalInputEligibilityRuntime", "5.09.54.205");
+        Issue37RegistrationRegression.launch("CriticalInputEligibilityRuntime", "5.09.54.279");
     }
 }
 
@@ -27,9 +27,7 @@ class CriticalInputEligibilityRuntime {
     private static sun.misc.Unsafe unsafe;
 
     public static void run(String version) throws Exception {
-        Field field = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
-        field.setAccessible(true);
-        unsafe = (sun.misc.Unsafe) field.get(null);
+        unsafe = Issue37Runtime.bootstrap(version);
         System.out.println("SOURCE runtime " + CriticalEnergyRuntime.class.getProtectionDomain().getCodeSource().getLocation());
         check(passesGuard(MTEHatchInputME.class), "native ME input remains accepted");
         check(!passesGuard(UnknownInput.class), "unknown ME subclass remains rejected");

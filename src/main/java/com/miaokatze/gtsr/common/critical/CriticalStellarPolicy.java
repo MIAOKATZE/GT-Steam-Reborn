@@ -3,10 +3,15 @@
 
 package com.miaokatze.gtsr.common.critical;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.ToIntFunction;
+
 /** Single ignition contract; provisional balance values live here for both runtime and recipe displays. */
 public final class CriticalStellarPolicy {
 
-    public static final int VERSION = 4, MAX_PARALLEL = 8196;
+    /** The hot-star ledger and its fuel receipts are unchanged. Only new fusion batches use pooled billing. */
+    public static final int VERSION = 4, BATCH_VERSION = 5, MAX_PARALLEL = 65_536;
     public static final int DURATION_TICKS = 400;
     public static final long IGNITION_EU = 10_000_000_000_000L;
     public static final long IGNITION_HELIUM3_L = 50_000_000L;
@@ -14,6 +19,37 @@ public final class CriticalStellarPolicy {
     public static final long MKV_STARTUP = 20_480_000_000L;
 
     private CriticalStellarPolicy() {}
+
+    /** One curve for the server, the terminal and the tooltip. The standing charge is never discounted. */
+    public static double saving(double parallel) {
+        if (!(parallel > 0)) return 0;
+        if (parallel >= MAX_PARALLEL) return .5;
+        return .5 * Math.log1p(48 * parallel / MAX_PARALLEL) / Math.log(49);
+    }
+
+    public static long discountedEuPerTick(long raw, int parallel) {
+        if (raw < 0 || parallel < 0 || parallel > MAX_PARALLEL) throw new IllegalArgumentException("fusion bill");
+        return (long) Math.ceil(raw * (1 - saving(parallel)));
+    }
+
+    /** Same passes as GT's doCheckRecipe: unpainted inputs are shared, never a separate extra pass. */
+    static <T> int fusionColors(List<T> hatches, ToIntFunction<T> color) {
+        int mask = 0;
+        for (T hatch : hatches) {
+            int dye = color.applyAsInt(hatch);
+            if (dye >= 0 && dye < 16) mask |= 1 << dye;
+        }
+        return mask == 0 ? 1 : mask;
+    }
+
+    public static <T> List<T> fusionInputs(List<T> hatches, ToIntFunction<T> color, int group) {
+        List<T> selected = new ArrayList<>();
+        for (T hatch : hatches) {
+            int dye = color.applyAsInt(hatch);
+            if (dye == -1 || dye == group) selected.add(hatch);
+        }
+        return selected;
+    }
 
     public static boolean nativeCapability(long threshold, long nativeEut, long mkVVoltage) {
         return threshold >= 0 && threshold <= MKV_STARTUP && nativeEut >= 0 && nativeEut <= mkVVoltage;

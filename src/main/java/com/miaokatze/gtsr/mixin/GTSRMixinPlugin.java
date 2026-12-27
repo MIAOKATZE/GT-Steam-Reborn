@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Predicate;
 
 import org.spongepowered.asm.lib.ClassReader;
 import org.spongepowered.asm.lib.tree.AbstractInsnNode;
@@ -45,6 +46,18 @@ public class GTSRMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.startsWith("com.miaokatze.gtsr.mixin.gtnl.")) {
             return com.miaokatze.gtsr.compat.gtnl.GTNLMixinSelection.shouldApply(mixinClassName);
         }
+        return acceptsIsotopeLayout(
+            mixinClassName,
+            name -> getClass().getClassLoader()
+                .getResource(name + ".class") != null);
+    }
+
+    /** Probe class bytes only. The linkage verifier uses the same selection against each isolated GT jar. */
+    public static boolean acceptsIsotopeLayout(String mixin, Predicate<String> present) {
+        if (mixin.equals("com.miaokatze.gtsr.mixin.IsotopeScrollInputsMixin"))
+            return present.test("gregtech/nei/NEIScrollArea");
+        if (mixin.equals("com.miaokatze.gtsr.mixin.IsotopeLegacyInputsMixin"))
+            return !present.test("gregtech/nei/NEIScrollArea");
         return true;
     }
 

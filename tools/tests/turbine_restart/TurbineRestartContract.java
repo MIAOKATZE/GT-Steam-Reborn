@@ -109,6 +109,8 @@ class TurbineRestartRuntime {
         var mn=new net.minecraft.nbt.NBTTagCompound();mn.setInteger("mEfficiency",25000);mn.setInteger("mMaxProgresstime",1);mn.setInteger("mEfficiencyIncrease",1);mn.setInteger("mCasingTier",6);mn.setInteger("mMaterialTier",3);mn.setInteger("mSteamType",1);mn.setInteger("mSingularityMode",1);mn.setInteger("mSingularityModeTicks",4000);
         mn.setLong("mFullBaseEUt",1024);mn.setInteger("mEUt",1024);
         mega.loadNBTData(mn);
+        // Start the 200-tick heat clock with a confirmed structure. UnformedProbe tests the pending state below.
+        check(mega.checkStructure(true,mega.getBaseMetaTileEntity()),"intact turbine before cooldown probe");
         for(int tick=1;tick<=100;tick++)mega.onPostTick(mega.getBaseMetaTileEntity(),tick);
         System.out.println("MEGA STARTUP="+mega.mStartUpCheck+" eff="+mega.mEfficiency+" formed="+mega.mMachine);
         check(mega.mEfficiency==25000,"Mega real GT startup preserves loaded efficiency");
@@ -204,8 +206,6 @@ class TurbineRestartRuntime {
             var mapped=com.miaokatze.gtsr.common.machine.turbine.MegaSteamTurbineStructureDef.casingTier(net.minecraft.init.Blocks.stone,tier);
             check(tier<=9?Integer.valueOf(tier).equals(mapped):mapped==null,"actual casing matcher accepts LV through UHV only: "+tier);
         }
-        gregtech.api.util.GlassTier.addCustomGlass(net.minecraft.init.Blocks.stained_glass,0,9,0);
-        check(com.miaokatze.gtsr.common.structure.RebuiltMachineGlass.tier(net.minecraft.init.Blocks.stained_glass,0)==9,"UHV glass remains accepted after the casing ceiling changes");
         var trigger=new net.minecraft.item.ItemStack(net.minecraft.init.Items.stick,1);
         com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor.setChannelData(trigger,"casing",10);
         check(!com.miaokatze.gtsr.common.machine.turbine.MegaSteamTurbineStructureDef.supportsConstruction(trigger),"explicit UEV construction selection is rejected");

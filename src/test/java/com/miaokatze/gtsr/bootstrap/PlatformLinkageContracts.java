@@ -25,6 +25,8 @@ import org.objectweb.asm.tree.InvokeDynamicInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 
+import com.miaokatze.gtsr.mixin.GTSRMixinPlugin;
+
 /** Checks actual modern GTSR bytecode against each original dev API; never initializes game classes. */
 public final class PlatformLinkageContracts {
 
@@ -142,6 +144,7 @@ public final class PlatformLinkageContracts {
     }
 
     private void check(ClassNode source) {
+        if (!GTSRMixinPlugin.acceptsIsotopeLayout(source.name.replace('/', '.'), platform::containsKey)) return;
         for (MethodNode method : source.methods) {
             for (AbstractInsnNode instruction : method.instructions.toArray()) {
                 if (instruction instanceof MethodInsnNode) {
@@ -217,6 +220,8 @@ public final class PlatformLinkageContracts {
                     if ("func_145841_b".equals(name) && alternatives.contains("writeToNBT")) name = "writeToNBT";
                     if ("func_145839_a".equals(name) && alternatives.contains("readFromNBT")) name = "readFromNBT";
                     if ("func_149749_a".equals(name) && alternatives.contains("breakBlock")) name = "breakBlock";
+                    if ("func_145829_t".equals(name) && alternatives.contains("validate")) name = "validate";
+                    if ("func_145843_s".equals(name) && alternatives.contains("invalidate")) name = "invalidate";
                     selectors++;
                     if (member(owner, name, desc, false, new HashSet<>()) == null)
                         failures.add(source + " Mixin selector missing: " + owner + "." + selector);

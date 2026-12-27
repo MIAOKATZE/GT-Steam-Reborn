@@ -78,62 +78,18 @@ public final class CriticalGTRecipes {
         }
     }
 
-    /** RC2 MkV capability with independent stellar pricing, real power and worst-case output gates. */
+    /** All matching native reactions share one budget, one output reservation and one charge. */
     public static RecipeMatch matchFusion(CriticalMachineState state, MTECriticalMachine host) {
         if (host == null || !CriticalStellarRuntime.ready(state.stellarRuntimeData())) return null;
-        ItemStack[] items = host.criticalRecipeItemsSnapshot();
-        FluidStack[] fluids = concat(host.criticalPhysicalFluidsSnapshot(), host.criticalMEFluidsSnapshot());
-        for (GTRecipe recipe : RecipeMaps.fusionRecipes.getAllRecipes()) {
-            long threshold = recipe.getMetadataOrDefault(gregtech.api.util.GTRecipeConstants.FUSION_THRESHOLD, -1L);
-            if (!recipe.mEnabled || recipe.mFakeRecipe
-                || recipe.mDuration <= 0
-                || !CriticalStellarPolicy.nativeCapability(threshold, recipe.mEUt, gregtech.api.enums.GTValues.V[10]))
-                continue;
-            if (!knownFusionContract(recipe)) continue;
-            int powerParallel = CriticalStellarPolicy.powerLimitedParallel(
-                CriticalStellarPolicy.processingPowerBudget(
-                    host.criticalRecipePower(),
-                    MTECriticalMachine.criticalEnergyTickCap(),
-                    state.stellarRuntimeData()
-                        .getBoolean("sustainPaidThisTick")),
-                recipe.mEUt,
-                recipe.mDuration,
-                CriticalStellarPolicy.MAX_PARALLEL);
-            if (powerParallel <= 0) continue;
-            int plannedParallel = outputLimitedParallel(state, recipe, items, fluids, powerParallel, Long.MAX_VALUE);
-            if (plannedParallel == 0) continue;
-            ItemStack[] remainingItems = copies(items);
-            FluidStack[] remainingFluids = copies(fluids);
-            ParallelHelper execution = helper(
-                recipe,
-                remainingItems,
-                remainingFluids,
-                plannedParallel,
-                Long.MAX_VALUE,
-                true,
-                true);
-            int parallel = execution.getCurrentParallel();
-            if (parallel <= 0) continue;
-            return new RecipeMatch(
-                "native_fusion",
-                itemDelta(items, remainingItems),
-                fluidDelta(fluids, remainingFluids),
-                copies(execution.getItemOutputs()),
-                copies(execution.getFluidOutputs()),
-                CriticalStellarPolicy.duration(recipe.mDuration),
-                CriticalStellarPolicy.runEuPerTick(recipe.mEUt, recipe.mDuration, parallel),
-                0,
-                fusionFingerprint(recipe, threshold),
-                recipe.mDuration,
-                recipe.mEUt,
-                threshold,
-                parallel,
-                CriticalStellarPolicy.VERSION);
-        }
-        return null;
+        long budget = CriticalStellarPolicy.processingPowerBudget(
+            host.criticalRecipePower(),
+            MTECriticalMachine.criticalEnergyTickCap(),
+            state.stellarRuntimeData()
+                .getBoolean("sustainPaidThisTick"));
+        return CriticalStellarBatch.plan(state, host.getCriticalInputHatches(), RecipeMaps.fusionRecipes, budget);
     }
 
-    private static String fusionFingerprint(GTRecipe recipe, long threshold) {
+    static String fusionFingerprint(GTRecipe recipe, long threshold) {
         net.minecraft.nbt.NBTTagCompound data = new net.minecraft.nbt.NBTTagCompound();
         data.setInteger("duration", recipe.mDuration);
         data.setInteger("eut", recipe.mEUt);
@@ -150,6 +106,10 @@ public final class CriticalGTRecipes {
             if (fluid != null) outputs.appendTag(fluid.writeToNBT(new net.minecraft.nbt.NBTTagCompound()));
         data.setTag("outputs", outputs);
         // Canonical GT205 fusion recipes are fluid-only; reject future item/extra-metadata extensions separately.
+        return fingerprint(data);
+    }
+
+    static String fingerprint(net.minecraft.nbt.NBTBase data) {
         return java.util.UUID.nameUUIDFromBytes(canonicalNbt(data).getBytes(java.nio.charset.StandardCharsets.UTF_8))
             .toString();
     }
@@ -179,10 +139,21 @@ public final class CriticalGTRecipes {
         return tag.getId() + ":" + value.length() + ":" + value;
     }
 
-    private static boolean knownFusionContract(GTRecipe recipe) {
-        if (recipe.mInputs.length != 0 || recipe.mOutputs.length != 0
+    /** Runtime and NEI accept the same native MkV fluid-only recipe contract. */
+    public static boolean supportedFusion(GTRecipe recipe) {
+        if (!recipe.mEnabled || recipe.mFakeRecipe
+            || recipe.mDuration <= 0
+            || !CriticalStellarPolicy.nativeCapability(
+                recipe.getMetadataOrDefault(gregtech.api.util.GTRecipeConstants.FUSION_THRESHOLD, -1L),
+                recipe.mEUt,
+                gregtech.api.enums.GTValues.V[10])
+            || recipe.mFluidInputs.length == 0
+            || recipe.mFluidOutputs.length == 0
+            || recipe.mInputs.length != 0
+            || recipe.mOutputs.length != 0
             || recipe.mSpecialItems != null
             || recipe.mNeedsEmptyOutput) return false;
+        for (FluidStack fluid : recipe.mFluidInputs) if (fluid == null || fluid.amount <= 0) return false;
         for (java.util.Map.Entry<gregtech.api.recipe.RecipeMetadataKey<?>, Object> entry : recipe.getMetadataStorage()
             .getEntries()) if (entry.getKey() != gregtech.api.util.GTRecipeConstants.FUSION_THRESHOLD) return false;
         return true;
@@ -338,8 +309,8 @@ public final class CriticalGTRecipes {
         return low;
     }
 
-    private static ParallelHelper helper(GTRecipe recipe, ItemStack[] items, FluidStack[] fluids, int maximum,
-        long power, boolean consume, boolean output) {
+    static ParallelHelper helper(GTRecipe recipe, ItemStack[] items, FluidStack[] fluids, int maximum, long power,
+        boolean consume, boolean output) {
         return new ParallelHelper().setMachine(OUTPUT_VIEW, false, false)
             .setRecipe(recipe)
             .setItemInputs(items)
@@ -368,12 +339,16 @@ public final class CriticalGTRecipes {
             }
         }
         List<CriticalEnergyPorts.FluidAmount> fluids = new ArrayList<>();
+        reserveOutputs(fluids, recipe, parallel);
+        return state.canDeliverScaledBatch(items.toArray(new ItemStack[0]), fluids);
+    }
+
+    static void reserveOutputs(List<CriticalEnergyPorts.FluidAmount> fluids, GTRecipe recipe, int parallel) {
         for (FluidStack original : recipe.mFluidOutputs) if (original != null) {
             long count = (long) original.amount * parallel;
             if (count > 0)
                 fluids.add(new CriticalEnergyPorts.FluidAmount(original, java.math.BigInteger.valueOf(count)));
         }
-        return state.canDeliverScaledBatch(items.toArray(new ItemStack[0]), fluids);
     }
 
     private static ItemStack[] itemDelta(ItemStack[] before, ItemStack[] after) {

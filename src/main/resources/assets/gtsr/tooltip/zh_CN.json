@@ -12,18 +12,15 @@
         "common": [
           {
             "type": "line",
-            "text": " [item:gtsr:HubTerminal@0|机器终端] [right:右击]织机：选型与施工管理"
+            "text": "用 [item:gtsr:HubTerminal@0|机器终端] [right:右击]织机，选择要建造、修复或拆除的临界机器。"
           },
           {
             "type": "line",
-            "text": "§b建造、修复与拆除临界机器§r：辐照锅炉、蒸汽脉冲动力核心、热化学核心和人工恒星。"
-          },
-          {
-            "type": "divider"
+            "text": "按全息投影搭好织机，再按所选机型的清单向织机供料、供电。"
           },
           {
             "type": "line",
-            "text": "§6开工§r：先搭织机，按所选机型的清单供料，点击“开始施工”。"
+            "text": "材料可一次送齐，也可分批补入。施工所需的水为 [fluid:grade6purifiedwater|六级净化水]。"
           },
           {
             "type": "table",
@@ -45,57 +42,125 @@
                 "拆除回收物"
               ],
               [
-                "建成主机的仓口",
+                "建成后的主机仓口",
                 "生产原料与产物"
               ]
             ]
+          },
+          {
+            "type": "line",
+            "text": "建成后，用机器终端右击§b主控制器§r，设置生产参数。"
+          },
+          {
+            "type": "line",
+            "text": "主结构或主控制器缺失时，从织机发起修复。织机本体和 GT 仓室需要手动补齐。"
+          },
+          {
+            "type": "warning",
+            "text": "拆除只能回收部分已安装材料，请先查看确认提示。"
+          },
+          {
+            "type": "line",
+            "role": "credit",
+            "text": "§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "用 [item:gtsr:HubTerminal@0|机器终端] [right:右击]织机，选择要建造、修复或拆除的临界机器。"
+          },
+          {
+            "type": "line",
+            "text": "按全息投影搭好织机，再按所选机型的清单向织机供料、供电。"
+          },
+          {
+            "type": "line",
+            "text": "建成后，用机器终端右击§b主控制器§r，设置生产参数。"
+          },
+          {
+            "type": "warning",
+            "text": "拆除只能回收部分已安装材料，请先查看确认提示。"
+          },
+          {
+            "type": "line",
+            "role": "credit",
+            "text": "§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"
+          }
+        ],
+        "detail": [
+          {
+            "type": "line",
+            "text": "用 [item:gtsr:HubTerminal@0|机器终端] [right:右击]织机，选择要建造、修复或拆除的临界机器。"
+          },
+          {
+            "type": "line",
+            "text": "按全息投影搭好织机，再按所选机型的清单向织机供料、供电。"
+          },
+          {
+            "type": "line",
+            "text": "施工和运行期间，保持整个 §e112 × 112§r 区域内的区块加载。"
+          },
+          {
+            "type": "line",
+            "text": "材料可一次送齐，也可分批补入。施工所需的水为 [fluid:grade6purifiedwater|六级净化水]。"
+          },
+          {
+            "type": "table",
+            "columns": [
+              "接入位置",
+              "供给／收取"
+            ],
+            "rows": [
+              [
+                "织机输入总线／输入仓",
+                "结构材料与施工流体"
+              ],
+              [
+                "织机能源仓",
+                "建设与修复用电"
+              ],
+              [
+                "织机输出端",
+                "拆除回收物"
+              ],
+              [
+                "建成后的主机仓口",
+                "生产原料与产物"
+              ]
+            ]
+          },
+          {
+            "type": "line",
+            "text": "建成后，用机器终端右击§b主控制器§r，设置生产参数。"
           },
           {
             "type": "divider"
           },
           {
             "type": "line",
-            "text": "§6修复§r：主结构或主控制器缺失，从织机点击“修复结构”；织机本体和真实GT仓室须手动补齐。"
+            "text": "主结构或主控制器缺失时，从织机发起修复。织机本体和 GT 仓室需要手动补齐。"
           },
           {
             "type": "warning",
-            "text": "“施工启停”只控制工程；机器建好后，到主控制器开启生产。"
+            "text": "拆除只能回收部分已安装材料，请先查看确认提示。"
           },
           {
             "type": "line",
-            "text": "§6拆除§r：点击“拆除目标”并确认；当前批次先交付。手搭织机、真实GT仓室和其中物品保留。"
+            "text": "确认拆除后，先交付正在处理的批次。手搭的织机、GT 仓室及其中的物品和流体会保留。"
           },
           {
             "type": "line",
-            "text": "§7未安装物料全退；已安装主控至多返1个，其余已安装材料每种按10%取整回收；已消耗施工流体不退。旧工程的逐件回收概率以确认提示为准。"
+            "text": "未安装的物品全部退还，已安装的主控制器最多退 1 个。其他已安装材料按种类回收 10%，向下取整。"
           },
           {
             "type": "line",
-            "text": "§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r",
-            "role": "credit"
-          }
-        ],
-        "quick": [
-          {
-            "type": "line",
-            "text": " [item:gtsr:HubTerminal@0|机器终端] [right:右击]织机：选型与施工管理"
+            "text": "已消耗的施工流体不退。旧工程按确认提示中的概率回收。"
           },
           {
             "type": "line",
-            "text": "§b建设、修复与拆除临界机器。"
-          },
-          {
-            "type": "line",
-            "text": "材料、电力接织机，生产接主机。"
-          },
-          {
-            "type": "warning",
-            "text": "拆除只部分回收已安装材料，先看确认提示。"
-          },
-          {
-            "type": "line",
-            "text": "§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r",
-            "role": "credit"
+            "role": "credit",
+            "text": "§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"
           }
         ]
       }
@@ -109,7 +174,7 @@
         "common": [
           {
             "type": "line",
-            "text": " [item:gtsr:HubTerminal@0|机器终端] [right:右击]主控：运行与输入／输出管理"
+            "text": "用 [item:gtsr:HubTerminal@0|机器终端] [right:右击]主控，查看发电量、效率和回水量。"
           },
           {
             "type": "line",
@@ -117,18 +182,18 @@
           },
           {
             "type": "line",
-            "text": "§6本轮发电量＝输入总热值 × 本轮效率§r。首次运行效率 100%，上限 2,000%。"
+            "text": "本轮效率取决于与上轮相比的§e总热值§r变化。首次运行 §a100%§r，最高 §a2,000%§r。"
           },
           {
             "type": "table",
             "columns": [
-              "本轮热值／上轮热值",
+              "本轮热值相对上轮",
               "本轮效率变化"
             ],
             "rows": [
               [
                 "高于 110%",
-                "§a＋10 个百分点"
+                "§a提高 10 个百分点§r"
               ],
               [
                 "90%～110%（含两端）",
@@ -136,7 +201,7 @@
               ],
               [
                 "低于 90%",
-                "§c−10 个百分点"
+                "§c降低 10 个百分点§r"
               ]
             ]
           },
@@ -149,11 +214,11 @@
           },
           {
             "type": "line",
-            "text": "启动时收取仓内全部蒸汽；中途补入的蒸汽计入下一轮。"
+            "text": "开工时抽取仓内全部蒸汽，随后补入的蒸汽留到下一轮。"
           },
           {
             "type": "line",
-            "text": "返流 [fluid:ic2distilledwater|蒸馏水]；出口堵塞时，排水后才送电。"
+            "text": "排出 [fluid:ic2distilledwater|蒸馏水] 后才能送电。"
           },
           {
             "type": "line",
@@ -168,7 +233,7 @@
         "detail": [
           {
             "type": "line",
-            "text": " [item:gtsr:HubTerminal@0|机器终端] [right:右击]主控：运行与输入／输出管理"
+            "text": "用 [item:gtsr:HubTerminal@0|机器终端] [right:右击]主控，查看发电量、效率和回水量。"
           },
           {
             "type": "line",
@@ -176,18 +241,18 @@
           },
           {
             "type": "line",
-            "text": "§6本轮发电量＝输入总热值 × 本轮效率§r。首次运行效率 100%，上限 2,000%。"
+            "text": "本轮效率取决于与上轮相比的§e总热值§r变化。首次运行 §a100%§r，最高 §a2,000%§r。"
           },
           {
             "type": "table",
             "columns": [
-              "本轮热值／上轮热值",
+              "本轮热值相对上轮",
               "本轮效率变化"
             ],
             "rows": [
               [
                 "高于 110%",
-                "§a＋10 个百分点"
+                "§a提高 10 个百分点§r"
               ],
               [
                 "90%～110%（含两端）",
@@ -195,13 +260,13 @@
               ],
               [
                 "低于 90%",
-                "§c−10 个百分点"
+                "§c降低 10 个百分点§r"
               ]
             ]
           },
           {
             "type": "line",
-            "text": "例：上轮 1,000 EU、效率 150%；本轮输入 1,200 EU，按 160% 发出 1,920 EU。"
+            "text": "上轮热值 1,000 EU、效率 150%。本轮输入 1,200 EU，按 160% 发出 1,920 EU。"
           },
           {
             "type": "line",
@@ -213,43 +278,40 @@
           {
             "type": "table",
             "columns": [
-              "工质（非致密）",
-              "热值（EU/L）",
-              "工质（致密）",
-              "热值（EU/L）"
+              "蒸汽种类",
+              "非致密",
+              "致密"
             ],
             "rows": [
               [
-                " [fluid:steam|蒸汽] ",
+                "普通蒸汽",
                 "0.5",
-                " [fluid:densesteam|致密蒸汽] ",
                 "500"
               ],
               [
-                " [fluid:ic2superheatedsteam|过热蒸汽] ",
+                "过热蒸汽",
                 "1.5",
-                " [fluid:densesuperheatedsteam|致密过热蒸汽] ",
                 "1,500"
               ],
               [
-                " [fluid:supercriticalsteam|超临界蒸汽] ",
+                "超临界蒸汽",
                 "2.5",
-                " [fluid:densesupercriticalsteam|致密超临界蒸汽] ",
                 "2,500"
               ]
-            ]
+            ],
+            "title": "热值 (EU/L)"
           },
           {
             "type": "line",
-            "text": "每 160 L 工质返 [fluid:ic2distilledwater|蒸馏水]：非致密型 1 L，致密型 1,000 L。"
+            "text": "每消耗 160 L 蒸汽，普通型回收 1 L [fluid:ic2distilledwater|蒸馏水]，致密型回收 1,000 L。"
           },
           {
             "type": "line",
-            "text": "启动时收取仓内全部蒸汽；中途补入的蒸汽计入下一轮。"
+            "text": "开工时抽取仓内全部蒸汽，随后补入的蒸汽留到下一轮。"
           },
           {
             "type": "line",
-            "text": "返流 [fluid:ic2distilledwater|蒸馏水]；出口堵塞时，排水后才送电。"
+            "text": "排出 [fluid:ic2distilledwater|蒸馏水] 后才能送电。"
           },
           {
             "type": "line",
@@ -264,7 +326,7 @@
         "quick": [
           {
             "type": "line",
-            "text": " [item:gtsr:HubTerminal@0|机器终端] [right:右击]主控：运行与输入／输出管理"
+            "text": "用 [item:gtsr:HubTerminal@0|机器终端] [right:右击]主控，查看发电量、效率和回水量。"
           },
           {
             "type": "line",
@@ -272,15 +334,19 @@
           },
           {
             "type": "line",
-            "text": "比较相邻两轮的§e总热值§r：涨超 10% 加 10 个效率百分点，跌超 10% 减 10 个；其余不变。"
+            "text": "本轮输入的§e总热值§r比上轮增加超过 10%时提高效率，下降超过 10% 时降低效率。"
           },
           {
             "type": "line",
-            "text": "本轮立即按新效率发电；效率 100%～2,000%，停工会回落。"
+            "text": "效率为 §a100%～2,000%§r，停工时逐渐回落。"
           },
           {
             "type": "line",
-            "text": "返流 [fluid:ic2distilledwater|蒸馏水]；出口堵塞时，排水后才送电。"
+            "text": "排出 [fluid:ic2distilledwater|蒸馏水] 后才能送电。"
+          },
+          {
+            "type": "line",
+            "text": "§7由 [item:gregtech:gt.blockmachines@14904|拟态织机] 建造。"
           },
           {
             "type": "line",
@@ -342,22 +408,85 @@
         "machine": "CriticalSun"
       },
       "tiers": {
-        "quick": [
+        "common": [
           {
             "type": "line",
-            "text": " [item:gtsr:HubTerminal@0|机器终端] [right:右击]主控：运行与输入／输出管理"
+            "text": "用 [item:gtsr:HubTerminal@0|机器终端] [right:右击]主控，点火、暂停聚变或设置并行上限。"
           },
           {
             "type": "line",
-            "text": "以§b [fluid:helium-3|氦三] §r点燃并维持恒星，热态执行 GT 聚变；每 §e20 秒§r完成一次，最多 §a8,196 并行§r。"
+            "text": "多条 §bGT 聚变配方§r可同时运行，每 §e20 秒§r一轮，共用 §e65,536§r 并行。"
           },
           {
             "type": "line",
-            "text": "§e暂停聚变仍耗电和 [fluid:helium-3|氦三]；熄火才停止维持。§r"
+            "text": "实际运行 §e8,192§r 并行可再省 §a25%§r 聚变用电，满载再省 §a50%§r。"
+          },
+          {
+            "type": "curve",
+            "title": "",
+            "xLabel": "实际总并行",
+            "yLabel": "额外节能 (%)",
+            "xMax": 65536,
+            "yMax": 50,
+            "xTicks": [
+              0,
+              16384,
+              32768,
+              49152,
+              65536
+            ],
+            "yTicks": [
+              0,
+              25,
+              50
+            ],
+            "probe": 8192,
+            "series": [
+              {
+                "name": "仅减免聚变用电，维持用电不变",
+                "model": "stellarSaving",
+                "color": "#51c2c4"
+              }
+            ]
+          },
+          {
+            "type": "table",
+            "columns": [
+              "阶段",
+              "供电 (EU/t)",
+              "[fluid:helium-3|氦-3] (L/t)"
+            ],
+            "rows": [
+              [
+                "点火 · 20 秒",
+                "§625,000,000,000§r",
+                "§b125,000§r"
+              ],
+              [
+                "维持",
+                "§61,000,000§r",
+                "§b100§r"
+              ]
+            ]
+          },
+          {
+            "type": "warning",
+            "text": "暂停聚变或关闭主电源仍消耗电力和 [fluid:helium-3|氦-3]。熄火后停止。"
           },
           {
             "type": "line",
-            "text": " [fluid:helium-3|氦三] 半量转为 [fluid:plasma.helium|氦等离子体]。只缺聚变电力可续作，维持断供则须重新点火。"
+            "text": "点火与维持每消耗 §b2 L§r [fluid:helium-3|氦-3]，产出 §d1 L§r [fluid:plasma.helium|氦等离子体]。"
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "line",
+            "text": "同色输入仓为一组，未染色仓共用。点火与维持不限仓色。"
+          },
+          {
+            "type": "line",
+            "text": "聚变缺电时保留进度。维持断供或结构失效后须重新点火。"
           },
           {
             "type": "line",
@@ -369,62 +498,22 @@
             "text": "§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"
           }
         ],
-        "common": [
+        "quick": [
           {
             "type": "line",
-            "text": " [item:gtsr:HubTerminal@0|机器终端] [right:右击]主控：运行与输入／输出管理"
-          },
-          {
-            "type": "line",
-            "text": "以§b [fluid:helium-3|氦三] §r点燃并维持恒星，热态执行 GT 聚变；每 §e20 秒§r完成一次，最多 §a8,196 并行§r。"
-          },
-          {
-            "type": "table",
-            "columns": [
-              "阶段",
-              "供电（EU/t）",
-              " [fluid:helium-3|氦三]（L/t）"
-            ],
-            "rows": [
-              [
-                "点火 · 20 秒",
-                "§c25,000,000,000",
-                "§b125,000"
-              ],
-              [
-                "维持热态",
-                "§c1,000,000",
-                "§b100"
-              ]
-            ]
+            "text": "用 [item:gtsr:HubTerminal@0|机器终端] [right:右击]主控，点火、暂停聚变或设置并行上限。"
           },
           {
             "type": "line",
-            "text": "主机能源仓同时供应§c维持用电＋聚变用电§r；每消耗 §b2 L [fluid:helium-3|氦三] §r另产 §d1 L [fluid:plasma.helium|氦等离子体]§r。"
+            "text": "多条 §bGT 聚变配方§r可同时运行，每 §e20 秒§r一轮，共用 §e65,536§r 并行。"
           },
           {
-            "type": "divider"
+            "type": "line",
+            "text": "聚变同时运行的并行越多，额外节能越高，最多再省 §a50%§r。"
           },
           {
-            "type": "table",
-            "columns": [
-              "操作／工况",
-              "结果"
-            ],
-            "rows": [
-              [
-                "暂停聚变／关闭主电源",
-                "暂停加工，继续维持恒星"
-              ],
-              [
-                "仅加工供电不足",
-                "保留进度；补电后继续"
-              ],
-              [
-                "熄火／维持断供／结构失效",
-                "停止维持，须重新点火"
-              ]
-            ]
+            "type": "warning",
+            "text": "暂停聚变或关闭主电源仍消耗电力和 [fluid:helium-3|氦-3]。熄火后停止。"
           },
           {
             "type": "line",
@@ -439,95 +528,98 @@
         "detail": [
           {
             "type": "line",
-            "text": " [item:gtsr:HubTerminal@0|机器终端] [right:右击]主控：运行与输入／输出管理"
+            "text": "用 [item:gtsr:HubTerminal@0|机器终端] [right:右击]主控，点火、暂停聚变或设置并行上限。"
           },
           {
             "type": "line",
-            "text": "以§b [fluid:helium-3|氦三] §r点燃并维持恒星，热态执行 GT 聚变；每 §e20 秒§r完成一次，最多 §a8,196 并行§r。"
+            "text": "多条 §bGT 聚变配方§r可同时运行，每 §e20 秒§r一轮，共用 §e65,536§r 并行。"
+          },
+          {
+            "type": "line",
+            "text": "最高支持 §bUEV§r，聚变启动能量上限 §e20,480,000,000 EU§r。"
+          },
+          {
+            "type": "line",
+            "text": "每次点火共需 §e10 万亿 EU§r 和 §b5,000 万 L§r 氦-3。"
           },
           {
             "type": "table",
             "columns": [
               "阶段",
-              "供电（EU/t）",
-              " [fluid:helium-3|氦三]（L/t）"
+              "供电 (EU/t)",
+              "[fluid:helium-3|氦-3] (L/t)"
             ],
             "rows": [
               [
                 "点火 · 20 秒",
-                "§c25,000,000,000",
-                "§b125,000"
+                "§625,000,000,000§r",
+                "§b125,000§r"
               ],
               [
-                "维持热态",
-                "§c1,000,000",
-                "§b100"
+                "维持",
+                "§61,000,000§r",
+                "§b100§r"
               ]
             ]
           },
           {
             "type": "line",
-            "text": "点火供电约 §c12 A MAX§r，总需 §c10 T EU§r、§b50,000,000 L [fluid:helium-3|氦三]§r；欠供会暂停点火进度。"
+            "text": "点火与维持每消耗 §b2 L§r [fluid:helium-3|氦-3]，产出 §d1 L§r [fluid:plasma.helium|氦等离子体]。"
+          },
+          {
+            "type": "warning",
+            "text": "暂停聚变或关闭主电源仍消耗电力和 [fluid:helium-3|氦-3]。熄火后停止。"
           },
           {
             "type": "line",
-            "text": "维持与点火均将 [fluid:helium-3|氦三] 按半量转为§d [fluid:plasma.helium|氦等离子体]§r。热态可直接更换聚变配方。"
+            "text": "聚变缺电时保留进度。维持断供或结构失效后须重新点火。"
           },
           {
             "type": "divider"
           },
           {
             "type": "line",
-            "text": "固定 20 秒，不超频。§6聚变用电§r＝原 EU/t × 并行数 × 耗电比例，另付维持用电。"
+            "text": "同色输入仓为一组，未染色仓共用。点火与维持不限仓色。"
           },
           {
             "type": "line",
-            "text": "耗电比例＝原配方秒数 ÷ 400，最低 §a0.1%§r、最高 §a10%§r。"
+            "text": "主机能源仓同时供应聚变和维持用电。维持用电固定。"
           },
           {
-            "type": "table",
-            "columns": [
-              "聚变限制",
-              "上限"
+            "type": "curve",
+            "title": "聚变节能",
+            "xLabel": "实际总并行",
+            "yLabel": "额外节能 (%)",
+            "xMax": 65536,
+            "yMax": 50,
+            "xTicks": [
+              0,
+              16384,
+              32768,
+              49152,
+              65536
             ],
-            "rows": [
-              [
-                "原配方电压",
-                "UEV"
-              ],
-              [
-                "原配方启动能量",
-                "20,480,000,000 EU"
-              ],
-              [
-                "并行",
-                "8,196；受供电、原料及出口空间限制"
-              ]
+            "yTicks": [
+              0,
+              25,
+              50
+            ],
+            "probe": 8192,
+            "series": [
+              {
+                "name": "额外节能",
+                "model": "stellarSaving",
+                "color": "#51c2c4"
+              }
             ]
           },
           {
-            "type": "divider"
+            "type": "line",
+            "text": "实际并行 §e8,192§r 时再省 §a25%§r，§e65,536§r 时再省 §a50%§r。"
           },
           {
-            "type": "table",
-            "columns": [
-              "操作／工况",
-              "结果"
-            ],
-            "rows": [
-              [
-                "暂停聚变／关闭主电源",
-                "暂停加工，继续维持恒星"
-              ],
-              [
-                "仅加工供电不足",
-                "保留进度；补电后继续"
-              ],
-              [
-                "熄火／维持断供／结构失效",
-                "停止维持，须重新点火"
-              ]
-            ]
+            "type": "line",
+            "text": "例如，原本节能 95% 的聚变满载时只需原耗电的 §a2.5%§r。"
           },
           {
             "type": "line",
@@ -573,84 +665,101 @@
         "common": [
           {
             "type": "line",
-            "text": " [item:gtsr:HubTerminal@0|机器终端] [right:右击]主控：运行与输入／输出管理"
+            "text": "用 [item:gtsr:HubTerminal@0|机器终端] [right:右击]主控，调配燃料并保存到预设 §eA、B 或 C§r。"
           },
           {
             "type": "line",
-            "text": "每 §e20 秒§r消耗仓内全部流体，将§6复合燃料发电量§r存入团队无线电网。"
+            "text": "选 §e2～7 种§r燃料，设定各自份数，再选一种§b氧化剂§r并加入 [fluid:combustionpromotor|助燃剂]。"
+          },
+          {
+            "type": "warning",
+            "text": "输入仓内的§e燃料比例§r须与预设完全一致。辅料备足即可。"
           },
           {
             "type": "line",
-            "text": "§e电路编号＝组分数§r，电路留在输入总线。每组 128 种配方，比例见 NEI。"
+            "text": "氧化剂、助燃剂和选用的特殊流体都按§e每 100 份燃料§r设定用量。"
           },
           {
-            "type": "divider"
+            "type": "line",
+            "text": "让氧化曲线和助燃椭圆都贴近§6橙色的理想曲线§r，发电倍率最高 §a1,000 倍§r。"
           },
           {
-            "type": "table",
-            "columns": [
-              "电路／组分数",
-              "必需原料",
-              "峰值倍率"
+            "type": "curve",
+            "title": "氧化曲线",
+            "xLabel": "燃烧进程 (%)",
+            "yLabel": "相对强度",
+            "variant": 0,
+            "xMax": 100,
+            "yMax": 2,
+            "xTicks": [
+              0,
+              25,
+              50,
+              75,
+              100
             ],
-            "rows": [
-              [
-                "2",
-                "无固定工业组分",
-                "×2～12"
-              ],
-              [
-                "3",
-                " [fluid:gasoline|汽油] ",
-                "×13～24"
-              ],
-              [
-                "4",
-                " [fluid:highoctanegasoline|高辛烷值汽油] ",
-                "×25～36"
-              ],
-              [
-                "5",
-                " [fluid:fluid.rocketfuelmixb|RP-1火箭燃料] ",
-                "×37～48"
-              ],
-              [
-                "6",
-                " [fluid:fluid.rocketfuelmixd|密集肼火箭燃料] ",
-                "×49～60"
-              ],
-              [
-                "7",
-                " [fluid:fluid.rocketfuelmixc|CN3H7O3火箭燃料] ",
-                "×61～72"
-              ],
-              [
-                "8",
-                " [fluid:fluid.rocketfuelmixa|H8N4C2O4火箭燃料] ",
-                "×73～86"
-              ],
-              [
-                "9",
-                " [fluid:fluid.rocketfuelmixa|H8N4C2O4火箭燃料]＋ [fluid:combustionpromotor|助燃剂] ",
-                "×87～100"
-              ]
+            "yTicks": [
+              0,
+              1,
+              2
             ],
-            "title": "配方分组"
+            "probe": 50,
+            "series": [
+              {
+                "name": "预设 A",
+                "model": "blendOxidation",
+                "color": "#51c2c4"
+              },
+              {
+                "name": "理想曲线",
+                "model": "blendOxidationIdeal",
+                "color": "#efb74d"
+              }
+            ]
+          },
+          {
+            "type": "curve",
+            "title": "助燃分布",
+            "xLabel": "燃烧进程 (%)",
+            "yLabel": "助燃强度",
+            "variant": 1,
+            "xMax": 100,
+            "yMax": 100,
+            "xTicks": [
+              0,
+              25,
+              50,
+              75,
+              100
+            ],
+            "yTicks": [
+              0,
+              25,
+              50,
+              75,
+              100
+            ],
+            "probe": 50,
+            "series": [
+              {
+                "name": "预设 A",
+                "model": "blendPromoter",
+                "color": "#51c2c4"
+              },
+              {
+                "name": "理想曲线",
+                "model": "blendPromoterIdeal",
+                "color": "#efb74d"
+              }
+            ]
           },
           {
             "type": "line",
-            "text": "同种燃料在不同组合中的份数不变：燃料 §e2～5 份§r， [fluid:ozone|臭氧]、 [fluid:combustionpromotor|助燃剂] 各 §e1 份§r。可按比例放大；不匹配不扣料。"
-          },
-          {
-            "type": "divider"
+            "text": "悬停燃料查看特性。先调燃料份数，再按建议用量微调辅料。"
           },
           {
             "type": "line",
-            "text": "§6基础热量 × 实际倍率＝发电量§r。同编号匹配多种组合时，取发电量最高的一种。"
-          },
-          {
-            "type": "line",
-            "text": "实际倍率＝1＋（峰值－1）× 配方组分体积占比²；其他流体也计入总体积。"
+            "text": "每 §e20 秒§r向团队无线电网送电一次。"
           },
           {
             "type": "line",
@@ -665,15 +774,188 @@
         "quick": [
           {
             "type": "line",
-            "text": " [item:gtsr:HubTerminal@0|机器终端] [right:右击]主控：运行与输入／输出管理"
+            "text": "用 [item:gtsr:HubTerminal@0|机器终端] [right:右击]主控，调配燃料并保存到预设 §eA、B 或 C§r。"
           },
           {
             "type": "line",
-            "text": "按§b复合燃料的种类与体积比§r发电，每批§e20秒§r将电量送入团队无线电网。"
+            "text": "选 §e2～7 种§r燃料，设定各自份数，再选一种§b氧化剂§r并加入 [fluid:combustionpromotor|助燃剂]。"
+          },
+          {
+            "type": "warning",
+            "text": "输入仓内的§e燃料比例§r须与预设完全一致。辅料备足即可。"
           },
           {
             "type": "line",
-            "text": "电路2～9选择组分数；各组分按NEI比例供料，比例不符保留原料。"
+            "text": "让氧化曲线和助燃椭圆都贴近§6橙色的理想曲线§r，发电倍率最高 §a1,000 倍§r。"
+          },
+          {
+            "type": "line",
+            "text": "每 §e20 秒§r向团队无线电网送电一次。"
+          },
+          {
+            "type": "line",
+            "text": "§7由 [item:gregtech:gt.blockmachines@14904|拟态织机] 建造。"
+          },
+          {
+            "type": "line",
+            "role": "credit",
+            "text": "§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"
+          }
+        ],
+        "detail": [
+          {
+            "type": "line",
+            "text": "用 [item:gtsr:HubTerminal@0|机器终端] [right:右击]主控，调配燃料并保存到预设 §eA、B 或 C§r。"
+          },
+          {
+            "type": "line",
+            "text": "选 §e2～7 种§r燃料，设定各自份数，再选一种§b氧化剂§r并加入 [fluid:combustionpromotor|助燃剂]。"
+          },
+          {
+            "type": "warning",
+            "text": "输入仓内的§e燃料比例§r须与预设完全一致。辅料备足即可。"
+          },
+          {
+            "type": "line",
+            "text": "氧化剂、助燃剂和选用的特殊流体都按§e每 100 份燃料§r设定用量。"
+          },
+          {
+            "type": "line",
+            "text": "每项辅料按这批燃料的总升数单独计算，不足一升按一升扣除。"
+          },
+          {
+            "type": "line",
+            "text": "让氧化曲线和助燃椭圆都贴近§6橙色的理想曲线§r，发电倍率最高 §a1,000 倍§r。"
+          },
+          {
+            "type": "curve",
+            "title": "氧化曲线",
+            "xLabel": "燃烧进程 (%)",
+            "yLabel": "相对强度",
+            "variant": 0,
+            "xMax": 100,
+            "yMax": 2,
+            "xTicks": [
+              0,
+              25,
+              50,
+              75,
+              100
+            ],
+            "yTicks": [
+              0,
+              1,
+              2
+            ],
+            "probe": 50,
+            "series": [
+              {
+                "name": "预设 A",
+                "model": "blendOxidation",
+                "color": "#51c2c4"
+              },
+              {
+                "name": "理想曲线",
+                "model": "blendOxidationIdeal",
+                "color": "#efb74d"
+              }
+            ]
+          },
+          {
+            "type": "curve",
+            "title": "助燃分布",
+            "xLabel": "燃烧进程 (%)",
+            "yLabel": "助燃强度",
+            "variant": 1,
+            "xMax": 100,
+            "yMax": 100,
+            "xTicks": [
+              0,
+              25,
+              50,
+              75,
+              100
+            ],
+            "yTicks": [
+              0,
+              25,
+              50,
+              75,
+              100
+            ],
+            "probe": 50,
+            "series": [
+              {
+                "name": "预设 A",
+                "model": "blendPromoter",
+                "color": "#51c2c4"
+              },
+              {
+                "name": "理想曲线",
+                "model": "blendPromoterIdeal",
+                "color": "#efb74d"
+              }
+            ]
+          },
+          {
+            "type": "line",
+            "text": "预设 A 用 [fluid:methane|甲烷] 10 份、[fluid:phenol|苯酚] 3 份、[fluid:naphthenicacid|环烷酸] 12 份、[fluid:benzene|苯] 5 份。"
+          },
+          {
+            "type": "line",
+            "text": "每 100 份燃料加 [fluid:oxygen|氧气] 42 份、助燃剂 9 份。投入 30 L 燃料时，分别消耗 13 L 和 3 L。"
+          },
+          {
+            "type": "table",
+            "title": "只调整预设 A 的苯用量",
+            "columns": [
+              "苯（份）",
+              "氧化偏差",
+              "助燃偏差",
+              "发电倍率"
+            ],
+            "rows": [
+              [
+                "5",
+                "15.6%",
+                "9.2%",
+                "§e45.7×§r"
+              ],
+              [
+                "4",
+                "10.0%",
+                "9.9%",
+                "§e109.9×§r"
+              ],
+              [
+                "3",
+                "6.6%",
+                "11.2%",
+                "§a141.2×§r"
+              ],
+              [
+                "2",
+                "11.9%",
+                "12.8%",
+                "§e69.4×§r"
+              ]
+            ]
+          },
+          {
+            "type": "line",
+            "text": "§a1,000 倍§r要求氧化偏差不超过 §e5%§r，助燃偏差不超过 §e4%§r。"
+          },
+          {
+            "type": "line",
+            "text": "氧化剂和助燃剂各自偏离建议用量不超过 §e2.5%§r，各燃料的热值占比不超过抗爆上限。"
+          },
+          {
+            "type": "line",
+            "text": "燃料搭配和特殊流体会改变理想助燃分布。例如，火焰水能让橙色椭圆左移。"
+          },
+          {
+            "type": "line",
+            "text": "每 §e20 秒§r向团队无线电网送电一次。"
           },
           {
             "type": "line",
@@ -14862,19 +15144,15 @@
         "common": [
           {
             "type": "line",
-            "text": " [item:gtsr:HubTerminal@0|机器终端] [right:右击]主控：运行与输入／输出管理"
+            "text": "用 [item:gtsr:HubTerminal@0|机器终端] [right:右击]主控，选择加热产物，查看产量曲线。"
           },
           {
             "type": "line",
-            "text": "§f锅炉用途 §8· §7利用维度辐照热，生产§b蒸汽§7、§6 [fluid:molten.solarsalthot|热太阳能盐] §7或§d等离子体§7。三路互斥。"
+            "text": "每批可生产§b蒸汽§r、§6[fluid:molten.solarsalthot|热太阳能盐]§r或§d等离子体§r，三选一。"
           },
           {
             "type": "line",
-            "text": "恒星辐照按靶材选择反应。若同一靶材有多种产物，按 NEI 放入编程电路。"
-          },
-          {
-            "type": "line",
-            "text": "每批 20 秒，所有靶材共用 256 并行。"
+            "text": "自动辐照所有输入仓和输入总线中的适用材料，跳过可加热的原料。"
           },
           {
             "type": "dynamic",
@@ -14883,7 +15161,7 @@
           },
           {
             "type": "line",
-            "text": "§5[维度唯一] §7本维度只能运行一台；主电源开启时维持§5无月永夜§7。"
+            "text": "每个维度限一台。开启主电源后维持§5无月永夜§r。"
           },
           {
             "type": "divider"
@@ -14929,8 +15207,8 @@
             "type": "divider"
           },
           {
-            "type": "structure",
-            "text": "§f结构搭建 §8· §7使用 §f[item:gregtech:gt.blockmachines@14904|拟态织机] §7建设；按住[key:左 Shift] 查看仓口与点位。"
+            "type": "line",
+            "text": "§7由 [item:gregtech:gt.blockmachines@14904|拟态织机] 建造。"
           },
           {
             "type": "dynamic",
@@ -14940,23 +15218,23 @@
         "detail": [
           {
             "type": "line",
-            "text": " [item:gtsr:HubTerminal@0|机器终端] [right:右击]主控：运行与输入／输出管理"
+            "text": "用 [item:gtsr:HubTerminal@0|机器终端] [right:右击]主控，选择加热产物，查看产量曲线。"
           },
           {
             "type": "line",
-            "text": "§f锅炉用途 §8· §7利用维度辐照热，生产§b蒸汽§7、§6 [fluid:molten.solarsalthot|热太阳能盐] §7或§d等离子体§7。三路互斥。"
+            "text": "每批可生产§b蒸汽§r、§6[fluid:molten.solarsalthot|热太阳能盐]§r或§d等离子体§r，三选一。"
           },
           {
             "type": "line",
-            "text": "恒星辐照按靶材选择反应。若同一靶材有多种产物，按 NEI 放入编程电路。"
+            "text": "自动辐照所有输入仓和输入总线中的适用材料，跳过可加热的原料。"
           },
           {
             "type": "line",
-            "text": "每批 20 秒，所有靶材共用 256 并行。"
+            "text": "所有靶材共享 §e256§r 并行。产物不唯一时，按 NEI 放入编程电路，电路不消耗。"
           },
           {
             "type": "line",
-            "text": "编程电路保留。为同批的物品和流体产物都留足空间。"
+            "text": "蒸馏水、冷太阳能盐和能加热成等离子体的流体仅用于加热。"
           },
           {
             "type": "dynamic",
@@ -14965,7 +15243,7 @@
           },
           {
             "type": "line",
-            "text": "§5[维度唯一] §7本维度只能运行一台；主电源开启时维持§5无月永夜§7。"
+            "text": "每个维度限一台。开启主电源后维持§5无月永夜§r。"
           },
           {
             "type": "divider"
@@ -15011,8 +15289,8 @@
             "type": "divider"
           },
           {
-            "type": "structure",
-            "text": "§f结构搭建 §8· §7使用 §f[item:gregtech:gt.blockmachines@14904|拟态织机] §7建设；按住[key:左 Shift] 查看仓口与点位。"
+            "type": "line",
+            "text": "§7由 [item:gregtech:gt.blockmachines@14904|拟态织机] 建造。"
           },
           {
             "type": "dynamic",
@@ -15022,15 +15300,15 @@
         "quick": [
           {
             "type": "line",
-            "text": " [item:gtsr:HubTerminal@0|机器终端] [right:右击]主控：运行与输入／输出管理"
+            "text": "用 [item:gtsr:HubTerminal@0|机器终端] [right:右击]主控，选择加热产物，查看产量曲线。"
           },
           {
             "type": "line",
-            "text": "§f锅炉用途 §8· §7利用维度辐照热，生产§b蒸汽§7、§6 [fluid:molten.solarsalthot|热太阳能盐] §7或§d等离子体§7。三路互斥。"
+            "text": "每批可生产§b蒸汽§r、§6[fluid:molten.solarsalthot|热太阳能盐]§r或§d等离子体§r，三选一。"
           },
           {
             "type": "line",
-            "text": "恒星辐照按靶材选择反应。若同一靶材有多种产物，按 NEI 放入编程电路。"
+            "text": "自动辐照所有输入仓和输入总线中的适用材料，跳过可加热的原料。"
           },
           {
             "type": "line",
@@ -15046,14 +15324,14 @@
           },
           {
             "type": "line",
-            "text": "§5[维度唯一] §7本维度只能运行一台；主电源开启时维持§5无月永夜§7。"
+            "text": "每个维度限一台。开启主电源后维持§5无月永夜§r。"
           },
           {
             "type": "divider"
           },
           {
-            "type": "structure",
-            "text": "§f结构搭建 §8· §7使用 §f[item:gregtech:gt.blockmachines@14904|拟态织机] §7建设；按住[key:左 Shift] 查看仓口与点位。"
+            "type": "line",
+            "text": "§7由 [item:gregtech:gt.blockmachines@14904|拟态织机] 建造。"
           },
           {
             "type": "dynamic",

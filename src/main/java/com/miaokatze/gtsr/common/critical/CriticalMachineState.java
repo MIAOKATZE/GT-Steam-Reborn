@@ -301,6 +301,7 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
     private long energy, batchEu, batchGenerated, pendingGenerated;
     private NBTTagCompound energyRuntime = new NBTTagCompound();
     private NBTTagCompound stellarRuntime = new NBTTagCompound(), batchRecipe = new NBTTagCompound();
+    private long lastIgnitionDraw;
     private String processingMode = "";
 
     /** @deprecated Use runtimeSnapshot(); this legacy descriptor now returns detached data. */
@@ -329,6 +330,109 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
 
     public NBTTagCompound getStellarRuntimeSnapshot() {
         return CriticalStellarRuntime.snapshot(stellarRuntime);
+    }
+
+    /** A terminal needs a few scalars, never the escrow, pending outputs, inventory or payment journal. */
+    public NBTTagCompound getPowerReadings() {
+        NBTTagCompound view = new NBTTagCompound();
+        long now = worldObj == null ? 0 : worldObj.getTotalWorldTime();
+        boolean formed = isGeometryValidated() && !nativeFundingUncertain;
+        boolean enabled = formed && isProductionEnabled() && runtimeBlockerKey.isEmpty() && getReasonCode() == 0;
+        if (config.kind == CriticalMachineKind.SUN) {
+            NBTTagCompound star = stellarRuntime;
+            boolean current = formed && recent(star, "lastTick", now);
+            // The hot star pays sustain even when the main switch or the fusion switch is off.
+            boolean sustaining = current && star.getBoolean("sustainPaidThisTick");
+            boolean paused = star.getBoolean("productionPaused");
+            boolean processing = sustaining && enabled
+                && (!paused || dismantleRequested)
+                && star.hasKey("processedTick")
+                && star.getLong("processedTick") == star.getLong("lastTick")
+                && !batchId.isEmpty()
+                && batchId.equals(star.getString("processingBatch"));
+            view.setInteger("phase", CriticalStellarRuntime.phase(star));
+            view.setBoolean("productionPaused", paused);
+            view.setBoolean("sustaining", sustaining);
+            view.setBoolean("processing", processing);
+            view.setLong("ignitionDraw", current ? lastIgnitionDraw : 0);
+            view.setInteger("parallel", processing ? getStellarParallel() : 0);
+            view.setBoolean(
+                "legacy",
+                processing && batchRecipe.getInteger("billingVersion") < CriticalStellarPolicy.BATCH_VERSION);
+            return view;
+        }
+        NBTTagCompound paid = energyRuntime;
+        boolean funded = paid.getBoolean("funded") && !paid.getBoolean("uncertain");
+        boolean running = funded && enabled
+            && recent(paid, "lastWorkTick", now)
+            && paid.getInteger("progress") > 0
+            && paid.getInteger("progress") < CriticalEnergyMath.CYCLE_TICKS;
+        view.setBoolean("running", running);
+        if (config.kind == CriticalMachineKind.TURBINE) {
+            view.setInteger("efficiency", paid.getInteger("efficiency"));
+            if (running) {
+                view.setString("turbineWater", paid.getString("turbineWater"));
+                view.setString("eu", paid.getString("eu"));
+            }
+        } else if (config.kind == CriticalMachineKind.SOLAR) {
+            int product = paid.getBoolean("solarBatchPlasmaMode") ? 7
+                : paid.getBoolean("solarBatchSaltMode") ? 6 : paid.getInteger("solarBatchSteamMode");
+            view.setInteger("active", funded ? product : -1);
+            if (running) {
+                view.setDouble("solarFactor", paid.getDouble("solarFactor"));
+                view.setString("solarCoolant", paid.getString("solarCoolant"));
+                view.setString("solarExciter", paid.getString("solarExciter"));
+                view.setString("solarStock", paid.getString("solarStock"));
+                view.setString("solarOutput", paid.getString("solarOutput"));
+                view.setString("solarPlasma", paid.getString("solarPlasma"));
+            }
+        }
+        return view;
+    }
+
+    /** Open containers may sample just before or just after this world's tile tick. */
+    private static boolean recent(NBTTagCompound data, String key, long now) {
+        if (!data.hasKey(key)) return false;
+        long tick = data.getLong(key);
+        return tick == now || tick == now - 1;
+    }
+
+    public int getStellarParallelLimit() {
+        int limit = stellarRuntime.getInteger("parallelLimit");
+        return limit > 0 && limit <= CriticalStellarPolicy.MAX_PARALLEL ? limit : CriticalStellarPolicy.MAX_PARALLEL;
+    }
+
+    /** The charged batch is immutable even if a player lowers the limit while it runs. */
+    public int getStellarParallel() {
+        return config.kind == CriticalMachineKind.SUN && !batchId.isEmpty() && !batchRecipe.getBoolean("cancelRefund")
+            ? batchRecipe.getInteger("parallel")
+            : 0;
+    }
+
+    public boolean setStellarParallelLimit(EntityPlayer player, int limit) {
+        if (limit < 1 || limit > CriticalStellarPolicy.MAX_PARALLEL
+            || !mayConfigureProduction(player, CriticalMachineKind.SUN)) return false;
+        if (limit != getStellarParallelLimit()) {
+            stellarRuntime.setInteger("parallelLimit", limit);
+            markDirty();
+        }
+        return true;
+    }
+
+    public boolean saveChemicalPreset(EntityPlayer player, int slot, long revision,
+        CriticalChemicalBlends.Recipe recipe) {
+        return mayConfigureProduction(player, CriticalMachineKind.BATTERY)
+            && CriticalChemicalBlends.revision(this) == revision
+            && CriticalChemicalBlends.save(this, slot, recipe);
+    }
+
+    private boolean mayConfigureProduction(EntityPlayer player, CriticalMachineKind kind) {
+        return worldObj != null && !worldObj.isRemote
+            && config.kind == kind
+            && state == 2
+            && !nativeFundingUncertain
+            && !dismantleRequested
+            && canUse(player);
     }
 
     public boolean holdsNightForGui() {
@@ -396,10 +500,7 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
     }
 
     public boolean selectSteamMode(EntityPlayer player) {
-        if (!canUse(player) || config.kind != CriticalMachineKind.SOLAR) return false;
-        energyRuntime.setInteger("steamMode", (getSteamMode() + 1) % 6);
-        markDirty();
-        return true;
+        return setSolarProduct(player, (getSteamMode() + 1) % 6);
     }
 
     public boolean getSolarSaltMode() {
@@ -410,14 +511,25 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
         return energyRuntime.getBoolean("solarPlasmaMode") ? 2 : getSolarSaltMode() ? 1 : 0;
     }
 
+    public int getSolarProduct() {
+        return getSolarRoute() == 0 ? getSteamMode() : getSolarRoute() + 5;
+    }
+
+    /** Keep the legacy keys so a paid batch retains its separate solarBatch* settings across reloads. */
+    public boolean setSolarProduct(EntityPlayer player, int product) {
+        if (product < 0 || product > 7 || !mayConfigureProduction(player, CriticalMachineKind.SOLAR)) return false;
+        if (getSolarProduct() != product) {
+            if (product < 6) energyRuntime.setInteger("steamMode", product);
+            energyRuntime.setBoolean("solarSaltMode", product == 6);
+            energyRuntime.setBoolean("solarPlasmaMode", product == 7);
+            markDirty();
+        }
+        return true;
+    }
+
     /** Changes the next batch only; the prepaid runtime retains its frozen output route. */
     public boolean selectSolarSaltMode(EntityPlayer player) {
-        if (!canUse(player) || config.kind != CriticalMachineKind.SOLAR) return false;
-        int route = (getSolarRoute() + 1) % 3;
-        energyRuntime.setBoolean("solarSaltMode", route == 1);
-        energyRuntime.setBoolean("solarPlasmaMode", route == 2);
-        markDirty();
-        return true;
+        return setSolarProduct(player, getSolarRoute() == 2 ? getSteamMode() : 6 + getSolarRoute());
     }
 
     public String getProcessingMode() {
@@ -1519,6 +1631,7 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
         if (!runtimeBlockerKey.isEmpty()) return runtimeBlockerKey;
         int reason = getReasonCode();
         if (reason != 0) return "reason." + reason;
+        if (config.kind == CriticalMachineKind.TURBINE && status.equals("没有完整可执行批次")) return "runtime.turbine.no_steam";
         if (config.kind == CriticalMachineKind.SUN) {
             if (!CriticalStellarRuntime.supported(stellarRuntime) || stellarRuntime.getBoolean("uncertain")
                 || stellarRuntime.getBoolean("identityMismatch")
@@ -2704,6 +2817,7 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
 
     private void tickStellarSession() {
         if (config.kind != CriticalMachineKind.SUN || gtMachine() == null) return;
+        lastIgnitionDraw = 0;
         // A restart/full incremental scan has no formed verdict yet. Do not turn its saved star into
         // a shutdown/refund, and never carry a previous tick's payment authorization across the wait.
         if (state == 2 && (!areLoomChunksLoaded() || isLoomGeometryValid())
@@ -2719,6 +2833,8 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
             return;
         }
         allVoxels();
+        boolean igniting = !stellarRuntime.getBoolean("hot");
+        long prior = igniting ? stellarRuntime.getLong("ignitionPaid") : 0;
         CriticalStellarRuntime.tick(
             stellarRuntime,
             port,
@@ -2729,6 +2845,12 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
             isEnabled() && !(dismantleRequested && !hasActiveBatch()),
             state == 2 && structureValid && isLoomStructureValid(),
             !batchId.isEmpty() && batchRecipe.getInteger("billingVersion") == 0);
+        if (igniting && !stellarRuntime.getBoolean("uncertain")) {
+            // The final ignition step consumes and clears the cumulative ignition credit.
+            long paid = stellarRuntime
+                .getLong(stellarRuntime.getBoolean("hot") ? "ignitionEuRequired" : "ignitionPaid");
+            lastIgnitionDraw = Math.max(0, paid - prior);
+        }
         if (!batchId.isEmpty() && batchRecipe.getInteger("billingVersion") == 1
             && CriticalStellarRuntime.supported(stellarRuntime)
             && !stellarRuntime.getBoolean("uncertain")) {
@@ -3274,6 +3396,10 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
     }
 
     public boolean fundCriticalInputs(ItemStack[] items, FluidStack[] fluids) {
+        return fundCriticalInputs(items, fluids, null);
+    }
+
+    private boolean fundCriticalInputs(ItemStack[] items, FluidStack[] fluids, CriticalStellarBatch fusion) {
         if (nativeFundingUncertain) return fail("ME扣料结果待人工核验，任务已锁定");
         ItemStack[] missingItems = items;
         FluidStack[] missingFluids = fluids;
@@ -3281,7 +3407,8 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
             if (!(host instanceof gregtech.api.interfaces.tileentity.IGregTechTileEntity gt)
                 || !(gt.getMetaTileEntity() instanceof com.miaokatze.gtsr.common.machine.MTECriticalMachine machine))
                 return fail("缺少材料或流体，暂停");
-            CriticalNativeMEFunding.Result result = machine.fundCriticalHatchInputs(missingItems, missingFluids);
+            CriticalNativeMEFunding.Result result = machine
+                .fundCriticalHatchInputs(missingItems, missingFluids, fusion);
             if (result == CriticalNativeMEFunding.Result.SHORTAGE) return fail("缺少材料或流体，暂停");
             if (result != CriticalNativeMEFunding.Result.SUCCESS) {
                 nativeFundingUncertain = true;
@@ -3969,7 +4096,7 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
         boolean refund = batchRecipe.getBoolean("cancelRefund");
         boolean stellar = config.kind == CriticalMachineKind.SUN;
         if (stellar && (batchRecipe.getInteger("billingVersion") < 0
-            || batchRecipe.getInteger("billingVersion") > CriticalStellarPolicy.VERSION)) {
+            || batchRecipe.getInteger("billingVersion") > CriticalStellarPolicy.BATCH_VERSION)) {
             fail("恒星批次计费版本未知，保留原料等待核验");
             return;
         }
@@ -3996,14 +4123,15 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
             return;
         }
         if (batchId.isEmpty()) {
-            ItemStack[] inputs = gtMachine() == null ? new ItemStack[0] : gtMachine().criticalPhysicalItemsSnapshot();
-            FluidStack[] fluids = gtMachine() == null ? new FluidStack[0]
-                : gtMachine().criticalPhysicalFluidsSnapshot();
             RecipeMatch match;
             if (config.kind == CriticalMachineKind.SUN) match = CriticalGTRecipes.matchFusion(this, gtMachine());
             else if (config.kind == CriticalMachineKind.PROCESSING || config.kind == CriticalMachineKind.ASSEMBLY)
                 match = CriticalGTRecipes.match(this, gtMachine());
             else {
+                ItemStack[] inputs = gtMachine() == null ? new ItemStack[0]
+                    : gtMachine().criticalPhysicalItemsSnapshot();
+                FluidStack[] fluids = gtMachine() == null ? new FluidStack[0]
+                    : gtMachine().criticalPhysicalFluidsSnapshot();
                 match = CriticalRecipes.match(config, inputs, fluids);
                 if (match == null) match = matchCriticalHatchRecipe(inputs, fluids);
             }
@@ -4019,7 +4147,7 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
                 fail("批次输出空间不足");
                 return;
             }
-            if (!fundCriticalInputs(match.itemInputs, match.fluidInputs)) return;
+            if (!fundCriticalInputs(match.itemInputs, match.fluidInputs, match.fusion)) return;
             escrow = copyItems(match.itemInputs);
             fluidEscrow = copyFluids(match.fluidInputs);
             pendingItems = copyItems(match.itemOutputs);
@@ -4033,6 +4161,7 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
             batchRecipe.setLong("nativeEuPerTick", match.nativeEuPerTick);
             batchRecipe.setLong("fusionThreshold", match.fusionThreshold);
             batchRecipe.setInteger("parallel", match.parallel);
+            if (match.fusion != null) match.fusion.writeRecipes(batchRecipe);
             cycleTicks = 0;
             cycleDuration = match.durationTicks;
             batchId = UUID.randomUUID()
@@ -4052,7 +4181,7 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
                 return;
             }
             cycleTicks++;
-            status = "工作 " + cycleTicks + "/" + cycleDuration;
+            status = "运行中";
             markDirty();
             if (cycleTicks < cycleDuration) return;
         }

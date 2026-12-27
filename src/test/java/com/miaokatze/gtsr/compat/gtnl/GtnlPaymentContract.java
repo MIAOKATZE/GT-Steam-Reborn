@@ -16,7 +16,12 @@ import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
+import com.miaokatze.gtsr.ContractSupport;
 import com.miaokatze.gtsr.api.compat.IAdditionalSteamSourceHolder;
+import com.miaokatze.gtsr.common.machine.MTEHeavySteamTurbine;
+import com.miaokatze.gtsr.common.machine.MTEMegaSteamTurbineArray;
+import com.miaokatze.gtsr.common.machine.turbine.SteamTurbineSteamTypes.SteamType;
+import com.miaokatze.gtsr.common.steam.SteamFuel;
 import com.miaokatze.gtsr.compat.gtnl.GTNLSteamPayment.Fuel;
 import com.miaokatze.gtsr.compat.gtnl.GTNLSteamPayment.Receipt;
 
@@ -107,6 +112,7 @@ public final class GtnlPaymentContract {
         equal(0, boundary.realCalls, "overflow cannot issue a negative or truncated real drain");
         nativeInlet(ordinary, hot);
         nativePipeless(ordinary, hot);
+        turbineSupply(hot);
         System.out.println(
             "PASS production GTNL payment: native conversion, sample exploit, simulation, lock and cooling receipts");
     }
@@ -211,6 +217,58 @@ public final class GtnlPaymentContract {
         equal(0, first.getFluidAmount() + second.getFluidAmount(), "large payment exhausts both native tanks exactly");
         System.out.println(
             "PASS actual GTNL hatch: candidate/adder/count, native simulation/drain, local storage and long demand");
+    }
+
+    private static void turbineSupply(Fluid hot) throws Exception {
+        ContractSupport.method(com.miaokatze.gtsr.loader.recipes.PortableWeaponRecipeContracts.class, "bootstrapGt")
+            .invoke(null);
+        Class<?> type = PipelessSteamSupport.hatchClass();
+        var first = tank(ContractSupport.unsafe(), type, hot, 100, 0);
+        var second = tank(ContractSupport.unsafe(), type, hot, 40, 1);
+        ContractSupport.set(first, "mFluidCapacity", 8_000_000);
+        ContractSupport.set(second, "mFluidCapacity", Integer.MAX_VALUE);
+        var mega = new MTEMegaSteamTurbineArray("pipeless_mega");
+        var inlet = MTEMegaSteamTurbineArray.MegaSteamTurbineArrayHatchElement.PressureSteamInput;
+        for (var hatch : new MTEHatch[] { first, second }) {
+            require(
+                inlet.adder()
+                    .apply(mega, hatch.getBaseMetaTileEntity(), (short) 0),
+                "mega turbine accepts both GTNL supply tiers");
+        }
+        var inputs = mega.getStoredFluids();
+        var probe = ContractSupport
+            .method(mega.getClass(), "getTotalSteamAmount", SteamType.class, List.class, long.class);
+        equal(
+            140,
+            (Long) probe.invoke(mega, SteamType.SH_STEAM, inputs, 141L),
+            "two same-fluid GTNL tanks are counted once each");
+        equal(140, first.getFluidAmount() + second.getFluidAmount(), "mega admission does not debit local tanks");
+        var pay = ContractSupport
+            .method(mega.getClass(), "depleteSteamByType", SteamType.class, long.class, List.class);
+        require((Boolean) pay.invoke(mega, SteamType.SH_STEAM, 120L, inputs), "mega pays from both local tanks");
+        equal(20, second.getFluidAmount(), "mega debits only the outstanding amount from tier one");
+
+        var heavy = new MTEHeavySteamTurbine("pipeless_heavy");
+        var fuel = MTEHeavySteamTurbine.DynamoElement.FUEL;
+        require(
+            fuel.matchesHatch(second) && !MTEHeavySteamTurbine.DynamoElement.OUTPUT.matchesHatch(second),
+            "GTNL supplies only match the heavy turbine fuel element");
+        require(
+            fuel.adder()
+                .apply(heavy, second.getBaseMetaTileEntity(), (short) 0),
+            "heavy turbine accepts the GTNL fuel hatch");
+        equal(1, fuel.count(heavy), "the dedicated fuel hatch satisfies the structure count");
+        var available = ContractSupport.method(heavy.getClass(), "availableSteam", SteamFuel.class, int.class);
+        equal(
+            20,
+            (Integer) available.invoke(heavy, SteamFuel.SUPERHEATED, 21),
+            "heavy reads the remaining local steam");
+        ContractSupport.method(heavy.getClass(), "consumeSteam", SteamFuel.class, int.class)
+            .invoke(heavy, SteamFuel.SUPERHEATED, 15);
+        equal(5, second.getFluidAmount(), "heavy turbine debits exactly the local bill");
+        heavy.clearHatches();
+        equal(0, fuel.count(heavy), "a structure reset drops the former supply");
+        System.out.println("PASS GTNL turbine registration, stock and local payment");
     }
 
     private static MTEHatch tank(sun.misc.Unsafe allocator, Class<?> type, Fluid fluid, int amount, int tier)

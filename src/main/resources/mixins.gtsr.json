@@ -49,6 +49,8 @@
   ],
   "client": [
     "IsotopeDescriptionMixin",
+    "IsotopeScrollInputsMixin",
+    "IsotopeLegacyInputsMixin",
     "LoginSuccessProfileAccess",
     "NetHandlerLoginClientIdentityMixin",
     "RenderBlocksMachineVisualMixin",

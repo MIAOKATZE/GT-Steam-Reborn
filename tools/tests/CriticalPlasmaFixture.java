@@ -27,7 +27,9 @@ final class CriticalPlasmaFixture {
     }
 
     static void seed() {
-        fluid("ic2distilledwater");fluid("ic2superheatedsteam");
+        // GT's distilled-water helper resolves the material, not just the Forge registry name.
+        Materials.DistilledWater.mFluid=fluid("ic2distilledwater");
+        fluid("ic2superheatedsteam");
         Materials.DenseSupercriticalSteam.mGas=fluid("densesupercriticalsteam");
         for(int i=0;i<MATERIALS.length;i++) {
             Materials material=MATERIALS[i];

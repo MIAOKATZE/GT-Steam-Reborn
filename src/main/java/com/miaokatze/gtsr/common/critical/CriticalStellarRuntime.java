@@ -355,16 +355,17 @@ public final class CriticalStellarRuntime {
         return true;
     }
 
+    static int phase(NBTTagCompound n) {
+        if (!supported(n) || n.getBoolean("uncertain") || n.getBoolean("identityMismatch") || n.getBoolean("itemCopy"))
+            return 6;
+        if (n.getBoolean("hot")) return n.getString("processingBatch")
+            .isEmpty() ? 3 : 4;
+        return n.getLong("ignitionPaid") > 0 || n.getLong("ignitionHelium3Paid") > 0 ? 1 : 0;
+    }
+
     public static NBTTagCompound snapshot(NBTTagCompound n) {
         NBTTagCompound result = (NBTTagCompound) n.copy();
-        result.setInteger(
-            "phase",
-            !supported(n) || n
-                .getBoolean("uncertain") || n.getBoolean("identityMismatch") || n.getBoolean("itemCopy")
-                    ? 6
-                    : n.getBoolean("hot") ? n.getString("processingBatch")
-                        .isEmpty() ? 3 : 4
-                        : n.getLong("ignitionPaid") > 0 || n.getLong("ignitionHelium3Paid") > 0 ? 1 : 0);
+        result.setInteger("phase", phase(n));
         result.setLong("ignitionRequired", ignitionRequired(n));
         result.setLong("ignitionHelium3Required", ignitionHelium3Required(n));
         result.setLong("sustainEuPerTick", CriticalStellarPolicy.SUSTAIN_EUT);

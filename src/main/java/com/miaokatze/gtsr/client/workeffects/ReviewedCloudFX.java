@@ -13,6 +13,7 @@ final class ReviewedCloudFX extends EntityFX {
 
     ReviewedCloudFX(World world, ReviewedExhaust.Puff puff) {
         super(world, puff.origin[0], puff.origin[1], puff.origin[2], 0, 0, 0);
+        CloudParticleQueue.initializePosition(this);
         this.puff = puff;
         particleMaxAge = puff.lifetime;
         particleAge = -puff.delay;

@@ -37,6 +37,8 @@ import net.minecraftforge.common.ForgeChunkManager;
 import net.minecraftforge.common.util.FakePlayerFactory;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import org.apache.commons.lang3.tuple.Pair;
+
 import com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor;
 import com.gtnewhorizon.structurelib.alignment.constructable.IConstructable;
 import com.gtnewhorizon.structurelib.alignment.constructable.ISurvivalConstructable;
@@ -46,10 +48,12 @@ import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
 import com.gtnewhorizon.structurelib.structure.IStructureElement;
 import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
 import com.gtnewhorizon.structurelib.structure.StructureDefinition;
+import com.miaokatze.gtsr.api.compat.GTVersionCompat;
 import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.api.enums.MetaTileEntityID;
 import com.miaokatze.gtsr.common.machine.MTECriticalMachine;
+import com.miaokatze.gtsr.common.machine.MTEKineticProcessingArray;
 import com.miaokatze.gtsr.common.machine.MTEMegaSteamTurbineArray;
 import com.miaokatze.gtsr.common.machine.MTESteamHubArray;
 import com.miaokatze.gtsr.common.machine.MTEWaterHubArray;
@@ -67,6 +71,7 @@ import com.mojang.authlib.GameProfile;
 import gregtech.api.GregTechAPI;
 import gregtech.api.enums.ItemList;
 import gregtech.api.enums.Materials;
+import gregtech.api.enums.VoltageIndex;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.interfaces.tileentity.IMachineBlockUpdateable;
 import gregtech.api.metatileentity.implementations.MTEEnhancedMultiBlockBase;
@@ -75,6 +80,7 @@ import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
 import gregtech.api.structure.error.PositionedStructureError;
 import gregtech.api.util.GTLanguageManager;
 import gregtech.api.util.GTUtility;
+import gregtech.api.util.GlassTier;
 
 /**
  * Destructive probes run only in an empty, separate station. Native definitions supply geometry and native
@@ -107,6 +113,7 @@ final class TestLabStructureContractTask implements TestLabTask {
     private MTEMultiBlockBase machine;
     private TestLabStructure model;
     private ItemStack trigger;
+    private Pair<Block, Integer> projectedGlass;
     private AutoPlaceEnvironment environment;
     private CountingSource source;
     private int phase, cursor, shellSlots, floor, preloadCursor;
@@ -154,6 +161,11 @@ final class TestLabStructureContractTask implements TestLabTask {
         List<TestLabTask> all = new ArrayList<>();
         for (MetaTileEntityID id : MetaTileEntityID.values()) {
             if (ControllerRevision.isNewMeta(id.ID)) {
+                if (id == MetaTileEntityID.KINETIC_PROCESSING_ARRAY_NEW
+                    || id == MetaTileEntityID.MEGA_STEAM_TURBINE_ARRAY_NEW) {
+                    all.add(new TestLabStructureContractTask(id, VoltageIndex.LV, 1, 1, 1, false));
+                    all.add(new TestLabStructureContractTask(id, VoltageIndex.HV, 1, 1, 1, false));
+                }
                 if (id == MetaTileEntityID.AIR_COMPRESSOR_NEW
                     || id == MetaTileEntityID.LARGE_GEOTHERMAL_STEAM_BOILER_NEW
                     || id == MetaTileEntityID.STEAM_SINGULARITY_ENTANGLER_NEW)
@@ -182,6 +194,22 @@ final class TestLabStructureContractTask implements TestLabTask {
         // Turbine's height channel is a one-based layer selection; 5 creates the first extra four-layer stack.
         all.add(new TestLabStructureContractTask(MetaTileEntityID.HEAVY_STEAM_TURBINE, 2, 1, 1, 1, false));
         all.add(new TestLabStructureContractTask(MetaTileEntityID.MEGA_STEAM_TURBINE_ARRAY, 1, 1, 1, 4, false));
+        all.add(
+            new TestLabStructureContractTask(
+                MetaTileEntityID.MEGA_STEAM_TURBINE_ARRAY,
+                VoltageIndex.UHV,
+                3,
+                2,
+                5,
+                false));
+        all.add(
+            new TestLabStructureContractTask(
+                MetaTileEntityID.MEGA_STEAM_TURBINE_ARRAY,
+                VoltageIndex.UHV,
+                3,
+                2,
+                17,
+                false));
         all.add(new TestLabStructureContractTask(MetaTileEntityID.MEGA_STEAM_TURBINE_ARRAY, 12, 3, 2, 5, false));
         all.add(new TestLabStructureContractTask(MetaTileEntityID.MEGA_STEAM_TURBINE_ARRAY, 12, 3, 2, 17, false));
         for (MetaTileEntityID id : new MetaTileEntityID[] { MetaTileEntityID.STEAM_HUB_ARRAY,
@@ -264,8 +292,20 @@ final class TestLabStructureContractTask implements TestLabTask {
         boolean materialFromMaster = rebuiltMachine() && pipe == 3;
         trigger = new ItemStack(Items.stick, materialFromMaster || casingFromMaster ? 3 : 1);
         if (!casingFromMaster) ChannelDataAccessor.setChannelData(trigger, "casing", casing);
+        int glassChannel = 0;
         if (rebuiltMachine()) {
-            ChannelDataAccessor.setChannelData(trigger, "glass", casing);
+            // Use GT's indicator for the actual material. #215 uses EV reinforced glass over HV casings.
+            List<Pair<Block, Integer>> glasses = GlassTier.getGlassList();
+            projectedGlass = casing == VoltageIndex.HV
+                ? Pair.of(GTVersionCompat.getReinforcedGlassBlock(), GTVersionCompat.getReinforcedGlassMeta())
+                : glasses.stream()
+                    .filter(g -> GlassTier.getGlassBlockTier(g.getLeft(), g.getRight()) >= casing)
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalStateException("No registered glass for casing " + casing));
+            glassChannel = GlassTier.getGlassChannelValue(projectedGlass.getLeft(), projectedGlass.getRight());
+            if (glassChannel < 1)
+                throw new IllegalStateException("Missing native glass indicator for " + projectedGlass);
+            ChannelDataAccessor.setChannelData(trigger, "glass", glassChannel);
             if (!materialFromMaster) ChannelDataAccessor.setChannelData(trigger, "material", pipe);
             if (machine instanceof MTEMegaSteamTurbineArray) {
                 ChannelDataAccessor.setChannelData(trigger, "lenght", 1 + (height - 1) / 4);
@@ -329,7 +369,7 @@ final class TestLabStructureContractTask implements TestLabTask {
         else if (hub() || rebuiltMachine()) evidence.put("materialSelection", "explicit channel");
         evidence.put(
             "channels",
-            rebuiltMachine() ? "casing=" + casing + ",material=" + pipe + ",glass=" + casing + ",height=" + height
+            rebuiltMachine() ? "casing=" + casing + ",material=" + pipe + ",glass=" + glassChannel + ",height=" + height
                 : "casing=" + casing + ",pipe=" + pipe + ",gear=" + gear + ",height=" + height);
         evidence.put("legacyStationsTouched", false);
         evidence.put("loadedStationChunks", chunks.size());
@@ -362,20 +402,17 @@ final class TestLabStructureContractTask implements TestLabTask {
     }
 
     private void configureVariablePieces() throws Exception {
-        ((List<?>) field(model, "cells")).clear();
-        ((Map<?, ?>) field(model, "elementGroups")).clear();
-        ((List<?>) field(model, "elementOrder")).clear();
         if (machine instanceof MTEMegaSteamTurbineArray) {
+            // TestLabStructure already enumerated the selected complete turbine with its own offsets.
             int extra = MegaSteamTurbineStructureDef.constructExtraStacks(trigger);
-            String piece = MegaSteamTurbineStructureDef.piece(extra);
-            model.piece(
-                piece,
-                MegaSteamTurbineStructureDef.HORIZONTAL_OFFSET,
-                MegaSteamTurbineStructureDef.VERTICAL_OFFSET,
-                MegaSteamTurbineStructureDef.DEPTH_OFFSET);
-            plannedPieces.add(piece);
+            plannedPieces.add(
+                newController ? MachineShape.of(ControllerRevision.MEGA_STEAM_TURBINE_ARRAY)
+                    .piece(extra + 1) : MegaSteamTurbineStructureDef.piece(extra));
             evidence.put("expectedExtraStacks", extra);
         } else {
+            ((List<?>) field(model, "cells")).clear();
+            ((Map<?, ?>) field(model, "elementGroups")).clear();
+            ((List<?>) field(model, "elementOrder")).clear();
             int a = (int) field(machine, "HORIZONTAL_OFF_SET");
             int b = (int) field(machine, "VERTICAL_OFF_SET");
             int c = (int) field(machine, "DEPTH_OFF_SET");
@@ -404,8 +441,10 @@ final class TestLabStructureContractTask implements TestLabTask {
                 for (int budget = 0; budget < 16 && preloadCursor < 169; budget++, preloadCursor++) retain(
                     world,
                     stationX + (preloadCursor % 13 - 6) * 16,
-                    stationZ
-                        + (preloadCursor / 13 - (machineId == MetaTileEntityID.MEGA_STEAM_TURBINE_ARRAY ? 4 : 6)) * 16);
+                    stationZ + (preloadCursor / 13
+                        - (ControllerRevision.byMeta(machineId.ID) == ControllerRevision.MEGA_STEAM_TURBINE_ARRAY ? 4
+                            : 6))
+                        * 16);
                 if (preloadCursor < 169) return null;
                 initializeStation(world);
                 phase = 0;
@@ -446,6 +485,13 @@ final class TestLabStructureContractTask implements TestLabTask {
                 evidence.put("hintsOnlyEmptyWorldFingerprint", before);
                 ((IConstructable) machine).construct(trigger, false);
                 evidence.put("nativeConstructWorldFingerprint", fingerprint(world));
+                if (machine instanceof MTEMegaSteamTurbineArray && casing > VoltageIndex.UHV) {
+                    require(before.equals(evidence.get("nativeConstructWorldFingerprint")), "above-UHV turbine built");
+                    evidence.put("rejectedCasingTier", casing);
+                    phase = 6;
+                    cursor = owned.size() - 1;
+                    return null;
+                }
                 if (machineId == MetaTileEntityID.LARGE_GEOTHERMAL_STEAM_BOILER_NEW) {
                     // GT's ofAnyWater places sources in creative mode. Test the first check with empty water sites.
                     for (Cell cell : cells) {
@@ -506,6 +552,7 @@ final class TestLabStructureContractTask implements TestLabTask {
                         .add("formation: native shape constructed; specialized port/topology fixture not supplied");
                 }
                 verifyPopulatedHints(world);
+                if (formed && rebuiltMachine()) glassProbe(world);
                 if (formed && newController) {
                     if (machineId == MetaTileEntityID.AIR_COMPRESSOR_NEW) {
                         edgeStarted = elapsedTicks;
@@ -573,7 +620,7 @@ final class TestLabStructureContractTask implements TestLabTask {
                 return null;
             }
             if (phase == 5) {
-                if (representative(machineId)) checkTiers();
+                if (representative(machineId) || rebuiltMachine()) checkTiers();
                 if (!extended && machineId != MetaTileEntityID.HEAVY_STEAM_TURBINE)
                     optionalNotRun.add("survival/minimum-boundary: representative matrix only");
                 if (!evidence.containsKey("redstone0to4and5")) {
@@ -1343,7 +1390,8 @@ final class TestLabStructureContractTask implements TestLabTask {
         if (observed.containsKey("mFrameTier") && !rebuiltMachine())
             require(observed.get("mFrameTier") == formedCasing, "frame must share casing channel " + observed);
         if (rebuiltMachine()) {
-            require(observed.get("mGlassTier") == casing, "glass channel mismatch " + observed);
+            int expected = GlassTier.getGlassBlockTier(projectedGlass.getLeft(), projectedGlass.getRight());
+            require(observed.get("mGlassTier") == expected, "native glass tier mismatch " + observed);
             require(observed.get("mMaterialTier") == formedParts, "material channel mismatch " + observed);
             evidence.put("frameMaterial", "construction level " + pipe + " selects formed material " + formedParts);
             evidence.put(
@@ -1360,12 +1408,53 @@ final class TestLabStructureContractTask implements TestLabTask {
     }
 
     private boolean rebuiltMachine() {
-        return machineId == MetaTileEntityID.KINETIC_PROCESSING_ARRAY
-            || machineId == MetaTileEntityID.MEGA_STEAM_TURBINE_ARRAY;
+        return machine instanceof MTEKineticProcessingArray || machine instanceof MTEMegaSteamTurbineArray;
     }
 
     private boolean hub() {
         return machine instanceof MTESteamHubArray || machine instanceof MTEWaterHubArray;
+    }
+
+    private void glassProbe(WorldServer world) {
+        Object glass = ((StructureDefinition<?>) ((MTEEnhancedMultiBlockBase<?>) machine).getStructureDefinition())
+            .getElements()
+            .get('G');
+        Cell probe = null;
+        int count = 0;
+        for (Cell cell : cells) {
+            if (cell.element != glass) continue;
+            if (world.getBlock(cell.x, cell.y, cell.z) != projectedGlass.getLeft()
+                || world.getBlockMetadata(cell.x, cell.y, cell.z) != projectedGlass.getRight())
+                throw new IllegalStateException("Glass placement disagrees with GT indicator at " + cell.key());
+            count++;
+            probe = cell;
+        }
+        if (probe == null) throw new IllegalStateException("Missing native G element");
+        evidence.put("nativeGlassBlocks", count);
+        if (pipe != 1 || height != 1 || (casing != VoltageIndex.LV && casing != VoltageIndex.HV)) return;
+
+        // Both candidate voltages satisfy the casing. A rejection here isolates the uniform-glass requirement.
+        boolean reinforced = casing == VoltageIndex.HV;
+        Block same = reinforced ? GTVersionCompat.getTieredBorosilicateGlassBlock() : Blocks.glass;
+        int sameMeta = reinforced ? 1 : 0;
+        Block other = reinforced ? Blocks.glass : GTVersionCompat.getReinforcedGlassBlock();
+        int otherMeta = reinforced ? 0 : GTVersionCompat.getReinforcedGlassMeta();
+        int x = probe.x, y = probe.y, z = probe.z;
+        try {
+            require(world.setBlock(x, y, z, same, sameMeta, 2), "same-tier glass substitution failed");
+            require(TestLabStructure.checkStructure(machine, tile), "same-tier glass rejected");
+            require(
+                probe.element.survivalPlaceBlock(machine, world, x, y, z, trigger, environment)
+                    == IStructureElement.PlaceResult.SKIP && world.getBlock(x, y, z) == same
+                    && world.getBlockMetadata(x, y, z) == sameMeta,
+                "survival placement did not keep equivalent glass");
+            require(world.setBlock(x, y, z, other, otherMeta, 2), "mixed-tier glass substitution failed");
+            require(!TestLabStructure.checkStructure(machine, tile), "mixed HV and EV glass accepted");
+            evidence.put("mixedTierCounterexample", "glass HV/EV at " + probe.key());
+        } finally {
+            world.setBlock(x, y, z, projectedGlass.getLeft(), projectedGlass.getRight(), 2);
+            require(TestLabStructure.checkStructure(machine, tile), "glass restoration rejected");
+        }
     }
 
     /** Use an actual moving rest block, then invoke the canonical complete checker before and after repair. */
@@ -1437,8 +1526,7 @@ final class TestLabStructureContractTask implements TestLabTask {
 
     private void mixedTierProbe(WorldServer world) throws Exception {
         int checked = 0;
-        for (String channel : rebuiltMachine() ? new String[] { "casing", "material", "glass" }
-            : new String[] { "casing", "pipe", "gear" }) {
+        for (String channel : new String[] { "casing", "pipe", "gear" }) {
             ItemStack mixed = trigger.copy();
             int current = ChannelDataAccessor.getChannelData(mixed, channel);
             ChannelDataAccessor.setChannelData(mixed, channel, current == 1 ? 2 : 1);

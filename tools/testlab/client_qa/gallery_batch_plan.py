@@ -12,6 +12,11 @@ import json
 from pathlib import Path
 import re
 
+if __package__:
+    from .critical_views import critical_kinds, visits
+else:
+    from critical_views import critical_kinds, visits
+
 
 ROOT = Path(__file__).resolve().parents[3]
 COMMON = ROOT / "src/main/java/com/miaokatze/gtsr/common"
@@ -60,7 +65,7 @@ def journal_long_entries():
 def build():
     text = ENUMS.read_text(encoding="utf-8").split("public final int ID")[0]
     kinds = re.findall(r"^\s*([A-Z][A-Z_]+)\(\d+\)", text, re.M)
-    critical = [kind for kind in kinds if kind.startswith("CRITICAL_") and kind != "CRITICAL_SINGULARITY_COMPRESSOR"]
+    critical = critical_kinds()
     if len(kinds) != 78 or len(critical) != 10:
         raise ValueError(f"Inventory changed: expected 78 machine kinds / 10 Critical, got {len(kinds)} / {len(critical)}")
     inventory, events = [], []
@@ -102,13 +107,13 @@ def build():
         if not reason:
             capture(record, "normal.overview")
 
+    def terminal_walk(record, prefix, narrow=False, **extra):
+        for view, button in visits(record["kind"]):
+            action = {"click": button} if button else {}
+            capture(record, prefix + "." + view, narrow=narrow, criticalView=view, **action, **extra)
+
     for kind in critical:
-        record = entry(kind, "terminal")
-        for page in range(4):
-            capture(record, f"normal.page-{page}", page=page)
-        if kind == "CRITICAL_PROCESSING":
-            capture(record, "normal.processing-modes-dropdown", page=1, click="critical_processing_modes",
-                    note="仅展开配置下拉菜单，不选择模式或执行配方。")
+        terminal_walk(entry(kind, "terminal"), "normal")
 
     extras = (
         ("TCDS_CONTROLLER", "tcds", "终端"),
@@ -164,28 +169,26 @@ def build():
             ui_id = "ui." + kind.lower() + (".terminal" if variant == "terminal" else "")
             record = index[ui_id]
             record["fixtureNote"] = RICH_NOTE
-            for page in ((0,) if variant == "native" else (0, 2, 3)):
-                capture(record, f"normal.rich-page-{page}", page=page, rich=True, note=RICH_NOTE)
-            if variant == "native":
+            if variant == "terminal":
+                terminal_walk(record, "normal.rich", rich=True, note=RICH_NOTE)
+            else:
+                capture(record, "normal.rich-page-0", rich=True, note=RICH_NOTE)
                 capture(record, "normal.rich-long-bottom", rich=True, scroll="@native", note=RICH_NOTE)
 
-    # Narrow canvases remain the same catalog entries; only new capture names are added.
+    # Narrow canvases use the same actions. The outer viewport is optional on responsive panels.
     for kind in critical:
-        for variant in ("native", "terminal"):
-            ui_id = "ui." + kind.lower() + (".terminal" if variant == "terminal" else "")
-            record = index[ui_id]
-            for page in ((None,) if variant == "native" else range(4)):
-                suffix = "narrow.overview" if page is None else f"narrow.page-{page}"
-                extra = {} if page is None else {"page": page}
-                capture(record, suffix, narrow=True, **extra)
+        ui_id = "ui." + kind.lower()
+        capture(index[ui_id], "narrow.overview", narrow=True)
+        terminal_walk(index[ui_id + ".terminal"], "narrow", narrow=True)
 
     # Pilot events are literal copies of full-plan events, including their names.
     pilot_names = []
     for size in ("normal", "narrow"):
         pilot_names.append("batch.ui.critical_loom." + size + ".overview")
-        pilot_names.extend("batch.ui.critical_loom.terminal." + size + f".page-{page}" for page in range(4))
-    pilot_names.extend(("batch.ui.critical_processing.terminal.normal.page-1",
-                        "batch.ui.critical_processing.terminal.normal.processing-modes-dropdown"))
+        pilot_names.extend("batch.ui.critical_loom.terminal." + size + "." + view
+                           for view, _ in visits("CRITICAL_LOOM"))
+    pilot_names.extend(("batch.ui.critical_sun.terminal.normal.overview",
+                        "batch.ui.critical_battery.terminal.normal.overview"))
     by_name = {event["name"]: event for event in events}
     pilot = [dict(by_name[name]) for name in pilot_names]
     all_names = [event["name"] for event in events]

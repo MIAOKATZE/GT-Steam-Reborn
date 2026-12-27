@@ -21,7 +21,6 @@ import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidStack;
 
 import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
-import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 
 import appeng.api.networking.IGrid;
 import appeng.api.networking.energy.IEnergyGrid;
@@ -35,7 +34,6 @@ import appeng.util.Platform;
 import appeng.util.item.AEFluidStack;
 import appeng.util.item.AEItemStack;
 import gregtech.api.enums.ItemList;
-import gregtech.api.enums.Materials;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEHatch;
@@ -949,6 +947,11 @@ public final class CenterHatchIO {
             }
         }
         return result;
+    }
+
+    // Admission and running ticks must see the same paid local fluid, including GTNL's dense steam.
+    static FluidStack readTankFluid(MTEHatch tank) {
+        return tank != null && tank.isValid() ? tank.getFluid() : null;
     }
 
     static List<FluidSupplySlot> steamSupply(List<MTEHatch> steamHatches) {
@@ -1932,16 +1935,9 @@ public final class CenterHatchIO {
             this.tank = tank;
         }
 
-        private FluidStack get() {
-            FluidStack contents = tank.isValid() ? tank.getFluid() : null;
-            if (contents != null && contents.getFluid() == Materials.DenseSupercriticalSteam.mGas
-                && PipelessSteamSupport.isSupplyHatch(tank)) return null;
-            return contents;
-        }
-
         @Override
         public FluidSlotStock snapshot() {
-            FluidStack live = get();
+            FluidStack live = readTankFluid(tank);
             return live == null || live.amount <= 0 ? null : new FluidSlotStock(this, live.copy(), live.amount);
         }
 
@@ -1982,10 +1978,7 @@ public final class CenterHatchIO {
             FluidStack[] stored = multiFluids(multi);
             if (stored == null || tankIndex < 0 || tankIndex >= stored.length) return null;
             if (multi instanceof MTEHatchInputDebug) return GTSRHatchFluidAccess.debugFluid(stored, tankIndex);
-            FluidStack contents = stored[tankIndex];
-            if (contents != null && contents.getFluid() == Materials.DenseSupercriticalSteam.mGas
-                && PipelessSteamSupport.isSupplyHatch(multi)) return null;
-            return contents;
+            return stored[tankIndex];
         }
 
         @Override

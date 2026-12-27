@@ -26,6 +26,14 @@ public final class CriticalTooltips {
         return String.format(java.util.Locale.ROOT, "%,d", (long) entry.litresPerSecond);
     }
 
+    /** The fixed preset A example must also render before Forge has populated the server fuel maps. */
+    public static CriticalChemicalBlends.Result blendExample(int benzene) {
+        CriticalChemicalBlends.Recipe recipe = CriticalChemicalBlends.defaults(0);
+        recipe.parts[3] = benzene;
+        // Relative GTNH heat values for methane, phenol, naphthenic acid and benzene, in preset order.
+        return CriticalChemicalModel.calculate(recipe, new long[] { 104, 288, 80, 360 }, new int[] { 1, 1, 0, 1 });
+    }
+
     private static void v2Structure(MultiblockTooltipBuilder tt, CriticalMachineKind preset) {
         tt.beginStructureBlock(112, 180, 112, false)
             .addController(tr(preset == null ? "v2.loom_controller" : "v2.main_controller"))

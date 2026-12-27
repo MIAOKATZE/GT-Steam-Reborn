@@ -116,11 +116,7 @@ public final class MegaSteamTurbineStructureDef {
                 1,
                 RebuiltMachineMaterials.shellChoices()
                     .size())
-            .addChannel(
-                "glass",
-                1,
-                RebuiltMachineGlass.choices()
-                    .size());
+            .addChannel(RebuiltMachineGlass.CHANNEL);
         if (shape == null) {
             for (int count = 0; count <= MTEMegaSteamTurbineArray.MAX_EXTRA_STACKS; count++) {
                 builder.addShape(piece(count), transpose(visual(count).shapeLayers()));
@@ -216,16 +212,7 @@ public final class MegaSteamTurbineStructureDef {
                         -1,
                         (t, tier) -> t.setMaterialTier(tier),
                         t -> t.mMaterialTier)))
-            .addElement(
-                'G',
-                withChannel(
-                    "glass",
-                    ofBlocksTiered(
-                        RebuiltMachineGlass::tier,
-                        RebuiltMachineGlass.choices(),
-                        -1,
-                        (t, tier) -> t.mGlassTier = tier,
-                        t -> t.mGlassTier)))
+            .addElement('G', RebuiltMachineGlass.element((t, tier) -> t.mGlassTier = tier, t -> t.mGlassTier))
             .addElement(
                 'C',
                 withChannel(

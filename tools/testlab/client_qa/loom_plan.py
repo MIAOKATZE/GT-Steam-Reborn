@@ -1,8 +1,13 @@
-"""Prepare bounded real loom/critical three-tab UI captures; does not launch a client."""
+"""Prepare bounded real loom and machine-specific terminal UI captures; does not launch a client."""
 from pathlib import Path
 import argparse
 import hashlib
 import json
+
+if __package__:
+    from .critical_views import visits
+else:
+    from critical_views import visits
 
 
 def native_business_plan():
@@ -60,7 +65,8 @@ def main():
     add("galleryItemOrderCheck")
     for route, state in [("native", "pouring"), ("terminal", "pouring"),
                          ("terminal", "curing"), ("terminal", "base"),
-                         ("terminal", "body"), ("terminal", "paused")]:
+                         ("terminal", "body"), ("terminal", "paused"),
+                         ("terminal", "complete")]:
         name = "loom-" + route + "-" + state
         add("group", name=name)
         add("galleryPrepare", side="server", kind="CRITICAL_LOOM", terminal=route == "terminal")
@@ -73,16 +79,18 @@ def main():
             add("click", widget="critical_native_construction")
             add("wait", ticks=20)
         else:
-            # Do not click page 0: this checks that construction monitoring opens first.
-            add("galleryLoomTerminalCheck", name=name + "-initial", page=0)
+            # No navigation before this check: the projection must open first.
+            add("galleryLoomTerminalCheck", name=name + "-initial", view="project",
+                status=2 if state == "complete" else 1)
         add("galleryLoomFreezeCheck", side="server")
         add("galleryLoomCapture", name=name, route=route)
         if route == "terminal" and state == "pouring":
-            for page, label in [(1, "control"), (2, "inventory")]:
-                add("click", widget="critical_tab_" + str(page))
+            for view, button in visits("CRITICAL_LOOM")[1:]:
+                add("galleryTerminalNavigate", widget=button)
                 add("wait", ticks=10)
-                add("galleryLoomTerminalCheck", name=name + "-" + label,
-                    page=page, screenshot=True)
+                add("galleryLoomTerminalCheck", name=name + "-" + view, view=view, status=1, screenshot=True)
+            add("galleryLoomFreezeCheck", side="server")
+            add("galleryLoomCapture", name=name + "-returned", route=route, screenshot=False)
         if route == "native":
             add("galleryLoomCloseChild")
             add("wait", ticks=5)
@@ -92,28 +100,30 @@ def main():
             add("galleryLoomCapture", name=name + "-stable", route=route, screenshot=False)
         add("galleryClose")
         add("wait", ticks=5)
-    # The fixed-kind critical controller shares the terminal, but its controls have different guards.
-    add("group", name="critical-three-tabs")
-    add("galleryPrepare", side="server", kind="CRITICAL_SOLAR", terminal=True)
-    add("wait", ticks=15)
-    add("galleryOpen", side="server", id="critical-three-tabs")
-    add("galleryExpect", id="critical-three-tabs", timeoutTicks=100)
-    add("wait", ticks=20)
-    for page, label in [(0, "construction"), (1, "control"), (2, "inventory")]:
-        if page:
-            add("click", widget="critical_tab_" + str(page))
-            add("wait", ticks=10)
-        add("galleryLoomTerminalCheck", name="critical-three-tabs-" + label,
-            page=page, screenshot=True)
-    add("galleryClose")
-    add("wait", ticks=5)
+    # Fresh owned controllers exercise idle guards without starting any server action.
+    for kind in ("CRITICAL_LOOM", "CRITICAL_SOLAR", "CRITICAL_TURBINE", "CRITICAL_SUN", "CRITICAL_BATTERY"):
+        name = kind.lower().replace("_", "-") + "-idle"
+        add("group", name=name)
+        add("galleryPrepare", side="server", kind=kind, terminal=True)
+        add("wait", ticks=15)
+        add("galleryOpen", side="server", id=name)
+        add("galleryExpect", id=name, timeoutTicks=100)
+        add("wait", ticks=20)
+        for view, button in visits(kind):
+            if button:
+                add("galleryTerminalNavigate", widget=button)
+                add("wait", ticks=10)
+            add("galleryLoomTerminalCheck", name=name + "-" + view, view=view, status=0, screenshot=True)
+        add("galleryClose")
+        add("wait", ticks=5)
     add("group", name="loom-owned-cleanup")
     add("galleryCleanup", side="server")
     output = workspace / "loom-ui-six.json"
     raw = (json.dumps(steps, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     output.write_bytes(raw)
     manifest = dict(status="PREPARED_NOT_RUN", sha256=hashlib.sha256(raw).hexdigest(),
-                    steps=len(steps), screenshots=11,
+                    steps=len(steps), screenshots=sum(
+                        step.get("screenshot", step["op"] == "galleryLoomCapture") for step in steps),
                     scope="Owned passive server journal fixtures, real production GUI/S2C/GL; not actual construction/payment/curing-duration validation")
     output.with_suffix(".manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     print(json.dumps(manifest, indent=2))

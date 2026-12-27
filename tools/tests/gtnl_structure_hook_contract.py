@@ -49,11 +49,18 @@ def main():
         check('PipelessSteamSupport.updateTextures(this,getCasingTextureID())' in s,name+'_texture_tail')
     s=read('compat/gtnl/PipelessSteamSupport.java')
     check(s.count('GTNLMixinSelection.pipelessEnabled()')>=6,'ordinary_hooks_share_startup_P_gate')
+    s=read('common/machine/MTEHeavySteamTurbine.java')
+    for x in ['PipelessSteamSupport.add(this,tile,texture)', 'PipelessSteamSupport.count(machine)',
+        'PipelessSteamSupport.count(this)==0', 'collectSteamTanks(gtsr$getAdditionalSteamSources())',
+        'fuelSourcesScratch.addAll(gtsr$getAdditionalSteamSources())']:
+        check(x in s,'heavy_turbine_'+x)
     s=read('common/machine/MTEMegaSteamTurbineArray.java')
     start=s.index('privatebooleandepleteSteamByType(');end=s.index('privatelong',start) if 'privatelong' in s[start:] else len(s)
+    admission=s[s.index('privatelonggetTotalSteamAmount('):start]
+    check('PipelessSteamSupport.drain(this,fluid,required-total,true)' in admission,'mega_turbine_optional_simulation')
     payment=s[start:end]
-    check(payment.index('depleteFluidAcross(mInputHatches')<payment.index('for(MTEHatchPressureSteamInput')
-        <payment.index('for(MTEOverpressureTurbineInputHatch')<payment.index('PipelessSteamSupport.getStored(this)'),
+    check(payment.index('depleteFluidAcross(mInputHatches')<payment.index(':mPressureSteamInputs)')
+        <payment.index(':mOverpressureInputs)')<payment.index('PipelessSteamSupport.getStored(this)'),
         'turbine_native_ordinary_pressure_overpressure_then_optional_remainder')
     cfg=json.loads((ROOT/'src/main/resources/mixins.gtsr.json').read_text(encoding='utf-8'))
     check({x for x in cfg['mixins'] if x.startswith('gtnl.')}=={'gtnl.GTNLNativeSteamMachineMixin','gtnl.GTNLSteamInletMixin','gtnl.SharedSteamSourceMixin','gtnl.SteamMultiMachineBaseGTNLMixin'},'only_external_GTNL_transforms_remain')

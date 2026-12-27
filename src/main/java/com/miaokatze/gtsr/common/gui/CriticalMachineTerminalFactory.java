@@ -84,8 +84,9 @@ public final class CriticalMachineTerminalFactory implements UIFactory<PosGuiDat
     public boolean canInteractWith(EntityPlayer player, PosGuiData data) {
         if (!TerminalServerSessions.canInspectLocalPosition(player, data, 64)) return false;
         Object controller = machine(data);
-        if (controller instanceof MTECriticalMachine critical) return critical.getCriticalState()
-            .canUse(player);
+        if (controller instanceof MTECriticalMachine critical)
+            return (data.getWorld().isRemote || hasTerminal(player)) && critical.getCriticalState()
+                .canUse(player);
         return usesIndustrialTerminal(controller) && (data.getWorld().isRemote
             || hasTerminal(player) && ((IGregTechTileEntity) data.getTileEntity()).isUseableByPlayer(player));
     }
@@ -114,6 +115,8 @@ public final class CriticalMachineTerminalFactory implements UIFactory<PosGuiDat
     @SideOnly(Side.CLIENT)
     @Override
     public ModularScreen createScreen(PosGuiData data, ModularPanel panel) {
+        if (panel instanceof CriticalTerminalPanel)
+            return new com.miaokatze.gtsr.common.gui.mui2.BoundedTerminalScreen("gtsr", panel, 568, 300);
         var screen = new ModularScreen("gtsr", panel);
         if (usesIndustrialTerminal(machine(data))) V9MachineUi.industrial()
             .attachScreen(screen);

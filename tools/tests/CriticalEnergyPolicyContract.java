@@ -13,10 +13,14 @@ import com.miaokatze.gtsr.common.machine.MTECriticalMachine;
 import gregtech.api.enums.Materials;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 
-/** Production boiler catalogue/planner, pulse arithmetic, real native hatch debit and frozen NBT. */
+/**
+ * Production boiler catalogue/planner, pulse arithmetic, real native hatch debit and frozen NBT.
+ * Compile with Issue37RegistrationRegression, CriticalCompoundRuntimeContract and CriticalPlasmaFixture.
+ * Run this main in its own JVM with the deobfuscated runtime classpath plus PersonalSpace from the GTNH pack.
+ */
 public final class CriticalEnergyPolicyContract {
     public static void main(String[] args) throws Exception {
-        Issue37RegistrationRegression.launch("CriticalEnergyPolicyRuntime", "5.09.54.265");
+        Issue37RegistrationRegression.launch("CriticalEnergyPolicyRuntime", "5.09.54.279");
     }
 }
 
@@ -108,11 +112,14 @@ class CriticalEnergyPolicyRuntime {
         seed("DenseSuperheatedSteam", "densesuperheatedsteam", "mGas");
         seed("DenseSupercriticalSteam", "densesupercriticalsteam", "mGas");
         FluidRegistry.registerFluid(new Fluid("cryotheum"));
-        FluidRegistry.registerFluid(new Fluid("ic2distilledwater"));
+        seed("DistilledWater", "ic2distilledwater", "mFluid");
         Fluid atomic = new Fluid("gtsr_solar_atomic"); FluidRegistry.registerFluid(atomic);
         bartworks.system.material.WerkstoffLoader.molten.put(goodgenerator.items.GGMaterial.atomicSeparationCatalyst, atomic);
+        seedSolarCatalog();
         UUID owner = UUID.fromString("22222222-3333-4444-5555-666666666666");
         MTECriticalMachine host = (MTECriticalMachine) unsafe.allocateInstance(MTECriticalMachine.class);
+        // Unsafe skips the field initializer used by the controller's native item snapshot.
+        CriticalCompoundRuntime.set(host, "state", new CriticalMachineState());
         EnergyClock hatchWorld=(EnergyClock)unsafe.allocateInstance(EnergyClock.class);hatchWorld.clock=1;
         IGregTechTileEntity tile = (IGregTechTileEntity) Proxy.newProxyInstance(IGregTechTileEntity.class.getClassLoader(),
             new Class<?>[] {IGregTechTileEntity.class}, (p,m,a) -> {
@@ -123,11 +130,14 @@ class CriticalEnergyPolicyRuntime {
                 return null;
             });
         host.setBaseMetaTileEntity(tile);
-        int tooltipId = 2000;
+        int tooltipId = com.miaokatze.gtsr.common.api.enums.MetaTileEntityID.CRITICAL_BATTERY.ID;
         var previousTooltipMachine = gregtech.api.GregTechAPI.METATILEENTITIES[tooltipId];
         gregtech.api.GregTechAPI.METATILEENTITIES[tooltipId] = host;
         var tooltipItem = net.minecraft.item.Item.getItemById(3500);
         var tooltipStack = new ItemStack(tooltipItem, 1, tooltipId);
+        com.miaokatze.gtsr.common.api.enums.GTSRItemList.CriticalBattery.set(tooltipStack);
+        gregtech.api.enums.ItemList.Display_Fluid.set(Items.feather);
+        com.miaokatze.gtsr.client.tooltip.GTSRTooltipCatalog.initialize();
         IGregTechTileEntity tooltipTile = (IGregTechTileEntity) Proxy.newProxyInstance(
             IGregTechTileEntity.class.getClassLoader(), new Class<?>[]{IGregTechTileEntity.class},
             (p,m,a) -> m.getName().equals("getEUCapacity") ? 123456789L : null);
@@ -490,10 +500,7 @@ class CriticalEnergyPolicyRuntime {
     static void solarBatch(MTECriticalMachine host,IGregTechTileEntity tile,
         CriticalCompoundRuntime.FakeHatch cryo,CriticalCompoundRuntime.FakeHatch helium,
         List<CriticalCompoundRuntime.FakeHatch> waters,Method select) throws Exception {
-        Fluid cold=new Fluid("molten.solarsaltcold"),hot=new Fluid("molten.solarsalthot");
-        FluidRegistry.registerFluid(cold);FluidRegistry.registerFluid(hot);
-        gtPlusPlus.core.material.MaterialMisc.SOLAR_SALT_COLD.setFluid(cold);
-        gtPlusPlus.core.material.MaterialMisc.SOLAR_SALT_HOT.setFluid(hot);
+        Fluid cold=FluidRegistry.getFluid("molten.solarsaltcold"),hot=FluidRegistry.getFluid("molten.solarsalthot");
         List<CriticalCompoundRuntime.FakeHatch> salts=new ArrayList<>();
         for(int i=0;i<100;i++)salts.add(CriticalCompoundRuntime.hatch(unsafe,tile,new FluidStack(cold,1),Integer.MAX_VALUE));
         for(var hatch:waters)hatch.stock=Integer.MAX_VALUE;
@@ -608,8 +615,12 @@ class CriticalEnergyPolicyRuntime {
             &&cooling.stock==paidCoolant&&activation.stock==paidExciter,
             "low-stock paid salt batch delivers its frozen amount without a second medium charge");
     }
-    static void plasmaBatch(MTECriticalMachine host,IGregTechTileEntity tile,
-        CriticalCompoundRuntime.FakeHatch cryo,CriticalCompoundRuntime.FakeHatch helium) throws Exception {
+    // The irradiation catalogue snapshots every heatable fluid before the first water batch.
+    static void seedSolarCatalog() throws Exception {
+        Fluid cold=new Fluid("molten.solarsaltcold"),hot=new Fluid("molten.solarsalthot");
+        FluidRegistry.registerFluid(cold);FluidRegistry.registerFluid(hot);
+        gtPlusPlus.core.material.MaterialMisc.SOLAR_SALT_COLD.setFluid(cold);
+        gtPlusPlus.core.material.MaterialMisc.SOLAR_SALT_HOT.setFluid(hot);
         boolean missing=false;
         try { CriticalPlasmaCatalog.entries(); } catch(IllegalStateException expected) {
             missing=expected.getMessage().contains("No eligible native GG plasma exchangers");
@@ -634,6 +645,9 @@ class CriticalEnergyPolicyRuntime {
             "an exchanger alone cannot admit a plasma lacking an enabled native rotor fuel");
         tinFuel.mEnabled=true;
         Field cache=CriticalPlasmaCatalog.class.getDeclaredField("entries");cache.setAccessible(true);cache.set(null,null);
+    }
+    static void plasmaBatch(MTECriticalMachine host,IGregTechTileEntity tile,
+        CriticalCompoundRuntime.FakeHatch cryo,CriticalCompoundRuntime.FakeHatch helium) throws Exception {
         var catalog=CriticalPlasmaCatalog.entries();
         check(catalog.stream().map(e->e.id).collect(java.util.stream.Collectors.toSet()).equals(CriticalPlasmaFixture.eligibleIds())
             &&catalog.size()==CriticalPlasmaFixture.eligibleIds().size(),
@@ -912,6 +926,7 @@ class CriticalEnergyPolicyRuntime {
             BigInteger expected=volume.multiply(b(mode<3?1:1000)).divide(b(160));
             check(batch.water.equals(expected), "complete cascade condensation for steam mode"+mode);
         }
+        BigInteger maxHalfHeat=CriticalSolarPolicy.waterHalfHeat(budget);
         BigInteger salt=CriticalSolarPolicy.saltLitres(budget.multiply(b(2)));
         check(salt.multiply(b(30000)).equals(maxHalfHeat.multiply(b(20))),
             "salt ceiling carries twice the water ceiling native heat");

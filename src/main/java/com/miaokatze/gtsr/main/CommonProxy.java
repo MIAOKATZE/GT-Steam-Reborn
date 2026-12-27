@@ -95,11 +95,6 @@ public class CommonProxy {
         return new int[] { defaultWidth, defaultHeight };
     }
 
-    public void mountCriticalTerminalUi(com.cleanroommc.modularui.screen.ModularPanel panel,
-        com.cleanroommc.modularui.value.sync.PanelSyncManager manager, boolean loom,
-        java.util.function.IntFunction<com.cleanroommc.modularui.widgets.layout.Flow> mainColumnFactory,
-        java.util.function.Supplier<String> armedAction) {}
-
     public void mountCriticalLoomMachineUi(com.cleanroommc.modularui.screen.ModularPanel panel,
         java.util.function.Supplier<String> title, String inventoryTitle) {}
 

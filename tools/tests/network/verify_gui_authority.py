@@ -107,7 +107,9 @@ def main():
     assert all(sha(ROOT / p) == digest for p, digest in hashes.items()), 'Production source changed during test'
     # This records the authoritative branch choice, not a claim of a live native GT controller test.
     gui = (ROOT / 'src/main/java/com/miaokatze/gtsr/common/gui/MTECriticalMachineTerminalGui.java').read_text()
-    power = gui[gui.index('header.child(action(manager, "power"'):gui.index('}).overlay(', gui.index('header.child(action(manager, "power"'))]
+    assert 'interaction(manager, "power", this::togglePower)' in gui
+    power = gui[gui.index('private boolean togglePower('):gui.index('private boolean cycleKind(')]
+    assert 'state.setEnabled(' in power and 'state.setProductionEnabled(' in power
     assert 'multiblock.isKindSelector()' in power and 'loomController.getValue()' not in power
     report = {
         'baseline': str(args.baseline_source) if args.baseline_source else BASELINE,

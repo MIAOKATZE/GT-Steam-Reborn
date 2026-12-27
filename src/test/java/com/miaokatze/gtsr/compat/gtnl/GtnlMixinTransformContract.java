@@ -103,9 +103,12 @@ public final class GtnlMixinTransformContract {
             if (before == null) throw new AssertionError("target missing: " + target);
             byte[] after = transformer.transform(target, target, before);
             if (target.endsWith(".WirelessSteamDynamoHatch")) {
+                ClassNode inlet = node(before), transformedInlet = node(after);
+                String deposit = inlet.methods.stream()
+                    .anyMatch(m -> m.name.equals("tryDepositingSteam")) ? "tryDepositingSteam" : "tryFetchingSteam";
                 for (String name : new String[] { "isFluidInputAllowed", "isFilteredToFluid", "canStoreFluid",
-                    "tryDepositingSteam" }) preserveCalls(node(before), node(after), name);
-                if (node(after).methods.stream()
+                    deposit }) preserveCalls(inlet, transformedInlet, name);
+                if (transformedInlet.methods.stream()
                     .filter(m -> m.name.contains("gtsr$inlet"))
                     .count() != 3) throw new AssertionError("missing steam inlet hooks");
                 continue;

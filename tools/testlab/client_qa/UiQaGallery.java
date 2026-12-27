@@ -122,6 +122,10 @@ final class UiQaGallery {
         else if(op.equals("galleryLoomSeed"))loomSeed(step);
         else if(op.equals("galleryLoomCapture"))loomCapture(step);
         else if(op.equals("galleryLoomTerminalCheck"))loomTerminalCheck(step);
+        else if(op.equals("galleryTerminalNavigate")){
+            if(!s.capture())throw new AssertionError("Actual terminal MUI2 screen missing");
+            UiQaGalleryCritical.navigate(q,(String)s.variables.get("galleryKind"),step.get("widget").getAsString());
+        }
         else if(op.equals("galleryMaterialGroups"))materialGroups();
         else if(op.equals("galleryItemOrderCheck"))new UiQaGalleryItemOrder(s).check();
         else if(op.equals("galleryLoomFreezeCheck")){
@@ -205,7 +209,7 @@ final class UiQaGallery {
         if(!(Boolean)Mui2ClientQa.call(Mui2ClientQa.call(stack,"getItem|func_77973_b"),"placeBlockAt",stack,player,world,x,y,z,1,.5f,.5f,.5f,0))throw new AssertionError("Production ItemMachines placement refused "+kind);
         Object host=Mui2ClientQa.call(world,"getTileEntity|func_147438_o",x,y,z),machine=Mui2ClientQa.call(host,"getMetaTileEntity");
         track(world,x,y,z,host);
-        s.variables.put("galleryHost",host);s.variables.put("galleryMachine",machine);s.variables.put("galleryTerminal",step.has("terminal")&&step.get("terminal").getAsBoolean());
+        s.variables.put("galleryKind",kind);s.variables.put("galleryHost",host);s.variables.put("galleryMachine",machine);s.variables.put("galleryTerminal",step.has("terminal")&&step.get("terminal").getAsBoolean());
         if(Boolean.TRUE.equals(s.variables.get("galleryTerminal"))&&machine.getClass().getName().endsWith("MTEIsotopeSource")){
             restoreSource=(Runnable)Mui2ClientQa.call(Mui2ClientQa.type("com.miaokatze.gtsr.common.dimension.testlab.TestLabStructure"),"gallerySource",world,machine);
         }
@@ -352,24 +356,14 @@ final class UiQaGallery {
 
     void loomTerminalCheck(JsonObject step)throws Exception {
         if(!s.capture())throw new AssertionError("Actual terminal MUI2 screen missing");
-        String name=step.get("name").getAsString();int expectedPage=step.get("page").getAsInt();
-        Object pages=q.find(q.panel,"critical_pages");
-        List<?> children=(List<?>)Mui2ClientQa.call(pages,"getPages");
-        q.check("loom.three-terminal-tabs."+name,children.size()==3&&q.find(q.panel,"critical_tab_0")!=null&&q.find(q.panel,"critical_tab_1")!=null&&q.find(q.panel,"critical_tab_2")!=null&&q.find(q.panel,"critical_tab_3")==null,"Exactly three actual pages/tabs, no requirements tab");
-        q.check("loom.selected-terminal-page."+name,q.number(Mui2ClientQa.call(pages,"getCurrentPageIndex"))==expectedPage,"Actual tab dispatch readback, expected page="+expectedPage);
-        q.check("loom.terminal-page-order."+name,"critical_page_construction".equals(String.valueOf(Mui2ClientQa.call(children.get(0),"getName")))&&"critical_page_control".equals(String.valueOf(Mui2ClientQa.call(children.get(1),"getName")))&&"critical_page_inventory".equals(String.valueOf(Mui2ClientQa.call(children.get(2),"getName")))&&q.find(q.panel,"critical_construction_requirements")==null,"Construction monitor / configuration and control / input and output; requirements tree removed");
-        for(String action:new String[]{"build","dismantle","repair","power","kind","steam_mode"})
-            q.check("loom.retained-control."+action+"."+name,q.find(q.panel,"critical_action_"+action)!=null,"Existing production guarded action retained; no business command executed");
-        Object container=Mui2ClientQa.call(q.screen,"getContainer"),player=Mui2ClientQa.field(q.mc,"thePlayer|field_71439_g"),inventory=Mui2ClientQa.field(player,"inventory|field_71071_by");
-        int playerSlots=0;Class<?> itemHandlerSlot=Mui2ClientQa.type("com.cleanroommc.modularui.utils.item.SlotItemHandler"),modularSlot=Mui2ClientQa.type("com.cleanroommc.modularui.widgets.slot.ModularSlot");
-        for(Object slot:(List<?>)Mui2ClientQa.field(container,"inventorySlots|field_75151_b")){
-            // MUI2 SlotItemHandler deliberately uses a dummy vanilla inventory; resolve the exact wrapper overload.
-            boolean owned=itemHandlerSlot.isInstance(slot)?modularSlot.getMethod("getPlayerSlotPlayer",itemHandlerSlot).invoke(null,slot)==player:Mui2ClientQa.field(slot,"inventory|field_75224_c")==inventory;
-            if(owned)playerSlots++;
-        }
-        q.check("loom.player-backpack-retained."+name,playerSlots==36,"Actual container player inventory slots="+playerSlots);
-        q.checkBounds(q.panel);
-        JsonObject event=new JsonObject();event.addProperty("terminalThreePageCheck",name);event.addProperty("page",expectedPage);event.add("geometry",s.geometry(children.get(expectedPage),3));s.events.add(event);
+        String name=step.get("name").getAsString();
+        String kind=(String)s.variables.get("galleryKind"),view=step.get("view").getAsString();
+        JsonObject event=UiQaGalleryCritical.inspect(q,kind,view,name);
+        if(step.has("status"))q.check("loom.fixture-state."+name,
+            event.get("status").getAsInt()==step.get("status").getAsInt(),"Synchronized construction state "+event);
+        event.addProperty("terminalViewCheck",name);
+        event.add("geometry",s.geometry(q.find(q.panel,"critical_content"),3));
+        s.events.add(event);
         if(step.has("screenshot")&&step.get("screenshot").getAsBoolean())q.shot(name);
     }
 
@@ -382,12 +376,16 @@ final class UiQaGallery {
             for(Object open:(List<?>)Mui2ClientQa.call(Mui2ClientQa.call(q.screen,"getPanelManager"),"getOpenPanels"))
                 if("critical_native_construction".equals(String.valueOf(Mui2ClientQa.call(open,"getName"))))target=open;
             if(target==null)throw new AssertionError("Read-only native construction subpanel missing");
+            int slots=UiQaGalleryCritical.playerSlots(q);
+            q.check("loom.native-player-backpack."+step.get("name").getAsString(),slots==36,
+                "Real GT parent retains the 36 player slots while the read-only child is open: "+slots);
             s.variables.put("loomChildPanel",target);
             psm=Mui2ClientQa.call(msm,"getPanelSyncManager","critical_native_construction");
         }else{
             psm=Mui2ClientQa.call(msm,"getMainPSM");
-            Object pages=q.find(target,"critical_pages");
-            q.check("loom.selected-construction-page."+step.get("name").getAsString(),q.number(Mui2ClientQa.call(pages,"getCurrentPageIndex"))==0,"Construction monitor is the actual initial page 0");
+            q.check("loom.project-view."+step.get("name").getAsString(),
+                q.find(target,"materials")!=null&&q.find(target,"material_type")==null,
+                "Construction projection visible, material list closed");
         }
         q.check("loom.initialized-psm."+step.get("name").getAsString(),Boolean.TRUE.equals(Mui2ClientQa.call(psm,"isInitialised")),"Actual open route PSM");
         Object handler=Mui2ClientQa.call(psm,"findSyncHandler","critical.businessSnapshot");

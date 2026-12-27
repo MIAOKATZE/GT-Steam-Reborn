@@ -86,24 +86,6 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
-    public void mountCriticalTerminalUi(com.cleanroommc.modularui.screen.ModularPanel panel,
-        com.cleanroommc.modularui.value.sync.PanelSyncManager manager, boolean loom,
-        java.util.function.IntFunction<com.cleanroommc.modularui.widgets.layout.Flow> mainColumnFactory,
-        java.util.function.Supplier<String> armedAction) {
-        var skin = com.miaokatze.gtsr.common.gui.mui2.V9MachineUi.industrial();
-        var viewport = com.miaokatze.gtsr.common.gui.mui2.V9MachineUi.viewport();
-        int loomHeight = loom
-            ? com.miaokatze.gtsr.common.gui.CriticalLoomTerminalLayout.contentHeight(viewport.getScaledWidth())
-            : com.miaokatze.gtsr.common.gui.CriticalLoomTerminalLayout.NARROW_CONTENT_HEIGHT;
-        panel.child(mainColumnFactory.apply(loomHeight));
-        if (loom) com.miaokatze.gtsr.common.gui.CriticalLoomTerminalLayout
-            .mount(panel, skin, true, viewport.getScaledWidth(), viewport.getScaledHeight());
-        else com.miaokatze.gtsr.common.gui.CriticalTerminalTelemetry
-            .mount(panel, manager, skin, viewport.getScaledWidth(), viewport.getScaledHeight(), armedAction);
-        com.miaokatze.gtsr.common.gui.mui2.V9MachineUi.skin(panel, skin);
-    }
-
-    @Override
     public void mountCriticalLoomMachineUi(com.cleanroommc.modularui.screen.ModularPanel panel,
         java.util.function.Supplier<String> title, String inventoryTitle) {
         var skin = com.miaokatze.gtsr.common.gui.mui2.V9MachineUi.industrial();

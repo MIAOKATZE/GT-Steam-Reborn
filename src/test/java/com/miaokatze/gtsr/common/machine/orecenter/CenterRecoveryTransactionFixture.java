@@ -20,11 +20,13 @@ import net.minecraftforge.fluids.FluidStack;
 import com.miaokatze.gtsr.common.steam.SteamFuel;
 import com.miaokatze.gtsr.common.steam.SteamFuelAccount;
 import com.miaokatze.gtsr.common.steam.SteamWorkBudget;
+import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 
 import gregtech.api.enums.Materials;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.BaseMetaTileEntity;
 import gregtech.api.metatileentity.MetaTileEntity;
+import gregtech.api.metatileentity.implementations.MTEHatch;
 import gregtech.api.metatileentity.implementations.MTEHatchEnergy;
 import gregtech.api.metatileentity.implementations.MTEHatchInput;
 import gregtech.api.metatileentity.implementations.MTEHatchOutput;
@@ -37,6 +39,7 @@ final class CenterRecoveryTransactionFixture {
         energyAcrossTwoHatchesAndReload();
         workingSteamCreditAndReload();
         largeWorkingTick();
+        denseSteamAdmissionAndPayment();
         fixedSteamSettlementAndReload();
         fluidOutputAdmission();
         jointItemFluidOutput();
@@ -44,6 +47,70 @@ final class CenterRecoveryTransactionFixture {
             "nativeBatchTransactions",
             "two real energy hatches, 10EU/3tick exact debit, shortage/NBT recovery, two-fluid and locked-hatch admission, "
                 + "joint item+fluid atomic output and exactly-once retry");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void denseSteamAdmissionAndPayment() throws Exception {
+        var original = Materials.DenseSupercriticalSteam.mGas;
+        var dense = FluidRegistry.getFluid("densesupercriticalsteam");
+        Materials.DenseSupercriticalSteam.mGas = dense;
+        boolean pipeless = Boolean.getBoolean("gtsr.contract.pipeless");
+        SparseWorld world = world();
+        try {
+            var batch = (CenterPlanner.Batch) unsafe.allocateInstance(CenterPlanner.Batch.class);
+            set(batch, "ticks", 1);
+            set(batch, "steam", 2500L);
+            Method choose = method(
+                "chooseSteam",
+                CenterPlanner.Batch.class,
+                int.class,
+                List.class,
+                java.util.Map.class,
+                SteamFuelAccount.class);
+            Method pay = method("payTick", IGregTechTileEntity.class);
+            for (int tier = 0; tier <= (pipeless ? 1 : 0); tier++) {
+                var machine = center(world);
+                MTEHatch hatch;
+                if (pipeless) {
+                    hatch = (MTEHatch) unsafe.allocateInstance(PipelessSteamSupport.hatchClass());
+                    set(hatch, "mTier", (byte) tier);
+                    check(PipelessSteamSupport.isSupplyHatch(hatch), "the requested GTNL supply must be enabled");
+                } else {
+                    hatch = new MTEHatchInput("dense_supply", 1, new String[0], null);
+                }
+                bind(hatch, world);
+                check(MTEMineralIntegrationCenter.acceptsPort(hatch), "center accepts the live input");
+                var ports = (List<MTEHatch>) get(machine, "steamHatches");
+                ports.add(hatch);
+                hatch.mFluid = new FluidStack(dense, 1);
+                var sources = CenterHatchIO.steamSupply(ports);
+                var account = new SteamFuelAccount();
+                check(
+                    (Integer) choose.invoke(machine, batch, 3, sources, Collections.emptyMap(), account) < 0,
+                    "one litre short cannot admit a tungsten steel batch");
+                hatch.mFluid.amount = 3;
+                int kind = (Integer) choose.invoke(machine, batch, 3, sources, Collections.emptyMap(), account);
+                check(
+                    kind == SteamFuel.DENSE_SUPERCRITICAL.ordinal() && hatch.getFluidAmount() == 3,
+                    "admission sees the dense local tank without charging it");
+                check(
+                    (Integer) choose.invoke(machine, batch, 0, sources, Collections.emptyMap(), account) < 0,
+                    "the bronze center cannot bypass the steam grade restriction");
+                set(machine, "steamKind", kind);
+                set(machine, "baseWorkTicks", 1);
+                set(machine, "fixedSteamSettlement", true);
+                set(machine, "totalTicks", 1);
+                set(machine, "steamTotal", batch.steam);
+                pay.invoke(machine, machine.getBaseMetaTileEntity());
+                check(
+                    (Integer) get(machine, "elapsed") == 1 && hatch.getFluidAmount() == 1,
+                    "the running tick takes two local litres at 1250 units each");
+            }
+            result.put("denseSteamAdmissionAndPayment", pipeless ? "GTNL tiers 0 and 1" : "native local tank");
+        } finally {
+            Materials.DenseSupercriticalSteam.mGas = original;
+            CenterClaims.unload(world);
+        }
     }
 
     private static void largeWorkingTick() throws Exception {

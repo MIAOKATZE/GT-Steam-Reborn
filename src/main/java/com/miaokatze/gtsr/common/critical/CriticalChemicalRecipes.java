@@ -23,7 +23,7 @@ import gregtech.api.enums.Materials;
 import gregtech.api.util.GTUtility;
 import gtPlusPlus.core.fluids.GTPPFluids;
 
-/** Fixed GT205 identities: 128 distinct blends in each circuit group from two to nine fluids. */
+/** Legacy version 5 identities. Only unfinished receipts use the original circuit-selected catalogue. */
 public final class CriticalChemicalRecipes {
 
     private static Map<GTUtility.FluidId, BigInteger> cachedPrices = ImmutableMap.of();

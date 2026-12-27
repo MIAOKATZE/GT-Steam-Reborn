@@ -187,6 +187,13 @@ public final class CriticalEnergyPorts {
             this.inputs = inputs;
         }
 
+        BigInteger available(FluidStack fluid) {
+            BigInteger amount = BigInteger.ZERO;
+            for (Input input : inputs) if (input.fluid.isFluidEqual(fluid))
+                amount = amount.add(BigInteger.valueOf(input.amount - reserved.getOrDefault(input, 0L)));
+            return amount;
+        }
+
         public List<Debit> take(FluidStack fluid, BigInteger amount) {
             List<Debit> result = new ArrayList<>();
             for (Input input : inputs) {
@@ -248,7 +255,11 @@ public final class CriticalEnergyPorts {
 
     /** Returns false on a changed/custom hatch. Caller must lock an uncertain partial commit, never retry it. */
     public static boolean debit(List<Debit> debits) {
-        if (!canDebit(debits)) return false;
+        return canDebit(debits) && commitDebits(debits);
+    }
+
+    /** Call only immediately after validating all colour-specific and shared reservations. */
+    static boolean commitDebits(List<Debit> debits) {
         for (Debit debit : debits) if (!debit.source.extract(debit.amount, true)) return false;
         return true;
     }
@@ -270,6 +281,16 @@ public final class CriticalEnergyPorts {
         private final LongFluidSource longSource;
         private final MTEHatchCraftingInputME patternOwner;
         private final FluidStack patternStack;
+
+        /** Two differently painted ME hatches may expose one and the same stock. */
+        Object stockIdentity() {
+            return network == null ? hatch : network;
+        }
+
+        Debit reserve(long litres) {
+            if (litres <= 0 || litres > amount) throw new IllegalArgumentException("Invalid input reservation");
+            return new Debit(this, litres);
+        }
 
         private Input(MTEHatchInput hatch, FluidStack fluid, long amount, Object network, LongFluidSource longSource) {
             this.hatch = hatch;

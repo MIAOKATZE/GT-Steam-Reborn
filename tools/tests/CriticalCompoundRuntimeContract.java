@@ -3,8 +3,6 @@ import java.math.BigInteger;
 import java.util.*;
 
 import net.minecraft.entity.Entity;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.world.*;
@@ -17,14 +15,12 @@ import com.miaokatze.gtsr.common.machine.MTECriticalMachine;
 
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEHatchInput;
-import gregtech.api.metatileentity.implementations.MTEHatchInputBus;
-import gregtech.common.tileentities.machines.MTEHatchInputBusME;
 
 /** Actual source runtime, Minecraft NBT, drain receipts and GT wireless API; no live AE grid. */
 public final class CriticalCompoundRuntimeContract {
 
     public static void main(String[] args) throws Exception {
-        Issue37RegistrationRegression.launch("CriticalCompoundRuntime", "5.09.54.205");
+        Issue37RegistrationRegression.launch("CriticalCompoundRuntime", "5.09.54.279");
     }
 }
 
@@ -80,6 +76,7 @@ class CriticalCompoundRuntime {
     public static void run(String version) throws Exception {
         sun.misc.Unsafe unsafe = Issue37Runtime.bootstrap(version);
         for (Class<?> type : List.of(
+            CriticalChemicalBlends.class,
             CriticalChemicalMath.class,
             CriticalChemicalRecipes.class,
             CriticalEnergyRuntime.class,
@@ -136,11 +133,20 @@ class CriticalCompoundRuntime {
                 return null;
             });
         host.setBaseMetaTileEntity(tile);
-        Item circuitItem = new Item().setHasSubtypes(true);
-        gregtech.api.enums.ItemList.Circuit_Integrated.set(circuitItem);
-        circuitContracts(unsafe, circuitItem);
-        FakeBus bus = bus(unsafe, circuitItem, 2);
-        set(host, "mInputBusses", new ArrayList<>(List.of(bus)));
+        set(host, "mInputBusses", new ArrayList<>());
+        for (String id : List.of("oxygen", "combustionpromotor", "cryotheum", "fire_water"))
+            if (FluidRegistry.getFluid(id) == null) FluidRegistry.registerFluid(new Fluid(id));
+        var recipe = new CriticalChemicalBlends.Recipe(
+            new String[] { "gtsr_compound_premium", "gtsr_compound_gas" },
+            new int[] { 1, 1 }, "oxygen", 25, 3, "cryotheum", 1);
+        check(CriticalChemicalBlends.save(state, 0, recipe) && CriticalChemicalBlends.revision(state) == 1,
+            "valid server preset accepted");
+        check(!CriticalChemicalBlends.save(state, 3, recipe) && CriticalChemicalBlends.revision(state) == 1,
+            "unknown preset slot rejected without mutation");
+        state.setRuntime(reload(state.n));
+        check(CriticalChemicalBlends.active(state) == 0 && CriticalChemicalBlends.revision(state) == 1
+            && CriticalChemicalBlends.preset(state, 0).special.equals("cryotheum"),
+            "active preset and its revision survive compressed NBT");
         set(host, "mDualInputHatches", new ArrayList<>());
         set(host, "mOutputHatches", new ArrayList<>());
         set(host, "mOutputBusses", new ArrayList<>());
@@ -153,20 +159,38 @@ class CriticalCompoundRuntime {
             MTECriticalMachine.class,
             NBTTagCompound.class);
         start.setAccessible(true);
-        set(host, "mInputHatches", new ArrayList<>(List.of(liquid)));
-        check(
-            !(boolean) start.invoke(null, state, host, state.n) && liquid.stock == 40 && !state.n.getBoolean("funded"),
-            "single-fluid input never starts or charges");
-        set(host, "mInputHatches", new ArrayList<>(List.of(liquid, diluent)));
-        check(
-            !(boolean) start.invoke(null, state, host, state.n) && liquid.stock == 40 && diluent.stock == 100,
-            "two identities without registered compound never charge");
-        set(host, "mInputHatches", new ArrayList<>(List.of(liquid, gaseous, diluent, extraFuel)));
-        Map<gregtech.api.util.GTUtility.FluidId, BigInteger> amounts = new LinkedHashMap<>();
-        for (FakeHatch input : List.of(liquid, gaseous, diluent, extraFuel))
-            amounts.put(gregtech.api.util.GTUtility.FluidId.create(input.fluid), b(input.stock));
-        var expected = CriticalChemicalRecipes.best(liveFuels, amounts, 2);
-        check(expected != null && expected.evaluation.eligible, "native-identity compound available");
+        FakeHatch oxygen = hatch(unsafe, tile, FluidRegistry.getFluidStack("oxygen", 1), 22);
+        FakeHatch promoter = hatch(unsafe, tile, FluidRegistry.getFluidStack("combustionpromotor", 1), 7);
+        FakeHatch special = hatch(unsafe, tile, FluidRegistry.getFluidStack("cryotheum", 1), 13);
+        FakeHatch spare = hatch(unsafe, tile, FluidRegistry.getFluidStack("fire_water", 1), 55);
+        var stock = new ArrayList<>(List.of(liquid, gaseous, oxygen, promoter, special, spare, diluent, extraFuel));
+        set(host, "mInputHatches", stock);
+        for (int[] quantities : new int[][] { { 40, 22, 7, 13, 10 }, { 41, 22, 7, 13, 0 }, { 0, 22, 7, 13, 0 },
+            { 40, 19, 7, 13, 0 }, { 40, 22, 2, 13, 0 }, { 40, 22, 7, 0, 0 } }) {
+            gaseous.stock = quantities[0];
+            oxygen.stock = quantities[1];
+            promoter.stock = quantities[2];
+            special.stock = quantities[3];
+            extraFuel.stock = quantities[4];
+            var beforeBill = stock.stream().map(h -> h.stock).collect(java.util.stream.Collectors.toList());
+            check(!(boolean) start.invoke(null, state, host, state.n)
+                && !state.n.hasKey("chemicalCompoundPayment") && !state.n.hasKey("chemicalDebitIntent")
+                && !state.n.getBoolean("uncertain") && !state.n.getBoolean("funded")
+                && beforeBill.equals(stock.stream().map(h -> h.stock).collect(java.util.stream.Collectors.toList())),
+                "no debit or journal on fuel mismatch or auxiliary shortage " + Arrays.toString(quantities));
+        }
+        special.stock = 13;
+        var expected = CriticalChemicalBlends.evaluate(recipe).generatedEU(b(148000));
+        liquid.limit = 0;
+        check(!(boolean) start.invoke(null, state, host, state.n) && liquid.stock == 40
+            && !state.n.hasKey("chemicalCompoundPayment") && !state.n.hasKey("chemicalPaymentBlend")
+            && !state.n.hasKey("chemicalDebitIntent") && !state.n.getBoolean("uncertain"),
+            "a zero-litre first drain leaves no frozen bill");
+        extraFuel.stock = 1;
+        liquid.limit = Integer.MAX_VALUE;
+        check(!(boolean) start.invoke(null, state, host, state.n) && liquid.stock == 40 && extraFuel.stock == 1,
+            "after zero payment every registered fuel must be checked again");
+        extraFuel.stock = 0;
         liquid.limit = 7;
         check(
             !(boolean) start.invoke(null, state, host, state.n) && !state.n.getBoolean("funded")
@@ -183,50 +207,90 @@ class CriticalCompoundRuntime {
                     .getString("targetLitres")
                     .equals("40"),
             "whole-snapshot target and confirmed payment are independent");
-        state.setRuntime((NBTTagCompound) state.n.copy());
+        NBTTagCompound partial = reload(state.n);
+        oxygen.stock = 19;
+        check(!(boolean) start.invoke(null, state, host, state.n) && !state.n.getBoolean("uncertain")
+            && liquid.stock == 33 && gaseous.stock == 40 && oxygen.stock == 19,
+            "a pending batch waits for every remaining litre before spending another hatch");
+        oxygen.stock = 22;
+        BigInteger beforeCloseout = gregtech.common.misc.WirelessNetworkManager.getUserEU(owner);
+        state.n.getTagList("chemicalCompoundPayment", 10).getCompoundTagAt(0).setString("FluidName", "fire_water");
+        check(!CriticalEnergyRuntime.settleChemicalEscrow(state, host) && state.n.getBoolean("uncertain")
+            && state.n.hasKey("chemicalCompoundPayment") && state.n.hasKey("chemicalPaymentBlend")
+            && gregtech.common.misc.WirelessNetworkManager.getUserEU(owner).equals(beforeCloseout),
+            "dismantling cannot pay a priced fuel receipt whose identity changed to an auxiliary");
+        state.setRuntime(reload(partial));
+        var replacement = new CriticalChemicalBlends.Recipe(recipe.fuels, new int[] { 2, 3 }, "oxygen", 17, 1, "", 0);
+        check(CriticalChemicalBlends.save(state, 0, replacement), "replace the active preset before dismantling");
+        state.setRuntime(reload(state.n));
+        check(CriticalEnergyRuntime.settleChemicalEscrow(state, host) && CriticalEnergyRuntime.settleChemicalEscrow(state, host)
+            && !state.n.hasKey("chemicalPaymentBlend") && !state.n.hasKey("chemicalCompoundPayment")
+            && gregtech.common.misc.WirelessNetworkManager.getUserEU(owner).subtract(beforeCloseout).equals(b(7 * 2500)),
+            "dismantling pays the confirmed prefix at base heat once, without a blend bonus");
+        state.setRuntime(reload(partial));
+        state.n.setString("chemicalPaymentRecipe", "blend.9");
+        check(!(boolean) start.invoke(null, state, host, state.n) && state.n.getBoolean("uncertain")
+            && liquid.stock == 33, "unknown preset identity cannot resume");
+        state.setRuntime(reload(partial));
+        state.n.getTagList("chemicalCompoundPayment", 10).getCompoundTagAt(0).removeTag("confirmedLitres");
+        check(!(boolean) start.invoke(null, state, host, state.n) && state.n.getBoolean("uncertain")
+            && liquid.stock == 33, "missing receipt cannot be mistaken for zero paid litres");
+        state.setRuntime(reload(partial));
+        state.n.getCompoundTag("chemicalPaymentBlend").setInteger("pro", 50);
+        check(!(boolean) start.invoke(null, state, host, state.n) && state.n.getBoolean("uncertain")
+            && liquid.stock == 33 && gaseous.stock == 40, "tampered auxiliary bill locks before debit");
+        state.setRuntime(reload(partial));
+        check(CriticalChemicalBlends.save(state, 1, replacement) && CriticalChemicalBlends.active(state) == 1,
+            "terminal can select a different preset while a prior bill remains in escrow");
+        state.setRuntime(reload(state.n));
         liquid.limit = Integer.MAX_VALUE;
         check(
             (boolean) start.invoke(null, state, host, state.n) && state.n.getBoolean("funded")
                 && liquid.stock == 0
                 && gaseous.stock == 0
-                && diluent.stock == 0
-                && extraFuel.stock == 0,
-            "NBT-restored receipt takes only missing litres and consumes all diluents/extra fuel");
-        check(
-            state.n.getString("chemicalBatchHeat")
-                .equals("149000")
-                && state.n.getString("chemicalBatchLitres")
-                    .equals("190")
-                && new BigInteger(state.n.getString("eu")).equals(expected.evaluation.generatedEU),
-            "all recognized native heat uses exact whole-snapshot proportion");
-        check(
-            !state.n.hasKey("chemicalCompoundPayment") && state.n.getInteger("chemicalBatchRule") == 5
-                && state.n.getInteger("chemicalBatchCircuit") == 2
-                && bus.mInventory[0].stackSize == 1
-                && state.n.getTagList("chemicalBatchCredits", 10)
-                    .tagCount() == 4,
-            "fully paid manifest becomes frozen batch receipts");
+                && diluent.stock == 100 && spare.stock == 55
+                && oxygen.stock == 2 && promoter.stock == 4 && special.stock == 12,
+            "resume only missing litres, keep non-fuel and all auxiliary surplus");
+        check(state.n.getString("chemicalBatchHeat").equals("148000")
+            && state.n.getString("chemicalBatchLitres").equals("80")
+            && new BigInteger(state.n.getString("eu")).equals(expected),
+            "only actually paid fuels contribute heat, matching the unrounded terminal estimate");
+        check(!state.n.hasKey("chemicalCompoundPayment") && state.n.getInteger("chemicalBatchRule") == 6
+            && !state.n.hasKey("chemicalBatchCircuit") && !state.n.hasKey("chemicalPaymentBlend")
+            && state.n.getString("chemicalRecipe").equals("blend.0")
+            && state.n.getCompoundTag("chemicalBatchBlend").getInteger("pro") == 3
+            && state.n.getTagList("chemicalBatchCredits", 10).tagCount() == 5
+            && CriticalChemicalBlends.active(state) == 1,
+            "frozen selection funds with actual receipts independent of a terminal edit");
         BigInteger before = gregtech.common.misc.WirelessNetworkManager.getUserEU(owner);
         state.n.setInteger("progress", 399);
         CriticalEnergyRuntime.tick(state, host);
         check(
             !state.n.getBoolean("funded") && gregtech.common.misc.WirelessNetworkManager.getUserEU(owner)
                 .subtract(before)
-                .equals(expected.evaluation.generatedEU),
+                .equals(expected),
             "real GT wireless account receives actual paid EU");
         check(
             !state.n.hasKey("chemicalEUNumerator") && !state.n.hasKey("chemicalEUDenominator"),
             "final settlement floors once without an unbounded persistent rational denominator");
         state.setRuntime(new NBTTagCompound());
+        CriticalChemicalBlends.save(state, 0, recipe);
+        oxygen.stock = 2000000;
+        promoter.stock = 240000;
+        special.stock = 80000;
         liquid.stock = 4000000;
         gaseous.stock = 4000000;
-        set(host, "mInputHatches", new ArrayList<>(List.of(liquid, gaseous)));
+        set(host, "mInputHatches", stock);
         check(
             (boolean) start.invoke(null, state, host, state.n) && liquid.stock == 0
                 && gaseous.stock == 0
                 && new BigInteger(state.n.getString("chemicalBatchHeat")).equals(b(14800000000L)),
             "stock above former heat cap is fully paid without cap");
         state.setRuntime(new NBTTagCompound());
+        CriticalChemicalBlends.save(state, 0, recipe);
+        oxygen.stock = 20;
+        promoter.stock = 3;
+        special.stock = 1;
         liquid.stock = 40;
         gaseous.stock = 40;
         gaseous.throwDrain = true;
@@ -256,7 +320,8 @@ class CriticalCompoundRuntime {
                 .equals(huge),
             "old schema2 funded EU stays frozen and GT wireless preserves 10^60 EU");
         migrationPolicies(unsafe, state, host, tile, start, owner);
-        strictProportions(unsafe, state, host, tile, start, circuitItem);
+        strictProportions(unsafe, state, host, tile, start);
+        taggedFuels(unsafe, state, host, tile, start);
         System.out.println("PASS CriticalCompoundRuntimeContract checks=" + checks);
     }
 
@@ -274,7 +339,6 @@ class CriticalCompoundRuntime {
         gtPlusPlus.core.fluids.GTPPFluids.DenseHydrazineFuelMixture = FluidRegistry.getFluid(rockets[1]);
         gtPlusPlus.core.fluids.GTPPFluids.CN3H7O3RocketFuel = FluidRegistry.getFluid(rockets[2]);
         gtPlusPlus.core.fluids.GTPPFluids.H8N4C2O4RocketFuel = FluidRegistry.getFluid(rockets[3]);
-        FluidRegistry.registerFluid(new Fluid("combustionpromotor"));
         // The diverse catalogue samples the full feedstock pool, unlike the former fixed tail.
         // Seed those native identities instead of assuming a three-base subset contains a nine-fluid sample.
         String[] extraBase = { "HeavyFuel", "NitroFuel", "Ethanol", "Methanol", "Methane", "Benzene", "Ethylene",
@@ -293,54 +357,19 @@ class CriticalCompoundRuntime {
             CriticalChemicalRecipes.catalog(fuels)
                 .size() == 1024,
             "migration fixture registers the complete diverse catalogue");
-        Item circuitItem = gregtech.api.enums.ItemList.Circuit_Integrated.getItem();
-        FakeBus bus = bus(unsafe, circuitItem, 9);
-        set(host, "mInputBusses", new ArrayList<>(List.of(bus)));
-        var pair = CriticalChemicalRecipes.catalog(fuels)
-            .stream()
-            .filter(r -> r.components.size() == 2)
-            .findFirst()
-            .orElseThrow();
-        var amounts = volumes(pair, 37);
-        var hatches = recipeHatches(unsafe, tile, pair, amounts);
-        set(host, "mInputHatches", hatches);
-        state.setRuntime(new NBTTagCompound());
-        check(
-            !(boolean) start.invoke(null, state, host, state.n) && hatches.stream()
-                .allMatch(h -> h.stock > 0) && !state.n.hasKey("chemicalCompoundPayment"),
-            "circuit9 cannot fall back to pair or debit");
-        for (int selector : new int[] { 0, 1, 10, -3 }) {
-            bus.mInventory[0] = selector == 0 ? null : new ItemStack(circuitItem, 1, selector);
-            state.setRuntime(new NBTTagCompound());
-            check(
-                !(boolean) start.invoke(null, state, host, state.n) && !state.n.hasKey("chemicalCompoundPayment")
-                    && hatches.stream()
-                        .allMatch(h -> h.stock > 0),
-                "invalid selector leaves fluids untouched " + selector);
-        }
-        bus.mInventory[0] = new ItemStack(circuitItem, 1, 2);
-        bus.mInventory[1] = new ItemStack(circuitItem, 1, 3);
-        state.setRuntime(new NBTTagCompound());
-        check(
-            !(boolean) start.invoke(null, state, host, state.n) && !state.n.hasKey("chemicalCompoundPayment")
-                && hatches.stream()
-                    .allMatch(h -> h.stock > 0),
-            "conflicting selectors reject before debit");
-        bus.mInventory[1] = null;
         for (int size : new int[] { 2, 3, 6, 9 }) {
             var recipe = CriticalChemicalRecipes.catalog(fuels)
                 .stream()
                 .filter(r -> r.components.size() == size)
                 .findFirst()
                 .orElseThrow();
-            amounts = volumes(recipe, 37);
+            var amounts = volumes(recipe, 37);
             var first = gregtech.api.util.GTUtility.FluidId.create(recipe.components.get(0).fuel.fluid);
             amounts.put(
                 first,
                 amounts.get(first)
                     .add(BigInteger.ONE));
             var expected = CriticalChemicalRecipes.matchExact(fuels, amounts, size, recipe.id);
-            bus.mInventory[0] = new ItemStack(circuitItem, 1, size);
             state.setRuntime(new NBTTagCompound());
             state.n.setInteger("chemicalSchema", 5);
             state.n.setInteger("chemicalPaymentPolicy", 5);
@@ -351,7 +380,7 @@ class CriticalCompoundRuntime {
             oldPayment.getCompoundTagAt(0)
                 .setString("confirmedLitres", "1");
             state.n.setTag("chemicalCompoundPayment", oldPayment);
-            hatches = recipeHatches(unsafe, tile, recipe, amounts);
+            var hatches = recipeHatches(unsafe, tile, recipe, amounts);
             hatches.get(0).stock--;
             hatches.get(0).limit = 5;
             set(host, "mInputHatches", hatches);
@@ -366,6 +395,13 @@ class CriticalCompoundRuntime {
             int remaining = hatches.get(0).stock;
             String recipeId = state.n.getString("chemicalPaymentRecipe");
             NBTTagCompound saved = reload(state.n);
+            BigInteger balance = gregtech.common.misc.WirelessNetworkManager.getUserEU(owner);
+            BigInteger paidHeat = recipe.components.get(0).fuel.euPerL.multiply(b(6));
+            check(CriticalEnergyRuntime.settleChemicalEscrow(state, host)
+                && !state.n.hasKey("chemicalCompoundPayment") && !state.n.getBoolean("uncertain")
+                && gregtech.common.misc.WirelessNetworkManager.getUserEU(owner).subtract(balance).equals(paidHeat),
+                "legacy closeout pays only the six confirmed litres at the frozen price " + size);
+            state.setRuntime(reload(saved));
             state.n.setString(
                 "chemicalEscrowOwner",
                 UUID.randomUUID()
@@ -386,7 +422,6 @@ class CriticalCompoundRuntime {
                     && hatches.get(0).stock == remaining,
                 "unknown policy locks before debit " + size);
             state.setRuntime(reload(saved));
-            bus.mInventory[0] = null;
             hatches.get(0).limit = Integer.MAX_VALUE;
             check(
                 (boolean) start.invoke(null, state, host, state.n) && state.n.getInteger("chemicalBatchRule") == 5
@@ -408,84 +443,79 @@ class CriticalCompoundRuntime {
                     .equals(expected.evaluation.generatedEU),
                 "funded group delivers exact once-floored EU " + size);
         }
-        bus.mInventory[0] = new ItemStack(circuitItem, 1, 2);
     }
 
     static void strictProportions(sun.misc.Unsafe unsafe, FakeState state, MTECriticalMachine host,
-        IGregTechTileEntity tile, Method start, Item circuitItem) throws Exception {
-        var fuels = CriticalGTRecipes.chemicalFuels();
-        FakeBus bus = bus(unsafe, circuitItem, 2);
-        set(host, "mInputBusses", new ArrayList<>(List.of(bus)));
-        for (int size = 2; size <= 9; size++) {
-            final int group = size;
-            var recipe = CriticalChemicalRecipes.catalog(fuels)
-                .stream()
-                .filter(r -> r.selectorCircuit == group)
-                .findFirst()
-                .orElseThrow();
-            bus.mInventory[0] = new ItemStack(circuitItem, 1, size);
-            var amounts = volumes(recipe, 37);
-            var first = gregtech.api.util.GTUtility.FluidId.create(recipe.components.get(0).fuel.fluid);
-            amounts.put(
-                first,
-                amounts.get(first)
-                    .add(BigInteger.ONE));
-            var mismatched = amounts;
-            var hatches = recipeHatches(unsafe, tile, recipe, amounts);
+        IGregTechTileEntity tile, Method start) throws Exception {
+        CriticalChemicalBlends.examples(CriticalGTRecipes.chemicalFuels());
+        for (int size = 2; size <= 7; size++) {
+            String[] fuels = CriticalChemicalBlends.fuels().subList(0, size).toArray(new String[0]);
+            int[] parts = new int[size];
+            for (int i = 0; i < size; i++) parts[i] = 2 * (i + 1);
+            var recipe = new CriticalChemicalBlends.Recipe(fuels, parts, "oxygen", 6, 1, "", 0);
+            var hatches = new ArrayList<FakeHatch>();
+            for (int i = 0; i < size; i++) hatches.add(hatch(unsafe, tile, FluidRegistry.getFluidStack(fuels[i], 1), i + 1));
+            hatches.add(hatch(unsafe, tile, FluidRegistry.getFluidStack("oxygen", 1), (size * (size + 1) * 3 + 99) / 100));
+            hatches.add(hatch(unsafe, tile, FluidRegistry.getFluidStack("combustionpromotor", 1), 1));
+            hatches.add(hatch(unsafe, tile, hatches.get(1).fluid, 1));
             set(host, "mInputHatches", hatches);
             state.setRuntime(new NBTTagCompound());
-            state.message = "";
-            check(
-                !(boolean) start.invoke(null, state, host, state.n) && !state.n.hasKey("chemicalCompoundPayment")
-                    && !state.n.hasKey("chemicalDebitIntent")
-                    && !state.n.getBoolean("uncertain")
-                    && state.message.contains("配比不符")
-                    && hatches.stream()
-                        .allMatch(
-                            h -> h.stock == mismatched.get(gregtech.api.util.GTUtility.FluidId.create(h.fluid))
-                                .intValueExact()),
-                "off-ratio input rejects before any journal or debit " + size);
-            amounts = volumes(recipe, 1);
-            int gcd = 0;
-            for (var part : recipe.components) gcd = BigInteger.valueOf(gcd)
-                .gcd(b(part.ratio))
-                .intValueExact();
-            for (var id : amounts.keySet()) amounts.put(
-                id,
-                amounts.get(id)
-                    .divide(b(gcd)));
-            hatches = recipeHatches(unsafe, tile, recipe, amounts);
-            // Spread a component across physical hatches: validation uses their aggregate, not per-hatch ratios.
-            if (hatches.get(0).stock > 1) {
-                hatches.get(0).stock--;
-                hatches.add(hatch(unsafe, tile, hatches.get(0).fluid, 1));
-            }
-            set(host, "mInputHatches", hatches);
-            state.setRuntime(new NBTTagCompound());
-            check(
-                (boolean) start.invoke(null, state, host, state.n) && state.n.getBoolean("funded")
-                    && hatches.stream()
-                        .allMatch(h -> h.stock == 0)
-                    && bus.mInventory[0].stackSize == 1,
-                "minimum integral ratio and split input hatches fund without a batch floor " + size);
-            var huge = volumes(recipe, 1);
-            BigInteger scale = BigInteger.TEN.pow(80);
-            for (var id : huge.keySet()) huge.put(
-                id,
-                huge.get(id)
-                    .multiply(scale));
-            check(
-                CriticalChemicalRecipes.best(fuels, huge, size) != null,
-                "exact proportion accepts beyond-long totals " + size);
-            huge.put(
-                first,
-                huge.get(first)
-                    .add(BigInteger.ONE));
-            check(
-                CriticalChemicalRecipes.best(fuels, huge, size) == null,
-                "one-litre deviation beyond double precision rejects " + size);
+            check(CriticalChemicalBlends.save(state, 0, recipe), "server accepts fuel count " + size);
+            check(!(boolean) start.invoke(null, state, host, state.n) && !state.n.hasKey("chemicalCompoundPayment")
+                && !state.n.hasKey("chemicalDebitIntent") && !state.n.getBoolean("uncertain")
+                && hatches.stream().allMatch(h -> h.stock > 0), "one extra litre across hatches rejects " + size);
+            hatches.get(1).stock--;
+            check((boolean) start.invoke(null, state, host, state.n) && state.n.getBoolean("funded")
+                && hatches.stream().allMatch(h -> h.stock == 0),
+                "split stock funds the smallest exact batch without requiring 100 litres " + size);
         }
-        bus.mInventory[0] = new ItemStack(circuitItem, 1, 2);
+    }
+
+    static void taggedFuels(sun.misc.Unsafe unsafe, FakeState state, MTECriticalMachine host, IGregTechTileEntity tile,
+        Method start) throws Exception {
+        String id = "gtsr_compound_tagged";
+        FluidRegistry.registerFluid(new Fluid(id));
+        FluidStack tagged = FluidRegistry.getFluidStack(id, 1);
+        tagged.tag = new NBTTagCompound();
+        tagged.tag.setInteger("grade", 2);
+        var prices = new ArrayList<>(CriticalGTRecipes.chemicalFuels());
+        prices.add(new CriticalGTRecipes.ChemicalFuel(tagged, b(50), 2));
+        for (String aux : List.of("oxygen", "combustionpromotor", "fire_water"))
+            prices.add(new CriticalGTRecipes.ChemicalFuel(FluidRegistry.getFluidStack(aux, 1), b(10000), 1));
+        CriticalChemicalBlends.examples(prices);
+        check(CriticalChemicalBlends.kind(id).equals("rocket")
+            && Collections.disjoint(CriticalChemicalBlends.fuels(), List.of("oxygen", "combustionpromotor", "fire_water")),
+            "auxiliary roles take priority over native heating values");
+        var recipe = new CriticalChemicalBlends.Recipe(new String[] { id, "gtsr_compound_gas" }, new int[] { 1, 1 },
+            "oxygen", 1, 1, "", 0);
+        state.setRuntime(new NBTTagCompound());
+        check(CriticalChemicalBlends.save(state, 0, recipe), "tagged-only GT fuel is available");
+        var fuel = hatch(unsafe, tile, FluidRegistry.getFluidStack(id, 1), 10);
+        var gas = hatch(unsafe, tile, FluidRegistry.getFluidStack("gtsr_compound_gas", 1), 10);
+        var oxygen = hatch(unsafe, tile, FluidRegistry.getFluidStack("oxygen", 1), 3);
+        var promoter = hatch(unsafe, tile, FluidRegistry.getFluidStack("combustionpromotor", 1), 3);
+        var unused = hatch(unsafe, tile, FluidRegistry.getFluidStack("fire_water", 1), 5);
+        var hatches = new ArrayList<>(List.of(fuel, gas, oxygen, promoter, unused));
+        set(host, "mInputHatches", hatches);
+        check(!(boolean) start.invoke(null, state, host, state.n) && fuel.stock == 10 && gas.stock == 10,
+            "an unregistered plain variant cannot impersonate a tagged fuel");
+        fuel.fluid = tagged.copy();
+        check((boolean) start.invoke(null, state, host, state.n) && fuel.stock == 0 && gas.stock == 0
+            && oxygen.stock == 2 && promoter.stock == 2 && unused.stock == 5
+            && state.n.getString("chemicalBatchHeat").equals("12500")
+            && tagged.isFluidEqual(FluidStack.loadFluidStackFromNBT(
+                state.n.getTagList("chemicalBatchCredits", 10).getCompoundTagAt(0))),
+            "debit and receipt preserve native tags and exclude auxiliary heat");
+        prices.add(new CriticalGTRecipes.ChemicalFuel(FluidRegistry.getFluidStack(id, 1), b(70), 0));
+        CriticalChemicalBlends.examples(prices);
+        state.setRuntime(new NBTTagCompound());
+        CriticalChemicalBlends.save(state, 0, recipe);
+        gas.stock = 10;
+        fuel.stock = 1;
+        hatches.add(hatch(unsafe, tile, FluidRegistry.getFluidStack(id, 1), 10));
+        check(CriticalChemicalBlends.price(id).equals(b(70)) && !(boolean) start.invoke(null, state, host, state.n)
+            && gas.stock == 10 && fuel.stock == 1 && !state.n.hasKey("chemicalCompoundPayment"),
+            "an additional registered variant counts as extra fuel and cannot be silently discarded");
     }
 
     static NBTTagList payment(CompoundRecipe recipe, Map<gregtech.api.util.GTUtility.FluidId, BigInteger> amounts) {
@@ -502,83 +532,6 @@ class CriticalCompoundRuntime {
             result.appendTag(entry);
         }
         return result;
-    }
-
-    static FakeBus bus(sun.misc.Unsafe unsafe, Item item, int selector) throws Exception {
-        FakeBus bus = (FakeBus) unsafe.allocateInstance(FakeBus.class);
-        set(bus, "mInventory", new ItemStack[] { new ItemStack(item, 1, selector), null, null, null });
-        return bus;
-    }
-
-    static void circuitContracts(sun.misc.Unsafe unsafe, Item item) throws Exception {
-        FakeBus bus = bus(unsafe, item, 4);
-        ItemStack physical = bus.mInventory[0];
-        physical.stackSize = 3;
-        physical.setTagCompound(new NBTTagCompound());
-        physical.getTagCompound()
-            .setString("marker", "keep");
-        NBTTagCompound before = (NBTTagCompound) physical.getTagCompound()
-            .copy();
-        check(
-            CriticalChemicalCircuit.read(List.of(bus, bus)) == 4 && physical.stackSize == 3
-                && physical.getTagCompound()
-                    .equals(before),
-            "read preserves item size/NBT and deduplicates bus");
-        bus.mInventory[1] = new ItemStack(item, 1, 4);
-        check(CriticalChemicalCircuit.read(List.of(bus)) == 4, "same-number physical selectors accepted");
-        bus.mInventory[1] = new ItemStack(item, 1, 9);
-        check(
-            CriticalChemicalCircuit.read(List.of(bus)) == CriticalChemicalCircuit.CONFLICT,
-            "different selectors conflict");
-        bus.mInventory[0] = null;
-        bus.mInventory[1] = null;
-        bus.mInventory[3] = new ItemStack(item, 0, 7);
-        check(CriticalChemicalCircuit.read(List.of(bus)) == 7, "native zero-size ghost circuit slot selects");
-        bus.mInventory[0] = new ItemStack(item, 1, 7);
-        check(CriticalChemicalCircuit.read(List.of(bus)) == 7, "same-number ghost and physical selectors accepted");
-        bus.mInventory[0] = new ItemStack(item, 1, 6);
-        check(
-            CriticalChemicalCircuit.read(List.of(bus)) == CriticalChemicalCircuit.CONFLICT,
-            "ghost and physical number conflict rejects");
-        bus.mInventory[3] = null;
-        bus.mInventory[0] = new ItemStack(new Item(), 1, 5);
-        check(CriticalChemicalCircuit.read(List.of(bus)) == 0, "other circuit-like items cannot select");
-        bus.mInventory[0] = new ItemStack(item, 0, 5);
-        check(CriticalChemicalCircuit.read(List.of(bus)) == 0, "zero-size stack cannot select");
-        bus.mInventory[0] = new ItemStack(item, 1, 25);
-        check(
-            CriticalChemicalCircuit.read(List.of(bus)) == CriticalChemicalCircuit.INVALID,
-            "damaged integrated selector rejects");
-        MTEHatchInputBusME me = (MTEHatchInputBusME) unsafe.allocateInstance(MTEHatchInputBusME.class);
-        IGregTechTileEntity tile = (IGregTechTileEntity) Proxy.newProxyInstance(
-            IGregTechTileEntity.class.getClassLoader(),
-            new Class<?>[] { IGregTechTileEntity.class },
-            (p, m, a) -> {
-                if (m.getName()
-                    .equals("getMetaTileEntity")) return me;
-                if (m.getReturnType() == boolean.class) return false;
-                return null;
-            });
-        me.setBaseMetaTileEntity(tile);
-        set(me, "mInventory", new ItemStack[] { null, null });
-        var slots = new MTEHatchInputBusME.Slot[MTEHatchInputBusME.SLOT_COUNT];
-        var config = (MTEHatchInputBusME.Slot) unsafe.allocateInstance(MTEHatchInputBusME.Slot.class);
-        set(config, "config", new ItemStack(item, 64, 8));
-        slots[0] = config;
-        set(me, "slots", slots);
-        check(CriticalChemicalCircuit.read(List.of(me)) == 0, "ME stocked filter config cannot select");
-        me.mInventory[me.getCircuitSlot()] = new ItemStack(item, 0, 9);
-        check(
-            CriticalChemicalCircuit.read(List.of(me)) == 9,
-            "ME native zero-size ghost circuit selects without network access");
-        me.mInventory[me.getCircuitSlot()] = null;
-        ItemStack manual = new ItemStack(item, 2, 6);
-        me.mInventory[me.getManualSlot()] = manual;
-        set(me, "processingRecipe", true);
-        config.extracted = new ItemStack(item, 64, 8);
-        check(
-            CriticalChemicalCircuit.read(List.of(me)) == 6 && manual.stackSize == 2 && config.extracted.stackSize == 64,
-            "ME reads only real manual stack even during virtual recipe processing");
     }
 
     static NBTTagCompound reload(NBTTagCompound data) throws Exception {
@@ -616,23 +569,6 @@ class CriticalCompoundRuntime {
         hatch.limit = Integer.MAX_VALUE;
         hatch.setBaseMetaTileEntity(tile);
         return hatch;
-    }
-
-    static class FakeBus extends MTEHatchInputBus {
-
-        FakeBus() {
-            super("unused", 1, new String[0], null);
-        }
-
-        @Override
-        public boolean isValid() {
-            return true;
-        }
-
-        @Override
-        public int getCircuitSlot() {
-            return 3;
-        }
     }
 
     static class FakeHatch extends MTEHatchInput {

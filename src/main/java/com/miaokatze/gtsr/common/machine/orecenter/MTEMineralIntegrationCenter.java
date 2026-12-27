@@ -62,7 +62,6 @@ import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 import appeng.me.GridAccessException;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
-import gregtech.api.enums.Materials;
 import gregtech.api.enums.SoundResource;
 import gregtech.api.enums.Textures;
 import gregtech.api.interfaces.INEIPreviewModifier;
@@ -2583,13 +2582,6 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
         };
     }
 
-    private static FluidStack readSteamTankFluid(MTEHatch tank) {
-        FluidStack contents = tank != null && tank.isValid() ? tank.getFluid() : null;
-        if (contents != null && contents.getFluid() == Materials.DenseSupercriticalSteam.mGas
-            && PipelessSteamSupport.isSupplyHatch(tank)) return null;
-        return contents;
-    }
-
     private boolean hasEnergyTwoLists(long required) {
         for (int i = 0, n = mEnergyHatches.size(); i < n; i++) {
             if (required == 0) return true;
@@ -2667,7 +2659,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                 if (fluid == null) return;
                 for (int i = 0, n = steamHatches.size(); i < n; i++) {
                     MTEHatch hatch = steamHatches.get(i);
-                    FluidStack contents = readSteamTankFluid(hatch);
+                    FluidStack contents = CenterHatchIO.readTankFluid(hatch);
                     if (contents == null || contents.getFluid() != fluid
                         || contents.tag != null
                         || contents.amount <= 0) continue;
@@ -2817,7 +2809,7 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
                 MTEHatch fastSteamTank = null;
                 for (int i = 0, n = steamHatches.size(); i < n; i++) {
                     MTEHatch hatch = steamHatches.get(i);
-                    FluidStack contents = readSteamTankFluid(hatch);
+                    FluidStack contents = CenterHatchIO.readTankFluid(hatch);
                     if (contents == null || contents.getFluid() != fluid
                         || contents.tag != null
                         || contents.amount <= 0) continue;

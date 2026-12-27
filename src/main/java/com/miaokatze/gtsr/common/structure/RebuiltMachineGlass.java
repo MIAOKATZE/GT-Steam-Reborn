@@ -3,36 +3,63 @@
 
 package com.miaokatze.gtsr.common.structure;
 
-import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.function.BiConsumer;
+import java.util.function.Function;
 
-import net.minecraft.block.Block;
-import net.minecraft.init.Blocks;
+import com.gtnewhorizon.structurelib.structure.IChannelDefinition;
+import com.gtnewhorizon.structurelib.structure.IStructureElement;
+import com.gtnewhorizon.structurelib.structure.IStructureElementChain;
+import com.gtnewhorizon.structurelib.structure.StructureUtility;
 
-import org.apache.commons.lang3.tuple.Pair;
-
-import bartworks.API.BorosilicateGlass;
 import gregtech.api.GregTechAPI;
+import gregtech.api.util.GTStructureUtility;
 import gregtech.api.util.GlassTier;
+import gregtech.common.misc.GTStructureChannels;
 
-/** Glass voltage ceiling shared by the two rebuilt twelve-tier machines. */
+/** GT selects a glass by channel index and checks the voltage of the placed block independently. */
 public final class RebuiltMachineGlass {
 
     private RebuiltMachineGlass() {}
 
-    public static List<Pair<Block, Integer>> choices() {
-        List<Pair<Block, Integer>> choices = new ArrayList<>();
-        choices.add(Pair.of(Blocks.glass, 0));
-        choices.add(Pair.of(GregTechAPI.sBlockGlass1, 10));
-        for (int meta = 0; meta <= 9; meta++) choices.add(Pair.of(BorosilicateGlass.getGlassBlock(), meta));
-        return choices;
-    }
+    // The outer trigger transform in chainAllGlasses hides the channel from StructureLib's discovery.
+    public static final IChannelDefinition CHANNEL = new IChannelDefinition() {
 
-    public static Integer tier(Block block, int meta) {
-        if (block == Blocks.glass && meta == 0) return 1;
-        if (block == GregTechAPI.sBlockGlass1 && meta == 10) return 2;
-        // GT265 initializes GlassTier during BartWorks init; the deprecated BorosilicateGlass reverse map is separate.
-        Integer tier = GlassTier.getGlassBlockTier(block, meta);
-        return tier != null && tier >= 3 && tier <= 12 ? tier : null;
+        @Override
+        public String getChannel() {
+            return GTStructureChannels.BOROGLASS.get();
+        }
+
+        @Override
+        public int getMaximumValue() {
+            // Builder validation can run before BartWorks and GTNL finish registering glass during init.
+            // getGlassList() freezes the list on first access, so defer it until post-init.
+            if (!GregTechAPI.sPostloadStarted) return GlassTier.getMaxTierIndex();
+            return GlassTier.getGlassList()
+                .size();
+        }
+    };
+
+    public static <T> IStructureElement<T> element(BiConsumer<T, Integer> setter, Function<T, Integer> getter) {
+        IStructureElement<T> glass = GTStructureUtility.chainAllGlasses(-1, setter, getter);
+        // Keep the native element visible to BlockRenderer when NEI looks up uses for a glass variant.
+        IStructureElement<T>[] elements = StructureUtility.ofChain(glass)
+            .fallbacks();
+        return new IStructureElementChain<>() {
+
+            @Override
+            public IStructureElement<T>[] fallbacks() {
+                return elements;
+            }
+
+            @Override
+            public List<String> getDescription(T context) {
+                // GTNL registers MAX glass beyond GT's UXV description table.
+                if (getter.apply(context) >= GlassTier.getTierLangKeys()
+                    .size()) return Collections.singletonList("GT5U.structure.tiered_glass");
+                return glass.getDescription(context);
+            }
+        };
     }
 }

@@ -7,21 +7,31 @@ import java.util.List;
 
 import com.google.common.collect.ImmutableList;
 
-/** Stable chemical identities and ideal volumetric proportions shared by execution and NEI. */
+/** Fluid amounts for a live terminal example or a frozen pre-terminal reaction. */
 public final class CompoundRecipe {
 
     public final String id;
     public final List<Component> components;
+    public final CriticalChemicalBlends.Result example;
+    /** Used only to settle legacy version 5 receipts. */
     public final int peakMultiplier;
-    /** Non-consumed integrated-circuit setting, equal to the required fluid count. */
     public final int selectorCircuit;
 
     CompoundRecipe(String id, int peakMultiplier, Component... components) {
         if (components.length < 2 || components.length > 9 || peakMultiplier < 1 || peakMultiplier > 100)
             throw new IllegalArgumentException("Invalid compound recipe");
         this.id = id;
+        this.example = null;
         this.peakMultiplier = peakMultiplier;
         this.selectorCircuit = components.length;
+        this.components = ImmutableList.copyOf(components);
+    }
+
+    CompoundRecipe(String id, CriticalChemicalBlends.Result example, Component... components) {
+        this.id = id;
+        this.example = example;
+        this.peakMultiplier = 0;
+        this.selectorCircuit = 0;
         this.components = ImmutableList.copyOf(components);
     }
 
