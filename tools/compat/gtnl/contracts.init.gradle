@@ -11,6 +11,22 @@ gradle.projectsEvaluated {
     ['patchedMc', 'injectedTags'].each { name ->
         if (sourceSets.findByName(name) != null) nativeOutputs += sourceSets.getByName(name).output
     }
+    def usePipeless = { JavaExec task, String scenario ->
+        def home = new File(output, scenario)
+        task.systemProperty 'gtsr.contract.minecraftHome', home.absolutePath
+        task.systemProperty 'gtsr.contract.pipeless', 'true'
+        task.doFirst {
+            def cfg = new File(home, 'config/gtsr/gtsr.cfg')
+            cfg.parentFile.mkdirs()
+            cfg.text = 'general {\n B:gtnlPipelessSteam=true\n}\n'
+        }
+    }
+    if (upstream.isPresent()) {
+        target.tasks.named('verifyCenterRecovery', JavaExec).configure { task ->
+            task.classpath += target.files(upstream.get())
+            usePipeless(task, 'center')
+        }
+    }
     def suites = [
         gtnlSelectionContract: 'GtnlSelectionContract',
         gtnlPaymentContract: 'GtnlPaymentContract',
@@ -28,15 +44,7 @@ gradle.projectsEvaluated {
             if (upstream.isPresent()) classpath += target.files(upstream.get())
             maxHeapSize = '1G'
             systemProperty 'java.awt.headless', 'true'
-            if (mainName == 'GtnlPaymentContract') {
-                def home = new File(output, 'payment')
-                systemProperty 'gtsr.contract.minecraftHome', home.absolutePath
-                doFirst {
-                    def cfg = new File(home, 'config/gtsr/gtsr.cfg')
-                    cfg.parentFile.mkdirs()
-                    cfg.text = 'general {\n B:gtnlPipelessSteam=true\n}\n'
-                }
-            }
+            if (mainName == 'GtnlPaymentContract') usePipeless(delegate, 'payment')
             if (mainName == 'GtnlSelectionContract') args new File(output, 'selection').absolutePath
             if (mainName == 'GtnlMixinTransformContract') args new File(output, 'mixin').absolutePath
             doFirst {
