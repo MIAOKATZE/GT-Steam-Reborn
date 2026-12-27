@@ -20,10 +20,7 @@ import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
 import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
-import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.critical.CriticalEnergyPorts.FluidAmount;
-import com.miaokatze.gtsr.common.isotope.IsotopeRecipes;
-import com.miaokatze.gtsr.common.items.IrradiatedDust;
 import com.miaokatze.gtsr.common.machine.MTECriticalMachine;
 import com.miaokatze.gtsr.common.machine.hatch.critical.MTEHatchCriticalInputME;
 
@@ -40,8 +37,9 @@ import gtnhintergalactic.config.IGConfig;
 public final class CriticalEnergyRuntime {
 
     public static final int CYCLE_TICKS = CriticalEnergyMath.CYCLE_TICKS;
-    public static final int CHEMICAL_COMPOUND_SCHEMA = 5;
     private static final int CHEMICAL_POLICY_REACTION_V5 = 5;
+    private static final int CHEMICAL_POLICY_BLEND_V6 = 6;
+    public static final int CHEMICAL_COMPOUND_SCHEMA = CHEMICAL_POLICY_BLEND_V6;
     private static final int TURBINE_POLICY = 5;
     private static final ItemStack[] NO_ITEMS = new ItemStack[0];
     private static final FluidStack[] NO_FLUIDS = new FluidStack[0];
@@ -146,7 +144,7 @@ public final class CriticalEnergyRuntime {
             data.setInteger("progress", ++progress);
             data.setLong("lastWorkTick", state.worldObj.getTotalWorldTime());
             boolean periodicDirty = progress == 1 || progress == CYCLE_TICKS || progress % 20 == 0;
-            state.setRuntimeBatch(progress, CYCLE_TICKS, 0, "工作 " + progress + "/" + CYCLE_TICKS, periodicDirty);
+            state.setRuntimeBatch(progress, CYCLE_TICKS, 0, "运行中", periodicDirty);
             if (progress < CYCLE_TICKS) return;
         }
         List<FluidAmount> fluids = readFluids(data.getTagList("outputs", 10));
@@ -251,8 +249,9 @@ public final class CriticalEnergyRuntime {
                 .filter(hatch -> hatch.getClass() != MTEHatchCriticalInputME.class)
                 .collect(Collectors.toList()),
             host.getCriticalDualInputHatches())) return state.fail("不支持的化学流体输入实现，原料保留");
-        if (data.hasKey("chemicalCompoundPayment")) compoundPaymentPolicy(data, schema);
-        if (schema != CHEMICAL_COMPOUND_SCHEMA || data.hasKey("chemicalWindow")) {
+        boolean fresh = !hasChemicalEscrow(data);
+        if (!fresh) compoundPaymentPolicy(data, schema);
+        if (fresh && (schema != CHEMICAL_COMPOUND_SCHEMA || data.hasKey("chemicalWindow"))) {
             data.setInteger("chemicalSchema", CHEMICAL_COMPOUND_SCHEMA);
             data.removeTag("chemicalWindow");
             state.markDirty();
@@ -260,21 +259,18 @@ public final class CriticalEnergyRuntime {
         List<CriticalEnergyPorts.Input> snapshot = CriticalEnergyPorts.snapshot(host);
         UUID owner = WirelessNetworkManager.processInitialSettings(host.getBaseMetaTileEntity());
         if (owner == null) return state.fail("无线网络缺少控制器owner身份");
-        if (!data.hasKey("chemicalCompoundPayment")) {
-            int circuit = CriticalChemicalCircuit.read(host.getCriticalInputBusses());
-            if (circuit == CriticalChemicalCircuit.MISSING) return state.fail("输入总线缺少编程电路，需设置编号2至9");
-            if (circuit == CriticalChemicalCircuit.INVALID) return state.fail("编程电路编号必须为2至9，原料保留");
-            if (circuit == CriticalChemicalCircuit.CONFLICT) return state.fail("输入总线存在不同编号的编程电路，原料保留");
-            if (!captureCompoundPayment(state, data, snapshot, owner, circuit)) return false;
+        // Do not freeze a new setting or leave an escrow behind if an input fails simulation.
+        NBTTagCompound manifest = fresh ? new NBTTagCompound() : data;
+        if (fresh) {
+            if (!CriticalChemicalPayment.capture(state, manifest, snapshot)) return false;
+            manifest.setInteger("chemicalSchema", CHEMICAL_COMPOUND_SCHEMA);
+            manifest.setInteger("chemicalPaymentPolicy", CHEMICAL_POLICY_BLEND_V6);
         } else if (!owner.toString()
             .equals(data.getString("chemicalEscrowOwner"))) {
                 return state.fail("化学已付燃料收款人变化，需先核验托管");
             }
-        NBTTagList payment = data.getTagList("chemicalCompoundPayment", 10);
+        NBTTagList payment = manifest.getTagList("chemicalCompoundPayment", 10);
         validateCompoundPayment(payment);
-        // Validate frozen selector/identity before touching any remaining physical source.
-        if (compoundPaymentMatch(data, false) == null)
-            throw new IllegalStateException("Invalid frozen compound selection");
         CriticalEnergyPorts.Allocation allocation = new CriticalEnergyPorts.Allocation(snapshot);
         List<CriticalEnergyPorts.Debit> debits = new ArrayList<>();
         Map<CriticalEnergyPorts.Debit, NBTTagCompound> paidEntries = new java.util.IdentityHashMap<>();
@@ -289,7 +285,20 @@ public final class CriticalEnergyRuntime {
                 paidEntries.put(debit, entry);
             }
         }
+        // A pending batch can wait indefinitely on one hatch. Price it only once all missing stock is available.
+        CriticalChemicalPayment.Settlement settlement = compoundPaymentMatch(manifest);
         if (!CriticalEnergyPorts.canDebit(debits)) return state.fail("燃料库存已变化，等待重新收款");
+        if (fresh) {
+            data.setTag("chemicalCompoundPayment", payment);
+            data.setTag("chemicalPaymentBlend", manifest.getCompoundTag("chemicalPaymentBlend"));
+            data.setString("chemicalPaymentRecipe", manifest.getString("chemicalPaymentRecipe"));
+            data.setInteger("chemicalPaymentPolicy", CHEMICAL_POLICY_BLEND_V6);
+            data.setString("chemicalEscrowOwner", owner.toString());
+            data.setString(
+                "chemicalPaymentId",
+                UUID.randomUUID()
+                    .toString());
+        }
         NBTTagList intent = new NBTTagList();
         Map<CriticalEnergyPorts.Debit, NBTTagCompound> receipts = new java.util.IdentityHashMap<>();
         for (CriticalEnergyPorts.Debit debit : debits) {
@@ -320,59 +329,27 @@ public final class CriticalEnergyRuntime {
             state.markDirty();
         });
         if (result.uncertain) return state.fail("化学燃料实扣结果不确定，已付明细与扣款意图保留待核验");
+        boolean uncharged = fresh && !result.complete && result.confirmedLitres.signum() == 0;
+        if (uncharged) {
+            clearCompoundPayment(data);
+            data.removeTag("chemicalPaymentId");
+            data.removeTag("chemicalDebitId");
+        }
         data.removeTag("chemicalDebitIntent");
         data.setBoolean("uncertain", false);
         state.markDirty();
+        if (uncharged) return state.fail("燃料库存已变化，等待重新收款");
         if (!result.complete) return state.fail("全仓批次实收未齐；已付流体托管，等待剩余原料");
-        return fundCompoundPayment(state, data, owner);
+        return fundCompoundPayment(state, data, owner, settlement);
     }
 
-    /** Fix the complete visible snapshot before extracting any source, including zero-heat diluents. */
-    private static boolean captureCompoundPayment(CriticalMachineState state, NBTTagCompound data,
-        List<CriticalEnergyPorts.Input> snapshot, UUID owner, int circuit) {
-        Map<GTUtility.FluidId, BigInteger> volumes = new LinkedHashMap<>();
-        Map<GTUtility.FluidId, FluidStack> fluids = new LinkedHashMap<>();
-        for (CriticalEnergyPorts.Input input : snapshot) {
-            GTUtility.FluidId id = GTUtility.FluidId.create(input.fluid);
-            volumes.merge(id, BigInteger.valueOf(input.amount), BigInteger::add);
-            fluids.putIfAbsent(id, input.fluid);
-        }
-        List<CriticalGTRecipes.ChemicalFuel> fuels = CriticalGTRecipes.chemicalFuels();
-        CriticalChemicalRecipes.Match match = CriticalChemicalRecipes.best(fuels, volumes, circuit);
-        if (match == null || !match.evaluation.eligible) {
-            state.setRuntimeBatch(0, 0, 0, "未匹配复合配方：缺少所需流体或流体配比不符；请按NEI比例投料，原料保留");
-            return false;
-        }
-        Map<GTUtility.FluidId, CriticalGTRecipes.ChemicalFuel> definitions = new LinkedHashMap<>();
-        for (CriticalGTRecipes.ChemicalFuel fuel : fuels)
-            definitions.putIfAbsent(GTUtility.FluidId.create(fuel.fluid), fuel);
-        NBTTagList payment = new NBTTagList();
-        for (Map.Entry<GTUtility.FluidId, BigInteger> volume : volumes.entrySet()) {
-            if (volume.getValue()
-                .signum() <= 0) continue;
-            NBTTagCompound entry = fluids.get(volume.getKey())
-                .writeToNBT(new NBTTagCompound());
-            CriticalGTRecipes.ChemicalFuel fuel = definitions.get(volume.getKey());
-            entry.setString(
-                "targetLitres",
-                volume.getValue()
-                    .toString());
-            entry.setString("confirmedLitres", "0");
-            entry.setString("euPerL", fuel == null ? "0" : fuel.euPerL.toString());
-            entry.setInteger("spectrum", fuel == null ? -1 : fuel.spectrum);
-            payment.appendTag(entry);
-        }
-        data.setTag("chemicalCompoundPayment", payment);
-        data.setInteger("chemicalPaymentPolicy", CHEMICAL_POLICY_REACTION_V5);
-        data.setInteger("chemicalPaymentCircuit", circuit);
-        data.setString("chemicalPaymentRecipe", match.recipe.id);
-        data.setString("chemicalEscrowOwner", owner.toString());
-        data.setString(
-            "chemicalPaymentId",
-            UUID.randomUUID()
-                .toString());
-        state.markDirty();
-        return true;
+    private static void clearCompoundPayment(NBTTagCompound data) {
+        data.removeTag("chemicalCompoundPayment");
+        data.removeTag("chemicalPaymentPolicy");
+        data.removeTag("chemicalPaymentCircuit");
+        data.removeTag("chemicalPaymentRecipe");
+        data.removeTag("chemicalPaymentBlend");
+        data.removeTag("chemicalEscrowOwner");
     }
 
     private static void validateCompoundPayment(NBTTagList payment) {
@@ -385,6 +362,9 @@ public final class CriticalEnergyRuntime {
             BigInteger price = number(entry, "euPerL");
             int spectrum = entry.getInteger("spectrum");
             if (fluid == null || !seen.add(GTUtility.FluidId.create(fluid))
+                || !entry.hasKey("confirmedLitres", 8)
+                || !entry.hasKey("euPerL", 8)
+                || !entry.hasKey("spectrum", 3)
                 || target.signum() <= 0
                 || paid.signum() < 0
                 || paid.compareTo(target) > 0
@@ -398,37 +378,43 @@ public final class CriticalEnergyRuntime {
     private static int compoundPaymentPolicy(NBTTagCompound data, int schema) {
         if (!data.hasKey("chemicalPaymentPolicy")) throw new IllegalStateException("Missing compound payment policy");
         int policy = data.getInteger("chemicalPaymentPolicy");
-        if (policy != CHEMICAL_POLICY_REACTION_V5) throw new IllegalStateException("Unknown compound payment policy");
-        if (schema != CHEMICAL_COMPOUND_SCHEMA)
-            throw new IllegalStateException("Compound payment policy does not match schema");
+        if (policy != CHEMICAL_POLICY_REACTION_V5 && policy != CHEMICAL_POLICY_BLEND_V6)
+            throw new IllegalStateException("Unknown compound payment policy");
+        if (schema != policy) throw new IllegalStateException("Compound payment policy does not match schema");
         return policy;
     }
 
-    private static boolean fundCompoundPayment(CriticalMachineState state, NBTTagCompound data, UUID owner) {
+    private static boolean fundCompoundPayment(CriticalMachineState state, NBTTagCompound data, UUID owner,
+        CriticalChemicalPayment.Settlement settlement) {
         NBTTagList payment = data.getTagList("chemicalCompoundPayment", 10);
-        validateCompoundPayment(payment);
         int policy = compoundPaymentPolicy(data, data.getInteger("chemicalSchema"));
-        CriticalChemicalRecipes.Match match = compoundPaymentMatch(data, true);
-        if (match == null || !match.evaluation.eligible) return state.fail("实付组成缺少完整复合方案，已付原料托管");
-        CriticalChemicalMath.Evaluation evaluation = match.evaluation;
+        for (int i = 0; i < payment.tagCount(); i++) {
+            NBTTagCompound entry = payment.getCompoundTagAt(i);
+            if (!number(entry, "targetLitres").equals(number(entry, "confirmedLitres")))
+                throw new IllegalStateException("Compound batch not fully paid");
+        }
         data.setString("owner", owner.toString());
-        data.setString("chemicalRecipe", match.recipe.id);
-        data.setInteger("chemicalBatchCircuit", data.getInteger("chemicalPaymentCircuit"));
+        data.setString("chemicalRecipe", data.getString("chemicalPaymentRecipe"));
+        if (policy == CHEMICAL_POLICY_REACTION_V5) {
+            data.removeTag("chemicalBatchBlend");
+            data.setInteger("chemicalBatchCircuit", data.getInteger("chemicalPaymentCircuit"));
+        } else {
+            data.removeTag("chemicalBatchCircuit");
+            data.setTag(
+                "chemicalBatchBlend",
+                data.getCompoundTag("chemicalPaymentBlend")
+                    .copy());
+        }
         data.setInteger("chemicalBatchRule", policy);
-        data.setInteger("chemicalEfficiencyHundredths", evaluation.efficiencyHundredths());
-        data.setString("chemicalBatchHeat", match.rawHeat.toString());
-        data.setString("chemicalBatchLitres", match.totalLitres.toString());
-        data.setString("lastRawHeat", match.rawHeat.toString());
+        data.setInteger("chemicalEfficiencyHundredths", settlement.efficiencyHundredths);
+        data.setString("chemicalBatchHeat", settlement.heat.toString());
+        data.setString("chemicalBatchLitres", settlement.litres.toString());
+        data.setString("lastRawHeat", settlement.heat.toString());
         data.setTag("chemicalBatchCredits", payment.copy());
-        data.removeTag("chemicalCompoundPayment");
-        data.removeTag("chemicalPaymentPolicy");
-        data.removeTag("chemicalPaymentCircuit");
-        data.removeTag("chemicalPaymentRecipe");
-        data.removeTag("chemicalEscrowOwner");
+        clearCompoundPayment(data);
         data.setTag("outputs", new NBTTagList());
         data.setTag("items", new NBTTagList());
-        // Keep the exact rational efficiency through settlement, flooring only this final EU.
-        data.setString("eu", evaluation.generatedEU.toString());
+        data.setString("eu", settlement.eu.toString());
         data.setInteger("nextWaterRemainder", data.getInteger("waterRemainder"));
         data.setInteger("nextGenerationRemainder", data.getInteger("generationRemainder"));
         data.setInteger("progress", 0);
@@ -441,16 +427,16 @@ public final class CriticalEnergyRuntime {
         return true;
     }
 
-    private static CriticalChemicalRecipes.Match compoundPaymentMatch(NBTTagCompound data, boolean requireFullyPaid) {
+    private static CriticalChemicalPayment.Settlement compoundPaymentMatch(NBTTagCompound data) {
+        if (compoundPaymentPolicy(data, data.getInteger("chemicalSchema")) == CHEMICAL_POLICY_BLEND_V6)
+            return CriticalChemicalPayment.verify(data);
+        // Version 5 receipts retain their original fixed reaction and circuit, even after a preset edit.
         NBTTagList payment = data.getTagList("chemicalCompoundPayment", 10);
-        compoundPaymentPolicy(data, data.getInteger("chemicalSchema"));
         List<CriticalGTRecipes.ChemicalFuel> fuels = new ArrayList<>();
         Map<GTUtility.FluidId, BigInteger> paid = new LinkedHashMap<>();
         for (int i = 0; i < payment.tagCount(); i++) {
             NBTTagCompound entry = payment.getCompoundTagAt(i);
             BigInteger litres = number(entry, "targetLitres");
-            if (requireFullyPaid && !litres.equals(number(entry, "confirmedLitres")))
-                throw new IllegalStateException("Compound batch not fully paid");
             FluidStack fluid = FluidStack.loadFluidStackFromNBT(entry);
             paid.put(GTUtility.FluidId.create(fluid), litres);
             BigInteger price = number(entry, "euPerL");
@@ -461,7 +447,13 @@ public final class CriticalEnergyRuntime {
         String recipe = data.getString("chemicalPaymentRecipe");
         if (circuit < 2 || circuit > 9 || recipe.isEmpty())
             throw new IllegalStateException("Missing frozen compound selection");
-        return CriticalChemicalRecipes.matchExact(fuels, paid, circuit, recipe);
+        CriticalChemicalRecipes.Match match = CriticalChemicalRecipes.matchExact(fuels, paid, circuit, recipe);
+        if (match == null || !match.evaluation.eligible) throw new IllegalStateException("Invalid frozen reaction");
+        return new CriticalChemicalPayment.Settlement(
+            match.totalLitres,
+            match.rawHeat,
+            match.evaluation.generatedEU,
+            match.evaluation.efficiencyHundredths());
     }
 
     public static boolean hasChemicalEscrow(NBTTagCompound data) {
@@ -498,11 +490,7 @@ public final class CriticalEnergyRuntime {
             WirelessNetworkManager.strongCheckOrAddUser(owner);
             if (eu.signum() > 0 && !WirelessNetworkManager.addEUToGlobalEnergyMap(owner, eu))
                 throw new IllegalStateException("Wireless chemical closeout rejected");
-            data.removeTag("chemicalCompoundPayment");
-            data.removeTag("chemicalPaymentPolicy");
-            data.removeTag("chemicalPaymentCircuit");
-            data.removeTag("chemicalPaymentRecipe");
-            data.removeTag("chemicalEscrowOwner");
+            clearCompoundPayment(data);
             data.setBoolean("uncertain", false);
             state.markDirty();
             return true;
@@ -544,25 +532,11 @@ public final class CriticalEnergyRuntime {
         List<CriticalEnergyPorts.Debit> debits = new ArrayList<>();
         List<FluidAmount> outputs = new ArrayList<>();
         double factor = dimensionFactor(state.worldObj);
-        BigInteger paidWater = BigInteger.ZERO, paidSalt = BigInteger.ZERO;
-        String waterStatus = "no_input", saltStatus = "no_input";
         int mode = Math.floorMod(data.getInteger("steamMode"), 6);
         boolean saltMode = data.getBoolean("solarSaltMode");
         boolean plasmaMode = data.getBoolean("solarPlasmaMode");
-        // Include configured circuits from both physical and network buses. They select a route, never a debit.
-        List<ItemStack> stock = java.util.Arrays.asList(host.criticalRecipeItemsSnapshot());
-        var stellar = IsotopeRecipes.stellar()
-            .stream()
-            .filter(
-                recipe -> recipe.mInputs.length == 1 || stock.stream()
-                    .anyMatch(item -> item != null && recipe.mInputs[1].isItemEqual(item)))
-            .collect(Collectors.toList());
-        boolean irradiation = stock.stream()
-            .anyMatch(
-                item -> item != null && item.stackSize > 0
-                    && (same(item, IrradiatedDust.source(true)) || same(item, IrradiatedDust.source(false))
-                        || stellar.stream()
-                            .anyMatch(r -> item.isItemEqual(r.mInputs[0]))));
+        CriticalSolarIrradiation targets = new CriticalSolarIrradiation(host.criticalRecipeItemsSnapshot(), snapshot);
+        boolean irradiation = targets.available();
         SolarSelection selection = plasmaMode ? selectPlasma(snapshot, factor, irradiation)
             : selectSolar(snapshot, factor, mode, saltMode, irradiation);
         if (selection == null) return failSolarInputs(state, snapshot, plasmaMode, saltMode, irradiation);
@@ -574,66 +548,10 @@ public final class CriticalEnergyRuntime {
         debits.addAll(allocation.take(solarCoolant(selection.coolant), selection.coolantLitres));
         if (selection.exciterLitres.signum() > 0)
             debits.addAll(allocation.take(solarExciter(selection.exciter), selection.exciterLitres));
-        if (plasmaMode) {
-            waterStatus = "inactive_mode";
-            saltStatus = "inactive_mode";
-        } else if (saltMode) {
-            paidSalt = selection.inputLitres;
-            saltStatus = "paid";
-            waterStatus = "inactive_mode";
-        } else {
-            paidWater = selection.inputLitres;
-            waterStatus = "paid";
-            saltStatus = "inactive_mode";
-        }
-        List<ItemStack> materialInputs = new ArrayList<>(), materialOutputs = new ArrayList<>();
-        int remaining = CriticalEnergyMath.IRRADIATION_PARALLEL;
-        for (int i = 0; i < 2 + stellar.size() && remaining > 0; i++) {
-            ItemStack input = i < 2 ? IrradiatedDust.source(i == 0) : stellar.get(i - 2).mInputs[0].copy();
-            if (input == null) continue;
-            // A previously boxed isotope carries its own clock. Fund the exact stack, including that NBT.
-            if (i >= 2) {
-                for (ItemStack item : stock) {
-                    if (item != null && item.stackSize > 0 && item.isItemEqual(input)) {
-                        input = item.copy();
-                        break;
-                    }
-                }
-            }
-            long available = 0;
-            for (ItemStack item : stock) if (same(item, input)) available += item.stackSize;
-            // More than one bus can advertise a selector for the same feed.
-            for (ItemStack paid : materialInputs) if (same(paid, input)) available -= paid.stackSize;
-            int count = (int) Math.min(remaining, available);
-            if (count <= 0) continue;
-            List<ItemStack> candidate = new ArrayList<>(materialOutputs);
-            List<FluidAmount> liquids = new ArrayList<>(outputs);
-            if (i < 2) {
-                var result = (i == 0 ? GTSRItemList.IrradiatedMoonDust : GTSRItemList.IrradiatedStoneDust).get(1);
-                result.stackSize = count;
-                candidate.add(result);
-            } else {
-                var recipe = stellar.get(i - 2);
-                for (ItemStack output : recipe.mOutputs) {
-                    ItemStack item = output.copy();
-                    item.stackSize = Math.multiplyExact(count, output.stackSize);
-                    candidate.add(item);
-                }
-                for (FluidStack output : recipe.mFluidOutputs)
-                    liquids.add(new FluidAmount(output, BigInteger.valueOf((long) output.amount * count)));
-            }
-            // Reserve every product of this reaction together before paying for the target.
-            if (CriticalEnergyPorts.outputs(host, liquids, candidate.toArray(NO_ITEMS)) == null) continue;
-            input.stackSize = count;
-            materialInputs.add(input);
-            materialOutputs = candidate;
-            outputs = liquids;
-            remaining -= count;
-        }
-        if (outputs.isEmpty() && materialInputs.isEmpty()) {
-            state.setRuntimeBatch(0, 0, 0, "没有完整可执行批次或输出空间不足");
-            return false;
-        }
+        targets.reserve(host, allocation, debits, outputs);
+        List<ItemStack> materialInputs = targets.costs;
+        if (outputs.isEmpty() && targets.products.isEmpty())
+            return state.failRuntime("runtime.output_blocked", "批次输出空间不足，工作流体和增效料已保留");
         if (!CriticalEnergyPorts.canDebit(debits)) return state.fail("输入仓库存已变化，等待下一批快照");
         // Native item funding is bounded by the irradiation parallel, independently of fluid volume.
         if (!materialInputs.isEmpty() && !state.fundCriticalInputs(materialInputs.toArray(NO_ITEMS), NO_FLUIDS))
@@ -643,7 +561,7 @@ public final class CriticalEnergyRuntime {
             data,
             debits,
             outputs,
-            materialOutputs.toArray(NO_ITEMS),
+            targets.products.toArray(NO_ITEMS),
             BigInteger.ZERO,
             data.getInteger("waterRemainder"));
         if (!funded) return false;
@@ -653,6 +571,8 @@ public final class CriticalEnergyRuntime {
         data.setBoolean("solarBatchPlasmaMode", plasmaMode);
         data.setString("solarPlasma", plasmaMode ? selection.plasma.id : "");
         data.setString("solarPlasmaLitres", plasmaMode ? selection.inputLitres.toString() : "0");
+        data.setString("solarStock", selection.stock.toString());
+        data.setString("solarOutput", selection.outputLitres.toString());
         data.setString("solarCoolant", selection.coolant.id);
         data.setString("solarExciter", selection.exciter.id);
         data.setString("solarCoolantLitres", selection.coolantLitres.toString());
@@ -663,18 +583,10 @@ public final class CriticalEnergyRuntime {
             selection.ratedEU.divide(BigInteger.valueOf(CYCLE_TICKS))
                 .toString());
         data.setDouble("solarLoad", selection.load);
-        data.setString("solarWater", paidWater.toString());
-        data.setString("solarSalt", paidSalt.toString());
-        data.setString("solarWaterStatus", waterStatus);
-        data.setString("solarSaltStatus", saltStatus);
+        data.setString("solarWater", !plasmaMode && !saltMode ? selection.inputLitres.toString() : "0");
+        data.setString("solarSalt", !plasmaMode && saltMode ? selection.inputLitres.toString() : "0");
         data.setBoolean("solarNightClaimed", true);
         data.setInteger("solarBatchSteamMode", mode);
-        data.setInteger("solarMoonDust", 0);
-        data.setInteger("solarStoneDust", 0);
-        for (ItemStack item : materialInputs) {
-            if (same(item, IrradiatedDust.source(true))) data.setInteger("solarMoonDust", item.stackSize);
-            if (same(item, IrradiatedDust.source(false))) data.setInteger("solarStoneDust", item.stackSize);
-        }
         state.markDirty();
         return true;
     }
@@ -735,7 +647,7 @@ public final class CriticalEnergyRuntime {
         CriticalSolarPolicy.Entry coolant, exciter;
         CriticalPlasmaCatalog.Entry plasma;
         FluidStack input, output;
-        BigInteger inputLitres, outputLitres, coolantLitres, exciterLitres, equivalentEU, ratedEU;
+        BigInteger stock, inputLitres, outputLitres, coolantLitres, exciterLitres, equivalentEU, ratedEU;
         double load;
     }
 
@@ -758,6 +670,7 @@ public final class CriticalEnergyRuntime {
                     candidate.input = plasma.input;
                     candidate.output = plasma.output;
                     BigInteger available = CriticalEnergyPorts.total(snapshot, candidate.input);
+                    candidate.stock = available;
                     candidate.inputLitres = plasma.batchLitres(available, factor, coolant, exciter)
                         .min(available);
                     candidate.outputLitres = candidate.inputLitres;
@@ -798,6 +711,7 @@ public final class CriticalEnergyRuntime {
                 candidate.output = saltMode ? MaterialMisc.SOLAR_SALT_HOT.getFluidStack(1) : steam(mode);
                 if (candidate.output == null) continue;
                 BigInteger available = CriticalEnergyPorts.total(snapshot, candidate.input);
+                candidate.stock = available;
                 if (saltMode) {
                     candidate.inputLitres = CriticalSolarPolicy.batchHotSaltLitres(available, factor, coolant, exciter)
                         .min(available);
@@ -832,7 +746,9 @@ public final class CriticalEnergyRuntime {
 
     private static boolean fund(CriticalMachineState state, NBTTagCompound data, List<CriticalEnergyPorts.Debit> debits,
         List<FluidAmount> outputs, ItemStack[] items, BigInteger eu, int remainder) {
-        if (items.length == 0 && !CriticalEnergyPorts.canDebit(debits)) return state.fail("输入仓库存已变化，等待下一批快照");
+        // Solar has already checked all fluid reservations before paying any item inputs.
+        if (state.getMachineKind() != CriticalMachineKind.SOLAR && !CriticalEnergyPorts.canDebit(debits))
+            return state.fail("输入仓库存已变化，等待下一批快照");
         List<FluidAmount> inputs = new ArrayList<>();
         for (CriticalEnergyPorts.Debit debit : debits)
             inputs.add(new FluidAmount(debit.source.fluid, BigInteger.valueOf(debit.amount)));
@@ -847,10 +763,6 @@ public final class CriticalEnergyRuntime {
             state.fail("输入仓提交结果不确定，批次已锁定");
             return false;
         }
-        data.setTag("outputs", writeFluids(outputs));
-        data.setTag("items", writeItems(items));
-        data.setString("eu", eu.toString());
-        data.setInteger("nextWaterRemainder", remainder);
         data.setInteger("progress", 0);
         data.setBoolean("funded", true);
         data.setBoolean("uncertain", false);
@@ -860,13 +772,6 @@ public final class CriticalEnergyRuntime {
                 .toString());
         state.markDirty();
         return true;
-    }
-
-    private static boolean same(ItemStack a, ItemStack b) {
-        return a != null && b != null
-            && a.getItem() == b.getItem()
-            && a.getItemDamage() == b.getItemDamage()
-            && ItemStack.areItemStackTagsEqual(a, b);
     }
 
     private static BigInteger number(NBTTagCompound data, String key) {

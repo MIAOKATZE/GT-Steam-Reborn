@@ -9,11 +9,11 @@ import gtPlusPlus.core.fluids.GTPPFluids;
 /** Production arithmetic/catalogue contracts with isolated native GT205 registration fixtures. */
 public final class CriticalCompoundContract {
     public static void main(String[] args) throws Exception {
-        Issue37RegistrationRegression.launch("CriticalCompoundRuntime", "5.09.54.205");
+        Issue37RegistrationRegression.launch("CriticalLegacyCompoundRuntime", "5.09.54.205");
     }
 }
 
-class CriticalCompoundRuntime {
+class CriticalLegacyCompoundRuntime {
     static int checks;
     static BigInteger b(long n) { return BigInteger.valueOf(n); }
     static void check(boolean value, String message) {

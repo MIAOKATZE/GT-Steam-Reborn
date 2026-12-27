@@ -12,18 +12,15 @@
         "common": [
           {
             "type": "line",
-            "text": " [item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] Loom: target selection & construction"
+            "text": "[right:Right-click] the Loom with the [item:gtsr:HubTerminal@0|Machine Terminal] to build, repair or dismantle a critical machine."
           },
           {
             "type": "line",
-            "text": "§bBuilds, repairs, and dismantles critical machines§r: Irradiance Boiler, Steam Pulse Core, Fuel Core, and Artificial Star."
-          },
-          {
-            "type": "divider"
+            "text": "Follow the hologram to build the Loom. Supply power and the materials listed for the selected machine."
           },
           {
             "type": "line",
-            "text": "§6Start§r: Build the Loom first, feed materials per the selected blueprint, then click \"Start Construction\"."
+            "text": "Supply materials all at once or in batches. Construction uses [fluid:grade6purifiedwater|Grade 6 Purified Water]."
           },
           {
             "type": "table",
@@ -45,57 +42,125 @@
                 "Dismantled salvage"
               ],
               [
-                "Completed Host Hatches",
-                "Production inputs & outputs"
+                "Main machine I/O",
+                "Production inputs and outputs"
               ]
             ]
+          },
+          {
+            "type": "line",
+            "text": "After construction, use the terminal on the §bmain controller§r to configure production."
+          },
+          {
+            "type": "line",
+            "text": "Use the Loom to repair the main structure or controller. Replace missing Loom blocks and GT hatches by hand."
+          },
+          {
+            "type": "warning",
+            "text": "Dismantling recovers only part of the installed materials. Check the confirmation before proceeding."
+          },
+          {
+            "type": "line",
+            "role": "credit",
+            "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r"
+          }
+        ],
+        "quick": [
+          {
+            "type": "line",
+            "text": "[right:Right-click] the Loom with the [item:gtsr:HubTerminal@0|Machine Terminal] to build, repair or dismantle a critical machine."
+          },
+          {
+            "type": "line",
+            "text": "Follow the hologram to build the Loom. Supply power and the materials listed for the selected machine."
+          },
+          {
+            "type": "line",
+            "text": "After construction, use the terminal on the §bmain controller§r to configure production."
+          },
+          {
+            "type": "warning",
+            "text": "Dismantling recovers only part of the installed materials. Check the confirmation before proceeding."
+          },
+          {
+            "type": "line",
+            "role": "credit",
+            "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r"
+          }
+        ],
+        "detail": [
+          {
+            "type": "line",
+            "text": "[right:Right-click] the Loom with the [item:gtsr:HubTerminal@0|Machine Terminal] to build, repair or dismantle a critical machine."
+          },
+          {
+            "type": "line",
+            "text": "Follow the hologram to build the Loom. Supply power and the materials listed for the selected machine."
+          },
+          {
+            "type": "line",
+            "text": "Keep all chunks in the §e112 × 112§r area loaded during construction and operation."
+          },
+          {
+            "type": "line",
+            "text": "Supply materials all at once or in batches. Construction uses [fluid:grade6purifiedwater|Grade 6 Purified Water]."
+          },
+          {
+            "type": "table",
+            "columns": [
+              "Port",
+              "Supplies / Receives"
+            ],
+            "rows": [
+              [
+                "Loom Input Bus / Hatch",
+                "Structural materials & construction fluids"
+              ],
+              [
+                "Loom Energy Hatch",
+                "Power for construction & repair"
+              ],
+              [
+                "Loom Output",
+                "Dismantled salvage"
+              ],
+              [
+                "Main machine I/O",
+                "Production inputs and outputs"
+              ]
+            ]
+          },
+          {
+            "type": "line",
+            "text": "After construction, use the terminal on the §bmain controller§r to configure production."
           },
           {
             "type": "divider"
           },
           {
             "type": "line",
-            "text": "§6Repair§r: If the main structure or controller is missing, click \"Repair Structure\" on the Loom; the Loom itself and real GT hatches must be replaced manually."
+            "text": "Use the Loom to repair the main structure or controller. Replace missing Loom blocks and GT hatches by hand."
           },
           {
             "type": "warning",
-            "text": "\"Start/Stop Construction\" only controls building; once complete, start production at the main controller."
+            "text": "Dismantling recovers only part of the installed materials. Check the confirmation before proceeding."
           },
           {
             "type": "line",
-            "text": "§6Dismantle§r: Click \"Dismantle Target\" and confirm; the current batch finishes first. Hand-built Loom blocks, real GT hatches, and their contents are kept."
+            "text": "The current batch finishes before dismantling. The hand-built Loom, GT hatches and their contents remain."
           },
           {
             "type": "line",
-            "text": "§7Uninstalled materials are refunded in full; installed controller returns at most 1; other installed materials salvage at 10% rounded down; spent construction fluids are not refunded. Legacy projects follow the per-item salvage prompt."
+            "text": "Recover all unused items, up to one main controller and 10% of other installed materials, rounded down per type."
           },
           {
             "type": "line",
-            "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r",
-            "role": "credit"
-          }
-        ],
-        "quick": [
-          {
-            "type": "line",
-            "text": " [item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] Loom: target selection & construction"
+            "text": "Spent construction fluids are lost. Older builds use the recovery chances shown in the confirmation."
           },
           {
             "type": "line",
-            "text": "§bBuilds, repairs, and dismantles critical machines."
-          },
-          {
-            "type": "line",
-            "text": "Feed materials and power to the Loom; run production on the host."
-          },
-          {
-            "type": "warning",
-            "text": "Dismantling only partially salvages installed materials—check the confirmation prompt."
-          },
-          {
-            "type": "line",
-            "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r",
-            "role": "credit"
+            "role": "credit",
+            "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r"
           }
         ]
       }
@@ -109,34 +174,34 @@
         "common": [
           {
             "type": "line",
-            "text": " [item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] controller: operation and I/O management"
+            "text": "[right:Right-click] the controller with the [item:gtsr:HubTerminal@0|Machine Terminal] to check output, efficiency and water recovery."
           },
           {
             "type": "line",
-            "text": "Accepts all six steam types mixed together; sends power to the team wireless grid every §e20 s§r."
+            "text": "Mix any of the six steam types. Power reaches the team wireless grid every §e20 s§r."
           },
           {
             "type": "line",
-            "text": "§6Cycle EU = total input heat × cycle efficiency§r. Starts at 100%, capped at 2,000%."
+            "text": "The change in §einput heat§r sets this cycle’s efficiency. It starts at §a100%§r and caps at §a2,000%§r."
           },
           {
             "type": "table",
             "columns": [
-              "This Cycle / Previous Heat",
-              "Efficiency Change"
+              "Heat vs. last cycle",
+              "Efficiency change"
             ],
             "rows": [
               [
                 "Above 110%",
-                "§a+10 pp"
+                "§a+10 percentage points§r"
               ],
               [
-                "90%–110% (inclusive)",
+                "90%–110% inclusive",
                 "Unchanged"
               ],
               [
                 "Below 90%",
-                "§c−10 pp"
+                "§c−10 percentage points§r"
               ]
             ]
           },
@@ -149,11 +214,11 @@
           },
           {
             "type": "line",
-            "text": "Drains all steam in hatches on start; steam added mid-cycle counts toward the next cycle."
+            "text": "Each cycle takes all available steam at the start. New steam waits for the next cycle."
           },
           {
             "type": "line",
-            "text": "Returns [fluid:ic2distilledwater|Distilled Water]; if output is blocked, power is sent only after draining."
+            "text": "Drain [fluid:ic2distilledwater|Distilled Water] to receive power."
           },
           {
             "type": "line",
@@ -168,40 +233,40 @@
         "detail": [
           {
             "type": "line",
-            "text": " [item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] controller: operation and I/O management"
+            "text": "[right:Right-click] the controller with the [item:gtsr:HubTerminal@0|Machine Terminal] to check output, efficiency and water recovery."
           },
           {
             "type": "line",
-            "text": "Accepts all six steam types mixed together; sends power to the team wireless grid every §e20 s§r."
+            "text": "Mix any of the six steam types. Power reaches the team wireless grid every §e20 s§r."
           },
           {
             "type": "line",
-            "text": "§6Cycle EU = total input heat × cycle efficiency§r. Starts at 100%, capped at 2,000%."
+            "text": "The change in §einput heat§r sets this cycle’s efficiency. It starts at §a100%§r and caps at §a2,000%§r."
           },
           {
             "type": "table",
             "columns": [
-              "This Cycle / Previous Heat",
-              "Efficiency Change"
+              "Heat vs. last cycle",
+              "Efficiency change"
             ],
             "rows": [
               [
                 "Above 110%",
-                "§a+10 pp"
+                "§a+10 percentage points§r"
               ],
               [
-                "90%–110% (inclusive)",
+                "90%–110% inclusive",
                 "Unchanged"
               ],
               [
                 "Below 90%",
-                "§c−10 pp"
+                "§c−10 percentage points§r"
               ]
             ]
           },
           {
             "type": "line",
-            "text": "Example: previous 1,000 EU at 150%; feeding 1,200 EU raises efficiency to 160% and outputs 1,920 EU."
+            "text": "At 150% efficiency, raising heat from 1,000 to 1,200 EU gives 160% efficiency and 1,920 EU."
           },
           {
             "type": "line",
@@ -213,43 +278,40 @@
           {
             "type": "table",
             "columns": [
-              "Fluid (Standard)",
-              "Heat (EU/L)",
-              "Fluid (Dense)",
-              "Heat (EU/L)"
+              "Steam",
+              "Standard",
+              "Dense"
             ],
             "rows": [
               [
-                " [fluid:steam|Steam] ",
+                "Steam",
                 "0.5",
-                " [fluid:densesteam|Dense Steam] ",
                 "500"
               ],
               [
-                " [fluid:ic2superheatedsteam|Superheated Steam] ",
+                "Superheated",
                 "1.5",
-                " [fluid:densesuperheatedsteam|Dense Superheated Steam] ",
                 "1,500"
               ],
               [
-                " [fluid:supercriticalsteam|Supercritical Steam] ",
+                "Supercritical",
                 "2.5",
-                " [fluid:densesupercriticalsteam|Dense Supercritical Steam] ",
                 "2,500"
               ]
-            ]
+            ],
+            "title": "Heat (EU/L)"
           },
           {
             "type": "line",
-            "text": "Returns [fluid:ic2distilledwater|Distilled Water] per 160 L consumed: 1 L for standard, 1,000 L for dense."
+            "text": "Per 160 L of steam, recover 1 L of [fluid:ic2distilledwater|Distilled Water] for standard steam or 1,000 L for dense steam."
           },
           {
             "type": "line",
-            "text": "Drains all steam in hatches on start; steam added mid-cycle counts toward the next cycle."
+            "text": "Each cycle takes all available steam at the start. New steam waits for the next cycle."
           },
           {
             "type": "line",
-            "text": "Returns [fluid:ic2distilledwater|Distilled Water]; if output is blocked, power is sent only after draining."
+            "text": "Drain [fluid:ic2distilledwater|Distilled Water] to receive power."
           },
           {
             "type": "line",
@@ -264,23 +326,27 @@
         "quick": [
           {
             "type": "line",
-            "text": " [item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] controller: operation and I/O management"
+            "text": "[right:Right-click] the controller with the [item:gtsr:HubTerminal@0|Machine Terminal] to check output, efficiency and water recovery."
           },
           {
             "type": "line",
-            "text": "Accepts all six steam types mixed; sends power to the team wireless grid every §e20 s§r."
+            "text": "Mix any of the six steam types. Power reaches the team wireless grid every §e20 s§r."
           },
           {
             "type": "line",
-            "text": "Compares consecutive §etotal heat§r: >+10% adds 10 pp efficiency, >−10% subtracts 10 pp, otherwise unchanged."
+            "text": "Efficiency rises if input heat increases by over 10% and falls if it drops by over 10%."
           },
           {
             "type": "line",
-            "text": "Applies new efficiency immediately; range 100%–2,000%, decays when idle."
+            "text": "Efficiency ranges from §a100% to 2,000%§r and falls while idle."
           },
           {
             "type": "line",
-            "text": "Returns [fluid:ic2distilledwater|Distilled Water]; blocked output delays power payout until drained."
+            "text": "Drain [fluid:ic2distilledwater|Distilled Water] to receive power."
+          },
+          {
+            "type": "line",
+            "text": "§7Built by the [item:gregtech:gt.blockmachines@14904|Mimetic Loom]."
           },
           {
             "type": "line",
@@ -342,22 +408,85 @@
         "machine": "CriticalSun"
       },
       "tiers": {
-        "quick": [
+        "common": [
           {
             "type": "line",
-            "text": " [item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] controller: operation and I/O management"
+            "text": "[right:Right-click] the controller with the [item:gtsr:HubTerminal@0|Machine Terminal] to ignite the star, pause fusion or set the parallel limit."
           },
           {
             "type": "line",
-            "text": "Ignites and sustains the star with §b[fluid:helium-3|Helium-3]§r, running GT fusion while hot; §e20 s§r per cycle, up to §a8,196 parallel§r."
+            "text": "Run multiple §bGT fusion recipes§r every §e20 s§r. Together they can use up to §e65,536§r parallels."
           },
           {
             "type": "line",
-            "text": "§ePausing fusion still consumes power and [fluid:helium-3|Helium-3]; only extinguishing stops upkeep.§r"
+            "text": "Fusion uses §a25%§r less power at §e8,192§r active parallels and §a50%§r less at full load."
+          },
+          {
+            "type": "curve",
+            "title": "",
+            "xLabel": "Active parallels",
+            "yLabel": "Extra savings (%)",
+            "xMax": 65536,
+            "yMax": 50,
+            "xTicks": [
+              0,
+              16384,
+              32768,
+              49152,
+              65536
+            ],
+            "yTicks": [
+              0,
+              25,
+              50
+            ],
+            "probe": 8192,
+            "series": [
+              {
+                "name": "Fusion only (upkeep unchanged)",
+                "model": "stellarSaving",
+                "color": "#51c2c4"
+              }
+            ]
+          },
+          {
+            "type": "table",
+            "columns": [
+              "Stage",
+              "Power (EU/t)",
+              "[fluid:helium-3|Helium-3] (L/t)"
+            ],
+            "rows": [
+              [
+                "Ignite · 20 s",
+                "§625,000,000,000§r",
+                "§b125,000§r"
+              ],
+              [
+                "Sustain",
+                "§61,000,000§r",
+                "§b100§r"
+              ]
+            ]
+          },
+          {
+            "type": "warning",
+            "text": "Pausing fusion or switching off the controller still costs EU and [fluid:helium-3|Helium-3]. Extinguish the star to stop upkeep."
           },
           {
             "type": "line",
-            "text": "Half of [fluid:helium-3|Helium-3] converts to [fluid:plasma.helium|Helium Plasma]. Fusion power loss pauses progress; losing upkeep requires re-ignition."
+            "text": "Ignition and upkeep turn §b2 L§r of [fluid:helium-3|Helium-3] into §d1 L§r of [fluid:plasma.helium|Helium Plasma]."
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "line",
+            "text": "Hatch color separates fusion inputs. Unpainted hatches are shared. Upkeep and ignition ignore color."
+          },
+          {
+            "type": "line",
+            "text": "Fusion resumes when power returns. Reignite after losing upkeep or breaking the structure."
           },
           {
             "type": "line",
@@ -369,62 +498,22 @@
             "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r"
           }
         ],
-        "common": [
+        "quick": [
           {
             "type": "line",
-            "text": " [item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] controller: operation and I/O management"
-          },
-          {
-            "type": "line",
-            "text": "Ignites and sustains the star with §b[fluid:helium-3|Helium-3]§r, running GT fusion while hot; §e20 s§r per cycle, up to §a8,196 parallel§r."
-          },
-          {
-            "type": "table",
-            "columns": [
-              "Stage",
-              "Power (EU/t)",
-              " [fluid:helium-3|Helium-3] (L/t)"
-            ],
-            "rows": [
-              [
-                "Ignition · 20 s",
-                "§c25,000,000,000",
-                "§b125,000"
-              ],
-              [
-                "Hot Upkeep",
-                "§c1,000,000",
-                "§b100"
-              ]
-            ]
+            "text": "[right:Right-click] the controller with the [item:gtsr:HubTerminal@0|Machine Terminal] to ignite the star, pause fusion or set the parallel limit."
           },
           {
             "type": "line",
-            "text": "Host energy hatches supply both §cupkeep + fusion power§r; every §b2 L [fluid:helium-3|Helium-3]§r consumed yields §d1 L [fluid:plasma.helium|Helium Plasma]§r."
+            "text": "Run multiple §bGT fusion recipes§r every §e20 s§r. Together they can use up to §e65,536§r parallels."
           },
           {
-            "type": "divider"
+            "type": "line",
+            "text": "More active parallels cut fusion power use by up to an extra §a50%§r."
           },
           {
-            "type": "table",
-            "columns": [
-              "Action / State",
-              "Result"
-            ],
-            "rows": [
-              [
-                "Pause fusion / main power off",
-                "Pauses crafting; keeps star sustained"
-              ],
-              [
-                "Insufficient fusion power only",
-                "Keeps progress; resumes once powered"
-              ],
-              [
-                "Extinguish / upkeep lost / broken",
-                "Stops upkeep; must re-ignite"
-              ]
-            ]
+            "type": "warning",
+            "text": "Pausing fusion or switching off the controller still costs EU and [fluid:helium-3|Helium-3]. Extinguish the star to stop upkeep."
           },
           {
             "type": "line",
@@ -439,95 +528,98 @@
         "detail": [
           {
             "type": "line",
-            "text": " [item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] controller: operation and I/O management"
+            "text": "[right:Right-click] the controller with the [item:gtsr:HubTerminal@0|Machine Terminal] to ignite the star, pause fusion or set the parallel limit."
           },
           {
             "type": "line",
-            "text": "Ignites and sustains the star with §b[fluid:helium-3|Helium-3]§r, running GT fusion while hot; §e20 s§r per cycle, up to §a8,196 parallel§r."
+            "text": "Run multiple §bGT fusion recipes§r every §e20 s§r. Together they can use up to §e65,536§r parallels."
+          },
+          {
+            "type": "line",
+            "text": "Accepts recipes up to §bUEV§r with a startup threshold of §e20,480,000,000 EU§r or less."
+          },
+          {
+            "type": "line",
+            "text": "Ignition costs §e10 trillion EU§r and §b50 million L§r of helium-3 in total."
           },
           {
             "type": "table",
             "columns": [
               "Stage",
               "Power (EU/t)",
-              " [fluid:helium-3|Helium-3] (L/t)"
+              "[fluid:helium-3|Helium-3] (L/t)"
             ],
             "rows": [
               [
-                "Ignition · 20 s",
-                "§c25,000,000,000",
-                "§b125,000"
+                "Ignite · 20 s",
+                "§625,000,000,000§r",
+                "§b125,000§r"
               ],
               [
-                "Hot Upkeep",
-                "§c1,000,000",
-                "§b100"
+                "Sustain",
+                "§61,000,000§r",
+                "§b100§r"
               ]
             ]
           },
           {
             "type": "line",
-            "text": "Ignition draws ~§c12 A MAX§r (total §c10 T EU§r and §b50,000,000 L [fluid:helium-3|Helium-3]§r); under-supply pauses ignition."
+            "text": "Ignition and upkeep turn §b2 L§r of [fluid:helium-3|Helium-3] into §d1 L§r of [fluid:plasma.helium|Helium Plasma]."
+          },
+          {
+            "type": "warning",
+            "text": "Pausing fusion or switching off the controller still costs EU and [fluid:helium-3|Helium-3]. Extinguish the star to stop upkeep."
           },
           {
             "type": "line",
-            "text": "Both ignition and upkeep convert half of [fluid:helium-3|Helium-3] into §d[fluid:plasma.helium|Helium Plasma]§r. Fusion recipes can be swapped while hot."
+            "text": "Fusion resumes when power returns. Reignite after losing upkeep or breaking the structure."
           },
           {
             "type": "divider"
           },
           {
             "type": "line",
-            "text": "Fixed 20 s cycle, no overclocking. §6Fusion power§r = base EU/t × parallel × power factor, plus upkeep."
+            "text": "Hatch color separates fusion inputs. Unpainted hatches are shared. Upkeep and ignition ignore color."
           },
           {
             "type": "line",
-            "text": "Power factor = base recipe seconds ÷ 400, clamped to §a0.1%§r–§a10%§r."
+            "text": "The same energy hatches power both. Only fusion draws less power at higher parallels."
           },
           {
-            "type": "table",
-            "columns": [
-              "Fusion Limit",
-              "Cap"
+            "type": "curve",
+            "title": "Fusion power savings",
+            "xLabel": "Active parallels",
+            "yLabel": "Extra savings (%)",
+            "xMax": 65536,
+            "yMax": 50,
+            "xTicks": [
+              0,
+              16384,
+              32768,
+              49152,
+              65536
             ],
-            "rows": [
-              [
-                "Base recipe tier",
-                "UEV"
-              ],
-              [
-                "Base recipe start energy",
-                "20,480,000,000 EU"
-              ],
-              [
-                "Parallel",
-                "8,196; limited by power, inputs & output space"
-              ]
+            "yTicks": [
+              0,
+              25,
+              50
+            ],
+            "probe": 8192,
+            "series": [
+              {
+                "name": "Additional savings",
+                "model": "stellarSaving",
+                "color": "#51c2c4"
+              }
             ]
           },
           {
-            "type": "divider"
+            "type": "line",
+            "text": "Save §a25%§r extra at §e8,192§r active parallels and §a50%§r at full load."
           },
           {
-            "type": "table",
-            "columns": [
-              "Action / State",
-              "Result"
-            ],
-            "rows": [
-              [
-                "Pause fusion / main power off",
-                "Pauses crafting; keeps star sustained"
-              ],
-              [
-                "Insufficient fusion power only",
-                "Keeps progress; resumes once powered"
-              ],
-              [
-                "Extinguish / upkeep lost / broken",
-                "Stops upkeep; must re-ignite"
-              ]
-            ]
+            "type": "line",
+            "text": "A fusion recipe already saving 95% draws just §a2.5%§r of its original power at full load."
           },
           {
             "type": "line",
@@ -573,84 +665,101 @@
         "common": [
           {
             "type": "line",
-            "text": " [item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] controller: operation and I/O management"
+            "text": "[right:Right-click] the controller with the [item:gtsr:HubTerminal@0|Machine Terminal] to blend fuels and save presets §eA, B or C§r."
           },
           {
             "type": "line",
-            "text": "Drains all fluids in input hatches every §e20 s§r and credits §6blended fuel EU§r to the team wireless grid."
+            "text": "Choose §e2–7 fuels§r and set their parts. Add one §boxidizer§r and [fluid:combustionpromotor|Combustion Promoter]."
+          },
+          {
+            "type": "warning",
+            "text": "Match the §efuel ratio§r in the input hatches exactly. Keep enough additives on hand."
           },
           {
             "type": "line",
-            "text": "§eCircuit number = component count§r (keep circuit in input bus). 128 recipes per group; see NEI for ratios."
+            "text": "Set doses of oxidizer, promoter and any special fluid §eper 100 parts of fuel§r."
           },
           {
-            "type": "divider"
+            "type": "line",
+            "text": "Align the oxidation curve and promoter ellipse with their §6orange targets§r for up to §a1,000×§r power."
           },
           {
-            "type": "table",
-            "title": "Recipe Groups",
-            "columns": [
-              "Circuit / Components",
-              "Required Ingredient",
-              "Peak Multiplier"
+            "type": "curve",
+            "title": "Oxidation",
+            "xLabel": "Burn progress (%)",
+            "yLabel": "Relative intensity",
+            "variant": 0,
+            "xMax": 100,
+            "yMax": 2,
+            "xTicks": [
+              0,
+              25,
+              50,
+              75,
+              100
             ],
-            "rows": [
-              [
-                "2",
-                "No fixed industrial component",
-                "×2–12"
-              ],
-              [
-                "3",
-                " [fluid:gasoline|Gasoline] ",
-                "×13–24"
-              ],
-              [
-                "4",
-                " [fluid:highoctanegasoline|High Octane Gasoline] ",
-                "×25–36"
-              ],
-              [
-                "5",
-                " [fluid:fluid.rocketfuelmixb|RP-1 Rocket Fuel] ",
-                "×37–48"
-              ],
-              [
-                "6",
-                " [fluid:fluid.rocketfuelmixd|Dense Hydrazine Fuel] ",
-                "×49–60"
-              ],
-              [
-                "7",
-                " [fluid:fluid.rocketfuelmixc|CN3H7O3 Rocket Fuel] ",
-                "×61–72"
-              ],
-              [
-                "8",
-                " [fluid:fluid.rocketfuelmixa|H8N4C2O4 Rocket Fuel] ",
-                "×73–86"
-              ],
-              [
-                "9",
-                " [fluid:fluid.rocketfuelmixa|H8N4C2O4 Rocket Fuel] + [fluid:combustionpromotor|Combustion Promoter] ",
-                "×87–100"
-              ]
+            "yTicks": [
+              0,
+              1,
+              2
+            ],
+            "probe": 50,
+            "series": [
+              {
+                "name": "Preset A",
+                "model": "blendOxidation",
+                "color": "#51c2c4"
+              },
+              {
+                "name": "Ideal curve",
+                "model": "blendOxidationIdeal",
+                "color": "#efb74d"
+              }
+            ]
+          },
+          {
+            "type": "curve",
+            "title": "Promoter",
+            "xLabel": "Burn progress (%)",
+            "yLabel": "Promoter intensity",
+            "variant": 1,
+            "xMax": 100,
+            "yMax": 100,
+            "xTicks": [
+              0,
+              25,
+              50,
+              75,
+              100
+            ],
+            "yTicks": [
+              0,
+              25,
+              50,
+              75,
+              100
+            ],
+            "probe": 50,
+            "series": [
+              {
+                "name": "Preset A",
+                "model": "blendPromoter",
+                "color": "#51c2c4"
+              },
+              {
+                "name": "Ideal curve",
+                "model": "blendPromoterIdeal",
+                "color": "#efb74d"
+              }
             ]
           },
           {
             "type": "line",
-            "text": "Each fuel keeps a fixed part count across blends: §e2–5 parts§r per fuel, §e1 part§r each for [fluid:ozone|Ozone] and [fluid:combustionpromotor|Combustion Promoter]. Scales proportionally; mismatches consume nothing."
-          },
-          {
-            "type": "divider"
+            "text": "Hover over fuels to see their properties. Adjust fuel ratios first, then fine-tune additive doses."
           },
           {
             "type": "line",
-            "text": "§6Base heat × effective multiplier = EU output§r. If multiple blends match a circuit, picks the highest EU output."
-          },
-          {
-            "type": "line",
-            "text": "Effective multiplier = 1 + (peak − 1) × (recipe volume share)²; extra fluids count toward total volume."
+            "text": "Power reaches the team wireless grid every §e20 s§r."
           },
           {
             "type": "line",
@@ -665,15 +774,188 @@
         "quick": [
           {
             "type": "line",
-            "text": " [item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] controller: operation and I/O management"
+            "text": "[right:Right-click] the controller with the [item:gtsr:HubTerminal@0|Machine Terminal] to blend fuels and save presets §eA, B or C§r."
           },
           {
             "type": "line",
-            "text": "Generates power by §bblended fuel types & volume ratio§r, crediting the team wireless grid every §e20 s§r."
+            "text": "Choose §e2–7 fuels§r and set their parts. Add one §boxidizer§r and [fluid:combustionpromotor|Combustion Promoter]."
+          },
+          {
+            "type": "warning",
+            "text": "Match the §efuel ratio§r in the input hatches exactly. Keep enough additives on hand."
           },
           {
             "type": "line",
-            "text": "Circuit 2–9 sets component count; feed NEI ratios (mismatches keep fluids untouched)."
+            "text": "Align the oxidation curve and promoter ellipse with their §6orange targets§r for up to §a1,000×§r power."
+          },
+          {
+            "type": "line",
+            "text": "Power reaches the team wireless grid every §e20 s§r."
+          },
+          {
+            "type": "line",
+            "text": "§7Built by the [item:gregtech:gt.blockmachines@14904|Mimetic Loom]."
+          },
+          {
+            "type": "line",
+            "role": "credit",
+            "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r"
+          }
+        ],
+        "detail": [
+          {
+            "type": "line",
+            "text": "[right:Right-click] the controller with the [item:gtsr:HubTerminal@0|Machine Terminal] to blend fuels and save presets §eA, B or C§r."
+          },
+          {
+            "type": "line",
+            "text": "Choose §e2–7 fuels§r and set their parts. Add one §boxidizer§r and [fluid:combustionpromotor|Combustion Promoter]."
+          },
+          {
+            "type": "warning",
+            "text": "Match the §efuel ratio§r in the input hatches exactly. Keep enough additives on hand."
+          },
+          {
+            "type": "line",
+            "text": "Set doses of oxidizer, promoter and any special fluid §eper 100 parts of fuel§r."
+          },
+          {
+            "type": "line",
+            "text": "Each additive dose scales with total fuel volume. Round each amount up to a whole litre."
+          },
+          {
+            "type": "line",
+            "text": "Align the oxidation curve and promoter ellipse with their §6orange targets§r for up to §a1,000×§r power."
+          },
+          {
+            "type": "curve",
+            "title": "Oxidation",
+            "xLabel": "Burn progress (%)",
+            "yLabel": "Relative intensity",
+            "variant": 0,
+            "xMax": 100,
+            "yMax": 2,
+            "xTicks": [
+              0,
+              25,
+              50,
+              75,
+              100
+            ],
+            "yTicks": [
+              0,
+              1,
+              2
+            ],
+            "probe": 50,
+            "series": [
+              {
+                "name": "Preset A",
+                "model": "blendOxidation",
+                "color": "#51c2c4"
+              },
+              {
+                "name": "Ideal curve",
+                "model": "blendOxidationIdeal",
+                "color": "#efb74d"
+              }
+            ]
+          },
+          {
+            "type": "curve",
+            "title": "Promoter",
+            "xLabel": "Burn progress (%)",
+            "yLabel": "Promoter intensity",
+            "variant": 1,
+            "xMax": 100,
+            "yMax": 100,
+            "xTicks": [
+              0,
+              25,
+              50,
+              75,
+              100
+            ],
+            "yTicks": [
+              0,
+              25,
+              50,
+              75,
+              100
+            ],
+            "probe": 50,
+            "series": [
+              {
+                "name": "Preset A",
+                "model": "blendPromoter",
+                "color": "#51c2c4"
+              },
+              {
+                "name": "Ideal curve",
+                "model": "blendPromoterIdeal",
+                "color": "#efb74d"
+              }
+            ]
+          },
+          {
+            "type": "line",
+            "text": "Preset A uses 10 parts [fluid:methane|methane], 3 [fluid:phenol|phenol], 12 [fluid:naphthenicacid|naphthenic acid] and 5 [fluid:benzene|benzene]."
+          },
+          {
+            "type": "line",
+            "text": "Use 42 parts [fluid:oxygen|oxygen] and 9 parts promoter per 100 fuel. A 30 L batch consumes 13 L and 3 L respectively."
+          },
+          {
+            "type": "table",
+            "title": "Changing only benzene in preset A",
+            "columns": [
+              "Benzene (parts)",
+              "Oxidation error",
+              "Promoter error",
+              "Output"
+            ],
+            "rows": [
+              [
+                "5",
+                "15.6%",
+                "9.2%",
+                "§e45.7×§r"
+              ],
+              [
+                "4",
+                "10.0%",
+                "9.9%",
+                "§e109.9×§r"
+              ],
+              [
+                "3",
+                "6.6%",
+                "11.2%",
+                "§a141.2×§r"
+              ],
+              [
+                "2",
+                "11.9%",
+                "12.8%",
+                "§e69.4×§r"
+              ]
+            ]
+          },
+          {
+            "type": "line",
+            "text": "For §a1,000×§r, keep oxidation deviation at or below §e5%§r and promoter deviation at or below §e4%§r."
+          },
+          {
+            "type": "line",
+            "text": "Keep both doses within §e2.5%§r of their recommendations and each fuel’s heat share within its knock limit."
+          },
+          {
+            "type": "line",
+            "text": "Fuel combinations and special fluids can change the ideal promoter ellipse. Fire Water shifts it left."
+          },
+          {
+            "type": "line",
+            "text": "Power reaches the team wireless grid every §e20 s§r."
           },
           {
             "type": "line",
@@ -14663,19 +14945,15 @@
         "common": [
           {
             "type": "line",
-            "text": "[item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] the controller: operation and I/O management"
+            "text": "[right:Right-click] the controller with the [item:gtsr:HubTerminal@0|Machine Terminal] to select a heating product and view its yield curve."
           },
           {
             "type": "line",
-            "text": "§fBoiler §8· §7Uses dimensional heat to make §bsteam§7, §6[fluid:molten.solarsalthot|hot solar salt]§7 or §dplasma§7, one route at a time."
+            "text": "Choose §bsteam§r, §6[fluid:molten.solarsalthot|hot solar salt]§r or §dplasma§r for each batch."
           },
           {
             "type": "line",
-            "text": "Stellar irradiation uses the target material. For multiple recipes, use the circuit shown in NEI."
-          },
-          {
-            "type": "line",
-            "text": "All targets share 256 parallel slots per 20-second cycle."
+            "text": "Irradiation uses eligible materials in all input hatches and buses, skipping anything the boiler can heat."
           },
           {
             "type": "dynamic",
@@ -14702,7 +14980,7 @@
           },
           {
             "type": "line",
-            "text": "§fMedia pairs §8· §7Each cell includes the dimension, coolant and exciter multipliers."
+            "text": "The dimension, coolant and exciter all affect yield."
           },
           {
             "type": "dynamic",
@@ -14713,7 +14991,7 @@
           },
           {
             "type": "line",
-            "text": "§fOne batch §8· §7Compare yields and heat for the same starting stock."
+            "text": "Use the terminal to compare yields at the same starting stock."
           },
           {
             "type": "dynamic",
@@ -14730,8 +15008,8 @@
             "type": "divider"
           },
           {
-            "type": "structure",
-            "text": "§fConstruction §8· §7Build with the §f[item:gregtech:gt.blockmachines@14904|Mimetic Loom]§7; hold [key:Left Shift] for hatch positions."
+            "type": "line",
+            "text": "§7Built by the [item:gregtech:gt.blockmachines@14904|Mimetic Loom]."
           },
           {
             "type": "dynamic",
@@ -14741,23 +15019,23 @@
         "detail": [
           {
             "type": "line",
-            "text": "[item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] the controller: operation and I/O management"
+            "text": "[right:Right-click] the controller with the [item:gtsr:HubTerminal@0|Machine Terminal] to select a heating product and view its yield curve."
           },
           {
             "type": "line",
-            "text": "§fBoiler §8· §7Uses dimensional heat to make §bsteam§7, §6[fluid:molten.solarsalthot|hot solar salt]§7 or §dplasma§7, one route at a time."
+            "text": "Choose §bsteam§r, §6[fluid:molten.solarsalthot|hot solar salt]§r or §dplasma§r for each batch."
           },
           {
             "type": "line",
-            "text": "Stellar irradiation uses the target material. For multiple recipes, use the circuit shown in NEI."
+            "text": "Irradiation uses eligible materials in all input hatches and buses, skipping anything the boiler can heat."
           },
           {
             "type": "line",
-            "text": "All targets share 256 parallel slots per 20-second cycle."
+            "text": "Targets share §e256§r parallels. Use the circuit shown in NEI to select a product. The circuit is kept."
           },
           {
             "type": "line",
-            "text": "Circuits are reusable. Reserve room for both item and fluid outputs."
+            "text": "Distilled water, cold solar salt and fluids that can become plasma are reserved for heating."
           },
           {
             "type": "dynamic",
@@ -14784,7 +15062,7 @@
           },
           {
             "type": "line",
-            "text": "§fMedia pairs §8· §7Each cell includes the dimension, coolant and exciter multipliers."
+            "text": "The dimension, coolant and exciter all affect yield."
           },
           {
             "type": "dynamic",
@@ -14795,7 +15073,7 @@
           },
           {
             "type": "line",
-            "text": "§fOne batch §8· §7Compare yields and heat for the same starting stock."
+            "text": "Use the terminal to compare yields at the same starting stock."
           },
           {
             "type": "dynamic",
@@ -14812,8 +15090,8 @@
             "type": "divider"
           },
           {
-            "type": "structure",
-            "text": "§fConstruction §8· §7Build with the §f[item:gregtech:gt.blockmachines@14904|Mimetic Loom]§7; hold [key:Left Shift] for hatch positions."
+            "type": "line",
+            "text": "§7Built by the [item:gregtech:gt.blockmachines@14904|Mimetic Loom]."
           },
           {
             "type": "dynamic",
@@ -14823,15 +15101,15 @@
         "quick": [
           {
             "type": "line",
-            "text": "[item:gtsr:HubTerminal@0|Machine Terminal] [right:Right-click] the controller: operation and I/O management"
+            "text": "[right:Right-click] the controller with the [item:gtsr:HubTerminal@0|Machine Terminal] to select a heating product and view its yield curve."
           },
           {
             "type": "line",
-            "text": "§fBoiler §8· §7Uses dimensional heat to make §bsteam§7, §6[fluid:molten.solarsalthot|hot solar salt]§7 or §dplasma§7, one route at a time."
+            "text": "Choose §bsteam§r, §6[fluid:molten.solarsalthot|hot solar salt]§r or §dplasma§r for each batch."
           },
           {
             "type": "line",
-            "text": "Stellar irradiation uses the target material. For multiple recipes, use the circuit shown in NEI."
+            "text": "Irradiation uses eligible materials in all input hatches and buses, skipping anything the boiler can heat."
           },
           {
             "type": "line",
@@ -14853,8 +15131,8 @@
             "type": "divider"
           },
           {
-            "type": "structure",
-            "text": "§fConstruction §8· §7Build with the §f[item:gregtech:gt.blockmachines@14904|Mimetic Loom]§7; hold [key:Left Shift] for hatch positions."
+            "type": "line",
+            "text": "§7Built by the [item:gregtech:gt.blockmachines@14904|Mimetic Loom]."
           },
           {
             "type": "dynamic",

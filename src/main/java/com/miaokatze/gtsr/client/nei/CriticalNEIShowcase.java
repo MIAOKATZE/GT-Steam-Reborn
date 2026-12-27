@@ -4,6 +4,7 @@
 package com.miaokatze.gtsr.client.nei;
 
 import static com.miaokatze.gtsr.api.recipe.CriticalNEILayout.*;
+import static com.miaokatze.gtsr.common.critical.CriticalChemicalBlends.MAX_MULTIPLIER;
 
 import java.util.List;
 
@@ -102,7 +103,9 @@ public final class CriticalNEIShowcase {
         if (chemical) {
             chemical(info, new Plot(flow(info, true)));
             chemicalRows(
-                CriticalRecipeMaps.formatted("simple.chemical.efficiency", info.compound.peakMultiplier),
+                CriticalRecipeMaps.formatted(
+                    "simple.chemical.efficiency",
+                    String.format(java.util.Locale.ROOT, "%.1f", info.compound.example.score)),
                 CriticalRecipeMaps
                     .formatted("simple.chemical.input_heat", number(new java.math.BigDecimal(info.inputHeat))),
                 CriticalRecipeMaps
@@ -414,17 +417,17 @@ public final class CriticalNEIShowcase {
         GL11.glPushMatrix();
         try {
             GL11.glTranslatef(x, CHEMICAL_BAR_Y + CHEMICAL_BAR_HEIGHT - 2, 0);
-            GL11.glScalef(1, info.compound.peakMultiplier / 100.0F, 1);
+            GL11.glScalef(1, (float) (info.compound.example.score / MAX_MULTIPLIER), 1);
             rect(2, -(CHEMICAL_BAR_HEIGHT - 4), CHEMICAL_BAR_WIDTH - 2, 0, GOLD);
         } finally {
             GL11.glPopMatrix();
         }
-        label("100x", x + CHEMICAL_BAR_WIDTH + 4, CHEMICAL_BAR_Y, GOLD);
+        label(MAX_MULTIPLIER + "x", x + CHEMICAL_BAR_WIDTH + 4, CHEMICAL_BAR_Y, GOLD);
         label("1x", x + CHEMICAL_BAR_WIDTH + 4, CHEMICAL_BAR_Y + CHEMICAL_BAR_HEIGHT - 9, MUTED);
     }
 
-    public static double chemicalFillHeight(int exampleMultiplier) {
-        return (CHEMICAL_BAR_HEIGHT - 4) * exampleMultiplier / 100.0;
+    public static double chemicalFillHeight(double exampleMultiplier) {
+        return (CHEMICAL_BAR_HEIGHT - 4) * exampleMultiplier / MAX_MULTIPLIER;
     }
 
     private static int phase(int duration) {

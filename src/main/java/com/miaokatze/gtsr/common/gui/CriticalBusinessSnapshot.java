@@ -21,7 +21,6 @@ import com.cleanroommc.modularui.value.sync.GenericSyncValue;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.miaokatze.gtsr.common.critical.CriticalConfiguration;
 import com.miaokatze.gtsr.common.critical.CriticalEnergyMath;
-import com.miaokatze.gtsr.common.critical.CriticalEnergyPorts;
 import com.miaokatze.gtsr.common.critical.CriticalMachineKind;
 import com.miaokatze.gtsr.common.critical.CriticalMachineState;
 import com.miaokatze.gtsr.common.critical.recipe.CriticalShellCatalog;
@@ -98,7 +97,7 @@ final class CriticalBusinessSnapshot {
             .serializer((packet, sample) -> sample.write(packet))
             .deserializer(CriticalBusinessSnapshot::read)
             .equals(
-                (a, b) -> a.construction.same(b.construction) && Arrays.equals(a.text, b.text)
+                (a, b) -> a == b || a.construction.same(b.construction) && Arrays.equals(a.text, b.text)
                     && a.economyVersion == b.economyVersion
                     && Arrays.deepEquals(a.identities, b.identities)
                     && Arrays.deepEquals(a.runtime, b.runtime)
@@ -115,35 +114,41 @@ final class CriticalBusinessSnapshot {
         // All getters run in one server-thread call, before any subsequent machine tick can mutate the ledger.
         String[] text = new String[TEXT_FIELDS];
         Arrays.fill(text, "");
+        boolean construction = machine == null || machine.isKindSelector();
+        NBTTagCompound power = construction || state.getKind() == CriticalMachineKind.BATTERY ? null
+            : state.getPowerReadings();
         text[0] = state.getStatusCode() == 2 ? "status.2" : state.getDisplayStatusKey();
-        // Keep the reserved text fields; version 3 only widens the material quantities.
-        text[1] = Boolean.toString(state.isProductionEnabled());
-        text[2] = state.getRuntimeStatusKey();
-        text[3] = state.getRuntimeBlockerKey();
-        text[4] = state.getStatus();
-        text[5] = state.getSupplyTerraceNoticeKey();
-        text[6] = state.getSupplyTerraceNoticeDetail();
-        text[7] = Long.toString(state.getEnergyStored());
-        text[8] = Long.toString(state.getEnergyCapacity());
-        text[9] = Long.toString(state.getBatchEuPerTick());
-        List<CriticalEnergyPorts.Input> fluidInputs = machine == null ? java.util.Collections.emptyList()
-            : CriticalEnergyPorts.snapshot(machine);
-        CriticalMaterialSnapshot[] materials = {
-            CriticalMaterialSnapshot.capture(state.getConstructionNextItemCostsForGui(), new FluidStack[0]),
-            CriticalMaterialSnapshot.capture(new ItemStack[0], state.getConstructionNextFluidCostsForGui()),
-            CriticalMaterialSnapshot.capture(state.getConstructionMissingItemsForGui(), new FluidStack[0]),
-            CriticalMaterialSnapshot.capture(new ItemStack[0], state.getConstructionMissingFluidsForGui()),
-            machine == null ? emptyMaterial()
-                : CriticalMaterialSnapshot.capture(
-                    machine.criticalPhysicalItemsSnapshot(),
-                    CriticalEnergyPorts.quantities(fluidInputs, false)),
-            machine == null ? emptyMaterial()
-                : CriticalMaterialSnapshot
-                    .capture(machine.criticalOutputItemsSnapshot(), machine.criticalOutputFluidsSnapshot()),
-            machine == null ? emptyMaterial()
-                : CriticalMaterialSnapshot
-                    .capture(machine.criticalMEItemsSnapshot(), CriticalEnergyPorts.quantities(fluidInputs, true)) };
-        NBTTagCompound economy = state.getConstructionEconomySnapshot();
+        text[7] = text[8] = text[9] = "0";
+        if (construction) {
+            text[5] = state.getSupplyTerraceNoticeKey();
+            text[6] = state.getSupplyTerraceNoticeDetail();
+            if (machine == null) {
+                text[7] = Long.toString(state.getEnergyStored());
+                text[8] = Long.toString(state.getEnergyCapacity());
+            }
+        } else {
+            text[1] = Boolean.toString(state.isProductionEnabled());
+            boolean running = power != null && (power.getBoolean("running") || power.getBoolean("processing"));
+            text[2] = running ? "runtime.working" : state.getRuntimeStatusKey();
+            if (state.getStatusCode() == 2 && !"runtime.ready".equals(text[2]) && !"runtime.working".equals(text[2]))
+                text[3] = text[2];
+            // Do not send the changing progress message as part of every otherwise identical snapshot.
+            if ("runtime.blocked".equals(text[3])) text[4] = state.getStatus();
+            if (state.getKind() == CriticalMachineKind.SUN) text[9] = Long.toString(state.getBatchEuPerTick());
+        }
+        // Production consoles do not poll inventories or ME grids. Only construction uses a material list.
+        CriticalMaterialSnapshot[] materials = emptyMaterials();
+        if (machine == null) {
+            materials[0] = CriticalMaterialSnapshot
+                .capture(state.getConstructionNextItemCostsForGui(), new FluidStack[0]);
+            materials[1] = CriticalMaterialSnapshot
+                .capture(new ItemStack[0], state.getConstructionNextFluidCostsForGui());
+            materials[2] = CriticalMaterialSnapshot
+                .capture(state.getConstructionMissingItemsForGui(), new FluidStack[0]);
+            materials[3] = CriticalMaterialSnapshot
+                .capture(new ItemStack[0], state.getConstructionMissingFluidsForGui());
+        }
+        NBTTagCompound economy = construction ? state.getConstructionEconomySnapshot() : new NBTTagCompound();
         NBTTagList rows = economy.getTagList("rows", 10);
         if (rows.tagCount() > MAX_IDENTITIES) throw new IllegalStateException("Too many construction identities");
         String[][] identities = new String[rows.tagCount()][9];
@@ -156,15 +161,14 @@ final class CriticalBusinessSnapshot {
             identities[i][j] = value;
         }
         return new CriticalBusinessSnapshot(
-            CriticalConstructionSnapshot.capture(state),
+            construction ? CriticalConstructionSnapshot.capture(state) : CriticalConstructionSnapshot.production(state),
             text,
             economy.getInteger("version"),
             identities,
-            runtime(state),
+            power == null ? new String[0][] : runtime(state, power),
             new int[] { state.getKind()
-                .ordinal(), state.getParallelPlugins(), state.getSpeedPlugins(), state.getEfficiencyPlugins(),
-                state.getBatchProgress(), state.getBatchDuration(), state.getSteamMode(),
-                state.isLoomStructureValid() ? 1 : 0, 0,
+                .ordinal(), state.getParallelPlugins(), state.getSpeedPlugins(), state.getEfficiencyPlugins(), 0, 0,
+                state.getSteamMode(), construction && state.isLoomStructureValid() ? 1 : 0, 0,
                 // Keep the version-2 wire width; the former model-layout fields are reserved.
                 state.getGeometryVersion(), 0, 0 },
             materials,
@@ -432,101 +436,52 @@ final class CriticalBusinessSnapshot {
         return configuration[7] != 0;
     }
 
-    private static String[][] runtime(CriticalMachineState state) {
-        NBTTagCompound data = state.runtimeSnapshot()
-            .energy();
+    String value(String name) {
+        String key = "ui.runtime." + name;
+        for (String[] row : runtime) if (key.equals(row[0])) return row[1];
+        return "";
+    }
+
+    int integer(String name) {
+        try {
+            return Integer.parseInt(value(name));
+        } catch (NumberFormatException missing) {
+            return 0;
+        }
+    }
+
+    static String[][] runtime(CriticalMachineState state, NBTTagCompound data) {
+        CriticalMachineKind kind = state.getKind();
         List<String[]> rows = new ArrayList<>();
-        if (state.getKind() != CriticalMachineKind.SUN)
-            row(rows, "sample_scope", data.getBoolean("funded") ? "active" : "last");
-        if (state.getKind() == CriticalMachineKind.BATTERY) {
-            chemicalRows(rows, data);
-            row(rows, "batch_wireless", number(data, "eu") + " EU");
-            row(rows, "mean_power", decimal(number(data, "eu"), 400) + " EU/t");
-            row(rows, "last_wireless", number(data, "lastGeneratedEU") + " EU");
-        } else if (state.getKind() == CriticalMachineKind.TURBINE) {
-            BigInteger heat = number(data, "turbineRawHeat");
-            row(rows, "steam.heat", decimal(heat, 2) + " EU");
-            row(rows, "steam.multiplier", CriticalEnergyMath.efficiency(data.getInteger("efficiency")) + "%");
-            BigInteger previous = number(data, "turbinePreviousHeat");
-            row(rows, "steam.previous_heat", previous.signum() > 0 ? decimal(previous, 2) + " EU" : "—");
-            row(rows, "steam.water_remainder", Integer.toString(data.getInteger("waterRemainder")));
-            row(rows, "steam.return_water", number(data, "turbineWater") + " L");
-            for (int i = 0; i < 6; i++) row(rows, "steam.volume." + i, number(data, "turbineVolume" + i) + " L");
-            row(rows, "steam.generation_remainder", data.getInteger("generationRemainder") + " / 200 EU");
-            row(rows, "batch_wireless", number(data, "eu") + " EU");
-            row(rows, "mean_power", decimal(number(data, "eu"), 400) + " EU/t");
-            row(rows, "last_wireless", number(data, "lastGeneratedEU") + " EU");
-        } else if (state.getKind() == CriticalMachineKind.SOLAR) {
-            row(rows, "solar.route", Integer.toString(state.getSolarRoute()));
+        if (kind == CriticalMachineKind.SUN) {
+            row(rows, "sun.phase", Integer.toString(data.getInteger("phase")));
+            row(rows, "sun.production_paused", Boolean.toString(data.getBoolean("productionPaused")));
+            row(rows, "sun.sustaining", Boolean.toString(data.getBoolean("sustaining")));
+            row(rows, "sun.processing", Boolean.toString(data.getBoolean("processing")));
+            row(rows, "sun.parallel", Integer.toString(data.getInteger("parallel")));
+            row(rows, "sun.limit", Integer.toString(state.getStellarParallelLimit()));
+            if (data.getLong("ignitionDraw") > 0)
+                row(rows, "sun.ignition", Long.toString(data.getLong("ignitionDraw")));
+            if (data.getBoolean("legacy")) row(rows, "sun.legacy", "true");
+        } else if (kind == CriticalMachineKind.TURBINE) {
             row(
                 rows,
-                "solar.batch_route",
-                data.getBoolean("solarBatchPlasmaMode") ? "2" : data.getBoolean("solarBatchSaltMode") ? "1" : "0");
-            row(rows, "solar.mode", Integer.toString(state.getSteamMode()));
-            row(rows, "solar.batch_mode", Integer.toString(data.getInteger("solarBatchSteamMode")));
-            row(
-                rows,
-                "solar.dimension",
-                data.hasKey("solarFactor") ? Double.toString(data.getDouble("solarFactor")) : "—");
+                "steam.multiplier",
+                Integer.toString(CriticalEnergyMath.efficiency(data.getInteger("efficiency"))));
+            row(rows, "steam.water", number(data, "turbineWater").toString());
+            row(rows, "steam.power", decimal(number(data, "eu"), CriticalEnergyMath.CYCLE_TICKS));
+            row(rows, "steam.active", Boolean.toString(data.getBoolean("running")));
+        } else if (kind == CriticalMachineKind.SOLAR) {
+            row(rows, "solar.product", Integer.toString(state.getSolarProduct()));
+            row(rows, "solar.running", Boolean.toString(data.getBoolean("running")));
+            row(rows, "solar.factor", Double.toString(data.getDouble("solarFactor")));
             row(rows, "solar.coolant", data.getString("solarCoolant"));
             row(rows, "solar.exciter", data.getString("solarExciter"));
-            row(rows, "solar.coolant_litres", number(data, "solarCoolantLitres") + " L / 20 s");
-            row(rows, "solar.exciter_litres", number(data, "solarExciterLitres") + " L / 20 s");
-            row(
-                rows,
-                "solar.equivalent_power",
-                new BigDecimal(number(data, "solarEquivalentEU"))
-                    .divide(
-                        BigDecimal
-                            .valueOf(com.miaokatze.gtsr.common.critical.CriticalSolarPolicy.FULL_TURBINE_MULTIPLIER)
-                            .multiply(
-                                BigDecimal.valueOf(com.miaokatze.gtsr.common.critical.CriticalEnergyMath.CYCLE_TICKS)),
-                        3,
-                        java.math.RoundingMode.HALF_UP)
-                    .stripTrailingZeros()
-                    .toPlainString() + " EU/t");
-            row(rows, "solar.load", String.format(java.util.Locale.ROOT, "%.1f%%", data.getDouble("solarLoad") * 100D));
-            row(rows, "solar.powder_cap", "256 / 400 t");
-            row(rows, "solar.water", number(data, "solarWater") + " L");
-            row(rows, "solar.salt", number(data, "solarSalt") + " L");
+            row(rows, "solar.stock", number(data, "solarStock").toString());
+            row(rows, "solar.output", number(data, "solarOutput").toString());
             row(rows, "solar.plasma", data.getString("solarPlasma"));
-            row(rows, "solar.plasma_litres", number(data, "solarPlasmaLitres") + " L");
-            row(rows, "solar.water_status", data.getString("solarWaterStatus"));
-            row(rows, "solar.salt_status", data.getString("solarSaltStatus"));
-            row(rows, "solar.moon_dust", Integer.toString(data.getInteger("solarMoonDust")));
-            row(rows, "solar.stone_dust", Integer.toString(data.getInteger("solarStoneDust")));
-            row(rows, "solar.night", Boolean.toString(state.holdsNightForGui()));
-        } else if (state.getKind() == CriticalMachineKind.SUN) {
-            NBTTagCompound stellar = state.getStellarRuntimeSnapshot();
-            row(rows, "sun.phase", Integer.toString(stellar.getInteger("phase")));
-            row(rows, "sun.production_paused", Boolean.toString(stellar.getBoolean("productionPaused")));
-            row(
-                rows,
-                "sun.ignition_paid",
-                Long.toString(stellar.getLong("ignitionPaid")) + " / "
-                    + Long.toString(stellar.getLong("ignitionRequired"))
-                    + " EU");
-            row(
-                rows,
-                "sun.ignition_fuel",
-                Long.toString(stellar.getLong("ignitionHelium3Paid")) + " / "
-                    + Long.toString(stellar.getLong("ignitionHelium3Required"))
-                    + " L");
-            row(rows, "sun.sustain_power", Long.toString(stellar.getLong("sustainEuPerTick")) + " EU/t");
-            row(rows, "sun.sustain_fuel", Long.toString(stellar.getLong("sustainHelium3PerTick")) + " L/t");
-            row(rows, "sun.run_power", Long.toString(stellar.getLong("runEuPerTick")) + " EU/t");
-            row(
-                rows,
-                "sun.plasma_pending",
-                Long.toString(stellar.getLong("pendingPlasmaL"))
-                    + (stellar.getInteger("plasmaHalfRemainder") == 1 ? ".5" : "")
-                    + " L");
-            row(rows, "sun.refund", Long.toString(stellar.getLong("refund")) + " EU");
+            row(rows, "solar.active", Integer.toString(data.getInteger("active")));
         }
-        if (state.getKind() != CriticalMachineKind.SUN) row(
-            rows,
-            "settlement",
-            data.getBoolean("uncertain") ? "uncertain" : data.getBoolean("funded") ? "funded" : "waiting");
         return rows.toArray(new String[0][]);
     }
 
@@ -543,30 +498,6 @@ final class CriticalBusinessSnapshot {
         } catch (NumberFormatException invalid) {
             return BigInteger.ZERO;
         }
-    }
-
-    private static void chemicalRows(List<String[]> rows, NBTTagCompound data) {
-        // Chemical fields and rule generation come from this one copied runtime.
-        boolean funded = data.getBoolean("funded");
-        String recipe = data.getString("chemicalRecipe");
-        boolean current = funded && data.getInteger("chemicalBatchRule") >= 2 && !recipe.isEmpty();
-        row(rows, "chemical.state", current ? "current" : funded ? "legacy" : "awaiting");
-        row(rows, "chemical.recipe", recipe);
-        int efficiency = Math.max(100, Math.min(10000, data.getInteger("chemicalEfficiencyHundredths")));
-        row(
-            rows,
-            "chemical.efficiency",
-            data.hasKey("chemicalEfficiencyHundredths") ? decimal(BigInteger.valueOf(efficiency), 100) + "x"
-                : "\u2014");
-        row(rows, "chemical.heat", number(data, "chemicalBatchHeat") + " EU");
-        row(
-            rows,
-            "chemical.litres",
-            data.hasKey("chemicalBatchLitres") ? number(data, "chemicalBatchLitres") + " L" : "\u2014");
-        row(
-            rows,
-            "chemical.flow",
-            data.hasKey("chemicalBatchLitres") ? decimal(number(data, "chemicalBatchLitres"), 20) + " L/s" : "\u2014");
     }
 
     private static String decimal(BigInteger number, int divisor) {

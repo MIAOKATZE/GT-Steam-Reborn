@@ -199,10 +199,10 @@ public final class IsotopeRecipes {
         if (r.ticks != CriticalEnergyMath.CYCLE_TICKS || r.eut != 0
             || r.inputs.length < 1
             || r.inputs.length > 2
-            || r.inputs[0].fluid
-            || r.inputs[0].amount != 1
-            || r.inputs.length == 2
-                && (r.inputs[1].amount != 0 || !r.inputs[1].key.equals("gregtech:gt.integrated_circuit"))
+            || r.inputs[0].alternatives != null
+            || (r.inputs[0].fluid ? r.inputs[0].amount <= 0 : r.inputs[0].amount != 1)
+            || r.inputs.length == 2 && (r.inputs[1].fluid || r.inputs[1].amount != 0
+                || !r.inputs[1].key.equals("gregtech:gt.integrated_circuit"))
             || r.outputs.length < 1
             || r.outputs.length > 2
             || Arrays.stream(r.outputs)

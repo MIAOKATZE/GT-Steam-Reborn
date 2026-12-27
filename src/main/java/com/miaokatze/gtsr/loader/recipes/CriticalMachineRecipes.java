@@ -14,7 +14,7 @@ import com.miaokatze.gtsr.api.recipe.CriticalRecipeMaps;
 import com.miaokatze.gtsr.api.recipe.CriticalRecipeMaps.SteamMode;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.critical.CompoundRecipe;
-import com.miaokatze.gtsr.common.critical.CriticalChemicalRecipes;
+import com.miaokatze.gtsr.common.critical.CriticalChemicalBlends;
 import com.miaokatze.gtsr.common.critical.CriticalCompiledLayout;
 import com.miaokatze.gtsr.common.critical.CriticalConfiguration;
 import com.miaokatze.gtsr.common.critical.CriticalConstructionEconomy;
@@ -25,18 +25,16 @@ import com.miaokatze.gtsr.common.critical.CriticalGeometry;
 import com.miaokatze.gtsr.common.critical.CriticalLayoutDefinition;
 import com.miaokatze.gtsr.common.critical.CriticalMachineKind;
 import com.miaokatze.gtsr.common.critical.CriticalPlasmaCatalog;
+import com.miaokatze.gtsr.common.critical.CriticalSolarIrradiation;
 import com.miaokatze.gtsr.common.critical.CriticalSolarPolicy;
 import com.miaokatze.gtsr.common.critical.CriticalStellarPolicy;
 import com.miaokatze.gtsr.common.critical.CriticalTier;
-import com.miaokatze.gtsr.common.items.IrradiatedDust;
 
 import gregtech.api.enums.GTValues;
 import gregtech.api.enums.Materials;
 import gregtech.api.recipe.RecipeMaps;
 import gregtech.api.util.GTModHandler;
 import gregtech.api.util.GTRecipe;
-import gregtech.api.util.GTRecipeConstants;
-import gregtech.api.util.GTUtility;
 import gtPlusPlus.core.material.MaterialMisc;
 
 /** Physical manufacturing recipes plus real work-recipe views. */
@@ -55,29 +53,12 @@ public final class CriticalMachineRecipes {
         registerChemicalFuels();
         registerStellarLifecycle();
         for (GTRecipe original : RecipeMaps.fusionRecipes.getAllRecipes()) {
-            if (!supportedFusion(original)) continue;
+            if (!CriticalGTRecipes.supportedFusion(original)) continue;
             GTRecipe display = original.copy();
             display.mDuration = CriticalStellarPolicy.duration(original.mDuration);
             CriticalRecipeMaps.addFusionRecipe(display, original.mEUt, original.mDuration);
         }
         registered = true;
-    }
-
-    /** Mirror the runtime's public MkV gate and its closed native fluid-only metadata contract. */
-    private static boolean supportedFusion(GTRecipe recipe) {
-        if (!recipe.mEnabled || recipe.mFakeRecipe
-            || recipe.mDuration <= 0
-            || !CriticalStellarPolicy.nativeCapability(
-                recipe.getMetadataOrDefault(GTRecipeConstants.FUSION_THRESHOLD, -1L),
-                recipe.mEUt,
-                GTValues.V[10])
-            || recipe.mInputs.length != 0
-            || recipe.mOutputs.length != 0
-            || recipe.mSpecialItems != null
-            || recipe.mNeedsEmptyOutput) return false;
-        for (java.util.Map.Entry<gregtech.api.recipe.RecipeMetadataKey<?>, Object> entry : recipe.getMetadataStorage()
-            .getEntries()) if (entry.getKey() != GTRecipeConstants.FUSION_THRESHOLD) return false;
-        return true;
     }
 
     /** Freeze the exact canonical paid bill once at loadComplete, never in the NEI render loop. */
@@ -196,22 +177,8 @@ public final class CriticalMachineRecipes {
                 .orElseThrow(() -> new IllegalStateException("Invalid plasma view: " + plasma.id));
             CriticalRecipeMaps.addPlasmaDisplayRecipe(recipe, plasma);
         }
-        for (GTRecipe reaction : com.miaokatze.gtsr.common.isotope.IsotopeRecipes.stellar()) {
+        for (GTRecipe reaction : CriticalSolarIrradiation.recipes())
             CriticalRecipeMaps.addDisplayRecipe(CriticalMachineKind.SOLAR, reaction, "solar_dust", BigInteger.ZERO);
-        }
-        for (int i = 0; i < 2; i++) {
-            ItemStack source = IrradiatedDust.source(i == 0);
-            if (source == null) continue;
-            add(
-                CriticalMachineKind.SOLAR,
-                "solar_dust",
-                new ItemStack[] { source },
-                new ItemStack[] {
-                    (i == 0 ? GTSRItemList.IrradiatedMoonDust : GTSRItemList.IrradiatedStoneDust).get(1) },
-                new FluidStack[0],
-                new FluidStack[0],
-                BigInteger.ZERO);
-        }
     }
 
     private static void addSolar(FluidStack input, FluidStack output, BigInteger sampleEquivalentEU, SteamMode mode) {
@@ -249,11 +216,7 @@ public final class CriticalMachineRecipes {
     }
 
     private static void registerChemicalMixtures(List<CriticalGTRecipes.ChemicalFuel> fuels) {
-        List<CompoundRecipe> catalog = new ArrayList<>(CriticalChemicalRecipes.catalog(fuels));
-        catalog.sort(
-            java.util.Comparator.comparingInt((CompoundRecipe entry) -> entry.peakMultiplier)
-                .thenComparing(entry -> entry.id));
-        for (CompoundRecipe compound : catalog) {
+        for (CompoundRecipe compound : CriticalChemicalBlends.examples(fuels)) {
             List<FluidStack> inputs = new ArrayList<>();
             BigInteger inputHeat = BigInteger.ZERO;
             for (CompoundRecipe.Component component : compound.components) {
@@ -262,20 +225,13 @@ public final class CriticalMachineRecipes {
                 inputs.add(input);
                 inputHeat = inputHeat.add(component.fuel.euPerL.multiply(BigInteger.valueOf(component.ratio)));
             }
-            ItemStack circuit = GTUtility.getIntegratedCircuit(compound.selectorCircuit);
-            circuit.stackSize = 0;
             GTRecipe recipe = GTValues.RA.stdBuilder()
-                .itemInputs(circuit)
                 .fluidInputs(inputs.toArray(new FluidStack[0]))
                 .duration(CriticalEnergyMath.CYCLE_TICKS)
                 .eut(0)
                 .build()
                 .orElseThrow(() -> new IllegalStateException("Invalid chemical compound view: " + compound.id));
-            CriticalRecipeMaps.addChemicalRecipe(
-                recipe,
-                compound,
-                inputHeat,
-                inputHeat.multiply(BigInteger.valueOf(compound.peakMultiplier)));
+            CriticalRecipeMaps.addChemicalRecipe(recipe, compound, inputHeat, compound.example.generatedEU(inputHeat));
         }
     }
 

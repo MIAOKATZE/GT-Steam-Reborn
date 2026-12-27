@@ -116,8 +116,9 @@ public final class MTECriticalMachineGui extends MTEMultiBlockBaseGui<MTECritica
                 () -> manager.isClient() || state.getStatusCode() != 2 ? 0
                     : state.hasKnownStructureDamage() ? 2 : state.isGeometryValidated() ? 0 : 1));
         manager.syncValue("critical.native.runtime", new StringSyncValue(state::getRuntimeStatusKey));
+        manager.syncValue("critical.native.blocker", new StringSyncValue(state::getRuntimeBlockerKey));
         manager.syncValue(
-            "critical.native.blocker",
+            "critical.native.blocker_detail",
             new StringSyncValue(() -> "runtime.blocked".equals(state.getRuntimeBlockerKey()) ? state.getStatus() : ""));
         constructionPanel = manager.syncedPanel("critical.native.construction", true, (childManager, handler) -> {
             CriticalConstructionView view = new CriticalConstructionView(state, childManager);
@@ -170,7 +171,13 @@ public final class MTECriticalMachineGui extends MTEMultiBlockBaseGui<MTECritica
         } else {
             StringSyncValue runtime = manager.findSyncHandler("critical.native.runtime", StringSyncValue.class);
             StringSyncValue blocker = manager.findSyncHandler("critical.native.blocker", StringSyncValue.class);
-            line(list, () -> EnumChatFormatting.YELLOW + tr("ui.running_status") + ": " + tr(runtime.getValue()));
+            StringSyncValue detail = manager.findSyncHandler("critical.native.blocker_detail", StringSyncValue.class);
+            line(
+                list,
+                () -> blocker.getValue()
+                    .isEmpty() ? EnumChatFormatting.YELLOW + tr(runtime.getValue())
+                        : EnumChatFormatting.RED + ("runtime.blocked".equals(blocker.getValue()) ? detail.getValue()
+                            : tr(blocker.getValue())));
             line(
                 list,
                 () -> !dismantleQueued.getValue() && integrity.getValue() == 0 ? ""
@@ -183,10 +190,6 @@ public final class MTECriticalMachineGui extends MTEMultiBlockBaseGui<MTECritica
                     : EnumChatFormatting.GRAY + tr(
                         dismantleQueued.getValue() ? "ui.dismantle.await_delivery"
                             : integrity.getValue() == 2 ? "ui.repair.at_loom" : "ui.repair.await_validation"));
-            line(
-                list,
-                () -> blocker.getValue()
-                    .isEmpty() ? "" : EnumChatFormatting.YELLOW + blocker.getValue());
             line(list, () -> EnumChatFormatting.GRAY + tr("ui.native.main_hint"));
         }
         line(list, () -> EnumChatFormatting.GRAY + tr("ui.highlight.entry_hint"));

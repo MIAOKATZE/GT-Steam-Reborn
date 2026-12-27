@@ -18,7 +18,6 @@ public final class CriticalNEILayout {
     public static final int ARROW_X = 78, ARROW_WIDTH = 55;
     public static final int CHEMICAL_BAR_X = 99, CHEMICAL_BAR_Y = 43, CHEMICAL_BAR_WIDTH = 12, CHEMICAL_BAR_HEIGHT = 52;
     public static final int CHEMICAL_COLUMNS = 3, CHEMICAL_FLUID_Y = 40;
-    public static final int CHEMICAL_CIRCUIT_X = 76, CHEMICAL_CIRCUIT_Y = 60;
     public static final int CHEMICAL_DIVIDER_Y = 102, CHEMICAL_TEXT_Y = 105, CHEMICAL_TEXT_WIDTH = 140;
     public static final int CURING_EXAMPLE_INDEX = 12;
 
@@ -35,10 +34,9 @@ public final class CriticalNEILayout {
         int slots = fluid ? properties.maxFluidInputs : properties.maxItemInputs;
         if (info.kind == com.miaokatze.gtsr.common.critical.CriticalMachineKind.BATTERY)
             slots = Math.min(CHEMICAL_COLUMNS, slots);
-        boolean circuit = !fluid && info.kind == com.miaokatze.gtsr.common.critical.CriticalMachineKind.BATTERY;
-        int inputRight = (circuit ? CHEMICAL_CIRCUIT_X : INPUT_X) + (Math.max(1, slots) - 1) * PITCH + SLOT;
+        int inputRight = INPUT_X + (Math.max(1, slots) - 1) * PITCH + SLOT;
         int outputLeft = OUTPUT_X - Math.max(0, properties.maxItemOutputs - 1) * PITCH;
-        return new Flow(inputRight, outputLeft, circuit ? CHEMICAL_CIRCUIT_Y + SLOT / 2 : arrowCenter(fluid));
+        return new Flow(inputRight, outputLeft, arrowCenter(fluid));
     }
 
     public static final class Flow {

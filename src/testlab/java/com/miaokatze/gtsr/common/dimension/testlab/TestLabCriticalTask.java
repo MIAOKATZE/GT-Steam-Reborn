@@ -6,7 +6,6 @@ package com.miaokatze.gtsr.common.dimension.testlab;
 import java.lang.reflect.Field;
 import java.math.BigInteger;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -19,11 +18,11 @@ import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.common.util.FakePlayerFactory;
 import net.minecraftforge.common.util.ForgeDirection;
+import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.FluidTankInfo;
 
-import com.miaokatze.gtsr.common.critical.CompoundRecipe;
-import com.miaokatze.gtsr.common.critical.CriticalChemicalRecipes;
+import com.miaokatze.gtsr.common.critical.CriticalChemicalBlends;
 import com.miaokatze.gtsr.common.critical.CriticalConfiguration;
 import com.miaokatze.gtsr.common.critical.CriticalEnergyRuntime;
 import com.miaokatze.gtsr.common.critical.CriticalGTRecipes;
@@ -32,6 +31,7 @@ import com.miaokatze.gtsr.common.critical.CriticalMachineKind;
 import com.miaokatze.gtsr.common.critical.CriticalMachineState;
 import com.miaokatze.gtsr.common.critical.CriticalRenderAnchors;
 import com.miaokatze.gtsr.common.critical.CriticalRuntime;
+import com.miaokatze.gtsr.common.critical.CriticalSolarIrradiation;
 import com.miaokatze.gtsr.common.critical.CriticalSolarPolicy;
 import com.miaokatze.gtsr.common.critical.CriticalStellarPolicy;
 import com.miaokatze.gtsr.common.critical.CriticalStructures;
@@ -54,7 +54,6 @@ import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.RecipeMaps;
 import gregtech.api.util.GTModHandler;
 import gregtech.api.util.GTRecipe;
-import gregtech.api.util.GTUtility;
 import gregtech.common.misc.WirelessNetworkManager;
 import gregtech.common.misc.spaceprojects.SpaceProjectManager;
 import gtnhintergalactic.config.IGConfig;
@@ -110,9 +109,11 @@ public final class TestLabCriticalTask implements TestLabTask {
     private final List<MTEHatchInput> reactionInputs = new ArrayList<>();
     private final List<FluidStack> reactionStock = new ArrayList<>();
     private MTEHatchInput stellarFuel, isolatedDeuterium;
-    private MTEHatchOutput stellarPlasma;
-    private GTRecipe fusionRecipe;
-    private ItemStack circuitBefore;
+    private static final int STELLAR_LIMIT = 6144;
+    private MTEHatchOutput stellarPlasma, ironPlasma;
+    private GTRecipe fusionRecipe, ironRecipe;
+    private final List<ItemStack> irradiationProducts = new ArrayList<>();
+    private int chemicalFuelCount;
     private int foundationPhases, constructionStages, sustainTicks;
     private long watchRevision, watchRounds;
     private com.miaokatze.gtsr.common.critical.CriticalStructureMonitor monitor;
@@ -346,6 +347,17 @@ public final class TestLabCriticalTask implements TestLabTask {
                     machine.setEUVar(state.energyCapacity());
                     lastStoredEnergy = tile.getStoredEU();
                 }
+                if (!sawBatch && state.getBatchProgress() > 0 && state.getBatchDuration() == 400) {
+                    if (kind == CriticalMachineKind.SUN && !state.getBatchId()
+                        .isEmpty()) {
+                        // Change the next limit while both native reactions are already paid.
+                        if (state.getStellarParallel() != STELLAR_LIMIT || !state.setStellarParallelLimit(player, 17)
+                            || state.getStellarParallelLimit() != 17
+                            || state.getStellarParallel() != STELLAR_LIMIT)
+                            return result(TestLabReport.Status.FAIL, "已扣料聚变批次的并行数被改写");
+                    } else if (kind == CriticalMachineKind.SOLAR && !state.setSolarProduct(player, 6))
+                        return result(TestLabReport.Status.FAIL, "锅炉运行时不能切换下批产物");
+                }
                 sawBatch |= state.getBatchDuration() == 400 && state.getBatchProgress() > 0
                     && (kind != CriticalMachineKind.SUN || !state.getBatchId()
                         .isEmpty());
@@ -478,6 +490,23 @@ public final class TestLabCriticalTask implements TestLabTask {
             // ZPM is the first single hatch that can pay 800,000 L in one 400-tick batch.
             solarCoolant = (MTEHatchInput) install(ItemList.Hatch_Input_ZPM).getMetaTileEntity();
             solarExciter = (MTEHatchInput) install(ItemList.Hatch_Input_ZPM).getMetaTileEntity();
+            itemOutput = (MTEHatchOutputBus) install(ItemList.Hatch_Output_Bus_IV).getMetaTileEntity();
+            for (GTRecipe reaction : CriticalSolarIrradiation.recipes()) {
+                for (FluidStack fluid : reaction.mFluidInputs) if (CriticalSolarIrradiation.heatable(fluid))
+                    return result(TestLabReport.Status.FAIL, "加热工质被登记为辐照原料");
+                if (irradiationProducts.size() == 2 || reaction.mInputs.length != 1
+                    || reaction.mOutputs.length != 1
+                    || reaction.mFluidInputs.length > 0
+                    || reaction.mFluidOutputs.length > 0) continue;
+                MTEHatchInputBus bus = (MTEHatchInputBus) install(ItemList.Hatch_Input_Bus_IV).getMetaTileEntity();
+                ItemStack source = reaction.mInputs[0].copy();
+                source.stackSize = irradiationProducts.isEmpty() ? 3 : 5;
+                bus.setInventorySlotContents(bus.getCircuitSlot() == 0 ? 1 : 0, source);
+                ItemStack product = reaction.mOutputs[0].copy();
+                product.stackSize *= source.stackSize;
+                irradiationProducts.add(product);
+            }
+            if (irradiationProducts.size() != 2) return result(TestLabReport.Status.BLOCKED, "缺少两种已注册的辐照原料");
         }
         machine.forceLoomStructureCheck();
         sourceFluid = kind == CriticalMachineKind.SOLAR ? GTModHandler.getDistilledWater(100)
@@ -507,13 +536,16 @@ public final class TestLabCriticalTask implements TestLabTask {
             reactionStock.add(coolantInput);
             reactionInputs.add(solarExciter);
             reactionStock.add(exciterInput);
+            if (state.setSolarProduct(player, -1) || state.setSolarProduct(player, 8))
+                return result(TestLabReport.Status.FAIL, "锅炉接受了越界产物");
+            for (int product = 0; product <= 7; product++)
+                if (!state.setSolarProduct(player, product) || state.getSolarProduct() != product)
+                    return result(TestLabReport.Status.FAIL, "锅炉无法选择产物 " + product);
+            if (!state.setSolarProduct(player, SolarBatch.MODE)) return result(TestLabReport.Status.FAIL, "锅炉无法设置目标蒸汽");
             NBTTagCompound fixture = new NBTTagCompound();
             state.writeToNBT(fixture);
-            NBTTagCompound energy = fixture.getCompoundTag("criticalEnergyRuntime");
-            energy.setInteger("steamMode", SolarBatch.MODE);
-            energy.setBoolean("solarSaltMode", false);
-            energy.setBoolean("solarPlasmaMode", false);
             state.readFromNBT(fixture);
+            if (state.getSolarProduct() != SolarBatch.MODE) return result(TestLabReport.Status.FAIL, "读档后锅炉产物设置丢失");
             // A persisted journal must prove the entire layout once. No other phase may do so.
             if (state.isStructureValidated()) throw new IllegalStateException("Unverified reload was trusted");
             watchRounds++;
@@ -572,86 +604,124 @@ public final class TestLabCriticalTask implements TestLabTask {
     }
 
     private TestLabReport.Result prepareChemical() throws Exception {
-        CompoundRecipe recipe = CriticalChemicalRecipes.catalog(CriticalGTRecipes.chemicalFuels())
-            .get(0);
-        Map<GTUtility.FluidId, BigInteger> volumes = new LinkedHashMap<>();
-        for (CompoundRecipe.Component component : recipe.components) {
-            FluidStack stock = component.fuel.fluid.copy();
-            stock.amount = component.ratio * 100;
+        for (int slot = 0; slot < CriticalChemicalBlends.SLOTS; slot++) {
+            if (CriticalChemicalBlends.evaluate(CriticalChemicalBlends.defaults(slot)) == null)
+                return result(TestLabReport.Status.FAIL, "化学预设缺少原生流体或热值 " + slot);
+        }
+        if (!CriticalChemicalBlends.pairsWith("phenol", "creosote")
+            || !CriticalChemicalBlends.pairsWith("methane", "gas_natural_gas"))
+            return result(TestLabReport.Status.FAIL, "原生燃料搭配词条缺失");
+        // Two independent traits plus a fictional additive. Extra stock belongs to all three auxiliaries.
+        CriticalChemicalBlends.Recipe recipe = new CriticalChemicalBlends.Recipe(
+            new String[] { "methane", "gas_natural_gas", "phenol", "creosote" },
+            new int[] { 7, 11, 4, 35 },
+            "oxygen",
+            42,
+            9,
+            "cryotheum",
+            3);
+        CriticalChemicalBlends.Result estimate = CriticalChemicalBlends.evaluate(recipe);
+        if (estimate == null || !CriticalChemicalBlends.save(state, 0, recipe))
+            return result(TestLabReport.Status.FAIL, "自定义搭配不可用");
+        String[] inputs = recipe.inputs();
+        chemicalFuelCount = recipe.fuels.length;
+        BigInteger heat = BigInteger.ZERO;
+        for (int i = 0; i < inputs.length; i++) {
+            int litres = estimate.ratio[i];
+            if (i < chemicalFuelCount) heat = heat.add(
+                CriticalChemicalBlends.price(inputs[i])
+                    .multiply(BigInteger.valueOf(litres)));
+            else litres += 3;
+            FluidStack stock = FluidRegistry.getFluidStack(inputs[i], litres);
             MTEHatchInput hatch = (MTEHatchInput) install(ItemList.Hatch_Input_IV).getMetaTileEntity();
-            if (hatch.fill(ForgeDirection.UNKNOWN, stock.copy(), true) != stock.amount)
-                return result(TestLabReport.Status.FAIL, "化学测试仓拒绝复合燃料");
+            if (hatch.fill(ForgeDirection.UNKNOWN, stock.copy(), true) != litres)
+                return result(TestLabReport.Status.FAIL, "化学测试仓拒绝流体 " + inputs[i]);
             reactionInputs.add(hatch);
             reactionStock.add(stock);
-            volumes.put(GTUtility.FluidId.create(stock), BigInteger.valueOf(stock.amount));
         }
-        itemInput = (MTEHatchInputBus) install(ItemList.Hatch_Input_Bus_IV).getMetaTileEntity();
-        circuitBefore = GTUtility.getIntegratedCircuit(recipe.selectorCircuit);
-        itemInput.setInventorySlotContents(itemInput.getCircuitSlot(), circuitBefore.copy());
         machine.forceLoomStructureCheck();
-        CriticalChemicalRecipes.Match match = CriticalChemicalRecipes
-            .best(CriticalGTRecipes.chemicalFuels(), volumes, recipe.selectorCircuit);
-        if (match == null || !match.recipe.id.equals(recipe.id))
-            return result(TestLabReport.Status.FAIL, "化学电路未唯一选择预期复合配方");
         prepareWireless();
-        expectedWireless = match.evaluation.generatedEU;
-        production = "compound=" + recipe.id + " circuit=" + recipe.selectorCircuit + " expectedEU=" + expectedWireless;
+        expectedWireless = estimate.generatedEU(heat);
+        List<String> fuels = CriticalChemicalBlends.fuels();
+        List<String> withoutTraits = new ArrayList<>();
+        for (String id : fuels) if (CriticalChemicalBlends.trait(id) == null) withoutTraits.add(id);
+        production = String.format(
+            Locale.ROOT,
+            "fuels=%d withoutTraits=%s oxidizers=%d specials=%d pairs=2 special=cryotheum multiplier=%.4f expectedEU=%s",
+            fuels.size(),
+            withoutTraits,
+            CriticalChemicalBlends.oxidizers()
+                .size(),
+            CriticalChemicalBlends.specials()
+                .size(),
+            estimate.score,
+            expectedWireless);
         return null;
     }
 
     private TestLabReport.Result verifyChemical() {
         state.setEnabled(player, false);
-        for (int i = 0; i < reactionInputs.size(); i++) if (amount(
-            reactionInputs.get(i)
-                .getTankInfo(ForgeDirection.UNKNOWN),
-            reactionStock.get(i)) != 0) return result(TestLabReport.Status.FAIL, "化学复合燃料未整仓扣除");
-        if (!ItemStack.areItemStacksEqual(itemInput.getStackInSlot(itemInput.getCircuitSlot()), circuitBefore))
-            return result(TestLabReport.Status.FAIL, "化学编程电路被消耗");
+        for (int i = 0; i < reactionInputs.size(); i++) {
+            int expected = i < chemicalFuelCount ? 0 : 3;
+            if (amount(
+                reactionInputs.get(i)
+                    .getTankInfo(ForgeDirection.UNKNOWN),
+                reactionStock.get(i)) != expected) return result(TestLabReport.Status.FAIL, "化学燃料或辅料扣除量不符 " + i);
+        }
         BigInteger delta = WirelessNetworkManager.getUserEU(TestLabFixtures.OWNER)
             .subtract(wirelessBefore);
         if (!delta.equals(expectedWireless)) return result(TestLabReport.Status.FAIL, "化学无线增量不符 actual=" + delta);
-        return result(TestLabReport.Status.PASS, "复合配方真实扣料、保留电路与400tick无线发电通过；" + production);
+        return result(TestLabReport.Status.PASS, "双词条燃料实扣、三种辅料各余 3 L、400 tick 无线发电通过");
     }
 
     private TestLabReport.Result prepareStellar() throws Exception {
         FluidStack helium3 = Materials.Helium3.getGas(1);
         FluidStack plasma = Materials.Helium.getPlasma(1);
         for (GTRecipe candidate : RecipeMaps.fusionRecipes.getAllRecipes()) {
-            long threshold = candidate.getMetadataOrDefault(gregtech.api.util.GTRecipeConstants.FUSION_THRESHOLD, -1L);
-            if (!candidate.mEnabled || candidate.mFakeRecipe
-                || candidate.mDuration <= 0
-                || !CriticalStellarPolicy.nativeCapability(threshold, candidate.mEUt, gregtech.api.enums.GTValues.V[10])
-                || candidate.mInputs.length != 0
-                || candidate.mOutputs.length != 0
-                || candidate.mFluidInputs.length != 2
+            if (!CriticalGTRecipes.supportedFusion(candidate) || candidate.mFluidInputs.length != 2
                 || candidate.mFluidOutputs.length != 1
                 || !deterministic(candidate)) continue;
             // #213: the earlier helium recipe must not see the nitrogen group's deuterium.
-            if (!Materials.Nitrogen.getPlasma(1)
+            if (Materials.Nitrogen.getPlasma(1)
                 .isFluidEqual(candidate.mFluidOutputs[0])
-                || !candidate.isRecipeInputEqual(
+                && candidate.isRecipeInputEqual(
                     false,
                     new FluidStack[] { Materials.Beryllium.getMolten(16), Materials.Deuterium.getGas(375) },
                     new ItemStack[0]))
-                continue;
-            fusionRecipe = candidate;
-            break;
+                fusionRecipe = candidate;
+            if (Materials.Iron.getPlasma(1)
+                .isFluidEqual(candidate.mFluidOutputs[0])
+                && candidate.isRecipeInputEqual(
+                    false,
+                    new FluidStack[] { Materials.Silicon.getMolten(16), Materials.Magnesium.getMolten(16) },
+                    new ItemStack[0]))
+                ironRecipe = candidate;
         }
-        if (fusionRecipe == null) return result(TestLabReport.Status.BLOCKED, "未找到铍和氘制氮等离子体的原生聚变配方");
+        if (fusionRecipe == null || ironRecipe == null) return result(TestLabReport.Status.BLOCKED, "未找到原生氮和铁等离子体聚变配方");
+        if (state.getStellarParallelLimit() != CriticalStellarPolicy.MAX_PARALLEL
+            || state.setStellarParallelLimit(player, 0)
+            || state.setStellarParallelLimit(player, 65_537)
+            || !state.setStellarParallelLimit(player, STELLAR_LIMIT))
+            return result(TestLabReport.Status.FAIL, "聚变并行上限校验失败");
         // Put an insufficient amount first, so a global funding pass would debit the wrong hatch.
         isolatedDeuterium = (MTEHatchInput) install(ItemList.Hatch_Input_MAX).getMetaTileEntity();
         isolatedDeuterium.getBaseMetaTileEntity()
             .setColorization((byte) 0);
         if (isolatedDeuterium.fill(ForgeDirection.UNKNOWN, Materials.Deuterium.getGas(1), true) != 1)
             return result(TestLabReport.Status.FAIL, "隔离仓拒绝氘");
-        for (FluidStack source : fusionRecipe.mFluidInputs) {
-            MTEHatchInput hatch = (MTEHatchInput) install(ItemList.Hatch_Input_MAX).getMetaTileEntity();
-            hatch.getBaseMetaTileEntity()
-                .setColorization((byte) 15);
-            if (hatch.fill(ForgeDirection.UNKNOWN, source.copy(), true) != source.amount)
-                return result(TestLabReport.Status.FAIL, "聚变测试仓拒绝原料");
-            reactionInputs.add(hatch);
-            reactionStock.add(source.copy());
+        // Supply one spare set per reaction to prove that a single shared limit controls both colours.
+        for (GTRecipe reaction : new GTRecipe[] { fusionRecipe, ironRecipe }) {
+            for (FluidStack source : reaction.mFluidInputs) {
+                MTEHatchInput hatch = (MTEHatchInput) install(ItemList.Hatch_Input_MAX).getMetaTileEntity();
+                hatch.getBaseMetaTileEntity()
+                    .setColorization((byte) (reaction == fusionRecipe ? 15 : 14));
+                FluidStack stock = source.copy();
+                stock.amount = Math.multiplyExact(source.amount, STELLAR_LIMIT / 2 + 1);
+                if (hatch.fill(ForgeDirection.UNKNOWN, stock.copy(), true) != stock.amount)
+                    return result(TestLabReport.Status.FAIL, "聚变测试仓拒绝原料");
+                reactionInputs.add(hatch);
+                reactionStock.add(source.copy());
+            }
         }
         stellarFuel = (MTEHatchInput) install(ItemList.Hatch_Input_MAX).getMetaTileEntity();
         stellarFuel.getBaseMetaTileEntity()
@@ -661,12 +731,21 @@ public final class TestLabCriticalTask implements TestLabTask {
             return result(TestLabReport.Status.FAIL, "点火氦三不能完整装入真实输入仓");
         fluidOutput = (MTEHatchOutput) install(ItemList.Hatch_Output_MAX).getMetaTileEntity();
         stellarPlasma = (MTEHatchOutput) install(ItemList.Hatch_Output_MAX).getMetaTileEntity();
+        ironPlasma = (MTEHatchOutput) install(ItemList.Hatch_Output_MAX).getMetaTileEntity();
         // Bind each native output tank to one real output; no output is inserted by the fixture.
         fluidOutput.setLockedFluid(fusionRecipe.mFluidOutputs[0].getFluid());
         fluidOutput.lockFluid(true);
         stellarPlasma.setLockedFluid(plasma.getFluid());
         stellarPlasma.lockFluid(true);
+        ironPlasma.setLockedFluid(ironRecipe.mFluidOutputs[0].getFluid());
+        ironPlasma.lockFluid(true);
         machine.forceLoomStructureCheck();
+        NBTTagCompound fixture = new NBTTagCompound();
+        state.writeToNBT(fixture);
+        state.readFromNBT(fixture);
+        if (state.getStellarParallelLimit() != STELLAR_LIMIT || state.isStructureValidated())
+            return result(TestLabReport.Status.FAIL, "聚变读档未保留上限或跳过了结构复核");
+        watchRounds++;
         machine.setEUVar(state.energyCapacity());
         lastStoredEnergy = tile.getStoredEU();
         production = "nativeFusion=" + fusionRecipe.mFluidInputs[0].getFluid()
@@ -675,13 +754,22 @@ public final class TestLabCriticalTask implements TestLabTask {
             + fusionRecipe.mFluidInputs[1].getFluid()
                 .getName()
             + " nativeTicks="
-            + fusionRecipe.mDuration;
+            + fusionRecipe.mDuration
+            + " ironTicks="
+            + ironRecipe.mDuration
+            + " sharedParallel="
+            + STELLAR_LIMIT;
         return null;
     }
 
     private TestLabReport.Result verifyStellar() {
         if (!state.shutdownStellar(player)) return result(TestLabReport.Status.FAIL, "人工恒星正常停机被拒绝");
-        long perTick = CriticalStellarPolicy.runEuPerTick(fusionRecipe.mEUt, fusionRecipe.mDuration, 1);
+        if (state.getStellarParallel() != 0 || state.getStellarParallelLimit() != 17)
+            return result(TestLabReport.Status.FAIL, "聚变结束后当前并行或下批上限不符");
+        int count = STELLAR_LIMIT / 2;
+        long raw = CriticalStellarPolicy.runEuPerTick(fusionRecipe.mEUt, fusionRecipe.mDuration, count)
+            + CriticalStellarPolicy.runEuPerTick(ironRecipe.mEUt, ironRecipe.mDuration, count);
+        long perTick = CriticalStellarPolicy.discountedEuPerTick(raw, STELLAR_LIMIT);
         long expectedEu = CriticalStellarPolicy.IGNITION_EU + sustainTicks * CriticalStellarPolicy.SUSTAIN_EUT
             + 400 * perTick;
         if (suppliedEnergy != expectedEu) return result(
@@ -690,12 +778,15 @@ public final class TestLabCriticalTask implements TestLabTask {
         for (int i = 0; i < reactionInputs.size(); i++) if (amount(
             reactionInputs.get(i)
                 .getTankInfo(ForgeDirection.UNKNOWN),
-            reactionStock.get(i)) != 0) return result(TestLabReport.Status.FAIL, "原生聚变输入扣料不符");
+            reactionStock.get(i)) != reactionStock.get(i).amount)
+            return result(TestLabReport.Status.FAIL, "共享并行或分仓聚变输入扣料不符");
         if (amount(isolatedDeuterium.getTankInfo(ForgeDirection.UNKNOWN), Materials.Deuterium.getGas(1)) != 1)
             return result(TestLabReport.Status.FAIL, "聚变扣走了异色仓里的氘");
         FluidStack product = fusionRecipe.mFluidOutputs[0];
-        if (amount(fluidOutput.getTankInfo(ForgeDirection.UNKNOWN), product) != product.amount)
-            return result(TestLabReport.Status.FAIL, "原生聚变输出不符");
+        FluidStack iron = ironRecipe.mFluidOutputs[0];
+        if (amount(fluidOutput.getTankInfo(ForgeDirection.UNKNOWN), product) != (long) count * product.amount
+            || amount(ironPlasma.getTankInfo(ForgeDirection.UNKNOWN), iron) != (long) count * iron.amount)
+            return result(TestLabReport.Status.FAIL, "两种聚变产物未按共享并行交付");
         long fuel = CriticalStellarPolicy.IGNITION_HELIUM3_L
             + sustainTicks * CriticalStellarPolicy.SUSTAIN_HELIUM3_L_PER_TICK;
         if (amount(stellarFuel.getTankInfo(ForgeDirection.UNKNOWN), Materials.Helium3.getGas(1))
@@ -705,7 +796,7 @@ public final class TestLabCriticalTask implements TestLabTask {
             return result(TestLabReport.Status.FAIL, "额外氦等离子体交付不符");
         return result(
             TestLabReport.Status.PASS,
-            "真实400tick点火→维持→400tick聚变、EU/氦三扣除与双产物通过；EU=" + suppliedEnergy
+            "真实400tick点火→维持→双配方聚变、EU/氦三扣除与三种产物通过；EU=" + suppliedEnergy
                 + " sustainTicks="
                 + sustainTicks
                 + "; "
@@ -885,13 +976,25 @@ public final class TestLabCriticalTask implements TestLabTask {
         if (kind == CriticalMachineKind.SOLAR) {
             NBTTagCompound energy = state.runtimeSnapshot()
                 .energy();
-            if (energy.getInteger("solarBatchSteamMode") != SolarBatch.MODE || !Long.toString(consumedFluid)
-                .equals(energy.getString("solarWater"))
+            if (state.getSolarProduct() != 6 || energy.getBoolean("solarBatchSaltMode")
+                || !Long.toString(suppliedFluid)
+                    .equals(energy.getString("solarStock"))
+                || !Long.toString(expectedFluid)
+                    .equals(energy.getString("solarOutput"))
+                || energy.getInteger("solarBatchSteamMode") != SolarBatch.MODE
+                || !Long.toString(consumedFluid)
+                    .equals(energy.getString("solarWater"))
                 || !Integer.toString(reactionStock.get(0).amount)
                     .equals(energy.getString("solarCoolantLitres"))
                 || !Integer.toString(reactionStock.get(1).amount)
                     .equals(energy.getString("solarExciterLitres")))
                 return result(TestLabReport.Status.FAIL, "锅炉账本与实仓不符");
+            ItemStack[] delivered = new ItemStack[itemOutput.getSizeInventory()];
+            for (int i = 0; i < delivered.length; i++) delivered[i] = itemOutput.getStackInSlot(i);
+            for (ItemStack product : irradiationProducts) if (count(delivered, product) != product.stackSize)
+                return result(TestLabReport.Status.FAIL, "锅炉未同步交付两条总线的辐照产物");
+            if (machine.criticalPhysicalItemsSnapshot().length != 0)
+                return result(TestLabReport.Status.FAIL, "锅炉辐照输入有残留");
             for (int i = 0; i < reactionInputs.size(); i++) {
                 FluidStack stock = reactionStock.get(i);
                 long left = amount(

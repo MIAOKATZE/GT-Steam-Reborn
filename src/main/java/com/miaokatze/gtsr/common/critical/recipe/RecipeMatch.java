@@ -6,6 +6,8 @@ package com.miaokatze.gtsr.common.critical.recipe;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.fluids.FluidStack;
 
+import com.miaokatze.gtsr.common.critical.CriticalStellarBatch;
+
 /** A fully validated batch; all stacks are private copies of the recipe/snapshot. */
 public final class RecipeMatch {
 
@@ -18,7 +20,7 @@ public final class RecipeMatch {
     public final int nativeDurationTicks, parallel, billingVersion;
     public final long nativeEuPerTick, fusionThreshold;
     /** Only used until real hatches fund the batch. Already paid batches never select inputs again. */
-    public final int fusionColor;
+    public final CriticalStellarBatch fusion;
 
     public RecipeMatch(String id, ItemStack[] itemInputs, FluidStack[] fluidInputs, ItemStack[] itemOutputs,
         FluidStack[] fluidOutputs, int durationTicks, long euPerTick, long generatedEu) {
@@ -37,13 +39,13 @@ public final class RecipeMatch {
             0,
             0,
             0,
-            -1);
+            null);
     }
 
     public RecipeMatch(String id, ItemStack[] itemInputs, FluidStack[] fluidInputs, ItemStack[] itemOutputs,
         FluidStack[] fluidOutputs, int durationTicks, long euPerTick, long generatedEu, String nativeFingerprint,
         int nativeDurationTicks, long nativeEuPerTick, long fusionThreshold, int parallel, int billingVersion,
-        int fusionColor) {
+        CriticalStellarBatch fusion) {
         this.id = id;
         this.itemInputs = itemInputs;
         this.fluidInputs = fluidInputs;
@@ -58,6 +60,6 @@ public final class RecipeMatch {
         this.fusionThreshold = fusionThreshold;
         this.parallel = parallel;
         this.billingVersion = billingVersion;
-        this.fusionColor = fusionColor;
+        this.fusion = fusion;
     }
 }

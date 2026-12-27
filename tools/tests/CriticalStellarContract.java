@@ -49,6 +49,52 @@ public final class CriticalStellarContract {
     private static void ignite(NBTTagCompound n, Port p, long start) {
         for (int i = 0; i < 400; i++) tick(n, p, start + i);
     }
+    private static void pooledBilling() {
+        check(CriticalStellarPolicy.MAX_PARALLEL == 65536 && CriticalStellarPolicy.BATCH_VERSION == 5,
+            "Only the new batch billing format changes");
+        double previous = -1;
+        for (int n = 0; n <= CriticalStellarPolicy.MAX_PARALLEL; n++) {
+            int nitrogen = n - n / 2, iron = n / 2;
+            long raw = (nitrogen == 0 ? 0 : CriticalStellarPolicy.runEuPerTick(15360, 16, nitrogen))
+                + (iron == 0 ? 0 : CriticalStellarPolicy.runEuPerTick(7680, 32, iron));
+            double expected = .5 * Math.log1p(48.0 * n / 65536) / Math.log(49);
+            double saving = CriticalStellarPolicy.saving(n);
+            check(saving >= 0 && saving <= .5 && saving > previous && Math.abs(expected - saving) < 1e-14,
+                "Saving follows actual funded parallel");
+            long charge = CriticalStellarPolicy.discountedEuPerTick(raw, n);
+            check(charge == raw - (long) Math.floor(raw * expected), "Round only the combined extra discount");
+            if (n == 6144) check(charge + CriticalStellarPolicy.SUSTAIN_EUT == 1147406, "Separate sustain charge");
+            if (n == 8192) check(charge == 188745, "Two individual rounded discounts would overcharge 1 EU/t");
+            previous = saving;
+        }
+    }
+
+    private static void sharedLimits() {
+        java.util.Random random = new java.util.Random(213);
+        for (int i = 0; i < 2000; i++) {
+            int cap = i % 2 == 0 ? 256 : random.nextInt(65536) + 1;
+            int[] stock = {random.nextInt(cap + 1), random.nextInt(cap + 1), random.nextInt(cap + 1)};
+            int[] paid = new int[3], calls = new int[1];
+            java.util.List<java.util.function.IntUnaryOperator> offers = new java.util.ArrayList<>();
+            for (int j = 0; j < stock.length; j++) {
+                final int index = j;
+                offers.add(request -> {
+                    calls[0]++;
+                    int take = Math.min(request, stock[index] - paid[index]);
+                    paid[index] += take;
+                    return take;
+                });
+            }
+            CriticalEnergyMath.allocate(cap, offers);
+            check(java.util.Arrays.stream(paid).sum() == Math.min(cap, java.util.Arrays.stream(stock).sum()),
+                "Unused slots go to reactions that can still run");
+            for (int j = 0; j < stock.length; j++) {
+                check(paid[j] <= stock[j] && (stock[j] == 0 || cap < stock.length || paid[j] > 0),
+                    "A plentiful first input does not starve another reaction");
+            }
+            check(calls[0] <= 12, "Bulk allocation never loops once per parallel");
+        }
+    }
     public static void main(String[] args) throws Exception {
         if (args.length > 0) for (Class<?> type : new Class<?>[] { CriticalStellarRuntime.class,
             CriticalStellarPolicy.class, CriticalEnergyDebit.class }) {
@@ -56,6 +102,8 @@ public final class CriticalStellarContract {
             if (!actual.toRealPath().equals(java.nio.file.Path.of(args[0]).toRealPath()))
                 throw new AssertionError("Product overlay: " + type.getName());
         }
+        pooledBilling();
+        sharedLimits();
         check(CriticalStellarPolicy.runEuPerTick(101, 400, 3) == 16, "One rounding after actual parallel multiplication");
         check(CriticalStellarPolicy.runEuPerTick(100000, 1, 1) == 100, "99.9 percent discount clamp");
         check(CriticalStellarPolicy.runEuPerTick(100000, 8, 1) == 100, "Lower clamp boundary");

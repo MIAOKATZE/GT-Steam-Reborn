@@ -114,7 +114,8 @@ public final class RemoteTerminalFactory implements UIFactory<RemoteTerminalGuiD
     @Override
     public ModularScreen createScreen(RemoteTerminalGuiData data, ModularPanel panel) {
         return switch (data.terminalKind) {
-            case CRITICAL, AGGREGATOR -> new ModularScreen("gtsr", panel);
+            case CRITICAL -> new BoundedTerminalScreen("gtsr", panel, 568, 300);
+            case AGGREGATOR -> new ModularScreen("gtsr", panel);
             case ENTANGLEMENT -> new BoundedTerminalScreen("gtsr", panel, 620, 340);
             case CLUSTER -> new ModularScreen("gtsr", panel);
             case WORKER -> new ModularScreen("gtsr", panel);

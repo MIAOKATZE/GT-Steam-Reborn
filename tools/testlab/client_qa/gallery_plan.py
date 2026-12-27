@@ -2,6 +2,11 @@
 from pathlib import Path
 import argparse, hashlib, json, re
 
+if __package__:
+    from .critical_views import critical_kinds, visits
+else:
+    from critical_views import critical_kinds, visits
+
 ROOT=Path(__file__).resolve().parents[3]
 HERE=Path(__file__).parent
 G='com.miaokatze.gtsr.'
@@ -17,7 +22,7 @@ def main():
     src=ROOT/'src/main/java/com/miaokatze/gtsr/common'
     enums=(src/'api/enums/MetaTileEntityID.java').read_text(encoding='utf-8').split('public final int ID')[0]
     kinds=re.findall(r'^\s*([A-Z][A-Z_]+)\((\d+)\)',enums,re.M)
-    critical=[k for k,_ in kinds if k.startswith('CRITICAL_') and k!='CRITICAL_SINGULARITY_COMPRESSOR']
+    critical=critical_kinds()
     nodes=['STEAM_CACHE_NODE','REINFORCED_STEAM_CACHE_NODE','OVERPRESSURE_STEAM_CACHE_NODE','WATER_CACHE_NODE','REINFORCED_WATER_CACHE_NODE','OVERPRESSURE_WATER_CACHE_NODE','SINGULARITY_STEAM_COMPARTMENT','SINGULARITY_STEAM_OUTPUT_COMPARTMENT','SINGULARITY_FLUID_INPUT_COMPARTMENT','SINGULARITY_FLUID_OUTPUT_COMPARTMENT']
     inv=[];steps=[];narrow=[]
     def add(op,**kw): steps.append({'op':op,**kw})
@@ -39,6 +44,14 @@ def main():
         add('galleryOpen',side='server',id=e['id']);add('galleryExpect',id=e['id'],timeoutTicks=100);wait(30)
     def shot(e,suffix='overview'):
         name=e['id']+'.'+suffix;e['shots'].append(name);add('galleryCapture',name=name)
+    def terminal_walk(e, size):
+        for view, button in visits(e['kind']):
+            if button:
+                add('galleryTerminalNavigate', widget=button)
+                wait(12)
+            name = e['id'] + '.' + size + '-' + view
+            add('galleryLoomTerminalCheck', name=name, view=view)
+            shot(e, size + '-' + view)
     for kind,relative in kinds:
         reason='此存储单元仅有继承builder，无玩家开窗入口。' if kind in ('HUB_STORAGE_UNIT','REINFORCED_HUB_STORAGE_UNIT','OVERPRESSURE_HUB_STORAGE_UNIT') else None
         e=entry(kind,reason=reason)
@@ -74,12 +87,7 @@ def main():
         wait(10)
     for kind in critical:
         e=entry(kind,'terminal');group_open(e)
-        for page,label in enumerate(('状态','配置','库存','建造需求')):
-            if page:add('click',widget='critical_tab_'+str(page));wait(18)
-            add('assert',side='client',name=e['id']+'.page.'+str(page),actual={'target':{'widget':'critical_pages'},'field':'currentPageIndex'},expected=page)
-            shot(e,'page-'+str(page)+'-'+label)
-            if page==1 and kind=='CRITICAL_PROCESSING':
-                add('click',widget='critical_processing_modes');wait(15);shot(e,'processing-modes-dropdown');add('key',code=1);wait(8)
+        terminal_walk(e, 'normal')
         add('galleryClose');wait(10)
     extra=[('TCDS_CONTROLLER','tcds','终端'),('STEAM_HUB_ARRAY','steam_hub','Hub'),('WATER_HUB_ARRAY','water_hub','Hub'),('SINGULARITY_DRILLING_HUB','drilling_hub','Hub'),('CLUSTER_CONTROLLER','cluster','Cluster'),('SINGULARITY_CRUST_STEAM_BORER','aggregator','聚合器')]
     for kind,id,cat in extra+[(n,'node_editor.'+n.lower(),'节点编辑器') for n in nodes]:
@@ -99,10 +107,9 @@ def main():
             add('group',name=gid);add('galleryClose');wait(10)
             add('galleryPrepare',side='server',kind=kind,terminal=variant=='terminal');wait(25)
             add('galleryRich',side='server');add('galleryOpen',side='server',id=gid);add('galleryExpect',id=gid,timeoutTicks=100);wait(25)
-            for page in range(4 if variant=='terminal' else 1):
-                if page:add('click',widget='critical_tab_'+str(page));wait(18)
-                shot(e,'rich-page-'+str(page))
-            e['fixtureNote']=e.get('fixtureNote','')+' rich-page为受控长状态/高位工作读数/填充背包视觉fixture；保持state=IDLE、未形成，无业务运行。'
+            if variant=='terminal':terminal_walk(e, 'rich')
+            else:shot(e,'rich-page-0')
+            e['fixtureNote']=e.get('fixtureNote','')+' 使用空闲控制器，提供长状态、代表性读数和已填充的玩家背包。终端只显示当前机型支持的操作。'
     add('group',name='gallery-owned-single-controller-cleanup');add('galleryClose');wait(12);add('galleryCleanup',side='server');wait(12)
     # The maintained source plans supply real inventory/chest and tools/lore fixtures and cleanup.
     for fragment in ('inventory.json','tools-lore.json'):
@@ -137,16 +144,9 @@ def main():
     for kind in critical:
         for variant in ('native','terminal'):
             e=next(e for e in inv if e['kind']==kind and e['variant']==variant)
-            group_open(e);shot(e,'narrow-overview')
-            if variant=='terminal':
-                add('scroll',widget='critical_terminal_viewport',notches=8,direction='DOWN');wait(20);shot(e,'narrow-bottom')
-                # Put all four tab centres inside the narrow viewport before real hit-test clicks.
-                add('drag',widget='critical_terminal_viewport',fromX=.08,fromY=.99,toX=.95,toY=.99);wait(18)
-                add('scroll',widget='critical_terminal_viewport',notches=100,direction='UP');wait(18)
-                for page in range(1,4):
-                    add('click',widget='critical_tab_'+str(page));wait(18)
-                    add('assert',side='client',name=e['id']+'.narrow-page.'+str(page),actual={'target':{'widget':'critical_pages'},'field':'currentPageIndex'},expected=page)
-                    shot(e,'narrow-page-'+str(page))
+            group_open(e)
+            if variant=='terminal':terminal_walk(e, 'narrow')
+            else:shot(e,'narrow-overview')
     add('group',name='gallery-narrow-cleanup');add('galleryClose');wait(12);add('galleryCleanup',side='server')
     narrow=steps
     suffix='-'+a.revision if a.revision else ''

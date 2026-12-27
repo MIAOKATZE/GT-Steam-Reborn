@@ -82,6 +82,17 @@ final class CriticalConstructionSnapshot {
         return new CriticalConstructionSnapshot(values);
     }
 
+    /** Production consoles only read the state, validation flag and tier. Keep the v4 header without a map. */
+    static CriticalConstructionSnapshot production(CriticalMachineState state) {
+        int[] values = new int[HEADER_SIZE];
+        values[7] = values[8] = -1;
+        values[12] = state.getStatusCode();
+        values[16] = state.isGeometryValidated() ? 0 : 4;
+        values[17] = state.getTier()
+            .ordinal();
+        return new CriticalConstructionSnapshot(values);
+    }
+
     void write(PacketBuffer packet) {
         packet.writeVarIntToBuffer(chunkCount());
         for (int value : values) packet.writeInt(value);

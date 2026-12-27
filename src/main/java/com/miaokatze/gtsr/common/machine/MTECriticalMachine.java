@@ -14,7 +14,6 @@ import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.FluidStack;
-import net.minecraftforge.fluids.FluidTankInfo;
 
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
 import com.miaokatze.gtsr.api.compat.GTVersionCompat;
@@ -24,7 +23,7 @@ import com.miaokatze.gtsr.common.critical.CriticalGeometry;
 import com.miaokatze.gtsr.common.critical.CriticalMachineKind;
 import com.miaokatze.gtsr.common.critical.CriticalMachineState;
 import com.miaokatze.gtsr.common.critical.CriticalNativeMEFunding;
-import com.miaokatze.gtsr.common.critical.CriticalStellarPolicy;
+import com.miaokatze.gtsr.common.critical.CriticalStellarBatch;
 import com.miaokatze.gtsr.common.critical.CriticalStructures;
 import com.miaokatze.gtsr.common.critical.CriticalTooltips;
 import com.miaokatze.gtsr.common.machine.base.MTEGTSRExtendedPowerMultiBlockBase;
@@ -139,7 +138,6 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
     private long lastDisplayResultEu = Long.MIN_VALUE;
     private ItemStack[] meItemsSnapshot = new ItemStack[0];
     private FluidStack[] meFluidsSnapshot = new FluidStack[0];
-    private final java.util.Map<MTEHatchInput, FluidTankInfo[]> fusionMEViews = new java.util.IdentityHashMap<>();
     private final java.util.List<gregtech.api.metatileentity.implementations.MTEHatchDataAccess> criticalDataHatches = new java.util.ArrayList<>();
     private final java.util.List<gregtech.api.metatileentity.implementations.MTEHatchBulkCatalystHousing> criticalCatalystHatches = new java.util.ArrayList<>();
     private World previewWorld;
@@ -274,7 +272,10 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
         java.util.List<String> info = new java.util.ArrayList<>(java.util.Arrays.asList(super.getInfoData()));
         CriticalMachineState current = getCriticalState();
         if (current.getGeometryVersion() == 2) info.add(StatCollector.translateToLocal("gtsr.critical.v2.shared"));
-        info.add(current.getStatus());
+        info.add(
+            current.getState() == 2 && current.isWorking()
+                ? StatCollector.translateToLocal("gtsr.critical.runtime.working")
+                : current.getStatus());
         info.add(
             StatCollector.translateToLocal("gtsr.critical.status." + current.getState()) + " / "
                 + StatCollector.translateToLocal("gtsr.critical.reason." + current.getReasonCode()));
@@ -285,19 +286,6 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
                 + current.getConstructionPlaced()
                 + "/"
                 + current.getJobTotal());
-        if (current.getBatchDuration() > 0) {
-            info.add(
-                StatCollector.translateToLocal("gtsr.critical.batch") + ": "
-                    + current.getBatchProgress()
-                    + "/"
-                    + current.getBatchDuration()
-                    + " t");
-            info.add(
-                StatCollector.translateToLocalFormatted(
-                    "GT5U.multiblock.scanner.usage",
-                    com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil
-                        .formatNumber(current.isWorking() ? current.getBatchEuPerTick() : 0L)));
-        }
         info.add(
             StatCollector.translateToLocal("gtsr.spacetime.gui.energy") + " "
                 + com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil
@@ -313,10 +301,7 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
         int z) {
         super.getWailaNBTData(player, tile, tag, world, x, y, z);
         CriticalMachineState current = getCriticalState();
-        tag.setInteger("progress", current.getBatchProgress());
-        tag.setInteger("maxProgress", current.getBatchDuration());
         tag.setLong("energyUsage", -lEUt);
-        tag.setFloat("efficiency", mEfficiency / 100F);
         tag.setInteger("criticalState", current.getState());
         tag.setInteger("criticalReason", current.getReasonCode());
         tag.setInteger("criticalStage", current.getStage());
@@ -533,7 +518,6 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
         super.clearHatches();
         criticalDataHatches.clear();
         criticalCatalystHatches.clear();
-        fusionMEViews.clear();
         // GT structure checks can clear the lists without changing any port's TileEntity identity.
         hatchesDirty = true;
         meSnapshotTick = Long.MIN_VALUE;
@@ -673,7 +657,7 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
     private void syncNativeMachineDisplay(CriticalMachineState current) {
         boolean construction = current.getState() == 1 || current.getState() == 4;
         // GT uses max progress > 0 as its lifecycle activity flag, not merely as an informational duration.
-        // Paused journal progress remains visible in the handheld terminal without activating native leases/sounds.
+        // Paused journal progress is retained without activating native leases or sounds.
         mProgresstime = !current.isWorking() ? 0
             : construction ? current.getConstructionElapsedTicks() : current.getBatchProgress();
         mMaxProgresstime = !current.isWorking() ? 0
@@ -881,9 +865,7 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
         if (meSnapshotTick != Long.MIN_VALUE && now - meSnapshotTick < 20) return;
         meSnapshotTick = now;
         meItemsSnapshot = com.miaokatze.gtsr.common.critical.CriticalNativeMEFunding.snapshotItems(mInputBusses);
-        fusionMEViews.clear();
-        meFluidsSnapshot = CriticalNativeMEFunding
-            .snapshotFluids(mInputHatches, presetKind == CriticalMachineKind.SUN ? fusionMEViews : null);
+        meFluidsSnapshot = CriticalNativeMEFunding.snapshotFluids(mInputHatches, null);
     }
 
     public ItemStack[] criticalMEItemsSnapshot() {
@@ -894,12 +876,6 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
     public FluidStack[] criticalMEFluidsSnapshot() {
         refreshCriticalMESnapshot();
         return meFluidsSnapshot;
-    }
-
-    public FluidStack[] criticalMEFluidsSnapshot(List<MTEHatchInput> group) {
-        refreshCriticalMESnapshot();
-        if (group.size() == mInputHatches.size()) return meFluidsSnapshot;
-        return CriticalNativeMEFunding.snapshotFluids(group, fusionMEViews);
     }
 
     public List<MTEHatchInput> getCriticalInputHatches() {
@@ -1200,12 +1176,11 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
     }
 
     public CriticalNativeMEFunding.Result fundCriticalHatchInputs(ItemStack[] items, FluidStack[] fluids,
-        int fusionColor) {
-        // Recheck live paint before reserving either physical stock or the ME deficit.
-        List<MTEHatchInput> hatches = fusionColor < 0 ? mInputHatches
-            : CriticalStellarPolicy.fusionInputs(mInputHatches, MTEHatchInput::getColor, fusionColor);
-        CriticalNativeMEFunding.Result result = com.miaokatze.gtsr.common.critical.CriticalHatchFunding
-            .fund(this, mInputBusses, hatches, items, fluids);
+        CriticalStellarBatch fusion) {
+        CriticalNativeMEFunding.Result result = fusion == null
+            ? com.miaokatze.gtsr.common.critical.CriticalHatchFunding
+                .fund(this, mInputBusses, mInputHatches, items, fluids)
+            : fusion.fund(this);
         meSnapshotTick = Long.MIN_VALUE;
         return result;
     }
@@ -1505,7 +1480,6 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
         meSnapshotTick = Long.MIN_VALUE;
         meItemsSnapshot = new ItemStack[0];
         meFluidsSnapshot = new FluidStack[0];
-        fusionMEViews.clear();
         lastDisplayResultKind = Integer.MIN_VALUE;
         lastDisplayResultEu = Long.MIN_VALUE;
         previewWorld = null;

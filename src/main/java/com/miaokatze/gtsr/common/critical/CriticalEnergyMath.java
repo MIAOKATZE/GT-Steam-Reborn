@@ -4,13 +4,16 @@
 package com.miaokatze.gtsr.common.critical;
 
 import java.math.BigInteger;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+import java.util.function.IntUnaryOperator;
 
 /** Exact volume/energy arithmetic. Raw heat never includes the adaptive efficiency multiplier. */
 public final class CriticalEnergyMath {
 
     public static final int CYCLE_TICKS = 400;
     public static final int IRRADIATION_PARALLEL = 256;
-    public static final int FUSION_PARALLEL = 8196;
     public static final int MIN_EFFICIENCY = 100, MAX_EFFICIENCY = 2000, EFFICIENCY_STEP = 10;
     public static final int TURBINE_WARMUP_TICKS = CYCLE_TICKS;
     public static final int TURBINE_FULL_WARMUP_BASE_AMPS_MAX = 16;
@@ -19,6 +22,27 @@ public final class CriticalEnergyMath {
     private static final BigInteger WATER_DENOMINATOR = BigInteger.valueOf(160);
 
     private CriticalEnergyMath() {}
+
+    /**
+     * Give every feasible native reaction a chance before one of them can drain a shared ingredient.
+     * Then distribute the remainder in bulk, returning unused shares to the other reactions.
+     */
+    static void allocate(int limit, List<? extends IntUnaryOperator> reactions) {
+        List<IntUnaryOperator> active = new ArrayList<>(reactions);
+        boolean first = active.size() > 1;
+        while (limit > 0 && !active.isEmpty()) {
+            int share = first ? 1 : Math.max(1, limit / active.size());
+            first = false;
+            for (Iterator<IntUnaryOperator> it = active.iterator(); it.hasNext() && limit > 0;) {
+                int request = Math.min(share, limit);
+                int granted = it.next()
+                    .applyAsInt(request);
+                if (granted < 0 || granted > request) throw new IllegalStateException("Invalid parallel allocation");
+                if (granted < request) it.remove();
+                limit -= granted;
+            }
+        }
+    }
 
     public static int efficiency(int value) {
         return Math.max(MIN_EFFICIENCY, Math.min(MAX_EFFICIENCY, value));

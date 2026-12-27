@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -16,6 +17,9 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
+import com.miaokatze.gtsr.common.critical.CriticalChemicalBlends;
+import com.miaokatze.gtsr.common.critical.CriticalStellarPolicy;
+import com.miaokatze.gtsr.common.critical.CriticalTooltips;
 import com.miaokatze.miaokatzecore.api.tooltip.component.NativeTooltipBlocks;
 import com.miaokatze.miaokatzecore.api.tooltip.component.NativeTooltipPage;
 import com.miaokatze.miaokatzecore.api.tooltip.component.TooltipChart;
@@ -99,6 +103,7 @@ public final class ReviewedTooltipCatalogContract {
                     .toString()
                     .contains("[item:gtsr:HubTerminal@0|");
                 verifyIsotopePage(id, tiers, route);
+                verifyCriticalPage(id, tiers, route);
                 for (var tier : tiers.entrySet()) {
                     NativeTooltipPage page = NativeTooltipPage.forItem(null);
                     boolean terminal = false;
@@ -172,7 +177,7 @@ public final class ReviewedTooltipCatalogContract {
             }
         }
         check(
-            ids.size() == 231 && machines == 79 && routes == 34 && curves == 26 && matrices == 2 && state.size() == 6,
+            ids.size() == 231 && machines == 79 && routes == 34 && curves == 32 && matrices == 2 && state.size() == 6,
             "Coverage: " + ids.size() + "/" + machines + "/" + routes + "/" + curves + "/" + matrices + "/" + state);
         check(
             ids.contains("machine.OreIntegrationCenter") && centerPackMetas.size() == 54
@@ -215,6 +220,128 @@ public final class ReviewedTooltipCatalogContract {
         }
         System.out.println(
             "PASS 231 reviewed registrations, 54 center module metas, bilingual steam pages and entangler registration");
+    }
+
+    private static void verifyCriticalPage(String id, JsonObject tiers, boolean route)
+        throws ReflectiveOperationException {
+        if (!Arrays
+            .asList(
+                "machine.CriticalLoom",
+                "machine.CriticalSolar",
+                "machine.CriticalTurbine",
+                "machine.CriticalSun",
+                "machine.CriticalBattery")
+            .contains(id)) return;
+        check(route && tierKeys(tiers).equals(ImmutableSet.of("common", "detail", "quick")), id + " terminal pages");
+        boolean fusion = id.equals("machine.CriticalSun");
+        if (!fusion && !id.equals("machine.CriticalBattery")) return;
+        for (var tier : tiers.entrySet()) {
+            int curves = 0, examples = 0;
+            for (JsonElement block : tier.getValue()
+                .getAsJsonArray()) {
+                JsonObject b = block.getAsJsonObject();
+                String type = b.get("type")
+                    .getAsString();
+                if (!fusion && "table".equals(type)) {
+                    for (JsonElement entry : b.getAsJsonArray("rows")) {
+                        var row = entry.getAsJsonArray();
+                        int benzene = row.get(0)
+                            .getAsInt();
+                        CriticalChemicalBlends.Result result = CriticalTooltips.blendExample(benzene);
+                        check(benzene == 5 - examples++, "Blend example order");
+                        check(
+                            row.get(1)
+                                .getAsString()
+                                .equals(String.format(Locale.ROOT, "%.1f%%", 100 * result.dev))
+                                && row.get(2)
+                                    .getAsString()
+                                    .equals(String.format(Locale.ROOT, "%.1f%%", 100 * result.promoterDev))
+                                && row.get(3)
+                                    .getAsString()
+                                    .contains(String.format(Locale.ROOT, "%.1f×", result.score)),
+                            "Blend example for " + benzene + " parts benzene");
+                    }
+                }
+                if (!"curve".equals(type)) continue;
+                TooltipChart chart = GTSRReviewedCurve.chart(b);
+                if (fusion) {
+                    check(
+                        chart.x(chart.probeIndex) == 8192 && chart.value(0, chart.probeIndex) == 25,
+                        "Fusion midpoint");
+                    check(chart.x(chart.points() - 1) == CriticalStellarPolicy.MAX_PARALLEL, "Fusion limit");
+                    for (int j = 0; j < chart.points(); j++) {
+                        check(chart.value(0, j) == 100 * CriticalStellarPolicy.saving(chart.x(j)), "Fusion savings");
+                    }
+                } else {
+                    CriticalChemicalBlends.Result a = CriticalTooltips.blendExample(5);
+                    check(Arrays.equals(a.ratio, new int[] { 10, 3, 12, 5, 13, 3 }), "Per-additive rounding");
+                    check(
+                        b.get("variant")
+                            .getAsInt() == curves,
+                        "Blend tabs");
+                    if (curves == 0) {
+                        check(chart.points() == a.values.length, "Oxidation samples");
+                        for (int j = 0; j < chart.points(); j++) {
+                            check(
+                                chart.x(j) == j * 2.5 && chart.value(0, j) == a.values[j]
+                                    && chart.value(1, j) == a.target[j],
+                                "Oxidation sample " + j);
+                        }
+                    } else verifyPromoter(chart, a);
+                }
+                curves++;
+            }
+            check(curves == ("quick".equals(tier.getKey()) ? 0 : fusion ? 1 : 2), id + " curve count");
+            check(examples == (!fusion && "detail".equals(tier.getKey()) ? 4 : 0), id + " blend table");
+        }
+    }
+
+    private static void verifyPromoter(TooltipChart chart, CriticalChemicalBlends.Result blend)
+        throws ReflectiveOperationException {
+        double[][] xs = { blend.promoterX, blend.idealPromoterX };
+        double[][] ys = { blend.promoter, blend.idealPromoter };
+        check(chart.xMax == 100 && chart.yMax == 100, "Promoter axes");
+        int[] colors = { 0xff51c2c4, 0xffefb74d };
+        if (chart.legends.size() == 2) {
+            check(chart.probeIndex == -1 && chart.colors.equals(Arrays.asList(colors[0], colors[1])), "XY colors");
+            var x = TooltipChart.class.getMethod("x", int.class, int.class);
+            for (int row = 0; row < 2; row++) {
+                for (int j = 0; j < xs[row].length; j++) {
+                    check(
+                        (double) x.invoke(chart, row, j) == xs[row][j] && chart.value(row, j) == ys[row][j],
+                        "Promoter path " + row + " vertex " + j);
+                }
+            }
+            // Also check the older Core representation on a modern development classpath.
+            chart = GTSRReviewedCurve
+                .legacyPromoter(chart.title, chart.xAxis, chart.yAxis, chart.legends, colors, xs, ys);
+        }
+        check(
+            chart.legends.size() == 4 && chart.legends.stream()
+                .filter(s -> !s.isEmpty())
+                .count() == 2,
+            "Two labels");
+        check(chart.colors.equals(Arrays.asList(colors[0], colors[0], colors[1], colors[1])), "Paired arc colors");
+        for (int row = 0; row < 2; row++) {
+            int end = xs[row].length - 1, mid = end / 2, vertices = 0;
+            check(xs[row][0] == xs[row][end] && ys[row][0] == ys[row][end], "Closed promoter ellipse");
+            check(ys[row][0] > ys[row][mid] && xs[row][0] > xs[row][mid], "Promoter rises to the right");
+            for (int i = 0; i < chart.points(); i++) {
+                double x = chart.x(i), upper = chart.value(2 * row, i), lower = chart.value(2 * row + 1, i);
+                if (x < xs[row][mid] || x > xs[row][0]) {
+                    check(Double.isNaN(upper) && Double.isNaN(lower), "No extensions beyond the ellipse");
+                    continue;
+                }
+                boolean tip = x == xs[row][mid] || x == xs[row][0];
+                check(lower > 0 && upper < 100 && (tip ? upper == lower : upper > lower), "Joined, floating arcs");
+                int j = mid - vertices;
+                if (x == xs[row][j]) {
+                    check(upper == ys[row][j] && lower == ys[row][end - j], "Promoter arc " + row + " vertex " + j);
+                    vertices++;
+                }
+            }
+            check(vertices == mid + 1, "Both arcs retain the original vertices");
+        }
     }
 
     private static void verifyIsotopePage(String id, JsonObject tiers, boolean route) {
@@ -354,6 +481,7 @@ public final class ReviewedTooltipCatalogContract {
                     .toString()
                     .contains("[item:gtsr:HubTerminal@0|");
                 verifyIsotopePage(id, tiers, route);
+                verifyCriticalPage(id, tiers, route);
                 for (var tier : tiers.entrySet()) {
                     NativeTooltipPage page = NativeTooltipPage.forItem(null);
                     boolean terminal = false;
@@ -443,7 +571,7 @@ public final class ReviewedTooltipCatalogContract {
         check(
             enIds.equals(zhIds),
             "en_US/zh_CN catalog parity mismatch; missing=" + missingInEn + ", extra=" + extraInEn);
-        check(enCurves == 26 && enMatrices == 2, "en_US total curve/matrix coverage: " + enCurves + "/" + enMatrices);
+        check(enCurves == 32 && enMatrices == 2, "en_US total curve/matrix coverage: " + enCurves + "/" + enMatrices);
     }
 
     private static Set<String> tierKeys(JsonObject tiers) {

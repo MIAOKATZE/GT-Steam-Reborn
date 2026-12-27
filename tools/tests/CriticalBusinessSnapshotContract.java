@@ -13,6 +13,10 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.PacketBuffer;
 import net.minecraftforge.fluids.FluidStack;
 
+import com.miaokatze.gtsr.common.critical.CriticalMachineKind;
+import com.miaokatze.gtsr.common.critical.CriticalMachineState;
+import com.miaokatze.gtsr.common.critical.CriticalStellarPolicy;
+
 import io.netty.buffer.Unpooled;
 
 /** Real packet codec contract; no world, rendering or ledger mutation is needed. */
@@ -26,7 +30,7 @@ public final class CriticalBusinessSnapshotContract {
     }
 
     public static void main(String[] args) throws Exception {
-        energyProjection();
+        stellarProjection();
         CriticalMaterialSnapshot wideMaterial = materialQuantities();
         Constructor<CriticalConstructionSnapshot> mapConstructor = CriticalConstructionSnapshot.class
             .getDeclaredConstructor(int[].class);
@@ -71,52 +75,7 @@ public final class CriticalBusinessSnapshotContract {
         String[] text = { "blocked", "next item", "next fluid", "missing item", "missing fluid", "physical", "output",
             exact, exact, exact, "visible unpaid" };
         String[][] identities = { { "S", "S1", "exact identity", exact, "17", "3", exact, "5", "20" } };
-        Method project = CriticalBusinessSnapshot.class
-            .getDeclaredMethod("chemicalRows", List.class, NBTTagCompound.class);
-        project.setAccessible(true);
-        NBTTagCompound chemical = new NBTTagCompound();
-        chemical.setBoolean("funded", true);
-        chemical.setInteger("chemicalBatchRule", 2);
-        chemical.setString("chemicalRecipe", "blend.7.3.3");
-        chemical.setInteger("chemicalEfficiencyHundredths", 1234);
-        chemical.setString("chemicalBatchHeat", exact);
-        chemical.setString("chemicalBatchLitres", exact);
-        List<String[]> projected = new ArrayList<>();
-        project.invoke(null, projected, chemical);
-        String[][] runtime = projected.toArray(new String[0][]);
-        check(value(runtime, "chemical.state").equals("current"), "new paid input is current");
-        check(value(runtime, "chemical.efficiency").equals("12.34x"), "hundredths preserve the real heat multiplier");
-        check(value(runtime, "chemical.heat").equals(exact + " EU"), "large base heat stays exact");
-        check(value(runtime, "chemical.litres").equals(exact + " L"), "large total volume stays exact");
-        check(
-            Arrays.stream(runtime)
-                .noneMatch(row -> row[0].contains("window") || row[0].contains("share.")),
-            "compound snapshots must not expose removed selectors or spectra");
-        chemical.setInteger("chemicalEfficiencyHundredths", 100000);
-        projected.clear();
-        project.invoke(null, projected, chemical);
-        check(
-            value(projected.toArray(new String[0][]), "chemical.efficiency").equals("100x"),
-            "efficiency display is bounded");
-        chemical.removeTag("chemicalBatchRule");
-        chemical.removeTag("chemicalRecipe");
-        chemical.removeTag("chemicalEfficiencyHundredths");
-        chemical.removeTag("chemicalBatchLitres");
-        projected.clear();
-        project.invoke(null, projected, chemical);
-        check(
-            value(projected.toArray(new String[0][]), "chemical.state").equals("legacy"),
-            "old paid assets have a plain recovery state");
-        check(
-            value(projected.toArray(new String[0][]), "chemical.efficiency").equals("\u2014")
-                && value(projected.toArray(new String[0][]), "chemical.flow").equals("\u2014"),
-            "old assets must not invent a multiplier or an input volume");
-        chemical.setBoolean("funded", false);
-        projected.clear();
-        project.invoke(null, projected, chemical);
-        check(
-            value(projected.toArray(new String[0][]), "chemical.state").equals("awaiting"),
-            "no current recipe waits for a matching feed");
+        String[][] runtime = energyProjection(exact);
         int[] configuration = { 6, 2, 3, 1, 40, 400, 5, 1, 1, 0, 0, 0 };
         CriticalMaterialSnapshot[] materials = new CriticalMaterialSnapshot[7];
         Arrays.fill(materials, CriticalMaterialSnapshot.capture(new ItemStack[0], new FluidStack[0]));
@@ -166,15 +125,9 @@ public final class CriticalBusinessSnapshotContract {
                 .equals(exact),
             "large telemetry values must not pass through floating point");
         check(
-            value(decoded, "chemical.heat").equals(exact + " EU"),
-            "runtime amounts must remain exact after S2C decode");
-        check(
-            value(decoded, "chemical.recipe").equals("blend.7.3.3")
-                && value(decoded, "chemical.efficiency").equals("12.34x"),
-            "recipe and multiplier survive in the same sample");
-        check(
-            value(decoded, "chemical.flow").equals(value(runtime, "chemical.flow")),
-            "flow and volume share the same packet");
+            value(decoded, "steam.water").equals(exact) && value(decoded, "steam.power").equals(exact + ".5")
+                && value(decoded, "steam.active").equals("true"),
+            "active state and wide power and water values survive one packet");
         check(
             decoded.inputs()
                 .isEmpty()
@@ -399,89 +352,136 @@ public final class CriticalBusinessSnapshotContract {
         return sample;
     }
 
-    private static void energyProjection() throws Exception {
-        com.miaokatze.gtsr.common.critical.CriticalMachineState state = new com.miaokatze.gtsr.common.critical.CriticalMachineState();
-        java.lang.reflect.Field config = state.getClass()
-            .getDeclaredField("config");
-        config.setAccessible(true);
-        config.set(
-            state,
-            new com.miaokatze.gtsr.common.critical.CriticalConfiguration(
-                com.miaokatze.gtsr.common.critical.CriticalTier.T3,
-                com.miaokatze.gtsr.common.critical.CriticalMachineKind.SOLAR,
-                0,
-                0,
-                0));
-        // Explicit internal fixture; production consumers now receive immutable detached snapshots.
-        java.lang.reflect.Field runtime = state.getClass()
-            .getDeclaredField("energyRuntime");
-        runtime.setAccessible(true);
-        NBTTagCompound data = (NBTTagCompound) runtime.get(state);
+    private static java.lang.reflect.Field field(String name) throws Exception {
+        java.lang.reflect.Field field = CriticalMachineState.class.getDeclaredField(name);
+        field.setAccessible(true);
+        return field;
+    }
+
+    private static CriticalMachineState running(CriticalMachineKind kind) throws Exception {
+        CriticalMachineState state = new CriticalMachineState();
+        state.presetKind(kind);
+        field("state").setInt(state, 2);
+        field("structureValid").setBoolean(state, true);
+        return state;
+    }
+
+    private static NBTTagCompound ledger(CriticalMachineState state, String name) throws Exception {
+        return (NBTTagCompound) field(name).get(state);
+    }
+
+    private static String[][] runtime(CriticalMachineState state) {
+        return CriticalBusinessSnapshot.runtime(state, state.getPowerReadings());
+    }
+
+    private static String[][] energyProjection(String exact) throws Exception {
+        CriticalMachineState solar = running(CriticalMachineKind.SOLAR);
+        NBTTagCompound data = ledger(solar, "energyRuntime");
         data.setBoolean("solarSaltMode", true);
-        data.setBoolean("solarBatchSaltMode", false);
         data.setString("solarCoolant", "cryotheum");
         data.setString("solarExciter", "helium");
-        java.math.BigInteger max = java.math.BigInteger
-            .valueOf(com.miaokatze.gtsr.common.critical.CriticalSolarPolicy.MAX_VOLTAGE);
-        data.setString(
-            "solarEquivalentEU",
-            max.multiply(java.math.BigInteger.valueOf(864L * 400L))
-                .add(java.math.BigInteger.ONE)
-                .toString());
-        data.setString("solarRatedEUt", "999999999999999");
-        data.setDouble("solarLoad", 0.75D);
-        Method projection = CriticalBusinessSnapshot.class.getDeclaredMethod("runtime", state.getClass());
-        projection.setAccessible(true);
-        String[][] rows = (String[][]) projection.invoke(null, state);
-        check(
-            value(rows, "solar.route").equals("1") && value(rows, "solar.batch_route").equals("0"),
-            "next route and prepaid route remain distinct in one sample");
-        check(
-            value(rows, "solar.coolant").equals("cryotheum") && value(rows, "solar.exciter").equals("helium"),
-            "paid coolant and exciter identities are sampled together");
-        check(
-            value(rows, "solar.equivalent_power").equals("92771293248 EU/t"),
-            "native heat power excludes downstream turbine efficiency and uses the actual batch");
-        check(value(rows, "solar.load").equals("75.0%"), "partial load is explicit");
-        data.setString(
-            "solarEquivalentEU",
-            max.multiply(java.math.BigInteger.valueOf(400))
-                .divide(java.math.BigInteger.valueOf(3))
-                .toString());
-        rows = (String[][]) projection.invoke(null, state);
-        check(
-            value(rows, "solar.equivalent_power").equals("35791394 EU/t"),
-            "partial native heat rounds without crashing the UI sampler");
-        check(!data.getBoolean("funded") && state.getSolarSaltMode(), "projection cannot mutate payment or selection");
+        data.setDouble("solarFactor", 0.6);
+        data.setString("solarStock", exact);
+        data.setString("solarOutput", "54321");
+        data.setLong("lastWorkTick", 0);
+        data.setInteger("progress", 1);
+        data.setTag("outputs", new NBTTagCompound());
+        String[][] rows = runtime(solar);
+        check(value(rows, "solar.product").equals("6") && value(rows, "solar.active").equals("-1")
+            && value(rows, "solar.coolant").isEmpty() && value(rows, "solar.output").equals("0"),
+            "idle solar cannot reuse last batch readings");
+        data.setBoolean("funded", true);
+        rows = runtime(solar);
+        check(value(rows, "solar.active").equals("0") && value(rows, "solar.product").equals("6")
+            && value(rows, "solar.running").equals("true"), "paid and selected products remain separate");
+        check(value(rows, "solar.stock").equals(exact) && value(rows, "solar.coolant").equals("cryotheum")
+            && value(rows, "solar.exciter").equals("helium") && value(rows, "solar.factor").equals("0.6"),
+            "one sample retains exact paid amounts and modifiers");
+        data.setBoolean("solarBatchSaltMode", true);
+        String[][] salt = runtime(solar);
+        check(!Arrays.deepEquals(rows, salt) && value(salt, "solar.active").equals("6"),
+            "a product transition is visible even at unchanged stock");
         data.setBoolean("solarPlasmaMode", true);
         data.setBoolean("solarBatchPlasmaMode", true);
         data.setString("solarPlasma", "Tin");
-        data.setString("solarPlasmaLitres", "150008889");
-        rows = (String[][]) projection.invoke(null, state);
-        check(
-            state.getSolarRoute() == 2 && value(rows, "solar.route").equals("2")
-                && value(rows, "solar.batch_route").equals("2")
-                && value(rows, "solar.plasma").equals("Tin")
-                && value(rows, "solar.plasma_litres").equals("150008889 L"),
-            "third route samples paid plasma identity and whole batch litres without changing legacy salt bits");
-        config.set(
-            state,
-            new com.miaokatze.gtsr.common.critical.CriticalConfiguration(
-                com.miaokatze.gtsr.common.critical.CriticalTier.T3,
-                com.miaokatze.gtsr.common.critical.CriticalMachineKind.TURBINE,
-                0,
-                0,
-                0));
-        data.setString("turbinePreviousHeat", "246");
-        rows = (String[][]) projection.invoke(null, state);
-        check(
-            value(rows, "steam.previous_heat").equals("123 EU"),
-            "previous paid heat is expressed in EU");
-        check(
-            Arrays.stream(rows)
-                .noneMatch(row -> row[0].equals("ui.runtime.steam.rise") || row[0].equals("ui.runtime.steam.fall")),
-            "removed rise/fall rewards cannot leak into the terminal");
-        check(rows.length <= 40, "runtime sample remains within the native packet row bound");
+        rows = runtime(solar);
+        check(value(rows, "solar.active").equals("7") && value(rows, "solar.product").equals("7")
+            && value(rows, "solar.plasma").equals("Tin"), "plasma selects the actual paid fluid");
+        NBTTagCompound view = solar.getPowerReadings();
+        view.setString("solarStock", "0");
+        check(!view.hasKey("outputs") && data.getString("solarStock").equals(exact),
+            "terminal projection excludes pending outputs and has no alias to the ledger");
+        data.setBoolean("uncertain", true);
+        check(value(runtime(solar), "solar.running").equals("false"),
+            "uncertain payments do not light the solar console");
+        CriticalConstructionSnapshot header = CriticalConstructionSnapshot.production(solar);
+        check(header.chunkCount() == 0 && header.status() == 2 && header.tier() == solar.getTier().ordinal(),
+            "production sends a bounded header without scanning construction chunks");
+
+        CriticalMachineState steam = running(CriticalMachineKind.TURBINE);
+        data = ledger(steam, "energyRuntime");
+        data.setString("turbineWater", exact);
+        data.setInteger("efficiency", 150);
+        data.setString("eu", new java.math.BigInteger(exact).multiply(java.math.BigInteger.valueOf(400))
+            .add(java.math.BigInteger.valueOf(200)).toString());
+        data.setInteger("progress", 1);
+        data.setBoolean("funded", true);
+        data.setLong("lastWorkTick", -1);
+        String[][] live = runtime(steam);
+        check(value(live, "steam.active").equals("true") && value(live, "steam.water").equals(exact)
+            && value(live, "steam.power").equals(exact + ".5"), "whole and fractional amounts have no int or long cap");
+        data.setLong("lastWorkTick", -2);
+        check(value(runtime(steam), "steam.active").equals("false"),
+            "a stalled paid batch stops generating even while the switch remains on");
+        data.setLong("lastWorkTick", 0);
+        data.setInteger("progress", 400);
+        check(value(runtime(steam), "steam.power").equals("0"),
+            "delivery backpressure stops generation");
+        data.setInteger("progress", 1);
+        field("enabled").setBoolean(steam, false);
+        check(value(runtime(steam), "steam.water").equals("0"),
+            "main switch takes precedence over a saved paid batch");
+        field("enabled").setBoolean(steam, true);
+        data.setBoolean("funded", false);
+        steam.setRuntimeBatch(0, 0, 0, "没有完整可执行批次");
+        check(steam.getRuntimeBlockerKey().equals("runtime.turbine.no_steam")
+            && value(runtime(steam), "steam.active").equals("false"),
+            "lack of steam has its own supply indication");
+        check(runtime(running(CriticalMachineKind.BATTERY)).length == 0,
+            "recipe presets use their own versioned channel");
+        return live;
+    }
+
+    private static void stellarProjection() throws Exception {
+        CriticalMachineState sun = running(CriticalMachineKind.SUN);
+        NBTTagCompound star = ledger(sun, "stellarRuntime");
+        NBTTagCompound batch = ledger(sun, "batchRecipe");
+        star.setBoolean("hot", true);
+        star.setBoolean("sustainPaidThisTick", true);
+        star.setLong("lastTick", 0);
+        star.setString("processingBatch", "one");
+        field("batchId").set(sun, "one");
+        batch.setInteger("parallel", 65536);
+        batch.setInteger("billingVersion", CriticalStellarPolicy.BATCH_VERSION);
+        String[][] rows = runtime(sun);
+        check(value(rows, "sun.sustaining").equals("true") && value(rows, "sun.processing").equals("false")
+            && value(rows, "sun.parallel").equals("0"), "a pending debit only shows sustain");
+        star.setLong("processedTick", 0);
+        rows = runtime(sun);
+        check(value(rows, "sun.processing").equals("true") && value(rows, "sun.parallel").equals("65536"),
+            "confirmed fusion shows the entire parallel count");
+        star.setBoolean("productionPaused", true);
+        rows = runtime(sun);
+        check(value(rows, "sun.sustaining").equals("true") && value(rows, "sun.processing").equals("false")
+            && sun.getStellarParallel() == 65536, "pausing hides fusion power and preserves the paid batch");
+        star.setBoolean("productionPaused", false);
+        field("enabled").setBoolean(sun, false);
+        rows = runtime(sun);
+        check(value(rows, "sun.sustaining").equals("true") && value(rows, "sun.processing").equals("false"),
+            "a burning star still pays maintenance with production switched off");
+        star.setLong("lastTick", -3);
+        check(value(runtime(sun), "sun.sustaining").equals("false"),
+            "a persisted receipt from before an unload cannot light the maintenance indicator");
     }
 
     private static String value(String[][] rows, String suffix) {

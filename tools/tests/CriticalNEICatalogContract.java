@@ -20,10 +20,10 @@ import gregtech.api.util.GTRecipe;
 import gregtech.api.util.GTRecipeBuilder;
 import gregtech.api.util.GTRecipeConstants;
 
-/** Actual GT205 frontend positions, fake entry indexing and native stellar capability gates. */
+/** Actual GT279 frontend positions, fake entry indexing and native stellar capability gates. */
 public class CriticalNEICatalogContract {
     public static void main(String[] args) throws Exception {
-        Issue37RegistrationRegression.launch("CriticalNEICatalogRuntime", "5.09.54.205");
+        Issue37RegistrationRegression.launch("CriticalNEICatalogRuntime", "5.09.54.279");
     }
 }
 
@@ -57,15 +57,15 @@ class CriticalNEICatalogRuntime {
             check(!(x<166&&x+18>154&&y<174&&y+18>149),
                 "native construction slots leave NEI favorite/overlay buttons clear");
             if(slot.getMcSlot().getItemHandler()==inputs)
-                check(x==CriticalNEILayout.BUILD_X+slot.getMcSlot().getSlotIndex()%6*18 && y==CriticalNEILayout.BUILD_Y+slot.getMcSlot().getSlotIndex()/6*36,"GT205 six-item native row coordinates");
+                check(x==CriticalNEILayout.BUILD_X+slot.getMcSlot().getSlotIndex()%6*18 && y==CriticalNEILayout.BUILD_Y+slot.getMcSlot().getSlotIndex()/6*36,"GT279 six-item native row coordinates");
             else if(slot.getMcSlot().getItemHandler()==outputs)
-                check(x==CriticalNEILayout.OUTPUT_X&&y==CriticalNEILayout.BUILD_OUTPUT_Y,"GT205 output slot exact card coordinates");
-            else check(x==CriticalNEILayout.BUILD_FLUID_X+slot.getMcSlot().getSlotIndex()%2*18 && y==CriticalNEILayout.BUILD_Y+slot.getMcSlot().getSlotIndex()/2*36,"GT205 two-fluid native row coordinates");
+                check(x==CriticalNEILayout.OUTPUT_X&&y==CriticalNEILayout.BUILD_OUTPUT_Y,"GT279 output slot exact card coordinates");
+            else check(x==CriticalNEILayout.BUILD_FLUID_X+slot.getMcSlot().getSlotIndex()%2*18 && y==CriticalNEILayout.BUILD_Y+slot.getMcSlot().getSlotIndex()/2*36,"GT279 two-fluid native row coordinates");
         }
         check(CriticalNEILayout.arrowCenter(false)==53 && CriticalNEILayout.arrowCenter(true)==73,
             "arrows share the exact item/fluid slot centre");
         check(slots==25,"native construction template has three six-item/two-fluid rows plus controller");
-        System.out.println("PASS native construction template "+checks+" checks; GT205/MUI1");
+        System.out.println("PASS native construction template "+checks+" checks; GT279/MUI1");
     }
     static void runtimeTemplatesAndUniqueness() {
         Fluid layoutFluid=new Fluid("nei_layout_ports");FluidRegistry.registerFluid(layoutFluid);
@@ -75,7 +75,7 @@ class CriticalNEICatalogRuntime {
         for(RecipeMap<?> map:maps) {
             var frontend=map.getFrontend(); var ui=frontend.getUIProperties();
             if(map==CriticalRecipeMaps.forKind(CriticalMachineKind.BATTERY))
-                check(ui.maxItemInputs==1&&ui.maxFluidInputs==9,"native chemical template reserves selector and nine fluid slots");
+                check(ui.maxItemInputs==0&&ui.maxFluidInputs==9,"native chemical template has only fluid slots");
             var items=new com.gtnewhorizons.modularui.api.forge.ItemStackHandler(ui.maxItemInputs);
             var outputs=new com.gtnewhorizons.modularui.api.forge.ItemStackHandler(ui.maxItemOutputs);
             var fluidInputs=new com.gtnewhorizons.modularui.api.forge.ItemStackHandler(ui.maxFluidInputs);
@@ -90,25 +90,21 @@ class CriticalNEICatalogRuntime {
                 boolean fluid=inventory==fluidInputs||inventory==fluidOutputs;
                 boolean chemicalMap=map==CriticalRecipeMaps.forKind(CriticalMachineKind.BATTERY);
                 boolean chemical=chemicalMap&&inventory==fluidInputs;
-                boolean circuit=chemicalMap&&inventory==items;
-                check(circuit?x==CriticalNEILayout.CHEMICAL_CIRCUIT_X:
-                    input?x>=8&&x<=48:x==CriticalNEILayout.OUTPUT_X
+                check(input?x>=8&&x<=48:x==CriticalNEILayout.OUTPUT_X
                         -(fluid?0:Math.max(0,ui.maxItemOutputs-1-slot.getMcSlot().getSlotIndex()))*CriticalNEILayout.PITCH,"runtime native slot and label column " + map.unlocalizedName);
                 int index=slot.getMcSlot().getSlotIndex();
                 int expectedY=chemical?CriticalNEILayout.CHEMICAL_FLUID_Y+index/3*CriticalNEILayout.PITCH
-                    :circuit?CriticalNEILayout.CHEMICAL_CIRCUIT_Y:fluid?CriticalNEILayout.FLUID_Y:CriticalNEILayout.ITEM_Y;
+                    :fluid?CriticalNEILayout.FLUID_Y:CriticalNEILayout.ITEM_Y;
                 check(y==expectedY,"runtime native row matches its real input slot " + map.unlocalizedName);
                 if(chemical)check(x==CriticalNEILayout.INPUT_X+index%3*CriticalNEILayout.PITCH,
                     "nine chemical native slots form three rows of three");
-                else if(!circuit)check(y+9==CriticalNEILayout.arrowCenter(fluid),"actual native slot centre equals shared arrow centre");
+                else check(y+9==CriticalNEILayout.arrowCenter(fluid),"actual native slot centre equals shared arrow centre");
                 if(chemical)check(y+18<=CriticalNEILayout.CHEMICAL_DIVIDER_Y,"native chemical grid clears result text");
-                if(circuit)check(x>=CriticalNEILayout.INPUT_X+2*CriticalNEILayout.PITCH+18+4
-                    &&x+18<99,"native selector clears fluid slots and efficiency bar");
                 check(!(x<166&&x+18>154&&y<174&&y+18>149),"native runtime slots leave favorite/overlay buttons clear");
                 if(chemicalMap)for(java.awt.Rectangle configured:ui.neiTransferRect) {
                     java.awt.Rectangle nativeRect=new java.awt.Rectangle(configured);nativeRect.translate(-5,-11);
                     check(!nativeRect.intersects(new java.awt.Rectangle(x,y,18,18)),
-                        "native chemical transfer rect never masks a clickable circuit/fluid slot");
+                        "native chemical transfer rect never masks a clickable fluid slot");
                 }
             }
             CriticalMachineKind owner=CriticalMachineKind.SUN;
@@ -279,8 +275,7 @@ class CriticalNEICatalogRuntime {
         bartworks.system.material.WerkstoffLoader.fluids.put(bartworks.system.material.WerkstoffLoader.LiquidHelium,
             solarFluid("nei_controller_helium"));
         List<GTRecipe.RecipeAssemblyLine> before=new ArrayList<>(GTRecipe.RecipeAssemblyLine.sAssemblylineRecipes);
-        Class<?> loader=Class.forName("com.miaokatze.gtsr.loader.recipes.CriticalManufacturingRecipes");
-        Method register=loader.getDeclaredMethod("register");register.setAccessible(true);register.invoke(null);
+        com.miaokatze.gtsr.loader.recipes.CriticalManufacturingRecipes.registerResearchAssemblyLineRecipes();
         Set<com.miaokatze.gtsr.common.api.enums.GTSRItemList> controllers=EnumSet.of(
             com.miaokatze.gtsr.common.api.enums.GTSRItemList.CriticalLoom,
             com.miaokatze.gtsr.common.api.enums.GTSRItemList.CriticalSolar,
@@ -464,104 +459,75 @@ class CriticalNEICatalogRuntime {
             var info=CriticalRecipeMaps.displayInfo(recipe);
             if(!info.operation.equals("solar_dust"))continue;
             dust++;
-            check(recipe.mInputs.length>=1&&recipe.mInputs.length<=2&&recipe.mFluidInputs.length==0
-                &&recipe.mInputs[0].stackSize==1&&(recipe.mInputs.length==1||recipe.mInputs[1].stackSize==0),
-                "irradiation consumes one dust and optionally requires a non-consumed selector");
+            int selector=recipe.mFluidInputs.length==1?0:1;
+            check(recipe.mInputs.length>=selector&&recipe.mInputs.length<=selector+1
+                &&(recipe.mInputs.length==selector||recipe.mInputs[selector].stackSize==0),
+                "irradiation optionally requires a non-consumed selector");
+            if(selector==1)check(recipe.mFluidInputs.length==0&&recipe.mInputs[0].stackSize==1,
+                "item irradiation consumes one target");
+            else check(!CriticalSolarIrradiation.heatable(recipe.mFluidInputs[0]),
+                "boiler working fluids cannot be irradiated");
             int outputs=recipe.mOutputs.length+recipe.mFluidOutputs.length;
             check(outputs>=1&&outputs<=2&&recipe.mFluidOutputs.length<=1,
                 "all dust and fluid products fit the native template");
         }
         check(dust>0,"a real dust conversion is indexed");
         var ui=CriticalRecipeMaps.stellarIrradiation.getFrontend().getUIProperties();
-        check(ui.maxItemInputs==2&&ui.maxItemOutputs==2&&ui.maxFluidInputs==0&&ui.maxFluidOutputs==1,
-            "irradiation native template has no coolant or activator slots");
+        check(ui.maxItemInputs==2&&ui.maxItemOutputs==2&&ui.maxFluidInputs==1&&ui.maxFluidOutputs==1,
+            "irradiation allows a fluid target without coolant or activator slots");
+        check(CriticalSolarIrradiation.heatable(gregtech.api.util.GTModHandler.getDistilledWater(1))
+            &&CriticalSolarIrradiation.heatable(gtPlusPlus.core.material.MaterialMisc.SOLAR_SALT_COLD.getFluidStack(1)),
+            "water and cold salt are never irradiation targets");
+        for(var entry:CriticalPlasmaCatalog.entries())
+            check(CriticalSolarIrradiation.heatable(entry.input),"exclude every registered plasma feed from irradiation");
     }
     static void chemicalCompounds() throws Exception {
-        // Identity fixture only; the actual GT205 helper still creates zero-sized selector stacks.
-        ItemList.Circuit_Integrated.set(new ItemStack(Items.comparator));
         List<CriticalGTRecipes.ChemicalFuel> fuels=new ArrayList<>();
-        int id=0;
-        for(Materials material:List.of(Materials.Diesel,Materials.LightFuel,Materials.HeavyFuel,Materials.NitroFuel,
-            Materials.GasolineRegular,Materials.GasolinePremium,Materials.Ethanol,Materials.Methanol,
-            Materials.Hydrogen,Materials.Methane,Materials.Benzene,Materials.NefariousGas,
-            Materials.Ethylene,Materials.Propene,Materials.Butene,Materials.Butadiene,
-            Materials.Ethane,Materials.Propane,Materials.Butane,Materials.Toluene)) {
-            Fluid fluid=new Fluid("nei_compound_"+id);FluidRegistry.registerFluid(fluid);material.mFluid=fluid;
-            fuels.add(new CriticalGTRecipes.ChemicalFuel(new FluidStack(fluid,1),BigInteger.valueOf(1000L+id++*7000),0));
+        int[][] prices={{104,288,80,360},{305,70,328,576,80},{1200,256,1024,1824,1100,400}};
+        int[][] spectra={{1,1,0,1},{0,1,1,0,0},{1,0,1,0,0,0}};
+        double[] expected={45.7,142.9,49.5};
+        for(int slot=0;slot<3;slot++) {
+            var preset=CriticalChemicalBlends.defaults(slot);
+            for(String id:preset.inputs())if(FluidRegistry.getFluid(id)==null)FluidRegistry.registerFluid(new Fluid(id));
+            for(int i=0;i<preset.fuels.length;i++)
+                fuels.add(new CriticalGTRecipes.ChemicalFuel(FluidRegistry.getFluidStack(preset.fuels[i],1),
+                    BigInteger.valueOf(prices[slot][i]),spectra[slot][i]));
         }
-        for(String name:List.of("RP1RocketFuel","DenseHydrazineFuelMixture","CN3H7O3RocketFuel","H8N4C2O4RocketFuel")) {
-            Fluid fluid=new Fluid("nei_compound_"+id);FluidRegistry.registerFluid(fluid);
-            gtPlusPlus.core.fluids.GTPPFluids.class.getField(name).set(null,fluid);
-            fuels.add(new CriticalGTRecipes.ChemicalFuel(new FluidStack(fluid,1),BigInteger.valueOf(1000L+id++*7000),2));
-        }
-        Fluid promoter=new Fluid("combustionpromotor");FluidRegistry.registerFluid(promoter);
-        Fluid ozone=new Fluid("nei_compound_ozone");FluidRegistry.registerFluid(ozone);Materials.Ozone.mFluid=ozone;
-        var expected=CriticalChemicalRecipes.catalog(fuels);
-        check(expected.size()==1024,"complete native compound catalog has 1024 examples");
         var map=CriticalRecipeMaps.forKind(CriticalMachineKind.BATTERY);
         int before=map.getAllRecipes().size();
         Method register=CriticalMachineRecipes.class.getDeclaredMethod("registerChemicalMixtures",List.class);
-        register.setAccessible(true);register.invoke(null,fuels);
-        Method tooltip=CriticalRecipeFrontend.class.getDeclaredMethod("handleNEIItemInputTooltip",List.class,
-            gregtech.nei.GTNEIDefaultHandler.FixedPositionedStack.class);tooltip.setAccessible(true);
-        ItemStack selector=gregtech.api.util.GTUtility.getIntegratedCircuit(9);
-        var selectorStack=new gregtech.nei.GTNEIDefaultHandler.FixedPositionedStack(null,selector,true,
-            CriticalNEILayout.CHEMICAL_CIRCUIT_X+1,CriticalNEILayout.CHEMICAL_CIRCUIT_Y+1,10000,false,true);
-        check(selectorStack.isNotConsumed(),"GT205 native zero-size selector example is not consumed");
-        List<String> expectedTip=new ArrayList<>();
-        for(String key:List.of("bus","not_consumed","number"))expectedTip.add(CriticalRecipeMaps.text("showcase.circuit."+key));
-        check(tooltip.invoke(map.getFrontend(),new ArrayList<String>(),selectorStack).equals(expectedTip),
-            "selector tooltip states bus, non-consumption and component-number relation");
-        check(map.getAllRecipes().size()==before+expected.size(),"compound-only indexed entries without single-fuel pages");
+        register.setAccessible(true);
+        register.invoke(null,fuels);
+        check(map.getAllRecipes().size()==before+3,"only the three available terminal examples are indexed");
         Set<String> seen=new HashSet<>();
-        Map<Integer,Integer> componentCounts=new TreeMap<>();
-        Map<Integer,Set<Set<Integer>>> identitySets=new TreeMap<>();
-        int previousPeak=0;
         for(GTRecipe recipe:map.getAllRecipes()) {
-            var info=CriticalRecipeMaps.displayInfo(recipe);if(info.compound==null)continue;
-            var compound=info.compound;check(seen.add(compound.id),"unique compound scheme");
-            check(compound.id.startsWith("reaction."),"NEI indexes the current policy without reusing frozen legacy compound IDs");
-            int components=compound.components.size();componentCounts.merge(components,1,Integer::sum);
-            Set<Integer> identities=new TreeSet<>();
-            for(var component:compound.components)identities.add(component.fuel.fluid.getFluidID());
-            check(identities.size()==components,"every visible component is a distinct real fluid identity");
-            check(identitySets.computeIfAbsent(components,ignored->new HashSet<>()).add(identities),
-                "native component family varies real fluid sets instead of reordering the same ingredients");
-            int[] minimum={2,13,25,37,49,61,73,87},maximum={12,24,36,48,60,72,86,100};
-            check(compound.peakMultiplier>=minimum[components-2]
-                &&compound.peakMultiplier<=maximum[components-2],"native example uses its component complexity efficiency band");
-            check(compound.peakMultiplier>=previousPeak,"native examples sorted from low to high efficiency");previousPeak=compound.peakMultiplier;
-            check(recipe.mFakeRecipe&&!recipe.mHidden&&recipe.mEUt==0,"native indexed read-only compound query entry");
-            check(recipe.mFluidInputs.length==compound.components.size()&&recipe.mFluidInputs.length>=2
-                &&recipe.mFluidInputs.length<=9,"two through nine native clickable fluid inputs");
-            check(recipe.mInputs.length==1&&recipe.mInputs[0].stackSize==0
-                &&recipe.mInputs[0].getItemDamage()==compound.selectorCircuit
-                &&gregtech.api.util.GTUtility.areStacksEqual(recipe.mInputs[0],
-                    gregtech.api.util.GTUtility.getIntegratedCircuit(components)),
-                "native non-consumed integrated circuit selects the exact component group");
-            BigInteger heat=BigInteger.ZERO,total=BigInteger.ZERO;
-            BigInteger[] litres=new BigInteger[compound.components.size()];int[] ratios=new int[litres.length];
-            for(int i=0;i<litres.length;i++) {
-                var component=compound.components.get(i);var actual=recipe.mFluidInputs[i];
-                check(actual.isFluidEqual(component.fuel.fluid)&&actual.amount==component.ratio,"exact shared example identity/volume");
-                litres[i]=BigInteger.valueOf(actual.amount);ratios[i]=component.ratio;total=total.add(litres[i]);
-                heat=heat.add(component.fuel.euPerL.multiply(litres[i]));
+            var info=CriticalRecipeMaps.displayInfo(recipe);
+            if(info.compound==null)continue;
+            var compound=info.compound;
+            check(seen.add(compound.id),"each example has its own identity");
+            int slot=Integer.parseInt(compound.id.substring("blend.".length()));
+            var preset=CriticalChemicalBlends.defaults(slot);
+            var evaluation=CriticalChemicalBlends.evaluate(preset);
+            check(recipe.mFakeRecipe&&!recipe.mHidden&&recipe.mEUt==0,"read-only indexed example");
+            check(recipe.mInputs.length==0&&compound.selectorCircuit==0,"terminal examples never require a circuit");
+            check(recipe.mFluidInputs.length==preset.inputs().length,"all and only selected fluids are clickable");
+            BigInteger heat=BigInteger.ZERO;
+            for(int i=0;i<recipe.mFluidInputs.length;i++) {
+                var actual=recipe.mFluidInputs[i];
+                check(actual.getFluid().getName().equals(preset.inputs()[i])&&actual.amount==evaluation.ratio[i],
+                    "same fuel and rounded auxiliary bill as terminal");
+                if(i<preset.fuels.length)heat=heat.add(BigInteger.valueOf((long)prices[slot][i]*actual.amount));
             }
-            var evaluation=CriticalChemicalMath.evaluate(litres,ratios,total,heat,compound.peakMultiplier);
-            check(info.inputHeat.equals(heat)&&info.baseEu.equals(evaluation.generatedEU),"example heat and output equal actual compound arithmetic");
-            check(evaluation.efficiencyHundredths()==compound.peakMultiplier*100,"displayed example efficiency equals runtime");
-            check(com.miaokatze.gtsr.client.nei.CriticalNEIShowcase.chemicalFillHeight(compound.peakMultiplier)
-                ==(CriticalNEILayout.CHEMICAL_BAR_HEIGHT-4)*compound.peakMultiplier/100.0,"fixed-height vertical fill scales to 100x");
+            check(info.inputHeat.equals(heat)&&info.baseEu.equals(evaluation.generatedEU(heat)),
+                "NEI heat excludes additives and final EU is floored once");
+            check(compound.example.score==evaluation.score&&Math.round(evaluation.score*10)/10D==expected[slot],
+                "one-decimal example agrees with unrounded runtime multiplier");
+            check(com.miaokatze.gtsr.client.nei.CriticalNEIShowcase.chemicalFillHeight(evaluation.score)
+                ==(CriticalNEILayout.CHEMICAL_BAR_HEIGHT-4)*evaluation.score/1000.0,"chemical scale reaches 1000x");
             check(recipe.mDuration==CriticalEnergyMath.CYCLE_TICKS&&recipe.mOutputs.length==0&&recipe.mFluidOutputs.length==0,
                 "example cycle and native no-byproduct output");
         }
-        check(seen.size()==expected.size(),"every actual compound indexed once");
-        check(seen.equals(expected.stream().map(recipe->recipe.id).collect(java.util.stream.Collectors.toSet())),
-            "native NEI IDs equal the current runtime catalog exactly");
-        check(componentCounts.equals(Map.of(2,128,3,128,4,128,5,128,6,128,7,128,8,128,9,128)),
-            "native indexed examples evenly cover every 2-9 component family");
-        for(int components=2;components<=9;components++)check(identitySets.get(components).size()==128,
-            "all 128 native entries in each component family have different material identities");
+        check(seen.equals(Set.of("blend.0","blend.1","blend.2")),"NEI indexes each preset exactly once");
     }
     static void turbineAfterSolar() throws Exception {
         var map=CriticalRecipeMaps.forKind(CriticalMachineKind.TURBINE);
@@ -616,12 +582,10 @@ class CriticalNEICatalogRuntime {
             new FluidStack[][] { {}, {}, {} });
         check(build.mFakeRecipe && CriticalRecipeMaps.displayInfo(build).pages==1, "single semantic world product marker");
         check(CriticalRecipeMaps.construction.getAllRecipes().contains(build), "construction R/U indexed");
-        Method filter=CriticalMachineRecipes.class.getDeclaredMethod("supportedFusion",GTRecipe.class);
-        filter.setAccessible(true);
         GTRecipe fusion=GTRecipeBuilder.builder().fluidInputs(new FluidStack(fluid, 10))
             .fluidOutputs(new FluidStack(fluid, 1)).duration(33).eut(100)
             .metadata(GTRecipeConstants.FUSION_THRESHOLD,CriticalStellarPolicy.MKV_STARTUP).build().orElseThrow();
-        check((Boolean)filter.invoke(null,fusion), "MkV boundary accepted");
+        check(CriticalGTRecipes.supportedFusion(fusion), "MkV boundary accepted");
         check(CriticalStellarPolicy.duration(fusion.mDuration)==400,"all native fusion durations become twenty seconds");
         for(int nativeTicks:List.of(1,200,800,1600)){
             long nativeEut=2_000_000L;
@@ -630,12 +594,14 @@ class CriticalNEICatalogRuntime {
             CriticalRecipeMaps.addFusionRecipe(display,nativeEut,nativeTicks);
             var info=CriticalRecipeMaps.displayInfo(display);
             check(info.nativeEut==nativeEut&&info.nativeTicks==nativeTicks,"fusion native power/time retained by indexed display");
-            long runtimePower=CriticalStellarPolicy.runEuPerTick(nativeEut,nativeTicks,1);
+            long runtimePower=CriticalStellarPolicy.discountedEuPerTick(
+                CriticalStellarPolicy.runEuPerTick(nativeEut,nativeTicks,1),1);
             check(info.baseEu.equals(BigInteger.valueOf(runtimePower)),"fusion displayed EU/t equals runtime charged EU/t");
             java.math.BigDecimal saved=new java.math.BigDecimal(com.miaokatze.gtsr.client.nei.CriticalNEIShowcase
                 .fusionDiscount(info).replace(",",""));
             check(saved.compareTo(java.math.BigDecimal.valueOf(nativeEut-runtimePower)
-                .multiply(java.math.BigDecimal.valueOf(100)).divide(java.math.BigDecimal.valueOf(nativeEut)))==0,
+                .multiply(java.math.BigDecimal.valueOf(100)).divide(java.math.BigDecimal.valueOf(nativeEut),
+                    4,java.math.RoundingMode.HALF_UP))==0,
                 "fusion displayed discount uses actual rounded runtime power");
             String power=com.miaokatze.gtsr.client.nei.CriticalNEIShowcase.power(runtimePower);
             check(power.contains("EU/t")&&power.indexOf('\u00a7')>=0&&!power.matches(".*[0-9][Ee][+-]?[0-9].*"),
@@ -644,11 +610,11 @@ class CriticalNEICatalogRuntime {
                 "native GT power line includes a complete parenthesized current and tier");
         }
         fusion.mEUt=(int)GTValues.V[10]+1;
-        check(!(Boolean)filter.invoke(null,fusion), "voltage overcap excluded");
+        check(!CriticalGTRecipes.supportedFusion(fusion), "voltage overcap excluded");
         fusion.mEUt=100;fusion.mFakeRecipe=true;
-        check(!(Boolean)filter.invoke(null,fusion), "native fake recipe excluded");
+        check(!CriticalGTRecipes.supportedFusion(fusion), "native fake recipe excluded");
         fusion.mFakeRecipe=false;fusion.mDuration=0;
-        check(!(Boolean)filter.invoke(null,fusion), "zero duration excluded");
+        check(!CriticalGTRecipes.supportedFusion(fusion), "zero duration excluded");
         showcaseTemplate();
         fullConstruction();
         manufacturingControllers();
@@ -658,6 +624,6 @@ class CriticalNEICatalogRuntime {
         stellarLifecycle();
         runtimeTemplatesAndUniqueness();
         System.out.println("PASS NEI catalog " + checks + " checks; "
-            + (expectedJar == null ? "source overlay" : "candidate jar-only") + " GT205; no live client");
+            + (expectedJar == null ? "source overlay" : "candidate jar-only") + " GT279; no live client");
     }
 }
