@@ -15,6 +15,7 @@ import com.miaokatze.gtsr.common.blocks.BlocksGTSR;
 import com.miaokatze.gtsr.common.dimension.framework.structure.BlockSink;
 import com.miaokatze.gtsr.common.dimension.framework.structure.StructureBuilder;
 import com.miaokatze.gtsr.common.dimension.prosperity.ProsperityTerrainProfile;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalApiaries;
 
 /**
  * Deterministic royal island tree, P35: 160 metre crown radius, 30 primary limbs
@@ -27,7 +28,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.ProsperityTerrainProfile;
 public final class IslandMegaTree {
 
     /** 干高下限（{@code TRUNK_HEIGHT_MIN + nextInt(14)} ⇒ 133..146，均值 139.5；岛面上总高 134..147）。 */
-    static final int TRUNK_HEIGHT_MIN = 133;
+    public static final int TRUNK_HEIGHT_MIN = 133;
     /** 干高掷骰跨度。 */
     static final int TRUNK_HEIGHT_SPAN = 14;
     /** 连续幂收分：干半径 r(i) = R_TOP + (R_BASE−R_TOP)·((H−i)/H)^POW，底 r23 → 顶 r7（禁分段台阶）。 */
@@ -368,6 +369,13 @@ public final class IslandMegaTree {
             }
         });
         return positions;
+    }
+
+    /** Preserve the original node ordering and random prefix, including on partially generated legacy trees. */
+    public static List<int[]> courtTips(long seed, int ax, int az, int y0, int trunkH, boolean revised) {
+        List<int[]> tips = branchChestPositions(seed, ax, az, y0, trunkH);
+        if (revised) RoyalApiaries.align(tips, ax, az, y0, trunkH);
+        return tips;
     }
 
     /**

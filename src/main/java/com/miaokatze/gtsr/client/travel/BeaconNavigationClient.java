@@ -23,7 +23,7 @@ public final class BeaconNavigationClient {
     private static EntityPlayer player;
     private static long nonce = System.nanoTime();
     private static int x, z;
-    private static boolean found;
+    private static boolean found, pinned;
     private static boolean handshakeComplete;
     private static boolean searchingReported;
     private static int helloRetryTicks;
@@ -42,6 +42,7 @@ public final class BeaconNavigationClient {
             world = mc.theWorld;
             player = mc.thePlayer;
             found = false;
+            pinned = false;
             searchingReported = false;
             handshakeComplete = false;
             helloRetryTicks = 0;
@@ -78,10 +79,16 @@ public final class BeaconNavigationClient {
                     searchingReported = true;
                 }
                 found = target.found;
+                pinned = target.reason == BeaconNavigationNetwork.Reason.SURVEY;
                 x = target.x;
                 z = target.z;
             }
         });
+    }
+
+    static boolean surveyPinned() {
+        Minecraft mc = Minecraft.getMinecraft();
+        return pinned && world == mc.theWorld && player != null && player == mc.thePlayer;
     }
 
     /** Degrees clockwise from the dial's north, relative to the local player's view. */

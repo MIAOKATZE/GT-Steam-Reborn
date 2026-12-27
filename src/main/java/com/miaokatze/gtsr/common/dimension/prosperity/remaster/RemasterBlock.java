@@ -186,6 +186,10 @@ public class RemasterBlock extends Block {
     @Override
     @SideOnly(Side.CLIENT)
     public void randomDisplayTick(World world, int x, int y, int z, Random random) {
+        switch (id) {
+            case "gtsr:draft_vent_louver", "gtsr:draft_condenser_fin", "gtsr:draft5_nest_filament", "gtsr:fiction_starter", "gtsr:fiction_witness_pedestal" -> com.miaokatze.gtsr.client.encounter.RuinAmbience
+                .sample(world, x, y, z, random, id);
+        }
         if (!guidanceActive(world, x, y, z) || random.nextInt(3) != 0) return;
         Minecraft mc = Minecraft.getMinecraft();
         if (mc.thePlayer == null || mc.thePlayer.getDistanceSq(x + .5, y + .75, z + .5) > 24 * 24) return;

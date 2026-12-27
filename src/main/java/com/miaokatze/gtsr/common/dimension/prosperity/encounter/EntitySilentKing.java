@@ -4,8 +4,11 @@
 package com.miaokatze.gtsr.common.dimension.prosperity.encounter;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -14,13 +17,14 @@ import java.util.UUID;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
+import net.minecraft.network.play.server.S29PacketSoundEffect;
 import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.DamageSource;
-import net.minecraft.util.EntityDamageSourceIndirect;
 import net.minecraft.world.World;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatEffects;
@@ -32,21 +36,46 @@ public class EntitySilentKing extends EntityEncounterBase {
 
     public static final int DORMANT = 0, AWAKENING = 1, ACTIVE = 2, RECOVERING = 3, DEFEATED = 4;
     public static final int ALERT_RADIUS = 55, AWAKENING_TICKS = 200;
-    public static final float MAX_HEALTH = 3000F;
+    public static final float MAX_HEALTH = BossVitality.KING;
     public static final int GRAVITY_WINDUP_TICKS = 14, METEOR_WARNING_TICKS = 14, METEOR_TRACKING_TICKS = 28,
         METEOR_IMPACT_TICKS = 84;
     public static final int SKILL_NONE = 0, SKILL_ECHO = 1, SKILL_PULSE = 2, SKILL_CROWN = 3, SKILL_SHOCK = 4,
-        SKILL_SWEEP = 5, SKILL_CROWN_FALL = 6, SKILL_DOUBLE_PULSE = 7;
+        SKILL_SWEEP = 5, SKILL_SEAL = 6, SKILL_ORBIT = 7, SKILL_THRONE = 8, SKILL_EDICT = 9, SKILL_VERDICT = 10;
+    private static final int GUARD_LIMIT = 8, SHIELD_LIMIT = 900, RETURN_DELAY = 24;
+    private static final int SEAL_FIRST = 32, SEAL_SECOND = 52, SEAL_END = 72, ORBIT_FIRST = 42, ORBIT_STEP = 16,
+        ORBIT_END = 104;
+    // Start each phase on its signature attack. The reactive proximity shock never consumes a rotation slot.
+    private static final int[][] ROTATIONS = { { SKILL_ECHO, SKILL_SWEEP, SKILL_PULSE },
+        { SKILL_THRONE, SKILL_SEAL, SKILL_PULSE, SKILL_SWEEP, SKILL_ECHO },
+        { SKILL_EDICT, SKILL_CROWN, SKILL_ORBIT, SKILL_THRONE, SKILL_ECHO, SKILL_PULSE, SKILL_SWEEP },
+        { SKILL_VERDICT, SKILL_SWEEP, SKILL_EDICT, SKILL_PULSE, SKILL_CROWN, SKILL_THRONE, SKILL_ORBIT, SKILL_ECHO } };
+    private static final int[] COOLDOWN = { 0, 64, 145, 240, 150, 64, 120, 190, 165, 165, 220 };
+    // S29 transmits pitch in 1/63 steps. At the lowest notes the tails last 527/721 ms of 700/800 ms.
+    private static final int[] EDICT_PITCH = { 61, 65, 62, 66 }, STAMP_PITCH = { 62, 63, 65, 66 };
+    // Reference identity distinguishes a newly connected player from the previous session with the same UUID.
+    private final Set<EntityPlayer> warned = Collections.newSetFromMap(new IdentityHashMap<>());
+    private final Set<EntityPlayer> meteorWarned = Collections.newSetFromMap(new IdentityHashMap<>());
+    private final Map<EntityPlayer, ThroneGrip> grips = new IdentityHashMap<>();
+    private final Map<EntityPlayer, SilenceSample> listening = new IdentityHashMap<>();
+    private final Map<EntityPlayer, RoyalTraction> slides = new IdentityHashMap<>();
+    private final Map<EntityPlayer, Integer> seals = new IdentityHashMap<>();
+    private final CrushPressure pressure = new CrushPressure();
+    private int rotation, beat;
+    private boolean landed;
+    private double heading;
+    private final CombatGeometry[] fields = new CombatGeometry[4];
+    private CombatGeometry meteor;
+    private int exposed, pullCycle, singularityWindow;
     private final Set<UUID> condemned = new HashSet<>(), participants = new HashSet<>(),
         pendingGuards = new HashSet<>();
     private final Map<UUID, Integer> behindTicks = new HashMap<>();
-    private final int[] cooldowns = new int[8];
+    private final int[] cooldowns = new int[COOLDOWN.length];
     private int combatTicks, nextSkill = 160, attackSerial, lockTicks, absentTicks, guardWaveTicks;
     private boolean resolvingDamage, damageReachedFloor, restoringHealth;
-    private float resolvingFloor;
+    private float resolvingFloor, protectedBossHealth;
     private long lastPlayerPresence = -1;
     private int meteorTicks = -1, pullDirection, meteorSerial, initialGuardTarget;
-    private double echoX, echoY, echoZ, meteorX, meteorY, meteorZ;
+    private double echoX, echoY, echoZ;
     private UUID meteorTarget;
     private boolean engaged, deathRecorded, initialGuardsSummoned;
 
@@ -58,6 +87,8 @@ public class EntitySilentKing extends EntityEncounterBase {
 
     protected void entityInit() {
         super.entityInit();
+        dataWatcher.addObject(15, 0);
+        dataWatcher.addObject(16, 0);
         dataWatcher.addObject(17, 0);
         dataWatcher.addObject(18, 0);
         for (int i = 25; i <= 30; i++) dataWatcher.addObject(i, 0);
@@ -77,8 +108,60 @@ public class EntitySilentKing extends EntityEncounterBase {
         return dataWatcher.getWatchableObjectInt(27);
     }
 
+    public int getGuardCount() {
+        return Math.max(0, dataWatcher.getWatchableObjectInt(16));
+    }
+
+    public boolean isExposed() {
+        return dataWatcher.getWatchableObjectInt(16) < 0;
+    }
+
     public boolean isEnraged() {
-        return dataWatcher.getWatchableObjectInt(28) != 0;
+        return (dataWatcher.getWatchableObjectInt(28) & 1) != 0;
+    }
+
+    public boolean isPullImmune() {
+        return (dataWatcher.getWatchableObjectInt(28) & 2) != 0;
+    }
+
+    public boolean isSingularityExposed() {
+        return (dataWatcher.getWatchableObjectInt(28) & 4) != 0;
+    }
+
+    private void syncSingularity(boolean rage) {
+        int status = (rage ? 1 : 0) | (pullCycle > 0 && pullCycle <= 600 ? 2 : 0) | (singularityWindow > 0 ? 4 : 0);
+        if (dataWatcher.getWatchableObjectInt(28) != status) dataWatcher.updateObject(28, status);
+    }
+
+    /** First interruption starts a fixed 30 s grace period followed by 30 s immunity. Repeats cannot defer it. */
+    public boolean pullBySingularity() {
+        if (worldObj.isRemote || !isEntityAlive()
+            || getEncounterState() != ACTIVE
+            || lockTicks > 0
+            || isPullImmune()
+            || getSkillId() == SKILL_NONE && meteorTicks < 0) return false;
+        if (pullCycle == 0) pullCycle = 1200;
+        cancelAttacks();
+        syncSingularity(true);
+        nextSkill = 12;
+        sound("warning");
+        return true;
+    }
+
+    public void chargedSingularityHit() {
+        if (worldObj.isRemote || !isEntityAlive() || getEncounterState() != ACTIVE) return;
+        singularityWindow = 1200;
+        syncSingularity(isEnraged());
+    }
+
+    void tickSingularity() {
+        boolean sync = false;
+        if (pullCycle > 0) {
+            pullCycle--;
+            sync = pullCycle == 600 || pullCycle == 0;
+        }
+        if (singularityWindow > 0 && --singularityWindow == 0) sync = true;
+        if (sync) syncSingularity(isEnraged());
     }
 
     public int getLockTicks() {
@@ -95,7 +178,8 @@ public class EntitySilentKing extends EntityEncounterBase {
 
     /** Independent modulo-64 counters retain simultaneous and instant casts in one watcher snapshot. */
     public int getSkillCastSerial(int id) {
-        if (id < 1 || id > 5) return 0;
+        if (id < 1 || id > 10) return 0;
+        if (id > 5) return (dataWatcher.getWatchableObjectInt(15) >>> ((id - 6) * 6)) & 63;
         return (dataWatcher.getWatchableObjectInt(17) >>> ((id - 1) * 6)) & 63;
     }
 
@@ -104,9 +188,10 @@ public class EntitySilentKing extends EntityEncounterBase {
     }
 
     private void announceSkill(int id) {
-        int shift = (id - 1) * 6, packed = dataWatcher.getWatchableObjectInt(17);
+        int watcher = id > 5 ? 15 : 17;
+        int shift = (id > 5 ? id - 6 : id - 1) * 6, packed = dataWatcher.getWatchableObjectInt(watcher);
         int next = (getSkillCastSerial(id) + 1) & 63;
-        dataWatcher.updateObject(17, (packed & ~(63 << shift)) | (next << shift));
+        dataWatcher.updateObject(watcher, (packed & ~(63 << shift)) | (next << shift));
         dataWatcher.updateObject(18, getSkillAnnouncementSerial() + 1);
     }
 
@@ -156,9 +241,7 @@ public class EntitySilentKing extends EntityEncounterBase {
     }
 
     public boolean isEntityInvulnerable() {
-        return getEncounterState() != ACTIVE || lockTicks > 0
-            || getCombatPhase() == 2 && livingSummons() > 0
-            || super.isEntityInvulnerable();
+        return getEncounterState() != ACTIVE || lockTicks > 0 || getGuardCount() > 0 || super.isEntityInvulnerable();
     }
 
     @Override
@@ -167,14 +250,10 @@ public class EntitySilentKing extends EntityEncounterBase {
     }
 
     private boolean isRangedDamage(DamageSource source) {
-        return source.isProjectile() || source instanceof EntityDamageSourceIndirect
-            || source.getSourceOfDamage() != null && source.getSourceOfDamage() != source.getEntity();
+        return EncounterDamage.ranged(source);
     }
 
-    private float limitRangedDamage(DamageSource source, float amount) {
-        return isRangedDamage(source) ? Math.min(30F, amount) : amount;
-    }
-
+    @Override
     public void moveEntity(double x, double y, double z) {}
 
     @Override
@@ -192,8 +271,16 @@ public class EntitySilentKing extends EntityEncounterBase {
         return false;
     }
 
+    @Override
+    public boolean canBeCollidedWith() {
+        // The vault is already open while the last animation is still playing.
+        return getEncounterState() != DEFEATED && super.canBeCollidedWith();
+    }
+
     private boolean valid(EntityPlayer p) {
-        return p.isEntityAlive() && p.worldObj == worldObj && !p.capabilities.isCreativeMode;
+        return p.isEntityAlive() && p.worldObj == worldObj
+            && !p.capabilities.isCreativeMode
+            && !p.capabilities.disableDamage;
     }
 
     private boolean front(Entity source) {
@@ -215,9 +302,18 @@ public class EntitySilentKing extends EntityEncounterBase {
             if (!wasParticipant) participants.remove(player.getUniqueID());
             return false;
         }
-        boolean accepted = super.attackEntityFrom(
-            source,
-            limitRangedDamage(source, Float.isInfinite(amount) ? Float.MAX_VALUE : amount));
+        boolean counter = isExposed() && !EncounterDamage.infinity(source)
+            && !isRangedDamage(source)
+            && source.getSourceOfDamage() == player
+            && EncounterHitboxes.attackDistanceSq(player, this) < 36;
+        float before = getHealth();
+        if (counter) amount += MAX_HEALTH * .025F;
+        if (isSingularityExposed()) amount *= 5;
+        boolean accepted = super.attackEntityFrom(source, amount);
+        if (counter && accepted && getHealth() < before && isExposed()) {
+            exposed = 0;
+            dataWatcher.updateObject(16, 0);
+        }
         if (!accepted && !wasParticipant) participants.remove(player.getUniqueID());
         return accepted;
     }
@@ -227,14 +323,13 @@ public class EntitySilentKing extends EntityEncounterBase {
     protected void damageEntity(DamageSource source, float amount) {
         if (resolvingDamage || isEntityInvulnerable() || Float.isNaN(amount) || amount <= 0) return;
         int phaseBefore = getCombatPhase();
-        float threshold = phaseBefore == 1 ? 2400 : phaseBefore == 2 ? 1600 : phaseBefore == 3 ? 800 : 0;
+        float threshold = BossVitality.floor(phaseBefore, MAX_HEALTH);
         resolvingFloor = Math.min(threshold, getHealth());
-        // Forge hurt hooks run inside super.damageEntity; also bound the final health loss after those hooks.
-        if (isRangedDamage(source)) resolvingFloor = Math.max(resolvingFloor, getHealth() - 30F);
+        resolvingFloor = limitHealthLoss(resolvingFloor);
         damageReachedFloor = false;
         resolvingDamage = true;
         try {
-            super.damageEntity(source, limitRangedDamage(source, amount));
+            super.damageEntity(source, amount);
         } finally {
             resolvingDamage = false;
             if (!Float.isFinite(getAbsorptionAmount())) setAbsorptionAmount(0);
@@ -246,6 +341,7 @@ public class EntitySilentKing extends EntityEncounterBase {
     @Override
     public void setHealth(float health) {
         float before = getHealth();
+        if (!restoringHealth && protectedBossHealth > before) before = protectedBossHealth;
         if (Float.isNaN(health) || health == Float.POSITIVE_INFINITY) health = before;
         boolean transition = false;
         int phaseBefore = 0;
@@ -253,7 +349,8 @@ public class EntitySilentKing extends EntityEncounterBase {
             phaseBefore = getCombatPhase();
             if (health < before && isEntityInvulnerable()) health = before;
             else if (getEncounterState() == ACTIVE) {
-                float threshold = phaseBefore == 1 ? 2400 : phaseBefore == 2 ? 1600 : phaseBefore == 3 ? 800 : 0;
+                float threshold = BossVitality.floor(phaseBefore, MAX_HEALTH);
+                if (phaseBefore > 1) health = Math.min(health, BossVitality.floor(phaseBefore - 1, MAX_HEALTH));
                 float floor = resolvingDamage ? resolvingFloor : Math.min(threshold, before);
                 if (floor > 0 && health <= floor && health < before) {
                     health = floor;
@@ -263,7 +360,12 @@ public class EntitySilentKing extends EntityEncounterBase {
             }
         }
         super.setHealth(health);
+        protectedBossHealth = getHealth();
         if (transition && getCombatPhase() == phaseBefore) enterPhase(phaseBefore + 1, players());
+    }
+
+    private float awakeningHealth() {
+        return 1 + (MAX_HEALTH - 1) * Math.min(AWAKENING_TICKS, getVisualPhaseTicks()) / AWAKENING_TICKS;
     }
 
     /** Only encounter initialization/recovery and persisted health bypass combat phase transitions. */
@@ -287,11 +389,22 @@ public class EntitySilentKing extends EntityEncounterBase {
         return super.applyPotionDamageCalculations(source, Float.isInfinite(amount) ? Float.MAX_VALUE : amount);
     }
 
+    private boolean inCourt(EntityPlayer p) {
+        // On short V4 trees a still-accessible spiral passes directly below the two-block royal floor.
+        // A second player climbing there must not wake the king, sustain combat or accrue rear warnings.
+        return valid(p) && getDistanceSqToEntity(p) <= ALERT_RADIUS * ALERT_RADIUS
+            && (p.posY >= anchorY - 1 || ForgottenLakeEncounterData.get(worldObj)
+                .layoutVersion(getEncounterId()) < 4);
+    }
+
     private List<EntityPlayer> players() {
         List<EntityPlayer> out = new ArrayList<>();
-        for (Object o : worldObj.getEntitiesWithinAABB(EntityPlayer.class, boundingBox.expand(55, 55, 55))) {
+        for (Object o : worldObj
+            .getEntitiesWithinAABB(EntityPlayer.class, boundingBox.expand(ALERT_RADIUS, ALERT_RADIUS, ALERT_RADIUS))) {
             EntityPlayer p = (EntityPlayer) o;
-            if (valid(p) && getDistanceSqToEntity(p) <= ALERT_RADIUS * ALERT_RADIUS) out.add(p);
+            // A lift at the edge of the court may take the victim just outside the three-dimensional alert radius.
+            ThroneGrip grip = grips.get(p);
+            if (inCourt(p) || grip != null && valid(p) && grip.nearby(p)) out.add(p);
         }
         return out;
     }
@@ -300,14 +413,51 @@ public class EntitySilentKing extends EntityEncounterBase {
         return condemned.contains(p.getUniqueID());
     }
 
+    private int lastWarning = -100;
+
     private void sound(String event) {
-        worldObj.playSoundEffect(posX, posY + 4, posZ, "gtsr:king." + event, 2F, isEnraged() ? .85F : .6F);
+        // Players turning the same flank share one shield strike.
+        if ("warning".equals(event)) {
+            if (ticksExisted - lastWarning < 38) return;
+            lastWarning = ticksExisted;
+        }
+        soundAt(event, posX, posY + 4, posZ);
+    }
+
+    private void soundAt(String event, double x, double y, double z) {
+        // Only ambient encounter cues vary with rage. A pitch change would stretch the timed skill recordings.
+        boolean ambient = "warning".equals(event) || "chant".equals(event) || "phase".equals(event);
+        soundAt(event, x, y, z, ambient ? (isEnraged() ? 1.06F : .95F) : 1F);
+    }
+
+    private void soundAt(String event, double x, double y, double z, float pitch) {
+        worldObj.playSoundEffect(x, y, z, "gtsr:king." + event, "warning".equals(event) ? 1.62F : 2F, pitch);
+    }
+
+    private void closeSound() {
+        // Follow the alternating gap along the normal, just inside the advancing wall.
+        double side = ((attackSerial + beat) & 1) == 0 ? 3 : -3;
+        soundAt(
+            "edict.close",
+            echoX - side * Math.sin(heading),
+            echoY + .5,
+            echoZ + side * Math.cos(heading),
+            EDICT_PITCH[beat] / 63F);
+    }
+
+    private void stampSound() {
+        // Walk the four arms clockwise while the warned cross itself turns counterclockwise.
+        CombatGeometry arm = fields[2 + (beat & 1)];
+        double dx = arm.tx - echoX, dz = arm.tz - echoZ;
+        double scale = (beat == 1 || beat == 2 ? -1 : 1) * (7 - 1.5 * beat) / Math.hypot(dx, dz);
+        soundAt("verdict.stamp", echoX + dx * scale, echoY + .5, echoZ + dz * scale, STAMP_PITCH[beat] / 63F);
     }
 
     private void trackRear(List<EntityPlayer> ps) {
         for (EntityPlayer p : ps) if (!front(p)) {
             UUID id = p.getUniqueID();
-            int t = behindTicks.containsKey(id) ? behindTicks.get(id) + 1 : 1;
+            if (condemned.contains(id)) continue;
+            int t = behindTicks.getOrDefault(id, 0) + 1;
             behindTicks.put(id, t);
             if (t == 1) {
                 p.addChatMessage(
@@ -318,7 +468,7 @@ public class EntitySilentKing extends EntityEncounterBase {
             if (t >= 200) {
                 condemned.add(id);
                 if (!isEnraged()) {
-                    dataWatcher.updateObject(28, 1);
+                    syncSingularity(true);
                     nextSkill = Math.min(nextSkill, attackInterval());
                 }
             }
@@ -332,6 +482,12 @@ public class EntitySilentKing extends EntityEncounterBase {
         updateEncounter();
     }
 
+    /** An abandoned court keeps its saved recovery state, but uses the same throne as a first visit. */
+    public boolean awaitingChallenge() {
+        int state = getEncounterState();
+        return state == DORMANT || state == RECOVERING;
+    }
+
     /** Start ordinary awakening even when the mission administrator is in creative mode. */
     public boolean awakenForMission() {
         if (worldObj.isRemote || !isEntityAlive()
@@ -339,21 +495,22 @@ public class EntitySilentKing extends EntityEncounterBase {
             || !ForgottenLakeEncounterData.get(worldObj)
                 .kingReady(getEncounterId()))
             return false;
-        if (getEncounterState() != DORMANT && getEncounterState() != RECOVERING) return true;
+        if (!awaitingChallenge()) return true;
         state(AWAKENING);
         restoreHealth(1);
-        setCustomNameTag("(旧日虚影)缄王");
-        initialGuardTarget = 20 + rand.nextInt(11);
+        setCustomNameTag("缄王");
+        initialGuardTarget = 6 + rand.nextInt(3);
         summonGuards(initialGuardTarget, false, true);
         initialGuardsSummoned = true;
-        sound("chant");
         return true;
     }
 
     private void updateEncounter() {
         if (worldObj.isRemote || !isEntityAlive()) return;
-        setPosition(anchorX, anchorY, anchorZ);
+        tickSingularity();
         if (getEncounterId().isEmpty()) return;
+        // Older saves can resume a stride off the dais. Correct it on the owning server tick after chunk load.
+        if (posX != anchorX || posY != anchorY || posZ != anchorZ) setPosition(anchorX, anchorY, anchorZ);
         for (int i = 1; i < cooldowns.length; i++) if (cooldowns[i] > 0) cooldowns[i]--;
         List<EntityPlayer> ps = players();
         ForgottenLakeEncounterData data = ForgottenLakeEncounterData.get(worldObj);
@@ -364,7 +521,7 @@ public class EntitySilentKing extends EntityEncounterBase {
         long now = worldObj.getTotalWorldTime();
         if (lastPlayerPresence < 0 || now < lastPlayerPresence) lastPlayerPresence = now;
         long absence = Math.max(0, now - lastPlayerPresence);
-        if (getEncounterState() != DORMANT && getEncounterState() != RECOVERING && absence >= 1200) {
+        if (!awaitingChallenge() && absence >= 1200) {
             resetEncounter();
             lastPlayerPresence = now;
             absentTicks = 0;
@@ -374,8 +531,8 @@ public class EntitySilentKing extends EntityEncounterBase {
             lastPlayerPresence = now;
             absentTicks = 0;
         } else absentTicks = (int) Math.min(Integer.MAX_VALUE, absence);
-        if (getEncounterState() == DORMANT) {
-            for (EntityPlayer p : ps) if (getDistanceSqToEntity(p) <= 24 * 24 && data.kingReady(getEncounterId())) {
+        if (awaitingChallenge()) {
+            for (EntityPlayer p : ps) if (getDistanceSqToEntity(p) <= 24 * 24) {
                 awakenForMission();
                 break;
             }
@@ -383,64 +540,72 @@ public class EntitySilentKing extends EntityEncounterBase {
         }
         if (getEncounterState() == AWAKENING) {
             phase(getVisualPhaseTicks() + 1);
-            restoreHealth(1 + (MAX_HEALTH - 1) * Math.min(AWAKENING_TICKS, getVisualPhaseTicks()) / AWAKENING_TICKS);
+            if (getVisualPhaseTicks() == 12) sound("chant");
+            restoreHealth(awakeningHealth());
             if (getVisualPhaseTicks() % 20 == 0 && livingSummons() < initialGuardTarget)
                 summonGuards(initialGuardTarget - livingSummons(), false, true);
-            if (getVisualPhaseTicks() >= AWAKENING_TICKS && livingSummons() >= 20) {
+            if (getVisualPhaseTicks() >= AWAKENING_TICKS) {
                 state(ACTIVE);
                 nextSkill = attackInterval();
             }
             return;
         }
         if (ps.isEmpty()) {
+            // No observer can carry an old warning back into the court after its client timer elapsed.
+            if (getSkillId() != SKILL_NONE || meteorTicks >= 0) {
+                cancelAttacks();
+                nextSkill = Math.max(30, nextSkill);
+            }
             return;
         }
         absentTicks = 0;
-        if (getEncounterState() == RECOVERING) {
-            state(AWAKENING);
-            restoreHealth(1);
-            initialGuardTarget = 20 + rand.nextInt(11);
-            summonGuards(initialGuardTarget, false, true);
-            initialGuardsSummoned = true;
-            sound("chant");
-            return;
-        }
         if (!initialGuardsSummoned && getCombatPhase() == 1) {
-            initialGuardTarget = 20 + rand.nextInt(11);
+            initialGuardTarget = 6 + rand.nextInt(3);
             summonGuards(initialGuardTarget, false, true);
             initialGuardsSummoned = true;
             state(AWAKENING);
             restoreHealth(1);
-            sound("chant");
             return;
         }
         engaged = true;
         trackRear(ps);
         phase(getVisualPhaseTicks() + 1);
         combatTicks++;
-        if (lockTicks > 0) lock(lockTicks - 1);
+        if (lockTicks > 0) {
+            lock(lockTicks - 1);
+            return;
+        }
+        if (exposed > 0 && --exposed == 0) dataWatcher.updateObject(16, 0);
+        boolean casting = getSkillId() != SKILL_NONE;
         advanceMeteor(ps);
-        if (getCombatPhase() == 2 && livingSummons() > 0) return;
+        if (!casting && getSkillId() != SKILL_NONE) return;
+        if (lockTicks > 0 || !isEntityAlive()) return;
+        if (getGuardCount() > 0) {
+            if (++guardWaveTicks >= SHIELD_LIMIT) expose();
+            else return;
+        }
         if (getCombatPhase() == 4 && ++guardWaveTicks >= 600) {
-            summonGuards(8, true, false);
+            summonGuards(Math.min(4, GUARD_LIMIT - pendingGuards.size()), true, false);
             guardWaveTicks = 0;
         }
-        if (lockTicks > 0) return;
-        // The proximity field owns its cooldown and does not consume the normal attack schedule.
-        if (cooldowns[SKILL_SHOCK] == 0) for (EntityPlayer p : ps) if (horizontalBodyDistanceSq(p) <= 9) {
-            domain(ps);
-            cooldowns[SKILL_SHOCK] = 400;
-            break;
+        if (getSkillId() != SKILL_NONE) {
+            advanceSkill(ps);
+            return;
         }
-        if (getSkillId() != SKILL_NONE) advanceSkill(ps);
-        if (--nextSkill <= 0 && getSkillId() == SKILL_NONE) {
-            nextSkill = chooseSkill(ps) ? attackInterval() : 0;
+        if (exposed > 0 || meteorTicks >= 0) return;
+        if (cooldowns[SKILL_SHOCK] == 0 && nextSkill > 12) {
+            for (EntityPlayer p : ps) {
+                if (horizontalBodyDistanceSq(p) > 9 || Math.abs(p.posY - posY) > 5 || !canEntityBeSeen(p)) continue;
+                beginSkill(SKILL_SHOCK, p);
+                return;
+            }
         }
+        if (--nextSkill <= 0) nextSkill = chooseSkill(ps) ? attackInterval() : 10;
     }
 
     private int attackInterval() {
-        int ticks = getCombatPhase() == 1 ? 160 : getCombatPhase() == 2 ? 120 : getCombatPhase() == 3 ? 100 : 80;
-        return isEnraged() ? Math.max(1, ticks / 3) : ticks;
+        int ticks = 48 - 8 * getCombatPhase();
+        return isEnraged() ? Math.max(10, ticks / 2) : ticks;
     }
 
     /** Horizontal separation between collision bodies, not the six-wide king's inaccessible center. */
@@ -449,11 +614,6 @@ public class EntitySilentKing extends EntityEncounterBase {
             .max(0, Math.max(boundingBox.minX - entity.boundingBox.maxX, entity.boundingBox.minX - boundingBox.maxX));
         double dz = Math
             .max(0, Math.max(boundingBox.minZ - entity.boundingBox.maxZ, entity.boundingBox.minZ - boundingBox.maxZ));
-        return dx * dx + dz * dz;
-    }
-
-    private double horizontalSq(Entity p, double x, double z) {
-        double dx = p.posX - x, dz = p.posZ - z;
         return dx * dx + dz * dz;
     }
 
@@ -476,11 +636,12 @@ public class EntitySilentKing extends EntityEncounterBase {
     }
 
     public void summonedGuardDied(UUID id) {
-        pendingGuards.remove(id);
+        if (!pendingGuards.remove(id) || getGuardCount() == 0) return;
+        dataWatcher.updateObject(16, pendingGuards.size());
+        if (pendingGuards.isEmpty()) expose();
     }
 
     private int livingSummons() {
-        for (EntityResidualOathguard g : summons()) if (!g.isEntityAlive()) pendingGuards.remove(g.getUniqueID());
         return pendingGuards.size();
     }
 
@@ -553,13 +714,16 @@ public class EntitySilentKing extends EntityEncounterBase {
     private void resetEncounter() {
         for (EntityResidualOathguard g : summons()) g.setDead();
         pendingGuards.clear();
-        stopEffects();
-        skill(SKILL_NONE, 0);
-        if (meteorTicks >= 0) sendMeteor(2, 0);
-        meteorTicks = -1;
-        dataWatcher.updateObject(30, -1);
+        participants.clear();
+        engaged = false;
+        exposed = 0;
+        dataWatcher.updateObject(16, 0);
+        cancelAttacks();
+        setPosition(anchorX, anchorY, anchorZ);
+        rotation = 0;
         restoreHealth(MAX_HEALTH);
         dataWatcher.updateObject(27, 1);
+        pullCycle = singularityWindow = 0;
         dataWatcher.updateObject(28, 0);
         behindTicks.clear();
         condemned.clear();
@@ -572,219 +736,749 @@ public class EntitySilentKing extends EntityEncounterBase {
     }
 
     private void enterPhase(int stage, List<EntityPlayer> ps) {
+        cancelAttacks();
+        rotation = 0;
         dataWatcher.updateObject(27, stage);
-        stopEffects();
-        skill(SKILL_NONE, 0);
+        lock(BossVitality.SHIFT_TICKS);
         sound("phase");
-        nextSkill = attackInterval();
+        java.util.Arrays.fill(cooldowns, 0);
+        nextSkill = 20;
+        guardWaveTicks = 0;
+        exposed = 0;
+        dataWatcher.updateObject(16, 0);
         if (stage == 2) {
-            for (EntityResidualOathguard g : summons()) if (!ps.isEmpty()) g.activateKingSummon(priorityPlayer(ps));
-            lock(60);
-        } else if (stage == 3) {
-            lock(200);
-            silence(ps);
-            if (!ps.isEmpty()) startMeteor(priorityPlayer(ps));
-        } else if (stage == 4) {
-            announceSkill(SKILL_ECHO);
-            lock(60);
-            guardWaveTicks = 0;
-            for (EntityPlayer p : ps) {
-                p.addPotionEffect(new PotionEffect(Potion.moveSlowdown.id, 60, 9));
-                // Resolve both impulses in this tick: a checked 20-block lift and immediate ground crush.
-                p.moveEntity(0, 20, 0);
-                p.velocityChanged = true;
-                crush(p);
+            // Only guards present at the transition can uphold the shield. Orphaned saves cannot stall it.
+            Set<UUID> live = new HashSet<>();
+            for (EntityResidualOathguard guard : summons()) {
+                if (!guard.isEntityAlive() || !pendingGuards.contains(guard.getUniqueID())) continue;
+                if (live.size() >= GUARD_LIMIT) {
+                    guard.setDead();
+                    continue;
+                }
+                live.add(guard.getUniqueID());
+                if (!ps.isEmpty()) guard.activateKingSummon(priorityPlayer(ps));
             }
-            effect(1, 20, new CombatGeometry(CombatGeometry.CIRCLE, posX, posY, posZ, 0, 0, 24, 0), SKILL_ECHO);
+            pendingGuards.retainAll(live);
+            dataWatcher.updateObject(16, pendingGuards.size());
         }
+    }
+
+    private void cancelMeteor() {
+        if (meteor != null) sendMeteor(2, 0);
+        meteorWarned.clear();
+        meteor = null;
+        meteorTicks = -1;
+        meteorTarget = null;
+        dataWatcher.updateObject(30, -1);
+    }
+
+    private void expose() {
+        exposed = 70;
+        dataWatcher.updateObject(16, -1);
+        nextSkill = 20;
+        sound("warning");
+    }
+
+    private EntityPlayer visibleTarget(List<EntityPlayer> ps) {
+        EntityPlayer nearest = null;
+        double best = Double.MAX_VALUE;
+        for (EntityPlayer p : ps) {
+            double distance = getDistanceSqToEntity(p);
+            if (!valid(p) || !canEntityBeSeen(p)) continue;
+            if (isCondemned(p)) return p;
+            if (distance < best) {
+                best = distance;
+                nearest = p;
+            }
+        }
+        return nearest;
     }
 
     private boolean chooseSkill(List<EntityPlayer> ps) {
-        int[] choices = getCombatPhase() >= 3 ? new int[] { 1, 2, 3, 5 } : new int[] { 1, 2, 5 };
-        List<Integer> available = new ArrayList<>();
-        for (int id : choices) if (cooldowns[id] == 0 && (id != 3 || meteorTicks < 0)) available.add(id);
-        if (available.isEmpty()) return false;
-        int id = available.get(rand.nextInt(available.size()));
-        EntityPlayer p = priorityPlayer(ps);
-        if (id == 2) {
-            silence(ps);
+        EntityPlayer target = visibleTarget(ps);
+        if (target == null) return false;
+        int[] order = ROTATIONS[getCombatPhase() - 1];
+        for (int i = 0; i < order.length; i++) {
+            int id = order[rotation];
+            rotation = (rotation + 1) % order.length;
+            if (cooldowns[id] > 0) continue;
+            if (id == SKILL_CROWN) startMeteor(target);
+            else beginSkill(id, target);
             return true;
         }
-        if (id == 3) {
-            startMeteor(p);
-            return true;
-        }
-        echoX = p.posX;
-        echoY = surface(p.posX, p.posY, p.posZ);
-        if (echoY < 0) echoY = p.posY;
-        echoZ = p.posZ;
-        pullDirection = 1 + rand.nextInt(5);
+        return false;
+    }
+
+    private void beginSkill(int id, EntityPlayer target) {
+        echoX = target.posX;
+        echoY = CombatGeometry.groundY(worldObj, echoX, target.posY, target.posZ);
+        echoZ = target.posZ;
+        heading = Math.atan2(echoZ - posZ, echoX - posX);
+        pullDirection = id == SKILL_SWEEP ? 1 + rand.nextInt(5) : 0;
         lock(lockTicks);
         announceSkill(id);
         skill(id, 0);
-        attackSerial++;
-        cooldowns[id] = 120;
-        sound(id == 1 ? "crush" : "pull");
-        if (getCombatPhase() == 4) resolveGravitySkill(ps);
-        else effect(0, GRAVITY_WINDUP_TICKS, geometry());
-        return true;
+        beat = 0;
+        landed = false;
+        attackSerial = (attackSerial + 1) % 1000000;
+        cooldowns[id] = COOLDOWN[id];
+        sound(
+            id == SKILL_THRONE ? "throne"
+                : id == SKILL_EDICT ? "edict"
+                    : id == SKILL_VERDICT ? "verdict"
+                        : id == SKILL_SEAL ? "seal"
+                            : id == SKILL_ORBIT ? "orbit"
+                                : id == SKILL_SHOCK ? "domain"
+                                    : id == SKILL_PULSE ? "silence" : id == SKILL_ECHO ? "crush" : "pull");
+        warn(impactTick());
     }
 
-    private CombatGeometry geometry() {
-        return new CombatGeometry(CombatGeometry.POINT, echoX, echoY, echoZ, 0, 0, 3, 0);
+    /** Server beats also drive the repeated strike poses on the client. */
+    public static int royalImpact(int id, int beat) {
+        if (id == SKILL_THRONE) return RoyalGravity.contact(beat);
+        if (id == SKILL_EDICT) return 19 + 14 * beat;
+        return 28 + 16 * beat;
     }
 
-    private void effect(int stage, int duration, CombatGeometry geometry) {
-        effect(stage, duration, geometry, getSkillId());
+    private int impactTick() {
+        return impactTick(getSkillId(), beat);
     }
 
-    private void effect(int stage, int duration, CombatGeometry geometry, int id) {
-        CombatEffects.send(
-            this,
-            attackSerial * 32,
-            stage,
-            duration,
-            2,
-            geometry,
-            id,
-            id == SKILL_SWEEP ? getGravityDirection() : 0);
-    }
-
-    private void stopEffects() {
-        if (getSkillId() != 0) effect(2, 0, geometry());
-    }
-
-    private void damage(EntityPlayer p, DamageSource type, float amount) {
-        if (valid(p)) {
-            p.hurtResistantTime = 0;
-            if (BossCombatEffects.hit(this, p, type, amount)) participants.add(p.getUniqueID());
+    public static int impactTick(int id, int beat) {
+        switch (id) {
+            case SKILL_CROWN:
+                return METEOR_IMPACT_TICKS;
+            case SKILL_ECHO:
+                return RoyalCrush.contact(beat);
+            case SKILL_THRONE:
+            case SKILL_EDICT:
+            case SKILL_VERDICT:
+                return royalImpact(id, beat);
+            case SKILL_SEAL:
+                return beat == 0 ? SEAL_FIRST : SEAL_SECOND;
+            case SKILL_ORBIT:
+                return ORBIT_FIRST + ORBIT_STEP * beat;
+            case SKILL_PULSE:
+                return RoyalSilence.contact(beat);
+            case SKILL_SHOCK:
+                return 24 + beat * RETURN_DELAY;
+            default:
+                return GRAVITY_WINDUP_TICKS + beat * RETURN_DELAY;
         }
     }
 
-    private void crush(EntityPlayer p) {
-        double ground = surface(p.posX, p.posY, p.posZ);
-        if (ground < 0) return;
-        double height = Math.max(0, p.posY - ground);
-        damage(p, DamageSource.magic, 4);
-        if (height > .1) damage(p, DamageSource.causeMobDamage(this), (float) (height * 2));
-        p.moveEntity(0, -height, 0);
-        p.motionY = -.8;
-        p.velocityChanged = true;
-    }
-
-    private void traction(EntityPlayer p) {
-        damage(p, DamageSource.magic, 4);
-        double dx = pullDirection == 2 ? -10 : pullDirection == 3 ? 10 : 0;
-        double dy = pullDirection == 1 ? 10 : 0;
-        double dz = pullDirection == 4 ? -10 : pullDirection == 5 ? 10 : 0;
-        double x = p.posX, y = p.posY, z = p.posZ;
-        // moveEntity performs vanilla swept AABB clipping: no teleport through a wall.
-        p.moveEntity(dx, dy, dz);
-        p.velocityChanged = true;
-        if (Math.abs(p.posX - x - dx) > .01 || Math.abs(p.posY - y - dy) > .01 || Math.abs(p.posZ - z - dz) > .01)
-            damage(p, DamageSource.causeMobDamage(this), 10);
-    }
-
-    private void advanceSkill(List<EntityPlayer> ps) {
-        int t = getSkillTicks() + 1;
-        skill(getSkillId(), t);
-        if (t >= GRAVITY_WINDUP_TICKS) resolveGravitySkill(ps);
-    }
-
-    private void resolveGravitySkill(List<EntityPlayer> ps) {
-        effect(1, 12, geometry());
-        for (EntityPlayer p : ps) if (horizontalSq(p, echoX, echoZ) <= 9) {
-            if (getSkillId() == SKILL_ECHO) crush(p);
-            else traction(p);
+    /** A complete beat, including both cuts and both rings, shares one immutable lock and one hit per player. */
+    private void warn(int duration) {
+        boolean outer = (beat & 1) == 0;
+        switch (getSkillId()) {
+            case SKILL_THRONE:
+                // Only the catch is avoidable. Its matching press keeps that disk and has no new warning.
+                if (!outer) {
+                    warned.clear();
+                    return;
+                }
+                fields[0] = mark(0, beat == 0 ? 4.25 : 4.75);
+                break;
+            case SKILL_EDICT:
+                // Two parallel walls leave a 2.2-block aisle. Each reversal crosses the previous safe strip.
+                double gap = (outer ? 1.65 : -1.65) * ((attackSerial & 1) == 0 ? 1 : -1);
+                fields[0] = lane(heading, gap - 19.1, 38, 18);
+                fields[1] = lane(heading, gap + 19.1, 38, 18);
+                break;
+            case SKILL_VERDICT:
+                // The only nearby refuge is a moving annulus, cut into four rotating pockets.
+                fields[0] = mark(0, outer ? 5.25 : 2.9);
+                fields[1] = mark(outer ? 7.25 : 4.75, 32);
+                double turn = heading + beat * Math.PI / 6;
+                fields[2] = lane(turn, 0, 32, 1.55);
+                fields[3] = lane(turn + Math.PI / 2, 0, 32, 1.55);
+                break;
+            case SKILL_SEAL:
+                fields[0] = lane(heading + (outer ? 1 : -1) * Math.PI / 4, 0, 21, 2.65);
+                break;
+            case SKILL_ORBIT:
+                fields[0] = outer ? field(13, 25) : field(5.5, 15);
+                double a = heading + beat * Math.PI / 2 * (getCombatPhase() == 4 ? -1 : 1);
+                double radius = Math.min(38, Math.max(5.5, Math.hypot(echoX - posX, echoZ - posZ)));
+                double px = posX + Math.cos(a) * radius, pz = posZ + Math.sin(a) * radius;
+                fields[1] = new CombatGeometry(
+                    CombatGeometry.POINT,
+                    px,
+                    CombatGeometry.groundY(worldObj, px, echoY, pz),
+                    pz,
+                    0,
+                    0,
+                    4.5,
+                    0);
+                break;
+            case SKILL_PULSE:
+                fields[0] = outer ? field(9, 25) : field(0, 11);
+                break;
+            case SKILL_SHOCK:
+                fields[0] = outer ? field(0, 3) : field(6, 17);
+                break;
+            default:
+                fields[0] = outer ? mark(0, 3.25) : mark(2.75, 12);
         }
+        rememberAudience(warned);
+        effects(0, duration, beat);
+    }
+
+    private void rememberAudience(Set<EntityPlayer> audience) {
+        audience.clear();
+        for (Object object : worldObj.playerEntities) {
+            EntityPlayer player = (EntityPlayer) object;
+            if (inCourt(player)) audience.add(player);
+        }
+    }
+
+    private CombatGeometry lane(double angle, double offset, double reach, double width) {
+        double dx = Math.cos(angle), dz = Math.sin(angle);
+        double x = echoX - dz * offset, z = echoZ + dx * offset;
+        return new CombatGeometry(
+            CombatGeometry.LINE,
+            x - dx * reach,
+            echoY,
+            z - dz * reach,
+            x + dx * reach,
+            z + dz * reach,
+            width,
+            0);
+    }
+
+    private CombatGeometry mark(double inner, double outer) {
+        return new CombatGeometry(
+            inner == 0 ? CombatGeometry.POINT : CombatGeometry.RING,
+            echoX,
+            echoY,
+            echoZ,
+            0,
+            0,
+            outer,
+            inner);
+    }
+
+    private CombatGeometry field(double inner, double outer) {
+        return new CombatGeometry(
+            inner == 0 ? CombatGeometry.CIRCLE : CombatGeometry.RING,
+            posX,
+            posY,
+            posZ,
+            0,
+            0,
+            outer,
+            inner);
+    }
+
+    private void effects(int stage, int duration, int index) {
+        int id = getSkillId(), sequence = attackSerial * 32 + index * fields.length;
+        int direction = id == SKILL_SWEEP ? pullDirection : 0;
+        for (int i = 0; i < fields.length && fields[i] != null; i++)
+            CombatEffects.send(this, sequence + i, stage, duration, 2, fields[i], id, direction);
+    }
+
+    @Override
+    public void setDead() {
+        if (worldObj != null && !worldObj.isRemote && (fields[0] != null || meteor != null)) cancelAttacks();
+        super.setDead();
+    }
+
+    private void cancelAttacks() {
+        if (fields[0] != null) {
+            effects(2, 0, beat);
+            // Each skill uses the same slots on every beat. Stage 2 removes by sequence alone.
+            if (beat > 0) effects(2, 0, beat - 1);
+            // The first lift's five-tick tail overlaps the second warning.
+            if (getSkillId() == SKILL_THRONE && beat == 2 && getSkillTicks() < RoyalGravity.contact(1) + 5)
+                effects(2, 0, 0);
+        }
+        clearSkill();
+        cancelMeteor();
+    }
+
+    private void clearSkill() {
+        seals.clear();
+        slides.clear();
+        listening.clear();
+        pressure.clear();
+        if (!grips.isEmpty()) moveGrips(RoyalGravity.HOLD, false);
+        java.util.Arrays.fill(fields, null);
+        warned.clear();
+        beat = pullDirection = 0;
+        lock(lockTicks);
         skill(SKILL_NONE, 0);
     }
 
-    private void silence(List<EntityPlayer> ps) {
-        announceSkill(SKILL_PULSE);
-        cooldowns[2] = 1200;
-        sound("silence");
-        attackSerial++;
-        effect(1, 20, new CombatGeometry(CombatGeometry.CIRCLE, posX, posY, posZ, 0, 0, 55, 0), SKILL_PULSE);
-        for (EntityPlayer p : ps) {
-            p.addPotionEffect(new PotionEffect(Potion.weakness.id, 400, 2));
-            p.addPotionEffect(new PotionEffect(Potion.moveSlowdown.id, 400, 0));
+    private boolean damage(EntityPlayer p, DamageSource type, float amount) {
+        if (!isEntityAlive() || !valid(p)) return false;
+        int cast = getSkillId();
+        p.hurtResistantTime = 0;
+        int phase = getCombatPhase();
+        if (!BossCombatEffects.hit(this, p, type, amount) || !isEntityAlive()
+            || phase != getCombatPhase()
+            || cast != getSkillId()
+            || isEntityInvulnerable()) return false;
+        participants.add(p.getUniqueID());
+        return true;
+    }
+
+    private void loadCrush(int elapsed) {
+        if (elapsed == 0) soundAt("crush.load", echoX, echoY + .4, echoZ);
+        for (EntityPlayer p : warned) {
+            if (crushTarget(p) && insideWarning(p) && canEntityBeSeen(p)) pressure.press(p, elapsed);
+            else pressure.release(p);
         }
     }
 
-    private void domain(List<EntityPlayer> ps) {
-        announceSkill(SKILL_SHOCK);
-        sound("domain");
-        attackSerial++;
-        effect(1, 12, new CombatGeometry(CombatGeometry.CIRCLE, posX, posY, posZ, 0, 0, 3, 0), SKILL_SHOCK);
-        for (EntityPlayer p : ps) if (horizontalBodyDistanceSq(p) <= 9) {
-            damage(p, DamageSource.magic, 2);
-            double dx = p.posX - posX, dz = p.posZ - posZ, length = Math.sqrt(dx * dx + dz * dz);
-            if (length < .001) {
-                dx = -Math.sin(Math.toRadians(getHomeYaw()));
-                dz = Math.cos(Math.toRadians(getHomeYaw()));
-                length = 1;
+    private boolean crushTarget(EntityPlayer p) {
+        if (p.isDead || p.dimension != dimension || !inCourt(p)) return false;
+        for (Object player : worldObj.playerEntities) if (player == p) return true;
+        return false;
+    }
+
+    private void crush(EntityPlayer p) {
+        double height = pressure.strike(p);
+        if (damage(p, DamageSource.magic, 11) && valid(p) && height > .1)
+            damage(p, DamageSource.causeMobDamage(this), (float) Math.min(10, height * 2));
+    }
+
+    private void advanceTraction(List<EntityPlayer> ps) {
+        Iterator<Map.Entry<EntityPlayer, RoyalTraction>> it = slides.entrySet()
+            .iterator();
+        while (it.hasNext()) {
+            Map.Entry<EntityPlayer, RoyalTraction> entry = it.next();
+            EntityPlayer p = entry.getKey();
+            RoyalTraction slide = entry.getValue();
+            if (p.ridingEntity != null || !ps.contains(p) || !valid(p)) {
+                it.remove();
+                continue;
             }
-            p.addVelocity(dx / length * 1.6, .45, dz / length * 1.6);
-            p.velocityChanged = true;
+            boolean blocked = slide.slide(p);
+            if (blocked || slide.finished()) it.remove();
+            if (blocked) {
+                damage(p, DamageSource.causeMobDamage(this), 14);
+                if (getSkillId() != SKILL_SWEEP || !isEntityAlive()) return;
+            }
         }
+    }
+
+    private boolean retainGrip(EntityPlayer p, ThroneGrip grip) {
+        if (p.isDead || !valid(p) || p.dimension != dimension) return false;
+        for (Object player : worldObj.playerEntities) if (player == p) {
+            if (!grip.nearby(p)) {
+                // Never pull a teleported target across the map. A blink inside the court still owes the press.
+                if (!inCourt(p)) return false;
+                grip.relocate(p);
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private void catchPlayer(EntityPlayer p) {
+        int serial = attackSerial;
+        ThroneGrip grip = new ThroneGrip(p, serial * 32 + beat * fields.length);
+        // damage checks life, phase and skill again after the hit. Also reject a replacement cast of the same skill.
+        if (!damage(p, DamageSource.magic, 14) || attackSerial != serial || !retainGrip(p, grip)) return;
+        grips.put(p, grip);
+        grip.move(p, 0, false);
+        if (grips.get(p) == grip) CombatEffects.gravity(this, p, grip.sequence, true);
+    }
+
+    /** Only the original connection can finish a catch. Interruptions lower survivors without a second hit. */
+    private void moveGrips(int age, boolean slam) {
+        boolean release = age >= RoyalGravity.HOLD;
+        double lift = RoyalGravity.lift(age, beat == 3);
+        Iterator<Map.Entry<EntityPlayer, ThroneGrip>> it = grips.entrySet()
+            .iterator();
+        while (it.hasNext()) {
+            Map.Entry<EntityPlayer, ThroneGrip> entry = it.next();
+            EntityPlayer p = entry.getKey();
+            ThroneGrip grip = entry.getValue();
+            boolean bound = retainGrip(p, grip);
+            if (bound) grip.move(p, lift, release);
+            if (bound && !release) continue;
+            // Remove before invoking damage: reflected damage can synchronously interrupt this entire cast.
+            it.remove();
+            CombatEffects.gravity(this, p, grip.sequence, false);
+            if (bound && slam) {
+                damage(p, DamageSource.magic, 11);
+                if (getSkillId() != SKILL_THRONE || !isEntityAlive()) return;
+            }
+        }
+    }
+
+    /** Network movement updates can overwrite prevPos. Compare consecutive samples from the king's clock. */
+    private static final class SilenceSample {
+
+        private double x, y, z;
+        private boolean swinging, heard;
+        private int swing;
+
+        private boolean sample(EntityPlayer p) {
+            double dx = p.posX - x, dy = p.posY - y, dz = p.posZ - z;
+            double threshold = p.isSneaking() ? .15 : .08;
+            boolean step = dx * dx + dz * dz > threshold * threshold || !p.onGround && dy > .24;
+            boolean strike = p.isSwingInProgress && (!swinging || p.swingProgressInt < swing);
+            x = p.posX;
+            y = p.posY;
+            z = p.posZ;
+            swinging = p.isSwingInProgress;
+            swing = p.swingProgressInt;
+            return strike || p.ridingEntity == null && step;
+        }
+    }
+
+    private void listen(List<EntityPlayer> ps, int elapsed) {
+        if (elapsed == 0) sound("silence.listen");
+        for (EntityPlayer p : ps) {
+            if (!warned.contains(p)) continue;
+            SilenceSample s = listening.get(p);
+            if (s == null) {
+                // Seed one tick early so a swing already in progress is quiet, even on the first listening tick.
+                s = new SilenceSample();
+                listening.put(p, s);
+                s.sample(p);
+            } else if (!s.heard && s.sample(p) && insideWarning(p) && canEntityBeSeen(p)) {
+                s.heard = true;
+                if (p instanceof EntityPlayerMP && ((EntityPlayerMP) p).playerNetServerHandler != null)
+                    ((EntityPlayerMP) p).playerNetServerHandler.sendPacket(
+                        new S29PacketSoundEffect("gtsr:king.silence.breach", p.posX, p.posY, p.posZ, .85F, 1F));
+            }
+        }
+    }
+
+    private void gatherDomain(List<EntityPlayer> ps, int remaining) {
+        if (remaining < 8 || remaining > 20 || remaining % 4 != 0) return;
+        for (EntityPlayer p : ps) {
+            if (!warned.contains(p) || !insideWarning(p) || !canEntityBeSeen(p)) continue;
+            double dx = p.posX - posX, dz = p.posZ - posZ;
+            if (beat == 0) nudge(p, dx, dz, .09);
+            else drawDomain(p, dx, dz, .14);
+        }
+    }
+
+    private void drawDomain(EntityPlayer p, double dx, double dz, double force) {
+        // Keep the inward pulse grounded and ease off at the near edge of the ring.
+        double distance = Math.hypot(dx, dz);
+        if (distance <= fields[0].inner) return;
+        double scale = (distance - fields[0].inner) / distance;
+        nudge(p, -dx * scale, -dz * scale, force);
+    }
+
+    private void advanceSkill(List<EntityPlayer> ps) {
+        int id = getSkillId(), t = getSkillTicks() + 1;
+        skill(id, t);
+        if (id == SKILL_SWEEP && !slides.isEmpty()) {
+            advanceTraction(ps);
+            if (getSkillId() != id || !isEntityAlive()) return;
+        }
+        if (id == SKILL_SHOCK) gatherDomain(ps, impactTick() - t);
+        if (id == SKILL_PULSE && t >= impactTick() - RoyalSilence.LISTEN - 1 && t < impactTick())
+            listen(ps, t - impactTick() + RoyalSilence.LISTEN);
+        if (id == SKILL_ECHO && t >= impactTick() - RoyalCrush.LOAD && t < impactTick())
+            loadCrush(t - impactTick() + RoyalCrush.LOAD);
+        boolean press = id == SKILL_THRONE && (beat & 1) != 0;
+        if (press && !grips.isEmpty() && t < impactTick()) moveGrips(t - RoyalGravity.contact(beat - 1), false);
+        // Each lift is a separate 11-tick cue. A cancelled attack never queues the next hand or its impact.
+        if (id == SKILL_THRONE && t == impactTick() - 11) sound("throne.lift_" + (beat + 1));
+        if (t == impactTick()) {
+            int duration = id == SKILL_THRONE && !press ? RoyalGravity.HOLD + 5
+                : id == SKILL_ECHO ? RoyalCrush.AFTER : 12;
+            effects(1, duration, beat);
+            if (id == SKILL_THRONE) soundAt("throne.hit_" + (beat + 1), echoX, echoY + .5, echoZ);
+            else if (id == SKILL_ECHO) soundAt(beat == 0 ? "crush.break" : "crush.roll", echoX, echoY + .4, echoZ);
+            else if (id == SKILL_PULSE) sound("silence.close");
+            else if (id == SKILL_SHOCK) sound(beat == 0 ? "domain.out" : "domain.in");
+            else if (id == SKILL_SWEEP) soundAt("pull.hit", echoX, echoY + .5, echoZ);
+            else if (id == SKILL_SEAL) soundAt(beat == 0 ? "seal.first" : "seal.second", echoX, echoY + .5, echoZ);
+            else if (id == SKILL_ORBIT) {
+                sound("orbit.pass");
+                soundAt("orbit.cast", fields[1].x, fields[1].y + .5, fields[1].z);
+            } else if (id == SKILL_EDICT) closeSound();
+            else if (id == SKILL_VERDICT) {
+                if (beat == 4) soundAt("verdict.final", echoX, echoY + .5, echoZ);
+                else stampSound();
+            }
+            if (press) {
+                moveGrips(RoyalGravity.HOLD, true);
+                if (getSkillId() != id || !isEntityAlive()) return;
+            } else for (EntityPlayer p : ps) {
+                if (!warned.contains(p) || !valid(p) || !canEntityBeSeen(p)) continue;
+                if (id == SKILL_ECHO && !crushTarget(p)) continue;
+                if (id == SKILL_PULSE && (!listening.containsKey(p) || !listening.get(p).heard)) continue;
+                boolean point = id == SKILL_ORBIT && fields[1].contains(p.posX, p.posY, p.posZ);
+                if (!point && !insideWarning(p)) continue;
+                landed = true;
+                strike(p, id, point);
+                if (getSkillId() != id || !isEntityAlive()) return; // reflected damage may have changed the phase
+            }
+            if (id == SKILL_ECHO) pressure.clear();
+            if (id == SKILL_PULSE) listening.clear();
+            if ((id == SKILL_SEAL || id == SKILL_VERDICT) && beat == lastBeat(id)) seals.clear();
+            if (beat < lastBeat(id)) {
+                beat++;
+                if (id == SKILL_SWEEP) {
+                    pullDirection = pullDirection == 1 ? 2 : (pullDirection ^ 1);
+                    lock(lockTicks);
+                }
+                warn(impactTick() - t);
+                return;
+            }
+        }
+        int end = id == SKILL_ECHO ? RoyalCrush.end(getCombatPhase())
+            : id == SKILL_SWEEP && beat == 1 ? impactTick() + RoyalTraction.DURATION
+                : id == SKILL_PULSE ? RoyalSilence.end(getCombatPhase())
+                    : id == SKILL_SEAL ? SEAL_END
+                        : id == SKILL_ORBIT ? ORBIT_END
+                            : id >= SKILL_THRONE ? impactTick() + 12 : impactTick() + (beat == 0 ? RETURN_DELAY : 0);
+        if (t >= end) {
+            clearSkill();
+            if (!landed) expose();
+        }
+    }
+
+    private int lastBeat(int id) {
+        if (id == SKILL_VERDICT) return 4;
+        if (id == SKILL_ORBIT || id == SKILL_THRONE || id == SKILL_EDICT) return 3;
+        if (id == SKILL_SEAL) return 1;
+        return getCombatPhase() >= (id == SKILL_SHOCK ? 3 : 2) ? 1 : 0;
+    }
+
+    private boolean insideWarning(EntityPlayer p) {
+        if (getSkillId() == SKILL_SHOCK && beat == 0) {
+            // BossFieldMesh offsets the circle by the king's half extents, then measures from the player's feet.
+            double dx = Math.max(0, Math.abs(p.posX - fields[0].x) - width * .5);
+            double dz = Math.max(0, Math.abs(p.posZ - fields[0].z) - width * .5);
+            return dx * dx + dz * dz <= 9 && Math.abs(p.posY - fields[0].y) <= 5;
+        }
+        for (CombatGeometry field : fields) {
+            if (field == null) break;
+            if (field.contains(p.posX, p.posY, p.posZ)) return true;
+        }
+        return false;
+    }
+
+    private void strike(EntityPlayer p, int id, boolean point) {
+        switch (id) {
+            case SKILL_THRONE:
+                catchPlayer(p);
+                break;
+            case SKILL_EDICT:
+                closeEdict(p);
+                break;
+            case SKILL_VERDICT:
+                verdict(p);
+                break;
+            case SKILL_ECHO:
+                crush(p);
+                break;
+            case SKILL_SWEEP:
+                if (damage(p, DamageSource.magic, 10) && valid(p) && p.ridingEntity == null)
+                    slides.put(p, new RoyalTraction(p, pullDirection));
+                break;
+            case SKILL_PULSE:
+                if (damage(p, DamageSource.magic, 11) && valid(p)) {
+                    p.addPotionEffect(new PotionEffect(Potion.weakness.id, 100, 1));
+                    p.addPotionEffect(new PotionEffect(Potion.moveSlowdown.id, 55, 0));
+                    if (p.ridingEntity == null) {
+                        p.motionX = p.motionZ = 0;
+                        p.motionY = p.onGround ? 0 : Math.min(p.motionY, -.65);
+                        p.velocityChanged = true;
+                    }
+                }
+                break;
+            case SKILL_SHOCK:
+                if (damage(p, DamageSource.magic, 12) && p.ridingEntity == null) {
+                    double dx = p.posX - posX, dz = p.posZ - posZ;
+                    if (beat == 0) push(p, dx, dz, 1.15);
+                    else drawDomain(p, dx, dz, .95);
+                }
+                break;
+            case SKILL_SEAL:
+                crossCut(p);
+                break;
+            case SKILL_ORBIT:
+                if (damage(p, DamageSource.magic, point ? 16 : 12) && valid(p) && p.ridingEntity == null) {
+                    double dx = p.posX - posX, dz = p.posZ - posZ;
+                    int turn = getCombatPhase() == 4 ? -1 : 1;
+                    if (point) push(p, dx, dz, .85);
+                    else nudge(p, -turn * dz, turn * dx, .58);
+                }
+                break;
+        }
+    }
+
+    private void verdict(EntityPlayer p) {
+        if (!damage(p, DamageSource.causeMobDamage(this), beat == 4 ? 24 : 16) || !valid(p)) return;
+        int marks = seals.getOrDefault(p, 0);
+        double dx = p.posX - echoX, dz = p.posZ - echoZ;
+        if (beat < 4) {
+            seals.put(p, marks + 1);
+            if (p.ridingEntity == null) push(p, dx, dz, (beat & 1) == 0 ? .65 : -.65);
+            return;
+        }
+        if (p.ridingEntity != null) return;
+        double distance = Math.hypot(dx, dz);
+        if (distance < .01) {
+            dx = Math.cos(heading);
+            dz = Math.sin(heading);
+            distance = 1;
+        }
+        // Marks affect the force of the sentence, never the damage or the area of the last warning.
+        double scale = (.45 + .17 * marks) / distance;
+        p.motionX = dx * scale;
+        p.motionZ = dz * scale;
+        p.motionY = -.32 - .16 * marks;
+        p.fallDistance = 0;
+        p.velocityChanged = true;
+    }
+
+    private void closeEdict(EntityPlayer p) {
+        if (!damage(p, DamageSource.magic, 13) || !valid(p)) return;
+        p.addPotionEffect(new PotionEffect(Potion.weakness.id, 80, 2));
+        if (p.ridingEntity != null) return;
+        // The safe aisle moves off-centre. Use the actual closing wall, never the lock point, to choose a side.
+        double nx = -Math.sin(heading), nz = Math.cos(heading);
+        double side = fields[0].contains(p.posX, p.posY, p.posZ) ? -1 : 1;
+        double normal = p.motionX * nx + p.motionZ * nz;
+        double delta = (beat == 3 ? 0 : side * .18) - normal;
+        p.addVelocity(nx * delta, 0, nz * delta);
+        p.velocityChanged = true;
+    }
+
+    private void crossCut(EntityPlayer p) {
+        if (!damage(p, DamageSource.causeMobDamage(this), beat == 0 ? 11 : 15) || !valid(p)) return;
+        boolean crossed = beat == 1 && seals.containsKey(p);
+        if (beat == 0) seals.put(p, 1);
+        CombatGeometry blade = fields[0];
+        double nx = blade.z - blade.tz, nz = blade.tx - blade.x;
+        double side = (p.posX - echoX) * nx + (p.posZ - echoZ) * nz;
+        // A lone blade draws the victim across its edge. A second cut through the same seal kicks them away.
+        double direction = (side < 0) == crossed ? -1 : 1;
+        nudge(p, nx * direction, nz * direction, crossed ? .92 : .46);
+    }
+
+    private void push(EntityPlayer p, double dx, double dz, double force) {
+        if (!valid(p)) return;
+        double scale = force / Math.max(.01, Math.hypot(dx, dz));
+        p.addVelocity(dx * scale, .28, dz * scale);
+        p.velocityChanged = true;
     }
 
     private void startMeteor(EntityPlayer p) {
         announceSkill(SKILL_CROWN);
-        meteorSerial++;
+        meteorSerial = (meteorSerial + 1) % 1000000;
         meteorTicks = 0;
         meteorTarget = p.getUniqueID();
-        meteorX = p.posX;
-        meteorZ = p.posZ;
-        meteorY = surface(p.posX, p.posY, p.posZ);
-        if (meteorY < 0) meteorY = p.posY;
-        cooldowns[3] = 2400;
+        markMeteor(p);
+        rememberAudience(meteorWarned);
+        cooldowns[SKILL_CROWN] = COOLDOWN[SKILL_CROWN];
         sound("meteor");
         dataWatcher.updateObject(30, 0);
         sendMeteor(0, METEOR_IMPACT_TICKS);
     }
 
+    private void markMeteor(EntityPlayer p) {
+        double ground = surface(p.posX, p.posY, p.posZ);
+        meteor = new CombatGeometry(CombatGeometry.POINT, p.posX, ground < 0 ? p.posY : ground, p.posZ, 0, 0, 8, 0);
+    }
+
     private void sendMeteor(int stage, int duration) {
-        CombatEffects.send(
-            this,
-            1900000000 + meteorSerial * 32,
-            stage,
-            duration,
-            2,
-            new CombatGeometry(CombatGeometry.POINT, meteorX, meteorY, meteorZ, 0, 0, 5, 0),
-            SKILL_CROWN,
-            0);
+        CombatEffects.send(this, 1900000000 + meteorSerial * 32, stage, duration, 2, meteor, SKILL_CROWN, 0);
+    }
+
+    /** A short velocity nudge leaves normal movement and block collisions in charge between pulses. */
+    private void nudge(EntityPlayer p, double dx, double dz, double force) {
+        double distance = Math.hypot(dx, dz);
+        if (distance < .1 || p.ridingEntity != null) return;
+        double speed = (p.motionX * dx + p.motionZ * dz) / distance;
+        double step = Math.min(force, Math.min(Math.max(.24, force), distance * .25) - speed);
+        if (step <= 0) return;
+        p.addVelocity(dx * step / distance, 0, dz * step / distance);
+        p.velocityChanged = true;
+    }
+
+    private boolean meteorTarget(EntityPlayer p) {
+        return meteorWarned.contains(p) && valid(p) && meteor.contains(p.posX, p.posY, p.posZ) && canEntityBeSeen(p);
+    }
+
+    private void repelMeteor(EntityPlayer p) {
+        if (!valid(p) || p.ridingEntity != null) return;
+        double dx = p.posX - meteor.x, dz = p.posZ - meteor.z;
+        double distance = Math.hypot(dx, dz);
+        if (distance < .01) {
+            // At ground zero there is no radial normal. Launch away from the throne.
+            dx = p.posX - posX;
+            dz = p.posZ - posZ;
+        }
+        push(p, dx, dz, 1.15 - .8 * distance / meteor.radius);
     }
 
     private void advanceMeteor(List<EntityPlayer> ps) {
         if (meteorTicks < 0) return;
         meteorTicks++;
         dataWatcher.updateObject(30, meteorTicks);
-        if (meteorTicks <= METEOR_TRACKING_TICKS) for (EntityPlayer p : ps) if (p.getUniqueID()
-            .equals(meteorTarget)) {
-                meteorX = p.posX;
-                meteorZ = p.posZ;
-                double ground = surface(p.posX, p.posY, p.posZ);
-                if (ground >= 0) meteorY = ground;
-                if (meteorTicks % 5 == 0) sendMeteor(0, METEOR_IMPACT_TICKS + 20 - meteorTicks);
-            }
-        // Keep the visual warning/descent on the same shortened server timeline.
-        if (meteorTicks >= METEOR_IMPACT_TICKS) {
-            sendMeteor(1, 20);
-            sound("impact");
-            DamageSource explosion = new DamageSource("explosion").setExplosion();
-            for (EntityPlayer p : ps) if (horizontalSq(p, meteorX, meteorZ) <= 25) {
-                damage(p, DamageSource.magic, 10);
-                damage(p, explosion, 50);
-            }
-            meteorTicks = -1;
-            dataWatcher.updateObject(30, -1);
+        if (meteorTicks <= METEOR_TRACKING_TICKS && (meteorTicks % 5 == 0 || meteorTicks == METEOR_TRACKING_TICKS)) {
+            for (EntityPlayer p : ps) if (p.getUniqueID()
+                .equals(meteorTarget)) {
+                    markMeteor(p);
+                    sendMeteor(0, METEOR_IMPACT_TICKS - meteorTicks);
+                    // The final lock anchors two diagonal cuts. Both strike before the crown lands.
+                    if (meteorTicks == METEOR_TRACKING_TICKS && getCombatPhase() >= 3 && canEntityBeSeen(p))
+                        beginSkill(SKILL_SEAL, p);
+                    break;
+                }
         }
+        int elapsed = meteorTicks - METEOR_TRACKING_TICKS;
+        if (elapsed == 0) soundAt("meteor.lock", meteor.x, meteor.y + .5, meteor.z);
+        if (meteorTicks < METEOR_IMPACT_TICKS) {
+            if (elapsed >= 0 && elapsed % 4 == 0) {
+                double strength = .06 + .12 * elapsed / (METEOR_IMPACT_TICKS - METEOR_TRACKING_TICKS);
+                for (EntityPlayer p : ps) if (meteorTarget(p)) nudge(p, meteor.x - p.posX, meteor.z - p.posZ, strength);
+            }
+            return;
+        }
+        sendMeteor(1, 20);
+        soundAt("meteor.fall", meteor.x, meteor.y + .5, meteor.z);
+        DamageSource explosion = new DamageSource("explosion").setExplosion();
+        boolean struck = false;
+        for (EntityPlayer p : ps) {
+            if (!meteorTarget(p)) continue;
+            struck = true;
+            boolean accepted = damage(p, DamageSource.magic, 18);
+            if (meteorTicks < 0) return;
+            accepted |= damage(p, explosion, 22);
+            if (meteorTicks < 0) return;
+            if (accepted) repelMeteor(p);
+        }
+        // The linked slash finishes later. A meteor hit prevents a false riposte even if both cuts missed.
+        if (getSkillId() != SKILL_NONE) landed |= struck;
+        else if (!struck) expose();
+        meteorWarned.clear();
+        meteorTicks = -1;
+        meteorTarget = null;
+        dataWatcher.updateObject(30, -1);
     }
 
+    /** A mod may zero watcher 6 without going through setHealth. Stop that before Forge publishes a death. */
+    private boolean interceptedDeath() {
+        if (worldObj.isRemote || dead || deathRecorded) return false;
+        if (getHealth() > 0) return true;
+        if (protectedBossHealth <= 0 && getCombatPhase() == 4 && !isEntityInvulnerable()) return false;
+        setHealth(getCombatPhase() == 4 ? Math.max(1, protectedBossHealth) : 0);
+        deathTime = 0;
+        return true;
+    }
+
+    @Override
+    protected void onDeathUpdate() {
+        if (!interceptedDeath()) super.onDeathUpdate();
+    }
+
+    @Override
     public void onDeath(DamageSource s) {
-        if (dead || deathRecorded) return;
+        if (dead || deathRecorded || interceptedDeath()) return;
         super.onDeath(s);
         if (!dead && !worldObj.isRemote && getHealth() <= 0) {
             setHealth(1);
@@ -794,14 +1488,12 @@ public class EntitySilentKing extends EntityEncounterBase {
         if (dead && !worldObj.isRemote && !deathRecorded) {
             deathRecorded = true;
             for (EntityResidualOathguard guard : summons()) guard.setDead();
-            if (meteorTicks >= 0) sendMeteor(2, 0);
-            meteorTicks = -1;
-            dataWatcher.updateObject(30, -1);
-            if (getSkillId() != 0) stopEffects();
-            ForgottenLakeEncounterData.get(worldObj)
-                .kingDied(getEncounterId());
+            cancelAttacks();
+            ForgottenLakeEncounterData court = ForgottenLakeEncounterData.get(worldObj);
+            court.kingDied(getEncounterId());
+            court.refreshCourt(worldObj, getEncounterId(), -1);
+            TileEntitySealedChest.refresh(worldObj, getEncounterId());
             state(DEFEATED);
-            skill(SKILL_NONE, 0);
             List<EntityPlayer> credited = new ArrayList<>();
             for (Object o : worldObj.playerEntities) {
                 EntityPlayer p = (EntityPlayer) o;
@@ -844,13 +1536,13 @@ public class EntitySilentKing extends EntityEncounterBase {
 
     public void writeEntityToNBT(NBTTagCompound n) {
         super.writeEntityToNBT(n);
+        n.setInteger("royalAnnouncements", dataWatcher.getWatchableObjectInt(15));
+        n.setInteger("royalRotation", rotation);
         n.setInteger("skillAnnouncements", dataWatcher.getWatchableObjectInt(17));
         n.setInteger("skillAnnouncementSerial", getSkillAnnouncementSerial());
-        n.setInteger("healthSchema", 4);
+        n.setInteger("healthSchema", BossVitality.KING_SCHEMA);
         n.setInteger("combat", combatTicks);
         n.setInteger("attackSerial", attackSerial);
-        n.setInteger("skillId", getSkillId());
-        n.setInteger("skillTicks", getSkillTicks());
         n.setInteger("nextSkill", nextSkill);
         n.setInteger("kingPhase", getCombatPhase());
         n.setInteger("lockTicks", lockTicks);
@@ -858,21 +1550,14 @@ public class EntitySilentKing extends EntityEncounterBase {
         n.setLong("lastPlayerPresence", lastPlayerPresence);
         n.setInteger("guardWaveTicks", guardWaveTicks);
         n.setBoolean("enraged", isEnraged());
+        n.setInteger("pullCycle", pullCycle);
+        n.setInteger("singularityWindow", singularityWindow);
         n.setBoolean("engaged", engaged);
         n.setBoolean("deathRecorded", deathRecorded);
         n.setInteger("initialGuardTarget", initialGuardTarget);
         n.setBoolean("initialGuards", initialGuardsSummoned);
-        n.setInteger("pullDirection", pullDirection);
         for (int i = 1; i < cooldowns.length; i++) n.setInteger("cooldown" + i, cooldowns[i]);
-        n.setDouble("ex", echoX);
-        n.setDouble("ey", echoY);
-        n.setDouble("ez", echoZ);
         n.setInteger("meteorSerial", meteorSerial);
-        n.setInteger("meteorTicks", meteorTicks);
-        n.setDouble("mx", meteorX);
-        n.setDouble("my", meteorY);
-        n.setDouble("mz", meteorZ);
-        if (meteorTarget != null) n.setString("meteorTarget", meteorTarget.toString());
         NBTTagList rear = new NBTTagList();
         for (Map.Entry<UUID, Integer> e : behindTicks.entrySet()) {
             NBTTagCompound entry = new NBTTagCompound();
@@ -890,57 +1575,55 @@ public class EntitySilentKing extends EntityEncounterBase {
     }
 
     public void readEntityFromNBT(NBTTagCompound n) {
+        if (!worldObj.isRemote) cancelAttacks();
         boolean previous = restoringHealth;
         restoringHealth = true;
         try {
             super.readEntityFromNBT(n);
+            if ("(旧日虚影)缄王".equals(getCustomNameTag())) setCustomNameTag("缄王");
         } finally {
             restoringHealth = previous;
         }
+        dataWatcher.updateObject(15, n.getInteger("royalAnnouncements") & 0x3FFFFFFF);
         dataWatcher.updateObject(17, n.getInteger("skillAnnouncements"));
         dataWatcher.updateObject(18, n.getInteger("skillAnnouncementSerial"));
-        if (!n.hasKey("healthSchema")) {
-            getEntityAttribute(SharedMonsterAttributes.maxHealth).setBaseValue(MAX_HEALTH);
-            restoreHealth(Math.min(MAX_HEALTH, getHealth() * 3));
-        }
-        if (n.getInteger("healthSchema") < 4 && getHealth() > 0) {
+        if (n.getInteger("healthSchema") < BossVitality.KING_SCHEMA) {
             float old = getHealth();
-            restoreHealth(old > 1500 ? 2400 + (old - 1500) * .4F : old * 1.6F);
+            getEntityAttribute(SharedMonsterAttributes.maxHealth).setBaseValue(MAX_HEALTH);
+            restoreHealth(
+                getEncounterState() == AWAKENING && old > 0 ? awakeningHealth()
+                    : BossVitality.migrateKing(old, n.getInteger("healthSchema")));
         }
         combatTicks = n.getInteger("combat");
-        attackSerial = Math.max(0, n.getInteger("attackSerial"));
-        skill(n.getInteger("skillId"), n.getInteger("skillTicks"));
-        nextSkill = n.getInteger("nextSkill");
+        attackSerial = Math.max(0, n.getInteger("attackSerial")) % 1000000;
+        // Warning packets do not survive a reload. Never resume an invisible strike.
+        skill(SKILL_NONE, 0);
+        nextSkill = Math.min(160, Math.max(35, n.getInteger("nextSkill")));
         dataWatcher.updateObject(27, n.hasKey("kingPhase") ? Math.max(1, Math.min(4, n.getInteger("kingPhase"))) : 1);
-        dataWatcher.updateObject(28, n.getBoolean("enraged") ? 1 : 0);
-        lock(Math.max(0, n.getInteger("lockTicks")));
+        pullCycle = Math.max(0, Math.min(1200, n.getInteger("pullCycle")));
+        singularityWindow = Math.max(0, Math.min(1200, n.getInteger("singularityWindow")));
+        syncSingularity(pullCycle > 0 || n.getBoolean("enraged"));
+        lock(Math.max(0, Math.min(BossVitality.SHIFT_TICKS, n.getInteger("lockTicks"))));
         absentTicks = Math.max(0, n.getInteger("absentTicks"));
         long now = worldObj.getTotalWorldTime();
         lastPlayerPresence = n.hasKey("lastPlayerPresence") && n.getLong("lastPlayerPresence") >= 0
             ? Math.min(now, n.getLong("lastPlayerPresence"))
             : Math.max(0, now - absentTicks);
-        guardWaveTicks = n.getInteger("guardWaveTicks");
+        guardWaveTicks = Math.max(0, Math.min(SHIELD_LIMIT, n.getInteger("guardWaveTicks")));
         engaged = n.getBoolean("engaged");
         deathRecorded = n.getBoolean("deathRecorded");
         initialGuardsSummoned = n.getBoolean("initialGuards");
-        initialGuardTarget = n.hasKey("initialGuardTarget") ? n.getInteger("initialGuardTarget") : 20;
-        pullDirection = n.getInteger("pullDirection");
+        initialGuardTarget = Math
+            .min(GUARD_LIMIT, n.hasKey("initialGuardTarget") ? n.getInteger("initialGuardTarget") : 6);
+        rotation = Math.floorMod(n.getInteger("royalRotation"), ROTATIONS[getCombatPhase() - 1].length);
+        pullDirection = 0;
         lock(lockTicks);
-        for (int i = 1; i < cooldowns.length; i++) cooldowns[i] = Math.max(0, n.getInteger("cooldown" + i));
-        echoX = n.getDouble("ex");
-        echoY = n.getDouble("ey");
-        echoZ = n.getDouble("ez");
-        meteorSerial = n.getInteger("meteorSerial");
-        meteorTicks = n.hasKey("meteorTicks") ? n.getInteger("meteorTicks") : -1;
-        meteorX = n.getDouble("mx");
-        meteorY = n.getDouble("my");
-        meteorZ = n.getDouble("mz");
-        dataWatcher.updateObject(30, meteorTicks);
-        try {
-            meteorTarget = UUID.fromString(n.getString("meteorTarget"));
-        } catch (IllegalArgumentException ignored) {
-            meteorTarget = null;
-        }
+        for (int i = 1; i < cooldowns.length; i++)
+            cooldowns[i] = Math.min(COOLDOWN[i], Math.max(0, n.getInteger("cooldown" + i)));
+        meteorSerial = Math.max(0, n.getInteger("meteorSerial")) % 1000000;
+        meteorTicks = -1;
+        meteorTarget = null;
+        dataWatcher.updateObject(30, -1);
         behindTicks.clear();
         NBTTagList rear = n.getTagList("rearTicks", 10);
         for (int i = 0; i < rear.tagCount(); i++) {
@@ -950,6 +1633,8 @@ public class EntitySilentKing extends EntityEncounterBase {
             } catch (IllegalArgumentException ignored) {}
         }
         readIds(n, "pendingGuards", pendingGuards);
+        exposed = 0;
+        dataWatcher.updateObject(16, getCombatPhase() == 2 && guardWaveTicks < SHIELD_LIMIT ? pendingGuards.size() : 0);
         readIds(n, "condemned", condemned);
         readIds(n, "participants", participants);
     }

@@ -3,9 +3,13 @@
 
 package com.miaokatze.gtsr.common.dimension.prosperity.encounter;
 
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityCreature;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.DamageSource;
 import net.minecraft.world.World;
+
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
 
 import cpw.mods.fml.common.registry.IEntityAdditionalSpawnData;
 import io.netty.buffer.ByteBuf;
@@ -31,6 +35,71 @@ public abstract class EntityEncounterBase extends EntityCreature
     @Override
     public void readSpawnData(ByteBuf data) {
         if (data.readableBytes() >= 16) entityUniqueID = new java.util.UUID(data.readLong(), data.readLong());
+    }
+
+    private int lastWound = -100, lastAction = -100;
+
+    @Override
+    public void playSound(String name, float volume, float pitch) {
+        if (name != null && name.startsWith("gtsr:")) {
+            boolean hurt = name.endsWith(".hurt");
+            // Vanilla replays damage/death on status 2/3. The server already sent one positional cue to all listeners.
+            if (worldObj.isRemote && (hurt || name.endsWith(".death"))) return;
+            if (hurt) {
+                boolean boss = this instanceof EntitySilentKing
+                    || this instanceof EntityOldEcho echo && echo.isMajorBoss();
+                if (ticksExisted - lastWound < (boss ? 15 : 8)) return;
+                lastWound = ticksExisted;
+                volume *= boss ? .75F : .64F;
+            }
+            if (name.endsWith(".idle")) {
+                if (ticksExisted - lastAction < 42 || this instanceof EntityOldEcho echo && echo.getSkillId() != 0
+                    || this instanceof EntitySilentKing king && king.getSkillId() != 0) return;
+                volume *= .58F;
+            } else lastAction = ticksExisted;
+        }
+        super.playSound(name, volume, pitch);
+    }
+
+    private float damageFloor, projectileLoss;
+    private int projectileTick, projectileId;
+    private boolean trackingProjectile;
+
+    /** One TConstruct impact can call attackEntityFrom twice (ordinary plus armour-piercing damage). */
+    @Override
+    public boolean attackEntityFrom(DamageSource source, float amount) {
+        if (source == null || !(amount > 0)) return false;
+        float cap = EncounterDamage.cap(this, source);
+        if (cap == Float.MAX_VALUE) return super.attackEntityFrom(source, Math.min(amount, 1.0E30F));
+        Entity projectile = source.getSourceOfDamage();
+        boolean split = cap == BossVitality.RANGED_CAP && projectile != null && projectile != source.getEntity();
+        if (split) {
+            if (!trackingProjectile || ticksExisted != projectileTick || projectileId != projectile.getEntityId()) {
+                projectileTick = ticksExisted;
+                projectileId = projectile.getEntityId();
+                trackingProjectile = true;
+                projectileLoss = 0;
+            }
+            cap -= projectileLoss;
+            if (cap <= 0) return false;
+        }
+        float previous = damageFloor, before = getHealth();
+        damageFloor = Math.max(previous, before - cap);
+        try {
+            return super.attackEntityFrom(source, Math.min(amount, cap));
+        } finally {
+            if (split) projectileLoss += Math.max(0, before - getHealth());
+            damageFloor = previous;
+        }
+    }
+
+    protected final float limitHealthLoss(float health) {
+        return Math.max(health, damageFloor);
+    }
+
+    @Override
+    public void setHealth(float health) {
+        super.setHealth(limitHealthLoss(health));
     }
 
     protected void entityInit() {
@@ -159,12 +228,16 @@ public abstract class EntityEncounterBase extends EntityCreature
     }
 
     public void initialize(String id, int platform, double x, double y, double z) {
+        bind(id, platform, x, y, z);
+        setPosition(x, y, z);
+    }
+
+    private void bind(String id, int platform, double x, double y, double z) {
         dataWatcher.updateObject(21, id);
         dataWatcher.updateObject(23, platform);
         anchorX = x;
         anchorY = y;
         anchorZ = z;
-        setPosition(x, y, z);
     }
 
     protected boolean canDespawn() {
@@ -188,12 +261,15 @@ public abstract class EntityEncounterBase extends EntityCreature
 
     public void readEntityFromNBT(NBTTagCompound n) {
         super.readEntityFromNBT(n);
-        initialize(
+        bind(
             n.getString("encounter"),
             n.getInteger("platform"),
             n.getDouble("ax"),
             n.getDouble("ay"),
             n.getDouble("az"));
+        // Entity.readFromNBT already restored the real position in the owning chunk.
+        // Only partial encounter snapshots without native coordinates need the spawn fallback.
+        if (!n.hasKey("Pos", 9)) setPosition(anchorX, anchorY, anchorZ);
         state(n.getInteger("state"));
         phase(n.getInteger("phase"));
         setHomeYaw(n.hasKey("homeYaw") ? n.getFloat("homeYaw") : 90F);

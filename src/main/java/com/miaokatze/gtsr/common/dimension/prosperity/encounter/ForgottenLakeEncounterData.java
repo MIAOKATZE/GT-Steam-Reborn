@@ -4,16 +4,25 @@
 package com.miaokatze.gtsr.common.dimension.prosperity.encounter;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
+import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldSavedData;
+
+import com.miaokatze.gtsr.common.dimension.prosperity.remaster.BranchBeeSpawner;
+import com.miaokatze.gtsr.common.dimension.prosperity.ruins.IslandMegaTree;
+import com.miaokatze.gtsr.common.dimension.prosperity.ruins.MegaTreeAnchors;
 
 /** Persistent authority: absence of an unloaded entity never counts as a kill. */
 public class ForgottenLakeEncounterData extends WorldSavedData {
 
+    public static final int CURRENT_LAYOUT = 4;
+    public static final int WEST_LANDING_X = RoyalAscent.PIER_START + 2;
     public static final String NAME = "gtsr_forgotten_encounters";
     private final Map<String, NBTTagCompound> records = new HashMap<>();
 
@@ -51,7 +60,7 @@ public class ForgottenLakeEncounterData extends WorldSavedData {
 
     public boolean anyPlatformCleared(String id) {
         if (!known(id)) return false;
-        for (int p = 0; p < (layoutVersion(id) == 3 ? 8 : 4); p++) if (platformCleared(id, p)) return true;
+        for (int p = 0; p < (layoutVersion(id) >= 3 ? 8 : 4); p++) if (platformCleared(id, p)) return true;
         return false;
     }
 
@@ -74,7 +83,44 @@ public class ForgottenLakeEncounterData extends WorldSavedData {
         NBTTagCompound b = n.getCompoundTag("bounds");
         double dx = x - b.getInteger("x"), dz = z - b.getInteger("z");
         int r = Math.min(160, b.getInteger("radius"));
-        return y >= b.getInteger("minY") && y <= b.getInteger("maxY") && dx * dx + dz * dz <= r * r;
+        return y <= b.getInteger("maxY") && dx * dx + dz * dz <= r * r
+            && (y >= b.getInteger("minY") || layoutVersion(id) == 4 && RoyalAscent.onLanding(dx, y, dz));
+    }
+
+    /** Night patrols must not spawn on the upper royal deck, even after the vault opens. No chunk lookup. */
+    public static boolean excludesNightSpawn(World world, int x, int y, int z) {
+        // Even the shortest trunk is 133 blocks above its island. Skip terrain and all lower floors cheaply.
+        if (y < IslandMegaTree.TRUNK_HEIGHT_MIN) return false;
+        double[] anchor = new double[MegaTreeAnchors.ANCHOR_OUT_LEN];
+        if (!MegaTreeAnchors.anchorAt(world.getSeed(), x, z, anchor)) return false;
+        int ax = (int) anchor[0], az = (int) anchor[1];
+        if (!RoyalThroneCourt.onDeck(x - ax, z - az)) return false;
+        NBTTagCompound record = get(world).records.get(ForgottenLakeEncounterStructure.encounterId(world, ax, az));
+        if (record == null || record.getInteger("layoutVersion") != 4 || !record.hasKey("bounds")) return false;
+        // Bounds end 16 blocks above the trunk. The court floor is two blocks above it.
+        int floor = record.getCompoundTag("bounds")
+            .getInteger("maxY") - 14;
+        return y > floor && y <= floor + 32;
+    }
+
+    /** Match a legacy tile against a recorded branch tip without reading or loading any neighbouring chunks. */
+    public boolean ownsBeeCage(World world, int x, int y, int z) {
+        for (String id : records.keySet()) {
+            if (layoutVersion(id) != 3 || !contains(id, x, y, z)) continue;
+            NBTTagCompound bounds = records.get(id)
+                .getCompoundTag("bounds");
+            int ax = bounds.getInteger("x"), az = bounds.getInteger("z"), y0 = bounds.getInteger("minY");
+            if (!ForgottenLakeEncounterStructure.encounterId(world, ax, az)
+                .equals(id)) continue;
+            int trunk = bounds.getInteger("maxY") - y0 - 16;
+            List<int[]> tips = IslandMegaTree.branchChestPositions(world.getSeed(), ax, az, y0, trunk);
+            for (int i = 0; i < BranchBeeSpawner.COUNT; i++) {
+                int[] tip = tips.get(i);
+                if (tip[0] + 2 == x && tip[1] == y && tip[2] == z && created(id, BranchBeeSpawner.NODE + i))
+                    return true;
+            }
+        }
+        return false;
     }
 
     public void registerGuardAnchor(String id, int index, double x, double y, double z) {
@@ -122,7 +168,7 @@ public class ForgottenLakeEncounterData extends WorldSavedData {
             int ax = Integer.parseInt(parts[1]), az = Integer.parseInt(parts[2]);
             int[] dimensions = ForgottenLakeEncounterStructure.encounterDimensions(w, ax, az);
             int version = layoutVersion(id);
-            for (int room = 0; room < (version == 3 ? 8 : 4); room++) {
+            for (int room = 0; room < (version >= 3 ? 8 : 4); room++) {
                 for (int ordinal = 0; ordinal < guardCount(id, room); ordinal++) {
                     int index = guardIndex(id, room, ordinal);
                     if (records.get(id)
@@ -142,7 +188,7 @@ public class ForgottenLakeEncounterData extends WorldSavedData {
         NBTTagCompound n = records.get(id);
         if (n == null) {
             n = new NBTTagCompound();
-            n.setInteger("layoutVersion", 3);
+            n.setInteger("layoutVersion", CURRENT_LAYOUT);
             records.put(id, n);
             markDirty();
         }
@@ -168,20 +214,20 @@ public class ForgottenLakeEncounterData extends WorldSavedData {
         boolean fresh = !records.containsKey(id);
         NBTTagCompound n = record(id);
         if (fresh || !n.hasKey("layoutVersion")) {
-            n.setInteger("layoutVersion", Math.max(2, Math.min(3, version)));
+            n.setInteger("layoutVersion", Math.max(2, Math.min(CURRENT_LAYOUT, version)));
             markDirty();
         }
     }
 
     public int layoutVersion(String id) {
         NBTTagCompound n = records.get(id);
-        return n == null ? 3 : Math.max(2, Math.min(3, n.getInteger("layoutVersion")));
+        return n == null ? CURRENT_LAYOUT : Math.max(2, Math.min(CURRENT_LAYOUT, n.getInteger("layoutVersion")));
     }
 
     public int guardCount(String id, int platform) {
         int version = layoutVersion(id);
-        if (platform < 0 || platform >= (version == 3 ? 8 : 4)) return 0;
-        return version == 1 ? 3 : new int[] { 3, 4, 5, 4 }[platform % 4];
+        if (platform < 0 || platform >= (version >= 3 ? 8 : 4)) return 0;
+        return version == 1 ? 3 : ForgottenLakeEncounterStructure.ROOM_GUARD_COUNTS[platform];
     }
 
     public int guardIndex(String id, int platform, int ordinal) {
@@ -199,8 +245,9 @@ public class ForgottenLakeEncounterData extends WorldSavedData {
     public void guardDied(String id, int index) {
         int version = layoutVersion(id);
         int count = version == 1 ? 12 : version == 2 ? 16 : 32;
-        if (index >= 0 && index < count) {
-            record(id).setInteger("deaths", deaths(id) | (1 << index));
+        int mask = deaths(id);
+        if (index >= 0 && index < count && (mask & 1 << index) == 0) {
+            record(id).setInteger("deaths", mask | 1 << index);
             markDirty();
         }
     }
@@ -242,6 +289,63 @@ public class ForgottenLakeEncounterData extends WorldSavedData {
         markDirty();
     }
 
+    /** Negative one denotes an unlit route. Only the contiguous prefix of fully cleared rooms counts. */
+    int lastClearedRoom(String id) {
+        int count = 0;
+        while (count < ForgottenLakeEncounterStructure.PLATFORM_COUNT && platformCleared(id, count)) count++;
+        return count - 1;
+    }
+
+    int[] returnBounds(String id, int lampY) {
+        NBTTagCompound record = records.get(id);
+        if (record == null || layoutVersion(id) != CURRENT_LAYOUT || !record.hasKey("bounds")) return null;
+        NBTTagCompound bounds = record.getCompoundTag("bounds");
+        int y0 = bounds.getInteger("minY");
+        if (lampY != y0 + RoyalAscent.LAMP_Y) return null;
+        return new int[] { y0, bounds.getInteger("maxY") - y0 - 16 };
+    }
+
+    void refreshCourt(World world, String id, int room) {
+        NBTTagCompound record = records.get(id);
+        if (record == null || layoutVersion(id) != CURRENT_LAYOUT || !record.hasKey("bounds")) return;
+        NBTTagCompound bounds = record.getCompoundTag("bounds");
+        int ax = bounds.getInteger("x"), az = bounds.getInteger("z"), y0 = bounds.getInteger("minY");
+        int h = bounds.getInteger("maxY") - y0 - 16;
+        if (room >= 0) {
+            RoyalBarracks.markCleared(world, ax, az, y0, h, room);
+            RoyalAscent.lightBar(world, ax, az, y0, room, Integer.MIN_VALUE, Integer.MIN_VALUE);
+            if (room == 0) for (Object actor : world.playerEntities) {
+                EntityPlayer player = (EntityPlayer) actor;
+                if (contains(id, player.posX, player.posY, player.posZ))
+                    player.addChatMessage(new ChatComponentTranslation("encounter.return.hint"));
+            }
+        } else {
+            int cx = (ax + 9) >> 4;
+            for (int cz = (az - 3) >> 4; cz <= (az + 3) >> 4; cz++)
+                if (world.blockExists(ax + 9, y0, cz << 4)) RoyalThroneCourt.openVault(world, ax, az, y0, h, cx, cz);
+        }
+    }
+
+    // Unloaded doors catch up on load. Generated slices call this again after the geometry is complete.
+    void refreshSlice(World world, int cx, int cz) {
+        for (Map.Entry<String, NBTTagCompound> entry : records.entrySet()) {
+            String id = entry.getKey();
+            NBTTagCompound record = entry.getValue();
+            if (layoutVersion(id) != CURRENT_LAYOUT || !record.hasKey("bounds") || (deaths(id) == 0 && !kingDead(id)))
+                continue;
+            NBTTagCompound bounds = record.getCompoundTag("bounds");
+            int ax = bounds.getInteger("x"), az = bounds.getInteger("z"), y0 = bounds.getInteger("minY");
+            if (Math.abs((cx << 4) + 8 - ax) > 168 || Math.abs((cz << 4) + 8 - az) > 168) continue;
+            int h = bounds.getInteger("maxY") - y0 - 16;
+            if (kingDead(id)) RoyalThroneCourt.openVault(world, ax, az, y0, h, cx, cz);
+            for (int room = 0; room < 8; room++) {
+                if (!platformCleared(id, room)) continue;
+                RoyalBarracks.markCleared(world, ax, az, y0, h, room, cx, cz);
+                RoyalAscent.lightBar(world, ax, az, y0, room, cx, cz);
+            }
+        }
+    }
+
     public void readFromNBT(NBTTagCompound n) {
         records.clear();
         NBTTagList l = n.getTagList("encounters", 10);
@@ -250,7 +354,8 @@ public class ForgottenLakeEncounterData extends WorldSavedData {
             NBTTagCompound saved = e.getCompoundTag("record");
             saved.setInteger(
                 "layoutVersion",
-                saved.hasKey("layoutVersion") ? Math.max(2, Math.min(3, saved.getInteger("layoutVersion"))) : 3);
+                saved.hasKey("layoutVersion") ? Math.max(2, Math.min(CURRENT_LAYOUT, saved.getInteger("layoutVersion")))
+                    : 3);
             records.put(e.getString("id"), saved);
         }
     }

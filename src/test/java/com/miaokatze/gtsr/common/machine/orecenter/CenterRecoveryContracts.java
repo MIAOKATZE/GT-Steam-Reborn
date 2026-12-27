@@ -10,7 +10,9 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -42,6 +44,7 @@ import net.minecraft.world.storage.MapStorage;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import com.google.common.collect.HashBiMap;
+import com.google.common.io.ByteStreams;
 import com.google.gson.GsonBuilder;
 import com.miaokatze.gtsr.common.critical.CriticalStructureMonitor;
 import com.miaokatze.gtsr.common.items.CenterModuleItems;
@@ -113,6 +116,7 @@ public final class CenterRecoveryContracts {
         CenterBindingFixture.run();
         CenterPortLimitFixture.run();
         CenterFacingFixture.run();
+        moduleLayouts();
         CenterVirtualModuleFixture.run();
         sparseFootprints();
         optionalPortRecovery();
@@ -191,7 +195,7 @@ public final class CenterRecoveryContracts {
             for (CenterModule module : CenterModule.values()) for (int grade = 1; grade <= 3; grade++)
                 keys.add("module-" + pad + "-" + module.key.toLowerCase(Locale.ROOT) + "-" + grade);
         for (String key : keys) {
-            InputStream raw = CenterStructure.class.getResourceAsStream("/assets/gtsr/orecenter/" + key + ".gz");
+            InputStream raw = CenterStructure.openLayout(key);
             if (raw == null) continue;
             try (DataInputStream in = new DataInputStream(new GZIPInputStream(raw))) {
                 int count = in.readUnsignedShort();
@@ -320,6 +324,36 @@ public final class CenterRecoveryContracts {
     static Shape shape(int slot, CenterModule mod, int grade) {
         return CenterStructure
             .optionalShape("module-" + slot % 6 + "-" + mod.key.toLowerCase(Locale.ROOT) + "-" + grade);
+    }
+
+    private static void moduleLayouts() throws Exception {
+        File layouts = new File(System.getProperty("gtsr.centerLayouts", "src/main/resources/assets/gtsr/orecenter"));
+        int shared = 0;
+        for (CenterModule module : CenterModule.values()) {
+            if (!module.isProcessingModule()) continue;
+            for (int grade = 1; grade <= CenterModule.GRADES; grade++) {
+                String suffix = "-" + module.key.toLowerCase(Locale.ROOT) + "-" + grade + ".gz";
+                byte[] first = Files.readAllBytes(new File(layouts, "module-1" + suffix).toPath());
+                byte[] second = Files.readAllBytes(new File(layouts, "module-2" + suffix).toPath());
+                boolean separate = CenterStructure.class.getResource("/assets/gtsr/orecenter/module-2" + suffix)
+                    != null;
+                check(separate != Arrays.equals(first, second), "Only identical module templates may share " + suffix);
+                if (!separate) shared++;
+                for (int pad = 1; pad <= 2; pad++) {
+                    String key = "module-" + pad + "-" + module.key.toLowerCase(Locale.ROOT) + "-" + grade;
+                    try (InputStream in = CenterStructure.openLayout(key)) {
+                        check(
+                            in != null && Arrays.equals(pad == 1 ? first : second, ByteStreams.toByteArray(in)),
+                            "Original module bytes " + key);
+                    }
+                    Shape actual = shape(pad, module, grade);
+                    check(
+                        actual != null && key.equals(actual.name) && actual == shape(pad, module, grade),
+                        "Independent cached module identity " + key);
+                }
+            }
+        }
+        result.put("sharedModuleLayouts", shared);
     }
 
     static boolean sameNonAirCells(SparseWorld world, Map<String, Cell> expected) {

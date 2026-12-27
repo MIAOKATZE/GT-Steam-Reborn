@@ -1,5 +1,5 @@
 from contextlib import redirect_stdout
-from io import StringIO
+from io import BytesIO, StringIO
 import json
 from pathlib import Path
 import sys
@@ -60,6 +60,36 @@ class ArtifactGateTests(unittest.TestCase):
                     if path != self.lab or name not in remove:
                         jar.writestr(name, data)
         return gate.verify(self.normal, self.lab, root=self.root, **kwargs)
+
+    def test_bq_pack_requires_identical_native_paths_and_raw_bytes(self):
+        prefix = "assets/gtsr/bqquests/"
+        source = self.root / "src/main/resources"
+        line = prefix + "QuestLines/a/QuestLine.json"
+        entry = prefix + "QuestLines/a/quest.json"
+        quest = prefix + "Quests/a/quest.json"
+        manifest = {"questLines": [{"lineFile": line, "entries": [{"questFile": quest, "entryFile": entry}]}]}
+        leaves = {line: b"{}", entry: b"{ }", quest: b"{  }"}
+        self.base[prefix + "index.json"] = json.dumps(manifest).encode()
+        for path, data in {**leaves, prefix + "index.json": self.base[prefix + "index.json"]}.items():
+            (source / path).parent.mkdir(parents=True, exist_ok=True)
+            (source / path).write_bytes(data)
+        def pack(files):
+            buffer = BytesIO()
+            with zipfile.ZipFile(buffer, "w") as inner:
+                for path, data in files.items():
+                    inner.writestr(path, data)
+            self.base[prefix + "leaves.zip"] = buffer.getvalue()
+        pack({line: leaves[line], entry: leaves[entry]})
+        with self.assertRaisesRegex(ValueError, "inventory"):
+            self.check_pair()
+        pack({**leaves, quest: b"{}"})
+        with self.assertRaisesRegex(ValueError, "Changed BQ leaf"):
+            self.check_pair()
+        pack(leaves)
+        self.assertEqual("PASS", self.check_pair()["status"])
+        self.extra[prefix + "Quests/"] = b""
+        with self.assertRaisesRegex(ValueError, "Loose BQ"):
+            self.check_pair()
 
     def test_byte_identical_pair_with_real_gameplay_probe(self):
         report = self.check_pair(release=True, expected_commit=COMMIT)

@@ -1,0 +1,13 @@
+[
+  {"skill":1,"phase":3,"before":14,"end":99,"x":0,"z":12,"yaw":180,"pitch":-24,"eye":[-10,12,24],"look":[0,6,6]},
+  {"skill":2,"phase":3,"before":14,"end":108,"x":-4,"z":12,"yaw":-162,"pitch":-25,"eye":[15,17,23],"look":[-1,5,6]},
+  {"skill":3,"phase":4,"before":14,"end":122,"x":0,"z":12,"yaw":180,"pitch":-25,"eye":[-14,18,24],"look":[0,4,5]},
+  {"skill":4,"phase":4,"before":14,"end":108,"x":4,"z":12,"yaw":162,"pitch":-25,"eye":[-13,17,21],"look":[1,5,5]},
+  {"skill":5,"phase":3,"before":14,"end":119,"x":0,"z":12,"yaw":180,"pitch":-25,"eye":[11,12,21],"look":[0,5,8]},
+  {"skill":6,"phase":3,"before":15,"end":126,"x":0,"z":12,"yaw":180,"pitch":-30,"turn":true,"inputs":[{"key":"right","from":56,"until":64}]},
+  {"skill":6,"phase":3,"before":15,"end":126,"x":0,"z":12,"yaw":0,"pitch":-30,"turn":true,"eye":[-13,11,19],"look":[0,6,6],"inputs":[{"key":"left","from":56,"until":64}]},
+  {"skill":7,"phase":3,"before":51,"end":115,"x":-4,"z":12,"yaw":180,"pitch":-25,"eye":[-19,15,20],"look":[1,5,5],"inputs":[{"key":"right","from":-46,"until":4}]},
+  {"skill":8,"phase":4,"before":48,"end":133,"x":8,"z":12,"yaw":180,"pitch":-25,"eye":[21,18,18],"look":[3,4,5],"inputs":[{"key":"left","from":-40,"until":5},{"key":"right","from":6,"until":32}]},
+  {"skill":7,"phase":3,"before":28,"end":300,"x":0,"z":12,"yaw":-157,"pitch":-25,"eye":[-13,11,16],"look":[4,7,4],"fieldAt":9},
+  {"skill":8,"phase":4,"before":28,"end":279,"x":-9,"z":-9,"yaw":-57,"pitch":-25,"eye":[-13,9,-20],"look":[4,8,0],"reactorAt":20}
+]

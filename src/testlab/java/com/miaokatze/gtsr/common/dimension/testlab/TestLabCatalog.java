@@ -83,6 +83,7 @@ public final class TestLabCatalog {
         tasks.add(new TestLabSingularityProfile());
         tasks.add(new TestLabStoneBreakers());
         tasks.add(new TestLabRecipeConflicts());
+        tasks.add(new TestLabProsperity());
         if (MTEMineralIntegrationCenter.REGISTRATION_ENABLED) {
             tasks.add(new TestLabNativeResearch());
             tasks.add(new TestLabIntegrationCenter(false));
@@ -107,6 +108,7 @@ public final class TestLabCatalog {
         // Slots address physical stations in existing TestLab worlds. Append new stations.
         tasks.add(new TestLabIsotopeIndustry());
         tasks.addAll(TestLabRecoveryRestart.cases("entangler"));
+        tasks.add(new TestLabRoyalCourt());
         return Collections.unmodifiableList(tasks);
     }
 

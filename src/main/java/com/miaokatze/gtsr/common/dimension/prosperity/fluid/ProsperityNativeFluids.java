@@ -23,7 +23,10 @@ public final class ProsperityNativeFluids {
     private ProsperityNativeFluids() {}
 
     public static Fluid register(Materials material, boolean gas, int temperature) {
-        return register(material, gas, temperature, null);
+        // The lake uses GT's original neutral base for both the world tint and fluid containers.
+        if ("abyssal_obsession".equals(material.mName)) return register(material, gas, temperature, null);
+        ResourceLocation texture = new ResourceLocation("gtsr", "fluids/prosperity/" + material.mName);
+        return register(material, gas, temperature, texture);
     }
 
     public static Fluid register(Materials material, boolean gas, int temperature, ResourceLocation texture) {

@@ -8,6 +8,7 @@ public final class JournalEntry {
 
     public final JournalTab tab;
     public final String id, key;
+    private final String title;
     public final int paragraphs, recordMask;
 
     public JournalEntry(JournalTab tab, String id, String key, int paragraphs, int recordMask) {
@@ -15,15 +16,23 @@ public final class JournalEntry {
         this.id = id;
         this.key = key;
         this.paragraphs = paragraphs;
-        int completion = recordMask;
-        if (tab == JournalTab.STRUCTURES) for (int kind = 7; kind < 27; kind++)
-            if (id.equals(com.miaokatze.gtsr.common.dimension.prosperity.echo.RuinSite.NAMES[kind]))
-                completion = 1 << (kind + 4);
-        this.recordMask = completion;
+        int site = tab == JournalTab.STRUCTURES ? LoreSources.kind(id) : -1;
+        this.recordMask = site >= 7 && site < 27 ? 1 << (site + 4) : recordMask;
+        this.title = resolveTitle();
+    }
+
+    private String resolveTitle() {
+        if (isSmallRuin()) {
+            String current = LoreSources.surveyTitle(id);
+            if (current != null) return "lore.entry.structures." + current + ".title";
+        }
+        if (tab == JournalTab.STRUCTURES) for (LoreSources.Cache cache : LoreSources.Cache.ALL)
+            if (cache.legacy.equals(id)) return "lore.entry.structures." + cache.site + ".title";
+        return key + ".title";
     }
 
     public String titleKey() {
-        return key + ".title";
+        return title;
     }
 
     public String paragraphKey(int index) {

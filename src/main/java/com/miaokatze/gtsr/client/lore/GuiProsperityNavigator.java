@@ -104,7 +104,9 @@ public final class GuiProsperityNavigator extends GuiScreen {
     @Override
     protected void actionPerformed(GuiButton button) {
         if (button.id >= 100) {
+            if (pending || selected == button.id - 100) return;
             selected = button.id - 100;
+            status = tr("gtsr.navigator.hint");
             buttons();
         } else if (button.id == 1 || button.id == 2) {
             page += button.id == 1 ? -1 : 1;

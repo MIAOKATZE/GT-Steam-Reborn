@@ -7,6 +7,8 @@ package com.miaokatze.gtsr.client.weapons.outpost;
  * Adapted from GT-Outpost by MiaoKatze, AGPL-3.0-or-later.
  * Original algorithms retained; portable networking/pose replaces turret context.
  */
+import java.lang.ref.WeakReference;
+
 import net.minecraft.entity.Entity;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
@@ -18,7 +20,7 @@ public final class EntityVisualCasing extends Entity {
     private boolean settled, landSoundPlayed;
     private float spinDegPerTick;
     private static long lastLandSound = -1000;
-    private static World soundWorld;
+    private static WeakReference<World> soundWorld = new WeakReference<>(null);
 
     public EntityVisualCasing(World world, double x, double y, double z, float barrelYawDeg, boolean ejectRight) {
         super(world);
@@ -68,6 +70,7 @@ public final class EntityVisualCasing extends Entity {
             this.motionY -= GRAVITY_PER_TICK;
             this.moveEntity(this.motionX, this.motionY, this.motionZ); // 原版方块碰撞（扫掠）
             if (this.onGround) {
+                playLandSound(); // The first contact is audible while the case is still sliding.
                 this.motionY = 0.0D; // 直接静止（不做反弹，E-code-2 D 两可选项取简）
                 this.motionX *= GROUND_FRICTION;
                 this.motionZ *= GROUND_FRICTION;
@@ -75,7 +78,6 @@ public final class EntityVisualCasing extends Entity {
                     this.motionX = 0.0D;
                     this.motionZ = 0.0D;
                     this.settled = true;
-                    playLandSound(); // E2b：弹壳落地音（settled 首次成立处，每实体一次）
                 }
             }
             this.rotationYaw += this.spinDegPerTick;
@@ -85,12 +87,12 @@ public final class EntityVisualCasing extends Entity {
     private void playLandSound() {
         if (landSoundPlayed || worldObj == null) return;
         landSoundPlayed = true;
-        if (soundWorld != worldObj) {
-            soundWorld = worldObj;
+        if (soundWorld.get() != worldObj) {
+            soundWorld = new WeakReference<>(worldObj);
             lastLandSound = -1000;
         }
         long now = worldObj.getTotalWorldTime();
-        if (now - lastLandSound < 2) return;
+        if (now >= lastLandSound && now - lastLandSound < 3) return;
         lastLandSound = now;
         worldObj.playSound(
             posX,
@@ -98,8 +100,8 @@ public final class EntityVisualCasing extends Entity {
             posZ,
             getEntityData().getBoolean("gtsr.heavyCasing") ? "gtsr:weapons.fx.casing_drop_gx2"
                 : "gtsr:weapons.casing_drop",
-            .15F + rand.nextFloat() * .1F,
-            .9F + rand.nextFloat() * .2F,
+            .37F + rand.nextFloat() * .09F,
+            .96F + rand.nextFloat() * .08F,
             false);
     }
 

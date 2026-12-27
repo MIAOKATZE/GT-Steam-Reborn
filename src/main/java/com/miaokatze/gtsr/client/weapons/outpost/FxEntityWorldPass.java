@@ -12,12 +12,14 @@ import java.util.List;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.entity.Entity;
 import net.minecraft.world.World;
 
 import org.lwjgl.opengl.GL11;
 
 import com.miaokatze.gtsr.client.encounter.GlScope;
+import com.miaokatze.gtsr.common.weapons.WeaponKind;
 
 public final class FxEntityWorldPass {
 
@@ -31,16 +33,15 @@ public final class FxEntityWorldPass {
             if (o instanceof SmokePuffEntity && !((Entity) o).isDead) SMOKES.add((SmokePuffEntity) o);
             else if (o instanceof EntityMuzzleFlash && !((Entity) o).isDead) FLASHES.add((EntityMuzzleFlash) o);
         }
+        if (SMOKES.isEmpty() && FLASHES.isEmpty()) return;
         try (GlScope scope = new GlScope()) {
             GL11.glDisable(GL11.GL_CULL_FACE);
             GL11.glDisable(GL11.GL_ALPHA_TEST);
             GL11.glEnable(GL11.GL_DEPTH_TEST);
-            double x = net.minecraft.client.renderer.entity.RenderManager.renderPosX,
-                y = net.minecraft.client.renderer.entity.RenderManager.renderPosY,
-                z = net.minecraft.client.renderer.entity.RenderManager.renderPosZ;
+            double x = RenderManager.renderPosX, y = RenderManager.renderPosY, z = RenderManager.renderPosZ;
             GL11.glTranslated(-x, -y, -z);
             drawSmokeLayer(Minecraft.getMinecraft(), partial, x, y, z);
-            drawFlashLayer(Minecraft.getMinecraft(), partial);
+            drawFlashLayer(partial);
         }
     }
 
@@ -98,45 +99,46 @@ public final class FxEntityWorldPass {
         }
     }
 
-    private static void drawFlashLayer(Minecraft mc, float pt) {
-        GL11.glDisable(GL11.GL_LIGHTING);
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        GL11.glEnable(GL11.GL_BLEND);
-        // A cube contributed several additive faces at once, washing its yellow core out to white.
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        GL11.glDepthMask(false);
+    // The outer rim is transparent, so use smooth shading even when the surrounding world is flat shaded.
+    private static void drawFlashLayer(float pt) {
+        if (FLASHES.isEmpty()) return;
+        GL11.glShadeModel(GL11.GL_SMOOTH);
         for (EntityMuzzleFlash f : FLASHES) {
-            float phase = GatlingFxProfile.clamp01((f.ageTicks + pt) / Math.max(1, f.lifeTicks));
-            boolean singularity = f.getEntityData()
-                .getBoolean("gtsr.singularityFlash");
-            boolean critical = singularity && f.getEntityData()
-                .getBoolean("gtsr.criticalFlash");
-            float red = critical ? .72F : 1, green = critical ? .3F : singularity ? 1 : .74F;
-            float blue = singularity ? 1 : .06F;
-            float alpha = singularity ? .4F : .36F * (1 - phase);
-            if (alpha <= 0) continue;
+            float phase = GatlingFxProfile.clamp01((f.ageTicks + pt) / f.lifeTicks);
+            if (phase >= 1) continue;
+            boolean singularity = f.kind == WeaponKind.SINGULARITY;
+            boolean critical = singularity && f.critical;
+            float red = critical ? .74F : 1, green = critical ? .35F : singularity ? .91F : .64F;
+            float blue = singularity ? 1 : .09F;
+            float decay = (1 - phase) * (1 - phase);
+            double radius = f.scaleJitter * (f.kind == WeaponKind.T20 ? .081 : f.kind == WeaponKind.LM12 ? .047 : .061);
             GL11.glPushMatrix();
-            GL11.glTranslated(
-                interpPos(f.prevPosX, f.posX, pt),
-                interpPos(f.prevPosY, f.posY, pt),
-                interpPos(f.prevPosZ, f.posZ, pt));
-            GL11.glRotatef(-net.minecraft.client.renderer.entity.RenderManager.instance.playerViewY, 0, 1, 0);
-            GL11.glRotatef(net.minecraft.client.renderer.entity.RenderManager.instance.playerViewX, 1, 0, 0);
-            double radius = .055 * f.scaleJitter;
-            for (int cell = 0; cell < 3; cell++) {
-                double x = (cell - 1) * radius * .9, y = (cell % 2) * radius * .5;
-                GL11.glBegin(GL11.GL_TRIANGLE_FAN);
-                GL11.glColor4f(red, green, blue, alpha);
-                GL11.glVertex3d(x, y, 0);
-                GL11.glColor4f(red, green, blue, singularity ? .4F : 0);
-                for (int edge = 0; edge <= 16; edge++) {
-                    double a = edge * Math.PI / 8;
-                    GL11.glVertex3d(x + Math.cos(a) * radius, y + Math.sin(a) * radius, 0);
-                }
-                GL11.glEnd();
+            try {
+                GL11.glTranslated(f.posX, f.posY, f.posZ);
+                GL11.glRotatef(-RenderManager.instance.playerViewY, 0, 1, 0);
+                GL11.glRotatef(RenderManager.instance.playerViewX, 1, 0, 0);
+                GL11.glRotatef(f.rollDeg, 0, 0, 1);
+                // A slow halo, six irregular tongues, and a short-lived hot center share one frozen roll.
+                flash(radius * f.haloScale * (2.3 + phase), 1, red, green, blue, .39F * decay);
+                flash(radius * (1.9 - phase), .24, red, green, blue, .86F * decay);
+                flash(radius * .72, 1, 1, .98F, singularity ? 1 : .74F, decay);
+            } finally {
+                GL11.glPopMatrix();
             }
-            GL11.glPopMatrix();
         }
+    }
+
+    private static void flash(double radius, double valley, float red, float green, float blue, float alpha) {
+        GL11.glBegin(GL11.GL_TRIANGLE_FAN);
+        GL11.glColor4f(red, green, blue, alpha);
+        GL11.glVertex3d(0, 0, 0);
+        GL11.glColor4f(red, green, blue, 0);
+        for (int edge = 0; edge <= 12; edge++) {
+            double angle = edge * Math.PI / 6;
+            double r = radius * (edge % 2 != 0 ? valley : edge % 4 == 0 || valley == 1 ? 1 : .72);
+            GL11.glVertex3d(Math.cos(angle) * r, Math.sin(angle) * r, 0);
+        }
+        GL11.glEnd();
     }
 
     private static void addCube(Tessellator tess, double x, double y, double z, double half, float red, float green,

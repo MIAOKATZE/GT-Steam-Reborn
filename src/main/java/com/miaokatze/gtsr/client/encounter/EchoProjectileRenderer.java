@@ -3,6 +3,7 @@
 
 package com.miaokatze.gtsr.client.encounter;
 
+import net.minecraft.client.renderer.ActiveRenderInfo;
 import net.minecraft.client.renderer.entity.Render;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.ResourceLocation;
@@ -24,11 +25,62 @@ public final class EchoProjectileRenderer extends Render {
             GL11.glTranslated(x, y, z);
             FineRuneRenderer.unlit();
             double age = entity.ticksExisted + partial;
+            if (((EchoCombatProjectile) entity).isHiveSpore()) {
+                spore(
+                    entity,
+                    x - ActiveRenderInfo.objectX,
+                    y - ActiveRenderInfo.objectY,
+                    z - ActiveRenderInfo.objectZ,
+                    age);
+                return;
+            }
             try (GlScope core = new GlScope()) {
                 GL11.glRotated(age * 7, 1, 1, 0);
                 FineRuneRenderer.voxel(0, 0, 0, .16, c[0], c[1], c[2], .88F, true);
             }
             FineRuneRenderer.orbit(.28, age * 5, 4, c[0], c[1], c[2], .68F, .03);
+        }
+    }
+
+    /** The mouth, tracked entity and collision use the same velocity. No guessed arc to the locked target. */
+    private static void spore(Entity bolt, double x, double y, double z, double age) {
+        double distance = Math.sqrt(x * x + y * y + z * z);
+        double alpha = Math.min(1, (distance - .45) / 1.35);
+        if (alpha <= 0) return;
+        double horizontal = Math.hypot(bolt.motionX, bolt.motionZ);
+        double speed = Math.hypot(horizontal, bolt.motionY);
+        double trail = speed * Math.min(1.6, age);
+        GL11.glRotated(Math.toDegrees(Math.atan2(bolt.motionX, bolt.motionZ)), 0, 1, 0);
+        GL11.glRotated(-Math.toDegrees(Math.atan2(bolt.motionY, horizontal)), 1, 0, 0);
+        GL11.glRotated(age * 12, 0, 0, 1);
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        GL11.glBegin(GL11.GL_TRIANGLES);
+        try {
+            for (int i = 0; i < 6; i++) {
+                double a = i * Math.PI / 3, b = (i + 1) * Math.PI / 3;
+                double ax = .18 * Math.cos(a), ay = .18 * Math.sin(a);
+                double bx = .18 * Math.cos(b), by = .18 * Math.sin(b);
+                GL11.glColor4d(1, .91, .61, alpha);
+                GL11.glVertex3d(0, 0, .29);
+                GL11.glColor4d(.92, .52, .23, alpha);
+                GL11.glVertex3d(ax, ay, 0);
+                GL11.glColor4d(.53, .36, .51, alpha);
+                GL11.glVertex3d(bx, by, 0);
+                GL11.glColor4d(.48, .37, .49, alpha);
+                GL11.glVertex3d(ax, ay, 0);
+                GL11.glColor4d(.88, .65, .43, alpha);
+                GL11.glVertex3d(bx, by, 0);
+                GL11.glVertex3d(0, 0, -.23);
+                if ((i & 1) == 0 && trail > .23) {
+                    GL11.glColor4d(.57, .92, .92, .62 * alpha);
+                    GL11.glVertex3d(ax, ay, 0);
+                    GL11.glVertex3d(.46 * ax, .46 * ay, -.13);
+                    GL11.glColor4d(.63, .42, .67, 0);
+                    GL11.glVertex3d(.38 * ax, .38 * ay, -trail);
+                }
+            }
+        } finally {
+            GL11.glEnd();
         }
     }
 

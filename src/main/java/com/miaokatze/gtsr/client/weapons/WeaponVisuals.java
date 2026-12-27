@@ -14,9 +14,11 @@ import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.util.Vec3;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
 
 import com.miaokatze.gtsr.client.encounter.GlScope;
+import com.miaokatze.gtsr.client.encounter.GravityView;
 import com.miaokatze.gtsr.client.weapons.outpost.CurvedAimTrajectoryRenderer;
 import com.miaokatze.gtsr.client.weapons.outpost.EffectBudgets;
 import com.miaokatze.gtsr.client.weapons.outpost.EntityMuzzleFlash;
@@ -31,7 +33,9 @@ import com.miaokatze.gtsr.client.weapons.outpost.RenderVisualCasing;
 import com.miaokatze.gtsr.client.weapons.outpost.SmokePuffEntity;
 import com.miaokatze.gtsr.client.weapons.outpost.SoundDistancePolicy;
 import com.miaokatze.gtsr.common.weapons.Effect;
+import com.miaokatze.gtsr.common.weapons.EntityContainmentField;
 import com.miaokatze.gtsr.common.weapons.EntityWeaponProjectile;
+import com.miaokatze.gtsr.common.weapons.EntityWeaponSingularity;
 import com.miaokatze.gtsr.common.weapons.PortableWeapons;
 import com.miaokatze.gtsr.common.weapons.Snapshot;
 import com.miaokatze.gtsr.common.weapons.WeaponKind;
@@ -44,6 +48,8 @@ public final class WeaponVisuals {
 
     private final List<EntityVisualCasing> casings = new ArrayList<>();
     private final List<EntityMuzzleFlash> flashes = new ArrayList<>();
+    private final List<Effect> heldShots = new ArrayList<>();
+    private final WeaponFieldFx fields = new WeaponFieldFx();
 
     private static final class Motor {
 
@@ -60,8 +66,7 @@ public final class WeaponVisuals {
     private final Map<Integer, MotorLoopSound> charges = new LinkedHashMap<>();
     private boolean localChargeAllowed;
     private boolean localMotorAllowed;
-    private int localSlot = -1, reloadTicks;
-    private boolean overheated;
+    private int localSlot = -1;
     private int shotBudget;
 
     public void register() {
@@ -81,14 +86,14 @@ public final class WeaponVisuals {
         for (EntityMuzzleFlash f : flashes) f.setDead();
         casings.clear();
         flashes.clear();
+        heldShots.clear();
         SmokePuffEntity.resetCounter();
         EffectBudgets.resetAll();
         ProjectileTrailFx.reset();
         PortableTrailFX.reset();
+        WeaponView.reset();
         QlzImpactFx.reset();
-        SingularityWeaponFx.clear();
-        reloadTicks = 0;
-        overheated = false;
+        fields.clear();
     }
 
     private static void stopMotor(Motor motor) {
@@ -100,6 +105,8 @@ public final class WeaponVisuals {
 
     void controls(EntityPlayer p, boolean active, boolean firing, WeaponKind kind) {
         boolean slotChanged = localSlot >= 0 && localSlot != p.inventory.currentItem;
+        if (kind == WeaponKind.CONTAINMENT || slotChanged)
+            fields.trigger(p, active && firing && kind == WeaponKind.CONTAINMENT && !slotChanged);
         localMotorAllowed = active && kind == WeaponKind.LM12;
         localChargeAllowed = active && firing && kind == WeaponKind.SINGULARITY && !slotChanged;
         if (!localChargeAllowed) {
@@ -220,52 +227,74 @@ public final class WeaponVisuals {
         }
     }
 
-    void state(Snapshot s) {
+    void state(Snapshot s, Snapshot prior) {
+        boolean hot = s.overheated && (prior == null || prior.kind != s.kind || !prior.overheated);
+        String contact = WeaponMotion.handling(prior, s);
+        if (!hot && contact == null) return;
         Minecraft mc = Minecraft.getMinecraft();
-        if (mc.thePlayer == null || s.entityId != mc.thePlayer.getEntityId()) return;
-        if (PortableWeapons.kind(mc.thePlayer.getHeldItem()) != WeaponKind.fromId(s.kind)) return;
-        if (s.reloadTicks > 0 && reloadTicks <= 0)
-            sound(mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ, "magazine_reload", .45F, 1);
-        if (s.overheated && !overheated)
-            sound(mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ, "barrel_overheat", .5F, 1);
-        reloadTicks = s.reloadTicks;
-        overheated = s.overheated;
+        if (!(mc.theWorld.getEntityByID(s.entityId) instanceof EntityPlayer player) || !player.isEntityAlive()
+            || mc.thePlayer.getDistanceSqToEntity(player) >= 16 * 16) return;
+        WeaponKind kind = PortableWeapons.kind(player.getHeldItem());
+        if (kind == null || kind.id != s.kind) return;
+        if (hot && player == mc.thePlayer) sound(player.posX, player.posY, player.posZ, "barrel_overheat", .5F, 1);
+        if (contact == null) return;
+        float pitch = kind == WeaponKind.T20 ? .84F
+            : kind == WeaponKind.SINGULARITY ? .77F : kind == WeaponKind.LM12 ? .96F : 1.065F;
+        sound(player.posX, player.posY, player.posZ, contact, player == mc.thePlayer ? .54F : .38F, pitch);
+    }
+
+    void beginTick() {
+        shotBudget = 0;
+        // When several ticks run before a frame, only the latest tick still has a matching weapon pose.
+        if (!heldShots.isEmpty()) heldShots.clear();
+    }
+
+    void firstFrame(EntityPlayer owner) {
+        if (heldShots.isEmpty()) return;
+        Minecraft mc = Minecraft.getMinecraft();
+        if (owner != null && owner == mc.thePlayer && owner.worldObj == mc.theWorld && GravityView.held(owner)) {
+            WeaponKind kind = PortableWeapons.kind(owner.getHeldItem());
+            for (Effect e : heldShots) if (kind != null && kind.id == e.kind) muzzle(mc, owner, e, kind);
+        }
+        heldShots.clear();
     }
 
     void tick() {
-        shotBudget = 0;
         casings.removeIf(c -> c.isDead);
         flashes.removeIf(f -> f.isDead);
         Minecraft mc = Minecraft.getMinecraft();
         tickMotors();
         tickCharges();
         PortableTrailFX.tick(mc.theWorld);
-        SingularityWeaponFx.tick(mc.theWorld);
         int budget = 64;
-        for (Object object : mc.theWorld.loadedEntityList.toArray()) {
-            if (budget <= 0) break;
-            if (object instanceof EntityWeaponProjectile && !((Entity) object).isDead) {
+        for (Object object : mc.theWorld.loadedEntityList) {
+            if (object instanceof EntityContainmentField || object instanceof EntityWeaponSingularity) {
+                fields.track((Entity) object);
+            } else if (budget > 0 && object instanceof EntityWeaponProjectile && !((Entity) object).isDead) {
                 WeaponKind kind = ((EntityWeaponProjectile) object).kind();
-                if (kind == WeaponKind.LM12 || kind == WeaponKind.T20 || kind == WeaponKind.QLZ04)
+                if (kind == WeaponKind.LM12 || kind == WeaponKind.T20 || kind == WeaponKind.QLZ04) {
                     PortableTrailFX.emit((Entity) object);
-                budget--;
+                    budget--;
+                }
             }
         }
+        fields.tick(mc.theWorld);
     }
 
     void effect(Effect e, WeaponKind kind) {
         Minecraft mc = Minecraft.getMinecraft();
         if (e.type == 4) return; // The snapshot-driven hand cubes show the remote crush.
+        if (e.type == 5 && kind == WeaponKind.CONTAINMENT) {
+            sound(e.x, e.y, e.z, "containment_lock", .72F, 1);
+            return;
+        }
         if (e.type == 2) {
             sound(e.x, e.y, e.z, "reload_done", .4F, 1);
             return;
         }
         if (e.type == 1) {
             if (kind == WeaponKind.SINGULARITY) {
-                SingularityWeaponFx.stop(e.entityId);
-                // Vanilla TNT's eight-tick burst; this is visual only, with no second damage/explosion call.
-                mc.effectRenderer.addEffect(new PortableExplosionFX(mc.theWorld, e.x, e.y, e.z));
-                mc.theWorld.playSound(e.x, e.y, e.z, "random.explode", 1, 1, false);
+                fields.collapse(e);
                 return;
             }
             if (kind != WeaponKind.LM12) {
@@ -276,26 +305,44 @@ public final class WeaponVisuals {
         }
         if (e.type != 0 || shotBudget++ >= 64) return;
         Entity shooter = mc.theWorld.getEntityByID(e.entityId);
-        net.minecraft.util.Vec3 muzzle = net.minecraft.util.Vec3.createVectorHelper(e.x, e.y, e.z);
-        net.minecraft.util.Vec3 eject = net.minecraft.util.Vec3.createVectorHelper(e.ejectX, e.ejectY, e.ejectZ);
-        if (shooter instanceof EntityPlayer) {
-            muzzle = PortableWeaponRenderer.viewPoint((EntityPlayer) shooter, 1, muzzle);
-            eject = PortableWeaponRenderer.viewPoint((EntityPlayer) shooter, 1, eject);
+        if (kind == WeaponKind.CONTAINMENT) {
+            fields.shoot(shooter instanceof EntityPlayer ? (EntityPlayer) shooter : null, e);
+            return;
         }
-        // First-person visual effects follow the camera presentation; the projectile keeps its world muzzle.
+        if (shooter == mc.thePlayer && GravityView.held(mc.thePlayer)) heldShots.add(e);
+        else muzzle(mc, shooter, e, kind);
+        // Fire audio remains on the shot tick even when the muzzle needs the next interpolated camera sample.
+        sound(
+            e.x,
+            e.y,
+            e.z,
+            kind == WeaponKind.SINGULARITY ? "heavy_cannon_fire"
+                : kind == WeaponKind.LM12 ? "gatling_fire" : kind == WeaponKind.T20 ? "autocannon_fire" : "qlz04_fire",
+            kind == WeaponKind.LM12 ? .82F : kind == WeaponKind.SINGULARITY ? 1.4F : .94F,
+            kind == WeaponKind.SINGULARITY ? 1F : .968F + ((e.shotSerial * 11 + e.entityId) & 15) * .004F);
+    }
+
+    private void muzzle(Minecraft mc, Entity shooter, Effect e, WeaponKind kind) {
+        Vec3 muzzle = Vec3.createVectorHelper(e.x, e.y, e.z);
+        Vec3 eject = Vec3.createVectorHelper(e.ejectX, e.ejectY, e.ejectZ);
+        WeaponView view = null;
+        if (shooter instanceof EntityPlayer player && WeaponView.displayed(player)) {
+            view = WeaponView.held(player, kind, PortableWeaponClient.renderPartialTicks());
+            Vec3 displayed = view.muzzle(kind);
+            WeaponView.remember(kind, muzzle, displayed, WeaponView.local(player));
+            muzzle = displayed;
+            eject = view.point(Vec3.createVectorHelper(.19, -.03, .48));
+        }
+        // Follow the displayed weapon. The projectile keeps its authoritative world muzzle.
         if (flashes.size() < 128) {
             EntityMuzzleFlash flash = new EntityMuzzleFlash(
                 mc.theWorld,
                 muzzle.xCoord,
                 muzzle.yCoord,
                 muzzle.zCoord,
-                -e.yaw);
-            flash.getEntityData()
-                .setBoolean("gtsr.smallFlash", true);
-            flash.getEntityData()
-                .setBoolean("gtsr.singularityFlash", kind == WeaponKind.SINGULARITY);
-            flash.getEntityData()
-                .setBoolean("gtsr.criticalFlash", e.ammoType == 1);
+                -e.yaw,
+                kind,
+                e.ammoType == 1);
             if (mc.theWorld.spawnEntityInWorld(flash)) flashes.add(flash);
         }
         if (kind != WeaponKind.SINGULARITY && casings.size() < 48) {
@@ -306,19 +353,11 @@ public final class WeaponVisuals {
                 eject.zCoord,
                 -e.yaw,
                 true);
+            if (view != null) view.eject(casing, eject);
             casing.getEntityData()
                 .setBoolean("gtsr.heavyCasing", kind == WeaponKind.T20);
             if (mc.theWorld.spawnEntityInWorld(casing)) casings.add(casing);
         }
-        // The singularity cannon uses its ammunition palette; conventional muzzles retain yellow flashes.
-        sound(
-            e.x,
-            e.y,
-            e.z,
-            kind == WeaponKind.SINGULARITY ? "heavy_cannon_fire"
-                : kind == WeaponKind.LM12 ? "gatling_fire" : kind == WeaponKind.T20 ? "autocannon_fire" : "qlz04_fire",
-            1.4F,
-            1);
     }
 
     private static void sound(double x, double y, double z, String key, float volume, float pitch) {
@@ -332,6 +371,7 @@ public final class WeaponVisuals {
         FxEntityWorldPass.render(mc.theWorld, e.partialTicks);
         PortableTrailFX.render(mc.theWorld, e.partialTicks);
         QlzImpactFx.render(mc.theWorld, e.partialTicks);
+        fields.render(e.partialTicks);
         SingularityWeaponFx.renderState(mc.theWorld, e.partialTicks);
         if (mc.currentScreen == null && mc.inGameHasFocus && PortableWeaponClient.focusProgress() > .1F) {
             WeaponKind kind = PortableWeapons.kind(mc.thePlayer.getHeldItem());

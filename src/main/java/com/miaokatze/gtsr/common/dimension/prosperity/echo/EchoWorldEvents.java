@@ -11,11 +11,14 @@ import java.util.Random;
 import java.util.Set;
 
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.util.MathHelper;
 import net.minecraft.world.EnumDifficulty;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRuins;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterData;
+import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterSpawn;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
@@ -28,7 +31,6 @@ public final class EchoWorldEvents {
 
     public static final int WORLD_CAP = 24, KIND_CAP = 8, PLAYER_CAP = 4;
     private static final EchoKind[] NIGHT_KINDS = { EchoKind.DR01, EchoKind.DR12, EchoKind.DR20 };
-    private final Set<Integer> daytimeSweptDims = new HashSet<Integer>();
 
     /** Pure eligibility predicate for provider/night/sky regression, independent of any World fixture. */
     public static boolean nightEligible(boolean prosperityProvider, boolean daytime, long time, boolean seesSky) {
@@ -47,7 +49,8 @@ public final class EchoWorldEvents {
     private static boolean valid(EntityPlayer player, World world) {
         return player != null && player.worldObj == world
             && player.isEntityAlive()
-            && !player.capabilities.isCreativeMode;
+            && !player.capabilities.isCreativeMode
+            && !player.capabilities.disableDamage;
     }
 
     /** Eligible survival players; no chunk reads. */
@@ -78,22 +81,7 @@ public final class EchoWorldEvents {
         WorldServer world = (WorldServer) event.world;
         long now = world.getTotalWorldTime();
         if (now % 20 != 0) return;
-        boolean night = nightEligible(true, world.isDaytime(), world.getWorldTime(), true);
-        int dim = world.provider.dimensionId;
-        if (!night) {
-            if (daytimeSweptDims.contains(dim) && (world.playerEntities.isEmpty() || now % 200 != 0)) return;
-            if (!world.loadedEntityList.isEmpty()) {
-                for (Object object : world.loadedEntityList) {
-                    if (!(object instanceof EntityOldEcho)) continue;
-                    EntityOldEcho echo = (EntityOldEcho) object;
-                    if (!echo.isNightSpawn() || echo.isDead) continue;
-                    fadeAtSunrise(world, echo);
-                }
-            }
-            daytimeSweptDims.add(dim);
-            return;
-        }
-        daytimeSweptDims.remove(dim);
+        if (!nightEligible(true, world.isDaytime(), world.getWorldTime(), true)) return;
         if (world.playerEntities.isEmpty()) return;
         List<EntityPlayer> players = players(world);
         if (players.isEmpty()) return;
@@ -112,12 +100,37 @@ public final class EchoWorldEvents {
         spawnNight(world, players, nightMobs);
     }
 
-    private void fadeAtSunrise(WorldServer world, EntityOldEcho echo) {
+    @SubscribeEvent(priority = cpw.mods.fml.common.eventhandler.EventPriority.LOWEST)
+    public void protectRuins(net.minecraftforge.event.world.ExplosionEvent.Detonate event) {
+        if (event.world.provider instanceof WorldProviderProsperityRuins) event.getAffectedBlocks()
+            .clear();
+    }
+
+    /** Patrols retire before their next attack, including a chunk loaded after sunrise. No world-wide day sweep. */
+    static boolean retirePatrol(EntityOldEcho echo) {
+        if (!(echo.worldObj instanceof WorldServer world) || !(world.provider instanceof WorldProviderProsperityRuins))
+            return false;
+        if (world.difficultySetting == EnumDifficulty.PEACEFUL
+            || !nightEligible(true, world.isDaytime(), world.getWorldTime(), true)) {
+            retireNightEcho(world, echo);
+            return true;
+        }
+        int x = MathHelper.floor_double(echo.posX), y = MathHelper.floor_double(echo.posY),
+            z = MathHelper.floor_double(echo.posZ);
+        if (echo.ticksExisted > 1 && x == MathHelper.floor_double(echo.lastTickPosX)
+            && z == MathHelper.floor_double(echo.lastTickPosZ)
+            && y == MathHelper.floor_double(echo.lastTickPosY)) return false;
+        if (!ForgottenLakeEncounterData.excludesNightSpawn(world, x, y, z)) return false;
+        retireNightEcho(world, echo);
+        return true;
+    }
+
+    private static void retireNightEcho(WorldServer world, EntityOldEcho echo) {
         echo.setAttackTarget(null);
         echo.getNavigator()
             .clearPathEntity();
         world.func_147487_a("smoke", echo.posX, echo.posY + .7, echo.posZ, 16, .4, .8, .4, .025);
-        // Particle afterglow supplies the fade. Immediate retirement prevents another dawn attack.
+        // Particle afterglow supplies the fade. Retirement prevents another attack.
         echo.setDead(); // Retirement, never a combat death/reward/node completion.
     }
 
@@ -165,13 +178,11 @@ public final class EchoWorldEvents {
                     if (distance <= 48 * 48 && nearCount(player, nightMobs) >= PLAYER_CAP) cappedNeighbor = true;
                 }
                 if (cappedNeighbor || !distanceEligible(nearest, owner.getDistanceSq(x + .5, y, z + .5))) continue;
+                if (ForgottenLakeEncounterData.excludesNightSpawn(world, x, y, z)) continue;
                 EntityOldEcho echo = new EntityOldEcho(world);
                 echo.initializeEcho(kind, "", x + .5, y, z + .5, true);
                 echo.setHomeYaw(random.nextFloat() * 360);
-                if (!world.checkNoEntityCollision(echo.boundingBox)
-                    || !world.getCollidingBoundingBoxes(echo, echo.boundingBox)
-                        .isEmpty()
-                    || world.isAnyLiquid(echo.boundingBox)) continue;
+                if (!RemasterSpawn.safe(world, echo, !kind.flies())) continue;
                 if (world.spawnEntityInWorld(echo)) {
                     counts.put(kind, counts.get(kind) + 1);
                     nightMobs.add(echo);
@@ -230,7 +241,7 @@ public final class EchoWorldEvents {
         apparition.setHomeYaw(90);
         if (!world.spawnEntityInWorld(apparition)) return false;
         data.ritual(site.id(), now);
-        world.playSoundEffect(x + .5, site.y + 1, z + .5, "portal.travel", .65F, .65F);
+        world.playSoundEffect(x + .5, site.y + 1, z + .5, "gtsr:entity.do-01.birth", 1.25F, .9F);
         return true;
     }
 
@@ -245,6 +256,9 @@ public final class EchoWorldEvents {
                 .startsWith("echo:")) {
             RuinsEncounterData.get(echo.worldObj)
                 .died(echo.getEncounterId(), echo.getPlatformId());
+            if (echo.getPlatformId() == 0)
+                com.miaokatze.gtsr.common.dimension.prosperity.encounter.TileEntitySealedChest
+                    .refresh(echo.worldObj, echo.getEncounterId());
         }
     }
 }

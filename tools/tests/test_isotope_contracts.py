@@ -61,6 +61,57 @@ class IsotopeContracts(unittest.TestCase):
         self.assertEqual(internal - consumed - media, {"heavywater", "high_purity_hydrogen", "nuclide_putarget"})
         self.assertTrue(media.isdisjoint(consumed))
 
+    def test_alloy_tool_specialties_by_production_voltage(self):
+        # GTNH 2.9.3 TGregworks attack and limb speed references, then GT5 MaterialsInit
+        # durability, quality and speed benchmarks roughly two tiers above each production tier.
+        benchmarks = {
+            1920: (15, 2.5, 10240, 7, 32),          # Titanium / HSSE
+            7680: (28, 3.5, 40960, 11, 32),         # TungstenSteel / Duranium
+            30720: (32, 4.5, 1435392, 6, 20),       # Palladium, NaquadahAlloy / Tritanium
+            122880: (40, 7.5, 2621440, 17, 256),    # Neutronium, HSSS / Infinity
+            491520: (48, 9.5, 10485760, 24, 320),   # Adamantium / SpaceTime
+            1966080: (50, 11.5, 10485760, 25, 320), # Infinity, Ichorium / stellar matter
+            7864320: (50, 11.5, 20971520, 28, 1),   # Infinity, Ichorium / Eternity
+        }
+        tiers = collections.defaultdict(list)
+        sources = {slot["key"]: row["eut"] for row in read("recipes") for slot in row["outputs"]}
+        for metal in read("materials")["metals"]:
+            form = ".ingotHot" if metal["voltage"] else ".molten"
+            tiers[sources[metal["key"] + form]].append(metal["tools"])
+        self.assertEqual(tiers.keys(), benchmarks.keys())
+        for eut, group in tiers.items():
+            attack, flight, durability, quality, speed = benchmarks[eut]
+            limb = max(group, key=lambda item: item["flight"])
+            head = max(group, key=lambda item: item["attack"])
+            self.assertGreaterEqual(limb["flight"], 5 * flight)
+            self.assertLess(limb["draw"], head["draw"])
+            self.assertGreater(head["attack"], limb["attack"])
+            self.assertLess(head["fragility"], limb["fragility"])
+            for tool in group:
+                self.assertTrue(9 * attack <= tool["attack"] <= 11 * attack, eut)
+                self.assertTrue(0 < tool["fragility"] <= 1 and tool["weight"] > 0)
+                self.assertTrue(tool["draw"] >= 2 and tool["handle"] > 0)
+                self.assertTrue(1 <= tool["reinforced"] <= 3 and abs(tool["stonebound"]) <= 1)
+                self.assertGreater(tool["durability"], durability)
+                self.assertGreaterEqual(tool["quality"], quality)
+                self.assertGreater(tool["speed"], speed)
+
+    def test_native_alloy_recipe_times_and_loose_flow_fit_an_int(self):
+        # TGregRecipeRegistry prices the largest extrusions at 16 half-ingots. GT's huge
+        # rotor has 4x speed, 7.5 base damage and up to 2.5x overflow intake.
+        tools = [metal["tools"] for metal in read("materials")["metals"]]
+        for tool in tools:
+            self.assertLess(80 + tool["durability"] * 16, 2**31)
+            efficiency = 0.5 + (0.5 + 7.5 + tool["quality"]) * 0.1
+            flow = 4 * tool["speed"] * 50
+            for fuel in ("steam", "gas", "plasma"):
+                self.assertGreater(tool[fuel], 0)
+            loose = 3 * flow * tool["steam"] * 1.1 ** ((efficiency - 0.8) * 20)
+            self.assertLess(loose * 2.5, 2**31)
+            self.assertLess(loose * efficiency * 0.5, 2**31)
+        for core, tip in itertools.product(tools, repeat=2):
+            self.assertLess(80 + 2 * (core["durability"] + tip["durability"]), 2**31)
+
     def test_single_alloy_routes(self):
         # Group by product rather than naming conventions: catches stellar and chemical bypasses.
         rows = read("recipes")

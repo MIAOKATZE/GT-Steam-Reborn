@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import com.miaokatze.gtsr.client.encounter.GravityView;
 import com.miaokatze.gtsr.client.weapons.PortableWeaponPlayerPose;
 
 /** Client-list only. Native angles run first for every player, preventing pose leakage. */
@@ -21,5 +22,6 @@ public abstract class ModelBipedWeaponPoseMixin {
     private void gtsr$weaponPose(float limb, float amount, float age, float yaw, float pitch, float scale,
         Entity entity, CallbackInfo ci) {
         PortableWeaponPlayerPose.apply((ModelBiped) (Object) this, entity);
+        GravityView.pose((ModelBiped) (Object) this, entity, age);
     }
 }

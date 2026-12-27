@@ -325,8 +325,29 @@ public final class TestLabContracts {
                     && !TestLabMetadata.defaultIncluded(t))
             .count();
         require(isotopeCases == 1, "Isotope commissioning must be an explicit physical case");
+        long prosperityCases = tasks.stream()
+            .filter(
+                task -> TestLabProsperity.ID.equals(task.id()) && !task.requiresFixtureChunks()
+                    && !TestLabMetadata.defaultIncluded(task)
+                    && TestLabMetadata.describe(task)
+                        .tags()
+                        .contains("mutation:none"))
+            .count();
+        require(prosperityCases == 1, "Prosperity audit must be explicit and read-only");
+        long royalCases = tasks.stream()
+            .filter(
+                task -> task instanceof TestLabRoyalCourt && "prosperity.royal_court".equals(task.id())
+                    && !task.requiresFixtureChunks()
+                    && !TestLabMetadata.defaultIncluded(task)
+                    && TestLabMetadata.describe(task)
+                        .tags()
+                        .containsAll(Arrays.asList("world:isolated-host", "destructive")))
+            .count();
+        require(royalCases == 1, "Royal court must run only by explicit selection on a disposable host");
         require(
-            tasks.size() - isotopeCases
+            tasks.size() - prosperityCases
+                - royalCases
+                - isotopeCases
                 - recoveryCases
                 - preparationCases
                 - coldCases

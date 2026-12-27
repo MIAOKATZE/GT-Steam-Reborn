@@ -12,6 +12,11 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 
+import com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRuins;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EncounterHitboxes;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntityResidualOathguard;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
+
 import cpw.mods.fml.common.registry.IEntityAdditionalSpawnData;
 import io.netty.buffer.ByteBuf;
 
@@ -20,6 +25,7 @@ public final class EntityWeaponSingularity extends Entity implements IEntityAddi
 
     private boolean critical, unstable;
     private UUID owner;
+    WeaponDamageSource.Launch launch;
     private int age, blockCursor, blockSweepRemaining, blockSweepCooldown;
     private WeaponShotEnchantments shotEnchantments = new WeaponShotEnchantments();
 
@@ -61,11 +67,11 @@ public final class EntityWeaponSingularity extends Entity implements IEntityAddi
     }
 
     public float dotDamage() {
-        return (critical ? 5 : 2) * (1 + .2f * shotEnchantments.tearing);
+        return (critical ? 10 : 4) * (1 + .2f * shotEnchantments.tearing);
     }
 
     public float explosionDamage(boolean magic) {
-        return (magic ? (critical ? 15 : 5) : (critical ? 50 : 20)) * (1 + .2f * shotEnchantments.quenching)
+        return (magic ? (critical ? 30 : 10) : (critical ? 100 : 40)) * (1 + .2f * shotEnchantments.quenching)
             * (unstable ? 2 : 1);
     }
 
@@ -116,23 +122,29 @@ public final class EntityWeaponSingularity extends Entity implements IEntityAddi
             return;
         }
         double radius = absorptionRadius();
-        absorbBlocks(radius);
-        for (Object object : worldObj
-            .getEntitiesWithinAABBExcludingEntity(this, boundingBox.expand(radius, radius, radius))) {
+        if (!(worldObj.provider instanceof WorldProviderProsperityRuins)) absorbBlocks(radius);
+        for (Object object : worldObj.getEntitiesWithinAABBExcludingEntity(
+            this,
+            EncounterHitboxes.candidates(boundingBox.expand(radius, radius, radius)))) {
             Entity target = (Entity) object;
             if (!eligible(target, owner)) continue;
-            double dx = posX - target.posX, dy = posY - (target.posY + target.height * .5), dz = posZ - target.posZ;
-            double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
-            if (distanceSquared(target) > radius * radius) continue;
-            if (distance >= .1) {
-                double pull = .075 + .085 * (1 - distance / radius);
-                target.motionX += dx / distance * pull;
-                target.motionY += dy / distance * pull;
-                target.motionZ += dz / distance * pull;
-                target.velocityChanged = true;
+            if (EncounterHitboxes.distanceSquared(target, posX, posY, posZ) > radius * radius) continue;
+            if (target instanceof EntitySilentKing) {
+                // The throne is anchored. Its cast, rather than its large collision box, is pulled off course.
+                ((EntitySilentKing) target).pullBySingularity();
+            } else if (!(target instanceof EntityResidualOathguard)) {
+                double dx = posX - target.posX, dy = posY - (target.posY + target.height * .5), dz = posZ - target.posZ;
+                double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                if (distance >= .1) {
+                    double pull = .075 + .085 * Math.max(0, 1 - distance / radius);
+                    target.motionX += dx / distance * pull;
+                    target.motionY += dy / distance * pull;
+                    target.motionZ += dz / distance * pull;
+                    target.velocityChanged = true;
+                }
             }
             if (age % 20 == 0 && target instanceof EntityLivingBase)
-                hurt((EntityLivingBase) target, dotDamage(), false);
+                hurt((EntityLivingBase) target, dotDamage(), false, false);
         }
         if (age >= duration()) {
             explode();
@@ -173,14 +185,7 @@ public final class EntityWeaponSingularity extends Entity implements IEntityAddi
         if (blockSweepRemaining == 0) blockSweepCooldown = 20;
     }
 
-    private double distanceSquared(Entity target) {
-        double dx = Math.max(target.boundingBox.minX, Math.min(posX, target.boundingBox.maxX)) - posX;
-        double dy = Math.max(target.boundingBox.minY, Math.min(posY, target.boundingBox.maxY)) - posY;
-        double dz = Math.max(target.boundingBox.minZ, Math.min(posZ, target.boundingBox.maxZ)) - posZ;
-        return dx * dx + dy * dy + dz * dz;
-    }
-
-    private void hurt(EntityLivingBase target, float amount, boolean magic) {
+    private boolean hurt(EntityLivingBase target, float amount, boolean magic, boolean blast) {
         EntityLivingBase shooter = null;
         if (owner != null) for (Object object : worldObj.loadedEntityList)
             if (object instanceof EntityLivingBase && owner.equals(((Entity) object).getUniqueID())) {
@@ -190,13 +195,8 @@ public final class EntityWeaponSingularity extends Entity implements IEntityAddi
         WeaponDamageSource source = new WeaponDamageSource("gtsr.singularity", this, shooter, shotEnchantments.looting);
         if (magic) source.setMagicDamage()
             .setDamageBypassesArmor();
-        int previous = target.hurtResistantTime;
-        target.hurtResistantTime = 0;
-        try {
-            target.attackEntityFrom(source, amount);
-        } finally {
-            target.hurtResistantTime = previous;
-        }
+        if (blast) source.setExplosion();
+        return source.hit(target, amount);
     }
 
     public void explodeInstantly() {
@@ -207,12 +207,17 @@ public final class EntityWeaponSingularity extends Entity implements IEntityAddi
 
     private void explode() {
         double radius = explosionRadius();
-        for (Object object : worldObj
-            .getEntitiesWithinAABB(EntityLivingBase.class, boundingBox.expand(radius, radius, radius))) {
+        for (Object object : worldObj.getEntitiesWithinAABB(
+            EntityLivingBase.class,
+            EncounterHitboxes.candidates(boundingBox.expand(radius, radius, radius)))) {
             EntityLivingBase target = (EntityLivingBase) object;
-            if (!eligible(target, owner) || distanceSquared(target) > radius * radius) continue;
-            hurt(target, explosionDamage(false), false);
-            hurt(target, explosionDamage(true), true);
+            if (!eligible(target, owner)
+                || EncounterHitboxes.distanceSquared(target, posX, posY, posZ) > radius * radius) continue;
+            float before = target.getHealth();
+            hurt(target, explosionDamage(false), false, true);
+            hurt(target, explosionDamage(true), true, true);
+            if (unstable && target instanceof EntitySilentKing && target.getHealth() < before)
+                ((EntitySilentKing) target).chargedSingularityHit();
         }
         Effect effect = new Effect();
         effect.kind = WeaponKind.SINGULARITY.id;
@@ -238,6 +243,7 @@ public final class EntityWeaponSingularity extends Entity implements IEntityAddi
 
     @Override
     protected void readEntityFromNBT(NBTTagCompound n) {
+        launch = null;
         shotEnchantments = WeaponShotEnchantments.read(n);
         blockCursor = Math.max(0, n.getInteger("blockCursor"));
         critical = n.getBoolean("critical");

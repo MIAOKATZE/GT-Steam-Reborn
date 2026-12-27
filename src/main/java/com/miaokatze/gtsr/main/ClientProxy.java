@@ -243,6 +243,7 @@ public class ClientProxy extends CommonProxy {
         SpacetimeClient.register();
         com.miaokatze.gtsr.client.travel.SpacetimeBeaconRenderer.register();
         com.miaokatze.gtsr.client.critical.IrradiatedDustRenderer.register();
+        com.miaokatze.gtsr.client.lore.MimeticFragmentRenderer.register();
         com.miaokatze.gtsr.client.weapons.PortableWeaponClient.register();
         com.miaokatze.gtsr.client.weapons.PortableWeaponRenderer.register();
         com.miaokatze.gtsr.client.architecture.RuinsArchitectureRenderer.registerRenderer();
@@ -275,6 +276,7 @@ public class ClientProxy extends CommonProxy {
     @Override
     public void postInit(FMLPostInitializationEvent event) {
         super.postInit(event);
+        com.miaokatze.gtsr.client.weapons.WeaponKeys.register();
         com.miaokatze.gtsr.client.tooltip.GTSRTooltipCatalog.initialize();
         com.miaokatze.gtsr.client.tooltip.GTSRReviewedPages.initialize();
 

@@ -124,6 +124,7 @@ public final class RuinObjectives {
         }
         RuinsEncounterData d = RuinsEncounterData.get(w);
         d.died(id, node);
+        if (node == 0) TileEntitySealedChest.refresh(w, id);
         RuinSite s = d.site(id);
         if (s != null && s.layout >= 2) {
             int mask = 0;

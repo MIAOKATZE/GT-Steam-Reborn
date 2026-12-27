@@ -10,6 +10,7 @@ import net.minecraft.world.World;
 import com.miaokatze.gtsr.common.blocks.BlocksGTSR;
 import com.miaokatze.gtsr.common.dimension.framework.structure.StructureBuilder;
 import com.miaokatze.gtsr.common.dimension.prosperity.architecture.RoyalArchitecture;
+import com.miaokatze.gtsr.common.dimension.prosperity.remaster.BranchBeeSpawner;
 
 /** Shared deterministic geometry; mutable nodes are initialized only by their owner chunk. */
 public final class ForgottenLakeEncounterStructure {
@@ -32,6 +33,9 @@ public final class ForgottenLakeEncounterStructure {
     public static final float KING_YAW = 90F;
     public static final int[] ROOM_GUARD_COUNTS = { 3, 4, 5, 4, 3, 4, 5, 4 };
     public static final int[] ROOM_CHEST_COUNTS = { 1, 2, 2, 1, 1, 2, 2, 1 };
+
+    // Rows run north to south. The five LuV caches line the far side of the throne.
+    private static final int[] THRONE_TIERS = { 4, 5, 5, 3, 4, 5, 4, 5, 5 };
 
     public static int[] platformV2(int ax, int az, int y0, int trunkH, int i) {
         int[] dx = { 38, 0, -38, 0 }, dz = { 0, 38, 0, -38 };
@@ -107,6 +111,16 @@ public final class ForgottenLakeEncounterStructure {
         return new int[] { ax + x, y0 + trunkH + 3 + courtLift(x, z), az + z };
     }
 
+    private static final double CROWN_SCALE = .8D;
+
+    private static boolean raisedLeaf(int dx, int dz) {
+        return Math.abs(dx * 7 + dz * 11) % 3 == 0;
+    }
+
+    private static boolean leafBed(double distance, double angle, double scale) {
+        return distance * scale < 45 + 4 * Math.cos(angle * 7);
+    }
+
     private static void livingDeck(StructureBuilder b, int x, int y, int z, int radius, boolean throne) {
         livingDeck(b, x, y, z, radius, throne, 1D);
     }
@@ -121,9 +135,9 @@ public final class ForgottenLakeEncounterStructure {
                     boolean root = throne ? courtRoot(dx * courtScale, dz * courtScale)
                         : distance <= radius - 1.4 + 1.4 * Math.sin(angle * 9 + .4);
                     if (!root) {
-                        if (throne && distance * courtScale < 45 + 4 * Math.cos(angle * 7)) {
+                        if (throne && leafBed(distance, angle, courtScale)) {
                             // Recessed living leaf beds bridge the root gaps, never a level metal disk.
-                            int leafY = y - 2 + (Math.abs(dx * 7 + dz * 11) % 3 == 0 ? 1 : 0);
+                            int leafY = y - 2 + (raisedLeaf(dx, dz) ? 1 : 0);
                             block(b, x + dx, leafY, z + dz, BlocksGTSR.prosperityJadeLeaves);
                             for (int h = 1; h <= 3; h++)
                                 block(b, x + dx, leafY - h, z + dz, BlocksGTSR.prosperityJadeLeaves);
@@ -202,7 +216,7 @@ public final class ForgottenLakeEncounterStructure {
             }
     }
 
-    private static void royalRootBackdrop(StructureBuilder b, int ax, int az, int top) {
+    private static void royalRootBackdrop(StructureBuilder b, int ax, int az, int top, boolean revised) {
         double peak = Math.min(27, Math.max(20, 255 - top - 7));
         // Two great root arches rise behind the court and grow into leafy branch crowns.
         for (int side : new int[] { -1, 1 }) for (int t = 0; t <= 64; t++) {
@@ -219,6 +233,7 @@ public final class ForgottenLakeEncounterStructure {
                 }
             }
         }
+        if (revised) return;
         // Five interlaced crown branches behind the king, with thick bases and tapered antler forks.
         for (int k = -2; k <= 2; k++) for (int t = 0; t <= 30; t++) {
             double u = t / 30D, x = 12 + 16 * u, z = k * (3 + 5 * u), y = 2 + peak * u;
@@ -307,7 +322,7 @@ public final class ForgottenLakeEncounterStructure {
             if (j > -55 && y < previousY) logStep(b, ax + j - 1, previousY, az + a, 1);
             for (int h = 1; h <= 4; h++) block(b, ax + j, y + h, az + a, Blocks.air);
         }
-        royalRootBackdrop(b, ax, az, top);
+        royalRootBackdrop(b, ax, az, top, false);
         // Keep the entry sightline and king's full 6x12 collision column unobstructed.
         for (int x = -4; x <= 4; x++) for (int z = -4; z <= 4; z++) if (inSlice(b, ax + x, az + z)) {
             wood(b, ax + x, top, az + z, 4);
@@ -341,6 +356,11 @@ public final class ForgottenLakeEncounterStructure {
                 }
             }
         }
+        initializeThrone(w, d, id, ax, az, y0, trunkH, cx, cz);
+    }
+
+    private static void initializeThrone(World w, ForgottenLakeEncounterData d, String id, int ax, int az, int y0,
+        int trunkH, int cx, int cz) {
         int[] t = throne(ax, az, y0, trunkH);
         if (owner(ax, az, cx, cz) && !d.created(id, "king") && !d.kingDead(id)) {
             EntitySilentKing king = new EntitySilentKing(w);
@@ -348,15 +368,390 @@ public final class ForgottenLakeEncounterStructure {
             king.setHomeYaw(KING_YAW);
             if (w.spawnEntityInWorld(king)) d.createdNode(id, "king");
         }
-        for (int i = 0; i < 9; i++) {
+        for (int i = 0; i < THRONE_TIERS.length; i++) {
             int[] c = throneChestPosition(ax, az, y0, trunkH, i);
-            chest(w, d, id, "throneChest" + i, c[0], c[1], c[2], i < 3 ? 3 : i < 6 ? 4 : 5, -1, cx, cz);
+            chest(w, d, id, "throneChest" + i, c[0], c[1], c[2], THRONE_TIERS[i], -1, cx, cz);
         }
     }
 
-    private static void placeCourtV3(StructureBuilder b, int ax, int az, int y0, int trunkH) {
+    private static boolean misses(StructureBuilder b, int x, int z, int radius) {
+        return b.maxX() < x - radius || b.minX() > x + radius || b.maxZ() < z - radius || b.minZ() > z + radius;
+    }
+
+    /** A through route, a flanking loop and two side courts. Leave the west spiral, treasure and throne alone. */
+    private static void royalAvenues(StructureBuilder b, int ax, int az, int top) {
+        if (misses(b, ax, az, 86)) return;
+        for (int x = Math.max(ax - 85, b.minX()); x <= Math.min(ax + 85, b.maxX()); x++)
+            for (int z = Math.max(az - 81, b.minZ()); z <= Math.min(az + 81, b.maxZ()); z++) {
+                int dx = x - ax, dz = z - az, u = Math.abs(dx), v = Math.abs(dz);
+                if (Math.max(u, v) < 30) continue;
+                int corner = u + v;
+                boolean wing = u <= 23 && v >= 37 && v <= 77 && u + Math.abs(v - 57) <= 34;
+                boolean road = u >= 33 && u <= 83 && v <= 16 && v + Math.abs(u - 58) <= 35;
+                boolean link = u >= 19 && v >= 13 && corner >= 64 && corner <= 75;
+                if (!wing && !road && !link) continue;
+                if (dx <= -33 && dx >= -55 && v <= 4 || dx >= 30 && dx <= 37 && v <= 10) continue;
+                int y = top + (u < 40 && v < 40 ? courtLift(dx, dz) : 0);
+                int wear = Math.floorMod(dx * 13 + dz * 5 + dx * dz, 37);
+                boolean trim = road && (v == 5 || v == 13) || wing && (u == 17 || v == 72)
+                    || link && (corner == 65 || corner == 74);
+                boolean light = trim && (u + v * 3) % 8 == 0;
+                String mat = trim ? light ? "amber_lattice" : "patina_mosaic"
+                    : road && v < 5 ? "crownwood" : (u / 4 + v / 6) % 2 == 0 ? "heartwood" : "oathwood";
+                if (wear < (dx < 0 ? 1 : 4)) mat = "rootstone";
+                // Two long cracks from the footings. The exposed timber remains flush with the road.
+                int seam = dx < 0 ? u - 58 - (v - 12) / 2 : u - 44 + (v - 12) * 2 / 3;
+                boolean split = road && (dx < 0 ? dz <= -5 : dz >= 3);
+                if (split && Math.abs(seam) <= 2) mat = "rootstone";
+                if (split && (seam == 0 || v > 8 && seam == 1)) wood(b, x, y, z, 8);
+                else block(b, x, y, z, RoyalArchitecture.get(mat));
+                wood(b, x, y - 1, z, road ? 4 : 8);
+                if (trim || road && v % 7 == 0 || wing && u % 9 == 0)
+                    for (int h = 2; h <= 4; h++) wood(b, x, y - h, z, road ? 4 : 8);
+                int clear = wing ? 9 : 6;
+                for (int h = 1; h <= clear; h++) block(b, x, y + h, z, Blocks.air);
+                boolean edge = wing && (v == 77 || u == 23 && v >= 58 || u + v == 91)
+                    || road && (u == 83 || v == 16 && u > 61 || u + v == 93);
+                if (edge && wear > (dz < 0 ? 3 : 0)) block(b, x, y + 1, z, RoyalArchitecture.get("oath_fence"));
+            }
+        for (int side = -1; side <= 1; side += 2) {
+            for (int d = 44; d <= 72; d += 14) {
+                int gate = ax + d * side;
+                if (misses(b, gate, az, 17)) continue;
+                canopyGate(b, gate, az, top, side, d);
+            }
+            // A processional dais with paired shield standards. Four unobstructed exits face the side ring.
+            for (int dx = -20; dx <= 20; dx++) for (int v = 42; v <= 73; v++) {
+                int x = ax + dx, z = az + side * v;
+                if (!inSlice(b, x, z)) continue;
+                int a = Math.abs(dx), c = Math.abs(v - 57), ring = Math.max(Math.max(a, c), (a + c + 4) * 2 / 3);
+                if (ring == 13 || ring == 14 || ring == 8)
+                    block(b, x, top, z, RoyalArchitecture.get(a == 0 || c == 0 ? "amber_lattice" : "patina_mosaic"));
+                if (a < 15 || c < 10 || a + c > 32) continue;
+                int rise = 2 + Math.min(4, a - 15) + (c - 10);
+                if (a == 18 && c == 12) rise = side == 1 && dx > 0 ? 5 : 19;
+                for (int h = 1; h <= rise; h++) block(
+                    b,
+                    x,
+                    top + h,
+                    z,
+                    RoyalArchitecture.get(
+                        h == rise ? "crownwood"
+                            : rise > 10 && h > 10 ? "amber_lattice" : h < 4 ? "rootstone" : "oathwood"));
+            }
+        }
+    }
+
+    /** Double-pitched amber vaults, with a broken eastern span and exposed rafters on its companion. */
+    private static void canopyGate(StructureBuilder b, int gate, int az, int top, int side, int d) {
+        int height = d == 58 ? 26 : 19;
+        for (int v = -15; v <= 15; v++) for (int u = -3; u <= 3; u++) {
+            int x = gate + u, z = az + v;
+            if (!inSlice(b, x, z)) continue;
+            int a = Math.abs(v), w = Math.abs(u);
+            int roof = height - (a * 3 + 1) / 5 + (a > 12 ? a - 12 : 0);
+            boolean broken = side == 1 && d == 72 && v > 1 + u && v < 12;
+            boolean rooted = side < 0 && d == 58 && v < 0 || side > 0 && d == 44 && v > 0;
+            if (w <= 2 && a >= 10 && a <= 13) {
+                int cap = broken ? 4 + w + (u > 0 ? 2 : 0) : roof - 1;
+                for (int h = -5; h <= cap; h++) {
+                    String mat = h <= 2 ? "rootstone"
+                        : h % 6 == 2 ? "patina_mosaic"
+                            : w == 2 && a == 12 && !broken && !rooted ? "amber_lattice" : "oathwood";
+                    if (rooted && Math.abs(h - 3 - (u * side + 2) * 2 - (a - 10)) <= 1) wood(b, x, top + h, z, 4);
+                    else block(b, x, top + h, z, RoyalArchitecture.get(mat));
+                }
+            }
+            // The roots turn up the outer face. Keep both jambs clear on the lane side.
+            if (rooted && w == 3 && a >= 10 && a <= 13) {
+                int bend = u == side * 3 ? 11 : 3;
+                for (int h = bend - 1; h <= bend + 2; h++) wood(b, x, top + h + a - 10, z, 8);
+                if (u != side * 3 && a == 10) for (int h = -2; h < bend; h++) wood(b, x, top + h, z, 0);
+            }
+            if (broken || side < 0 && d == 44 && v < -3 && w >= 3 - (-v - 3) / 6) continue;
+            if (rooted && a > 3 && a < 10 && u * side > Math.abs(a - 7) - 1) continue;
+            for (int h = roof - 1; h <= roof + (w == 0 ? 2 : 0); h++) block(
+                b,
+                x,
+                top + h,
+                z,
+                RoyalArchitecture.get(h == roof ? "patina_mosaic" : w == 0 ? "crownwood" : "heartwood"));
+            if (u == 0 && (a == 7 || a == 0)) {
+                for (int h = 2; h <= 5; h++) block(b, x, top + roof - h, z, RoyalArchitecture.get("root_fence"));
+                boolean dark = a == 7 && (d == 72 && v < 0 || d == 44 && v * side > 0);
+                block(b, x, top + roof - 6, z, RoyalArchitecture.get(dark ? "rootstone" : "amber_lattice"));
+            }
+        }
+    }
+
+    /**
+     * Read the local plan from each world column. Forward rounding would leave diagonal gaps in four barracks.
+     * The doors join the guard aisle to a pair of drill yards, leaving the original sleeping bays and chest alcoves.
+     */
+    private static void shieldYards(StructureBuilder b, int[] p, int room, boolean revised) {
+        if (misses(b, p[0], p[2], 34)) return;
+        double angle = room * Math.PI / 4, cos = Math.cos(angle), sin = Math.sin(angle);
+        for (int x = Math.max(p[0] - 34, b.minX()); x <= Math.min(p[0] + 34, b.maxX()); x++)
+            for (int z = Math.max(p[2] - 34, b.minZ()); z <= Math.min(p[2] + 34, b.maxZ()); z++) {
+                int dx = x - p[0], dz = z - p[2];
+                int u = (int) Math.round(dx * cos + dz * sin), v = (int) Math.round(-dx * sin + dz * cos);
+                int a = Math.abs(v), y = p[1];
+                if (revised) {
+                    // The side passage cuts through the old posts. Seat the lintel on the inner door jambs instead.
+                    if ((u == -11 || u == -12) && v >= -11
+                        && v <= 9
+                        && (room % 2 == 1 || Math.abs(v + 10) <= 1 || Math.abs(v - 4) <= 1)) {
+                        for (int h = 6; h <= 7; h++) block(
+                            b,
+                            x,
+                            y + h,
+                            z,
+                            RoyalArchitecture.get(u == -12 && h == 7 ? "patina_mosaic" : "oathwood"));
+                    }
+                    // Tie each projecting eave back to both doorway posts, including diagonal openings.
+                    if (a >= 15 && a <= 18 && u >= 2 && u <= 9 && (u <= 3 || u >= 8 || a >= 17))
+                        block(b, x, y + 7, z, RoyalArchitecture.get(a == 17 ? "crownwood" : "oathwood"));
+                }
+                boolean tunnel = u >= 3 && u <= 8 && a >= 9 && a <= 21;
+                boolean yard = a >= 17 && a <= 30 && u >= -14 && u <= 13 && Math.abs(u) + a <= 38;
+                boolean passage = u >= -16 && u <= -12 && a >= 1 && a <= 21;
+                if (!tunnel && !yard && !passage) continue;
+                String mat = u == 5 || a == 23 ? "patina_mosaic"
+                    : passage ? "crownwood" : a == 30 || Math.abs(u) >= 12 ? "rootstone" : "heartwood";
+                if ((a == 14 || a == 21 || a == 26) && (u == -13 || u == 3 || u == 8)) mat = "amber_lattice";
+                wood(b, x, y - 1, z, room % 4 == 0 ? 8 : 4);
+                if (a % 6 == 0 || Math.abs(u) % 7 == 0) wood(b, x, y - 2, z, 0);
+                block(b, x, y, z, RoyalArchitecture.get(mat));
+                for (int h = 1; h <= (tunnel ? 6 : 5); h++) block(b, x, y + h, z, Blocks.air);
+                if (a == 18 && tunnel)
+                    block(b, x, y + 7, z, RoyalArchitecture.get(u == 5 ? "amber_lattice" : "oathwood"));
+                if (a == 30 || Math.abs(u) + a == 38 || u == 13 && a > 17)
+                    block(b, x, y + 1, z, RoyalArchitecture.get("root_fence"));
+                if (a < 19 || a > 29) continue;
+                // The final ramp replaces the northern drill-yard rail and its posts.
+                if (revised && room == 7 && v > 0 && u < 0) continue;
+                boolean innerBeam = revised && room % 2 == 1 && (u == -8 || u == 9);
+                if (u != -9 && u != 10 && !innerBeam) continue;
+                // Only the lee end of a damaged crossbeam survives, still seated on the taller post.
+                boolean snapped = (room + (v < 0 ? 1 : 0) + (u < 0 ? 2 : 0)) % 4 == 0;
+                // On a diagonal wall the u=-9 row skips both v=20 and v=27 when projected onto the grid.
+                int inset = u == -9 && room % 2 == 1 ? 1 : 0;
+                if (!innerBeam && (a == 20 + inset || a == 27 - inset)) {
+                    int height = snapped && a == 27 - inset ? 3 + room % 2 : 8 + room % 3;
+                    for (int h = -4; h <= height; h++) block(
+                        b,
+                        x,
+                        y + h,
+                        z,
+                        RoyalArchitecture.get(
+                            snapped && h == height ? "heartwood"
+                                : h == height - 1 && !snapped ? "amber_lattice" : h < 2 ? "rootstone" : "oathwood"));
+                }
+                if (a >= 20 && a <= (snapped ? 22 + room % 3 : 27))
+                    block(b, x, y + 8 + room % 3, z, RoyalArchitecture.get("crownwood"));
+            }
+    }
+
+    /** Hanging stairs between successive barracks. The final landing meets the northeastern crown gallery. */
+    private static void returnBridge(StructureBuilder b, int[] a, int[] c, int width, boolean revised) {
+        int reach = width + 1;
+        if (b.maxX() < Math.min(a[0], c[0]) - reach || b.minX() > Math.max(a[0], c[0]) + reach
+            || b.maxZ() < Math.min(a[2], c[2]) - reach
+            || b.minZ() > Math.max(a[2], c[2]) + reach) return;
+        int dx = c[0] - a[0], dz = c[2] - a[2];
+        boolean alongX = Math.abs(dx) > Math.abs(dz);
+        int n = Math.max(Math.abs(dx), Math.abs(dz)), previous = a[1];
+        int facing = alongX ? dx > 0 ? 0 : 1 : dz > 0 ? 2 : 3;
+        int last = alongX ? a[2] : a[0];
+        for (int i = 0; i <= n; i++) {
+            double t = i / (double) n;
+            int y = a[1] + (int) Math.round((c[1] - a[1]) * t);
+            int bx = a[0] + (int) Math.round(dx * t), bz = a[2] + (int) Math.round(dz * t);
+            // Fences only meet across a shared face. Carry the outside corner on a short return of the beam.
+            int cross = alongX ? bz : bx;
+            if (revised && i > 5 && i <= n - 5 && last != cross) {
+                int offset = (last - cross) * reach;
+                int x = bx + (alongX ? 0 : offset), z = bz + (alongX ? offset : 0);
+                if (inSlice(b, x, z)) {
+                    wood(b, x, y - 1, z, alongX ? 4 : 8);
+                    block(b, x, y, z, RoyalArchitecture.get("oathwood"));
+                    block(b, x, y + 1, z, RoyalArchitecture.get("oath_fence"));
+                }
+            }
+            last = cross;
+            for (int j = -width; j <= width; j++) {
+                int x = bx + (alongX ? 0 : j), z = bz + (alongX ? j : 0);
+                if (!inSlice(b, x, z)) continue;
+                int w = Math.abs(j);
+                wood(b, x, y - 1, z, alongX ? 4 : 8);
+                if (y > previous && w < width) logStep(b, x, y, z, facing);
+                else if (revised && w == 2 && i % 8 == 0) block(b, x, y, z, RoyalArchitecture.get("amber_lattice"));
+                else block(
+                    b,
+                    x,
+                    y,
+                    z,
+                    RoyalArchitecture.get(w == width ? "oathwood" : w == 2 ? "patina_mosaic" : "heartwood"));
+                for (int h = 1; h <= 5; h++) block(b, x, y + h, z, Blocks.air);
+                if (w < width || i < 5 || i > n - 5) continue;
+                int span = i % 12;
+                if (revised && span != 0) {
+                    // Low handrail between lamps, with a flared shoulder on each side of a lamp post.
+                    block(b, x, y + 1, z, RoyalArchitecture.get("oath_fence"));
+                    if (span == 1 || span == 11) block(b, x, y + 2, z, RoyalArchitecture.get("oath_fence"));
+                    continue;
+                }
+                int h = span <= 2 || span >= 10 ? 3 : span <= 4 || span >= 8 ? 2 : 1;
+                block(b, x, y + h, z, RoyalArchitecture.get(span == 0 ? "amber_lattice" : "oath_fence"));
+                if (span == 0) for (int k = -5; k < h; k++) block(b, x, y + k, z, RoyalArchitecture.get("oathwood"));
+            }
+            previous = y;
+        }
+    }
+
+    private static void shieldRoute(StructureBuilder b, int ax, int az, int y0, int trunkH, boolean revised) {
+        int[] previous = null;
+        for (int room = 0; room < 8; room++) {
+            int[] p = platform(ax, az, y0, trunkH, room);
+            shieldYards(b, p, room, revised);
+            int[] arrival = roomCellV3(p, room, -4, -23), departure = roomCellV3(p, room, -4, 23);
+            if (previous != null) returnBridge(b, previous, new int[] { arrival[0], p[1], arrival[1] }, 3, revised);
+            previous = new int[] { departure[0], p[1], departure[1] };
+        }
+        if (revised) return;
+        returnBridge(b, previous, new int[] { ax + 52, y0 + trunkH + 2, az - 18 }, 3, false);
+    }
+
+    /** A narrow timber walk joins outlying pairs of low branch caches, beyond the barracks walls. */
+    private static void canopyWalks(StructureBuilder b, int ax, int az, java.util.List<int[]> tips) {
+        for (int i = 0; i < tips.size(); i++) {
+            int[] p = tips.get(i), near = null;
+            if (Math.hypot(p[0] - ax, p[2] - az) < 134) continue;
+            double best = 97;
+            for (int[] other : tips) {
+                if (other == p || Math.abs(p[1] - other[1]) > 1) continue;
+                double distance = Math.hypot(p[0] - other[0], p[2] - other[2]);
+                if (distance < best) {
+                    near = other;
+                    best = distance;
+                }
+            }
+            if (near == null || best < 42) continue;
+            double a = Math.atan2(p[2] + near[2] - 2 * az, p[0] + near[0] - 2 * ax);
+            int[] mid = { ax + (int) Math.round(144 * Math.cos(a)), Math.max(p[1], near[1]) - 1,
+                az + (int) Math.round(144 * Math.sin(a)) };
+            returnBridge(b, new int[] { p[0], p[1] - 1, p[2] }, mid, 2, false);
+            returnBridge(b, new int[] { near[0], near[1] - 1, near[2] }, mid, 2, false);
+        }
+    }
+
+    /** Crown ribs, lantern gates and a clear circulation band around the king. V2 keeps its original deck. */
+    private static void crownGallery(StructureBuilder b, int ax, int az, int top) {
+        if (b.maxX() < ax - 57 || b.minX() > ax + 40 || b.maxZ() < az - 23 || b.minZ() > az + 23) return;
+        for (int x = ax - 20; x <= ax + 19; x++) for (int z = az - 20; z <= az + 20; z++) {
+            if (!inSlice(b, x, z)) continue;
+            int dx = x - ax, dz = z - az;
+            if (Math.abs(dz) < 5) continue;
+            double r = Math.hypot(dx, dz);
+            if (r < 9 || r > 20) continue;
+            double spoke = Math.sin(Math.atan2(dz, dx) * 8);
+            String band = r < 10 || r >= 18 ? "oathwood" : Math.abs(spoke) < .15 ? "crownwood" : "heartwood";
+            if (r >= 14 && r < 15) band = Math.abs(spoke) < .25 ? "amber_lattice" : "patina_mosaic";
+            block(b, x, top + courtLift(dx, dz), z, RoyalArchitecture.get(band));
+        }
+        for (int dx : new int[] { -17, 0, 14 }) {
+            if (b.minX() > ax + dx + 2 || b.maxX() < ax + dx - 2) continue;
+            int span = 19;
+            int rise = dx == 0 ? 22 : 18;
+            for (int v = -span; v <= span; v++) {
+                int z = az + v;
+                if (z < b.minZ() || z > b.maxZ()) continue;
+                int absolute = Math.abs(v);
+                int roof = top + rise - (rise - 5) * v * v / (span * span);
+                for (int w = -1; w <= 1; w++) {
+                    int x = ax + dx + w;
+                    if (!inSlice(b, x, z)) continue;
+                    if (dx == -17 && v >= 6 + w && v <= 10 - w) continue;
+                    int low = absolute >= span - 1 ? top - 3 : roof - 1;
+                    for (int y = low; y <= Math.min(254, roof + 1); y++) {
+                        String material = w == 0 ? "crownwood" : y == roof + 1 ? "patina_mosaic" : "oathwood";
+                        block(b, x, y, z, RoyalArchitecture.get(material));
+                    }
+                }
+                int x = ax + dx;
+                if (inSlice(b, x, z) && absolute == span - 3 && roof < 254) {
+                    for (int j = 2; j <= 4; j++) block(b, x, roof - j, z, RoyalArchitecture.get("root_fence"));
+                    String lamp = dx == -17 && v > 0 ? "rootstone" : "amber_lattice";
+                    block(b, x, roof - 5, z, RoyalArchitecture.get(lamp));
+                }
+            }
+        }
+        // The return from both trophy aisles skirts the solid root back; no forced jump over a chest.
+        for (int side : new int[] { -1, 1 }) for (int u = 12; u <= 38; u++) {
+            int x = ax + u;
+            if (x < b.minX() || x > b.maxX()) continue;
+            int z = az + 13 * side;
+            if (!inSlice(b, x, z)) continue;
+            int surface = top + courtLift(u, 13);
+            for (int h = -2; h <= 0; h++) wood(b, x, surface + h, z, 4);
+            for (int h = 1; h <= 4; h++) block(b, x, surface + h, z, Blocks.air);
+            if ((u - 12) % 6 == 0) block(b, x, surface, z, RoyalArchitecture.get("amber_lattice"));
+        }
+    }
+
+    /** Exposed timber ribs follow each radial dormitory; side porches stay outside its five-wide door. */
+    private static void boughPorch(StructureBuilder b, int[] p, int room, boolean revised) {
+        if (b.maxX() < p[0] - 24 || b.minX() > p[0] + 24 || b.maxZ() < p[2] - 24 || b.minZ() > p[2] + 24) return;
+        int crown = 14 + room % 4;
+        for (int u = -9; u <= 11; u += 5) {
+            int previous = 0;
+            for (int v = -15; v <= 15; v++) {
+                int roof = crown - v * v / 36 - Math.abs(u) / 5;
+                int scar = Math.abs(v - (room % 2 == 0 ? -8 : 9)) + Math.abs(u - (room % 4 - 1) * 5) / 2;
+                if (revised && previous > 0 && scar > 1) seatRib(b, p, room, u, v, false, previous, roof);
+                previous = scar > 1 ? roof : 0;
+                if (scar > 3) roomBlock(b, p, room, u, roof + 1, v, "crownwood");
+                if (scar > 1) roomBlock(b, p, room, u, roof, v, scar > 3 ? "oathwood" : "heartwood");
+                if (Math.abs(v) == 15) for (int h = 0; h < roof; h++) roomBlock(b, p, room, u, h, v, "heartwood");
+            }
+        }
+        for (int u = -11; u <= 12; u++) {
+            int h = crown + 1 - Math.abs(u) / 5;
+            if (revised && u > -11) seatRib(b, p, room, u, 0, true, crown + 1 - Math.abs(u - 1) / 5, h);
+            roomBlock(b, p, room, u, h, 0, u % 5 == 0 ? "amber_lattice" : "patina_mosaic");
+        }
+        for (int v = -11; v <= 9; v++) {
+            for (int h = 6; h <= 8; h++) roomBlock(b, p, room, -12, h, v, h == 7 ? "patina_mosaic" : "heartwood");
+            if (v == -11 || v == -3 || v == 9) {
+                for (int h = 0; h < 6; h++) roomBlock(b, p, room, -12, h, v, h == 4 ? "amber_lattice" : "oathwood");
+                for (int h = 1; h <= 6 + room % 3; h++) roomBlock(b, p, room, -12, -h, v, "root_fence");
+                roomBlock(b, p, room, -12, -7 - room % 3, v, "amber_lattice");
+            }
+        }
+        for (int v = -10; v <= 10; v++) for (int u = -7; u <= 12; u++) {
+            if (u == -6 || Math.abs(v) == 10 || (u + 7) % 6 == 0 && Math.abs(v) == 4)
+                roomBlock(b, p, room, u, 0, v, v == 0 ? "amber_lattice" : "patina_mosaic");
+        }
+    }
+
+    /** Keep each broken rib continuous up to the break. A rounded diagonal needs a face-sharing elbow. */
+    private static void seatRib(StructureBuilder b, int[] p, int room, int u, int v, boolean ridge, int from, int to) {
+        int[] a = roomCellV3(p, room, ridge ? u - 1 : u, ridge ? v : v - 1);
+        int[] c = roomCellV3(p, room, u, v);
+        int low = Math.min(from, to);
+        if (a[0] != c[0] && a[1] != c[1]) {
+            if (inSlice(b, c[0], a[1])) for (int h = low; h <= Math.max(from, to); h++)
+                block(b, c[0], p[1] + h, a[1], RoyalArchitecture.get("oathwood"));
+        } else if (from != to) {
+            int[] higher = from > to ? a : c;
+            if (inSlice(b, higher[0], higher[1]))
+                block(b, higher[0], p[1] + low, higher[1], RoyalArchitecture.get("oathwood"));
+        }
+    }
+
+    private static void placeCourtV3(StructureBuilder b, int ax, int az, int y0, int trunkH, boolean revised) {
         int top = y0 + trunkH + 2;
-        livingDeck(b, ax, top, az, 84, true, .8D);
+        livingDeck(b, ax, top, az, 84, true, CROWN_SCALE);
         // An open spiral wrapped around the wider living trunk; the final horizontal run faces west.
         int steps = (top - y0) * 16 + 15;
         for (int s = 0; s <= steps; s++) {
@@ -379,9 +774,11 @@ public final class ForgottenLakeEncounterStructure {
                 int xx = ax + x + (Math.abs(z) == 24 ? 0 : (x > 0 ? a : -a));
                 int zz = az + z + (Math.abs(z) == 24 ? (z > 0 ? a : -a) : 0);
                 if (!inSlice(b, xx, zz)) continue;
-                if (s > 0 && s % 16 == 0)
+                if (s > 0 && s % 16 == 0) {
+                    // Seat the higher flight on the previous landing. The branch galleries bear on these joists.
+                    if (revised) wood(b, xx, y - 1, zz, Math.abs(z) == 24 ? 4 : 8);
                     logStep(b, xx, y, zz, t == 0 ? 3 : t <= 48 ? 0 : t <= 96 ? 2 : t <= 144 ? 1 : 3);
-                else wood(b, xx, y, zz, Math.abs(z) == 24 ? 4 : 8);
+                } else wood(b, xx, y, zz, Math.abs(z) == 24 ? 4 : 8);
                 for (int h = 1; h <= 4; h++) block(b, xx, y + h, zz, Blocks.air);
             }
         }
@@ -398,7 +795,7 @@ public final class ForgottenLakeEncounterStructure {
             if (j > -55 && y < previousY) logStep(b, ax + j - 1, previousY, az + a, 1);
             for (int h = 1; h <= 4; h++) block(b, ax + j, y + h, az + a, Blocks.air);
         }
-        royalRootBackdrop(b, ax, az, top);
+        royalRootBackdrop(b, ax, az, top, revised);
         // Keep the entry sightline and king's full 6x12 collision column unobstructed.
         for (int x = -4; x <= 4; x++) for (int z = -4; z <= 4; z++) if (inSlice(b, ax + x, az + z)) {
             wood(b, ax + x, top, az + z, 4);
@@ -538,10 +935,20 @@ public final class ForgottenLakeEncounterStructure {
         roomBlock(b, p, room, -7, 2, 14, "crown_fern");
     }
 
-    private static void roomBranchV3(StructureBuilder b, int ax, int az, int y0, int trunkH, int room) {
+    private static final int[] BRANCH_PHASE = { 4, 6, 7, 9, 10, 0, 1, 3 };
+
+    static int branchBase(int y0, int platformY, int room) {
+        int start = y0 + BRANCH_PHASE[room];
+        return start + 12 * Math.floorDiv(platformY - start, 12);
+    }
+
+    private static void roomBranchV3(StructureBuilder b, int ax, int az, int y0, int trunkH, int room,
+        boolean revised) {
         int[] p = platform(ax, az, y0, trunkH, room);
-        int[] phase = { 4, 6, 7, 9, 10, 0, 1, 3 };
-        int base = y0 + phase[room] + 12 * Math.floorDiv(p[1] - y0 - phase[room], 12);
+        if (b.maxX() < Math.min(ax, p[0]) - 12 || b.minX() > Math.max(ax, p[0]) + 12
+            || b.maxZ() < Math.min(az, p[2]) - 12
+            || b.minZ() > Math.max(az, p[2]) + 12) return;
+        int base = branchBase(y0, p[1], room);
         double angle = room * Math.PI / 4, cos = Math.cos(angle), sin = Math.sin(angle);
         double start = room % 2 == 0 ? 24 : Math.sqrt(1152);
         // Reduce oversampled curve positions to one authored walking height per column.
@@ -581,6 +988,13 @@ public final class ForgottenLakeEncounterStructure {
             if (!inSlice(b, q[0], q[2])) continue;
             for (int h = 0; h <= 3; h++) wood(b, q[0], q[1] - h, q[2], Math.abs(cos) >= Math.abs(sin) ? 4 : 8);
             for (int h = 1; h <= 5; h++) block(b, q[0], q[1] + h, q[2], Blocks.air);
+            // Don't leave the sole raised leaf of a recessed bed behind where a high branch cuts its underside.
+            int dx = q[0] - ax, dz = q[2] - az;
+            if (revised && q[1] + 6 == y0 + trunkH + 1
+                && raisedLeaf(dx, dz)
+                && !courtRoot(dx * CROWN_SCALE, dz * CROWN_SCALE)
+                && leafBed(Math.hypot(dx, dz), Math.atan2(dz, dx), CROWN_SCALE))
+                block(b, q[0], q[1] + 6, q[2], Blocks.air);
         }
         // Install rises after their support timber, so subsequent sections cannot bury half steps.
         for (int i = 1; i < route.size(); i++) {
@@ -606,21 +1020,28 @@ public final class ForgottenLakeEncounterStructure {
     }
 
     public static void placeInto(World w, StructureBuilder b, int ax, int az, int y0, int trunkH) {
+        boolean revised = true;
         if (w != null) {
             ForgottenLakeEncounterData data = ForgottenLakeEncounterData.get(w);
             String id = encounterId(w, ax, az);
-            data.registerLayout(id, 3);
+            data.registerLayout(id, ForgottenLakeEncounterData.CURRENT_LAYOUT);
+            revised = data.layoutVersion(id) >= 4;
             if (data.layoutVersion(id) == 2) {
                 placeV2Into(w, b, ax, az, y0, trunkH);
                 return;
             }
         }
         // V2 court is replayed as a shared core, while its lower rooms are suppressed below.
-        placeCourtV3(b, ax, az, y0, trunkH);
+        placeCourtV3(b, ax, az, y0, trunkH, revised);
         for (int room = 0; room < 8; room++) {
             int[] p = platform(ax, az, y0, trunkH, room);
             royalRoomV3(b, p, room);
-            roomBranchV3(b, ax, az, y0, trunkH, room);
+            if (revised && room % 2 == 1) {
+                // Return the shelf cap around the diagonal so the fern below it never carries a slab.
+                for (int u = -6; u <= -3; u++) seatRib(b, p, room, u, 14, true, 3, 3);
+            }
+            boughPorch(b, p, room, revised);
+            roomBranchV3(b, ax, az, y0, trunkH, room, revised);
             // Branch entry crosses the front screen, so restore its sideways turn last.
             for (int u = -10; u <= -10; u++) for (int v = -4; v <= 6; v++) {
                 int[] c = roomCellV3(p, room, u, v);
@@ -632,6 +1053,9 @@ public final class ForgottenLakeEncounterStructure {
             for (int n = 0; n < ROOM_CHEST_COUNTS[room]; n++)
                 clearNodeV3(b, chestPosition(ax, az, y0, trunkH, room, n), 0, 2);
         }
+        if (!revised) crownGallery(b, ax, az, y0 + trunkH + 2);
+        royalAvenues(b, ax, az, y0 + trunkH + 2);
+        shieldRoute(b, ax, az, y0, trunkH, revised);
         // High room branches can cut beneath the court boxes; restore their footing and headroom.
         for (int i = 0; i < 9; i++) {
             int[] c = throneChestPosition(ax, az, y0, trunkH, i);
@@ -643,7 +1067,8 @@ public final class ForgottenLakeEncounterStructure {
             }
         }
         java.util.List<int[]> tips = com.miaokatze.gtsr.common.dimension.prosperity.ruins.IslandMegaTree
-            .branchChestPositions(w == null ? 0L : w.getSeed(), ax, az, y0, trunkH);
+            .courtTips(w == null ? 0L : w.getSeed(), ax, az, y0, trunkH, revised);
+        if (!revised) canopyWalks(b, ax, az, tips);
         for (int[] c : tips) for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
             if (!inSlice(b, c[0] + dx, c[2] + dz)) continue;
             wood(b, c[0] + dx, c[1] - 1, c[2] + dz, 0);
@@ -652,13 +1077,64 @@ public final class ForgottenLakeEncounterStructure {
         restoreSpiralWalk(b, ax, az, y0, trunkH, 24, 16, 4);
         restoreBranchSpiralJoins(b, ax, az, y0, trunkH, tips);
         restoreCourtConnector(b, ax, az, y0, trunkH, 24, 4);
+        // The final eastern turn can otherwise hollow out the middle chest row. Keep the two inner lanes open.
+        for (int i = 1; i < 9; i += 3) {
+            int[] c = throneChestPosition(ax, az, y0, trunkH, i);
+            for (int x = c[0]; x <= c[0] + 1; x++) if (inSlice(b, x, c[2])) wood(b, x, c[1] - 1, c[2], 4);
+        }
+        if (revised) {
+            RoyalApiaries.place(b, ax, az, y0, trunkH, tips);
+            RoyalAscent.place(b, ax, az, y0, trunkH);
+            RoyalThroneCourt.place(b, ax, az, y0, trunkH);
+            westProcession(b, ax, az, y0, trunkH);
+            RoyalBarracks.place(b, ax, az, y0, trunkH);
+        }
+    }
+
+    // The last barracks faces north-east. The procession climbs outside the fighting radius
+    // and turns onto the west axis, so a player following the lights always approaches the king head-on.
+    private static void westProcession(StructureBuilder b, int ax, int az, int y0, int trunkH) {
+        if (misses(b, ax, az, 98) || b.minZ() > az + 5) return;
+        int top = y0 + trunkH + 2;
+        int[] deck = platform(ax, az, y0, trunkH, 7);
+        int[] end = roomCellV3(deck, 7, -4, 23);
+        int[] previous = { end[0], deck[1], end[1] };
+        int[][] path = { { 59, -56 }, { 26, -86 }, { -36, -86 }, { -76, -46 }, { -76, 0 }, { -55, 0 } };
+        for (int[] stop : path) {
+            int[] target = { ax + stop[0], top, az + stop[1] };
+            returnBridge(b, previous, target, 4, true);
+            previous = target;
+        }
+        // Fractured vow standards face the procession, with the light on the inside of each bend.
+        for (int k = 0; k < 5; k++) {
+            // All ten masts stand on the flat run from +26 to -36, midway between lanterns.
+            int x = ax + 20 - 12 * k;
+            for (int sign = -1; sign <= 1; sign += 2) {
+                int z = az - 86 + sign * 4;
+                int height = k == 1 && sign < 0 ? 4 : 9 + (k % 2) * 2;
+                if (inSlice(b, x, z)) {
+                    for (int h = -7; h < height; h++) {
+                        if (h == 3 || h == height - 1) block(b, x, top + h, z, RoyalArchitecture.get("amber_lattice"));
+                        else wood(b, x, top + h, z, 0);
+                    }
+                }
+                // A tattered standard can straddle the slice boundary even when its mast is outside.
+                for (int v = 1; v <= 3; v++) {
+                    int zz = z + v * sign;
+                    if (!inSlice(b, x, zz)) continue;
+                    wood(b, x, top + height - 2, zz, 8);
+                    for (int h = 3; h < 6 + (v + k) % 3 && h < height - 1; h++)
+                        b.setBlock(x, top + height - h, zz, Blocks.wool, RoyalThroneCourt.standardDye(v - 2, h - 3), 2);
+                }
+            }
+        }
     }
 
     /** Match the outer timber landing to the lower room deck before the sideways door turn. */
     private static void restoreBranchRoomSteps(StructureBuilder b, int ax, int az, int y0, int trunkH) {
         for (int room = 0; room < 8; room++) {
-            int[] p = platform(ax, az, y0, trunkH, room), phase = { 4, 6, 7, 9, 10, 0, 1, 3 };
-            int base = y0 + phase[room] + 12 * Math.floorDiv(p[1] - y0 - phase[room], 12);
+            int[] p = platform(ax, az, y0, trunkH, room);
+            int base = branchBase(y0, p[1], room);
             double a = room * Math.PI / 4, cos = Math.cos(a), sin = Math.sin(a),
                 radius = room % 2 == 0 ? 24 : Math.sqrt(1152);
             int[] start = null;
@@ -720,8 +1196,8 @@ public final class ForgottenLakeEncounterStructure {
     private static void restoreBranchSpiralJoins(StructureBuilder b, int ax, int az, int y0, int trunkH,
         java.util.List<int[]> tips) {
         for (int room = 0; room < 8; room++) {
-            int[] p = platform(ax, az, y0, trunkH, room), phase = { 4, 6, 7, 9, 10, 0, 1, 3 };
-            int base = y0 + phase[room] + 12 * Math.floorDiv(p[1] - y0 - phase[room], 12);
+            int[] p = platform(ax, az, y0, trunkH, room);
+            int base = branchBase(y0, p[1], room);
             double a = room * Math.PI / 4, cos = Math.cos(a), sin = Math.sin(a),
                 start = room % 2 == 0 ? 24 : Math.sqrt(1152);
             java.util.List<int[]> route = new java.util.ArrayList<>();
@@ -845,6 +1321,7 @@ public final class ForgottenLakeEncounterStructure {
         int westLanding = -radius - width + 1;
         if (j <= westLanding) return top - (int) Math.round((top - base) * (j + 55) / (double) (westLanding + 55));
         if (j < -radius) return base;
+        if (radius == 24) return base + (int) Math.round((top - base) * Math.min(1D, (j + radius) / 20D));
         return base + (int) Math.round((top - base) * (j + radius) / (double) radius);
     }
 
@@ -855,10 +1332,12 @@ public final class ForgottenLakeEncounterStructure {
         for (int j = -55; j <= 0; j++) for (int side = -3; side <= 3; side++) {
             int y = connectorFloor(j, top, base, radius, width),
                 previous = connectorFloor(j - 1, top, base, radius, width);
+            // A descending stair belongs to the previous column, even when the next one crosses a chunk edge.
+            if (radius == 24 && j > -55 && y < previous) logStep(b, ax + j - 1, previous, az + side, 1);
             if (!inSlice(b, ax + j, az + side)) continue;
             if (j > -55 && y > previous) logStep(b, ax + j, y, az + side, 0);
             else wood(b, ax + j, y, az + side, 4);
-            if (j > -55 && y < previous) logStep(b, ax + j - 1, previous, az + side, 1);
+            if (radius != 24 && j > -55 && y < previous) logStep(b, ax + j - 1, previous, az + side, 1);
             for (int h = 1; h <= 4; h++) block(b, ax + j, y + h, az + side, Blocks.air);
         }
     }
@@ -880,36 +1359,30 @@ public final class ForgottenLakeEncounterStructure {
         if (w.isRemote) return;
         ForgottenLakeEncounterData d = ForgottenLakeEncounterData.get(w);
         String id = encounterId(w, ax, az);
-        d.registerLayout(id, 3);
+        d.registerLayout(id, ForgottenLakeEncounterData.CURRENT_LAYOUT);
         d.registerBounds(id, ax, az, y0, y0 + trunkH + 16, 160);
         if (d.layoutVersion(id) == 2) {
             initializeV2Chunk(w, ax, az, y0, trunkH, cx, cz);
             return;
         }
         java.util.List<int[]> tips = com.miaokatze.gtsr.common.dimension.prosperity.ruins.IslandMegaTree
-            .branchChestPositions(w.getSeed(), ax, az, y0, trunkH);
+            .courtTips(w.getSeed(), ax, az, y0, trunkH, d.layoutVersion(id) >= 4);
         for (int i = 0; i < tips.size(); i++) {
             int[] c = tips.get(i);
-            String node = "branchChest" + i;
-            if (!owner(c[0], c[2], cx, cz) || d.created(id, node)) continue;
-            if (!w.setBlock(
-                c[0],
-                c[1],
-                c[2],
-                ForgottenLakeEncounterRegistry.sealedChest,
-                chestFacing(ax - c[0], az - c[2]),
-                2)) continue;
-            TileEntity tile = w.getTileEntity(c[0], c[1], c[2]);
-            if (tile instanceof TileEntitySealedChest) {
-                ((TileEntitySealedChest) tile).initializeClickUnlock(1 + (i % 2), id);
-                d.createdNode(id, node);
-            }
+            int tier = i < 6 && i % 2 == 0 ? 1 : 2;
+            supply(w, d, id, "branchChest" + i, c[0], c[1], c[2], tier, ax, az, cx, cz);
         }
         initializeBees(w, d, id, ax, az, y0, trunkH, cx, cz, tips);
         for (int room = 0; room < 8; room++) {
+            // Just off the arrival lane in the open drill yard, between the two rings of branch tips.
+            int[] deck = platform(ax, az, y0, trunkH, room), yard = roomCellV3(deck, room, 0, -25);
+            supply(w, d, id, "yardChest" + room, yard[0], deck[1] + 1, yard[1], 2, ax, az, cx, cz);
             for (int n = 0; n < ROOM_CHEST_COUNTS[room]; n++) {
                 int[] c = chestPosition(ax, az, y0, trunkH, room, n);
-                chest(w, d, id, "platformChest" + room + (n == 0 ? "" : "_" + n), c[0], c[1], c[2], 2, room, cx, cz);
+                String node = "platformChest" + room + (n == 0 ? "" : "_" + n);
+                // The last alcove of each of the three highest rooms holds its IV reward.
+                int tier = room >= 5 && n == ROOM_CHEST_COUNTS[room] - 1 ? 4 : ROOM_GUARD_COUNTS[room] == 3 ? 2 : 3;
+                chest(w, d, id, node, c[0], c[1], c[2], tier, room, cx, cz);
             }
             for (int n = 0; n < d.guardCount(id, room); n++) {
                 int[] p = guardPosition(ax, az, y0, trunkH, room, n);
@@ -925,17 +1398,8 @@ public final class ForgottenLakeEncounterStructure {
                 }
             }
         }
-        int[] t = throne(ax, az, y0, trunkH);
-        if (owner(ax, az, cx, cz) && !d.created(id, "king") && !d.kingDead(id)) {
-            EntitySilentKing king = new EntitySilentKing(w);
-            king.initialize(id, -1, ax + .5, t[1], az + .5);
-            king.setHomeYaw(KING_YAW);
-            if (w.spawnEntityInWorld(king)) d.createdNode(id, "king");
-        }
-        for (int i = 0; i < 9; i++) {
-            int[] c = throneChestPosition(ax, az, y0, trunkH, i);
-            chest(w, d, id, "throneChest" + i, c[0], c[1], c[2], i < 3 ? 3 : i < 6 ? 4 : 5, -1, cx, cz);
-        }
+        initializeThrone(w, d, id, ax, az, y0, trunkH, cx, cz);
+        if (d.layoutVersion(id) >= 4) d.refreshSlice(w, cx, cz);
         com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterWorldgen.treeOverlay(w, ax, az, y0, cx, cz);
     }
 
@@ -946,43 +1410,13 @@ public final class ForgottenLakeEncounterStructure {
     /** Independent wildlife: durable creation flags never feed the court's guard/death masks. */
     private static void initializeBees(World world, ForgottenLakeEncounterData data, String id, int ax, int az, int y0,
         int trunkH, int cx, int cz, java.util.List<int[]> tips) {
-        for (int i = 0; i < 8; i++) {
+        for (int i = 0; i < BranchBeeSpawner.COUNT; i++) {
             int[] p = tips.get(i);
             int x = p[0] + 2, y = p[1], z = p[2];
-            String node = "beeSpawner82:" + i;
-            if (!owner(x, z, cx, cz) || data.created(id, node)) continue;
-            if (!world.setBlock(x, y, z, Blocks.mob_spawner, 0, 2)) continue;
-            TileEntity tile = world.getTileEntity(x, y, z);
-            if (!(tile instanceof net.minecraft.tileentity.TileEntityMobSpawner)) continue;
-            com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho bee = new com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho(
-                world);
-            bee.initializeEcho(
-                com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind.DR18,
-                "",
-                x + .5,
-                y + 1,
-                z + .5,
-                false);
-            net.minecraft.nbt.NBTTagCompound entity = new net.minecraft.nbt.NBTTagCompound();
-            bee.writeToNBT(entity);
-            entity.removeTag("Pos");
-            entity.removeTag("Motion");
-            entity.removeTag("Rotation");
-            entity.removeTag("UUIDMost");
-            entity.removeTag("UUIDLeast");
-            net.minecraft.nbt.NBTTagCompound state = new net.minecraft.nbt.NBTTagCompound();
-            tile.writeToNBT(state);
-            state.setString("EntityId", net.minecraft.entity.EntityList.getEntityString(bee));
-            state.setTag("SpawnData", entity);
-            state.setShort("SpawnCount", (short) 2);
-            state.setShort("MaxNearbyEntities", (short) 8);
-            state.setShort("SpawnRange", (short) 6);
-            state.setShort("RequiredPlayerRange", (short) 24);
-            state.setShort("MinSpawnDelay", (short) 400);
-            state.setShort("MaxSpawnDelay", (short) 800);
-            tile.readFromNBT(state);
-            tile.markDirty();
-            data.createdNode(id, node);
+            String node = BranchBeeSpawner.NODE + i;
+            if (owner(x, z, cx, cz) && !data.created(id, node)
+                && world.isAirBlock(x, y, z)
+                && BranchBeeSpawner.place(world, x, y, z, 20)) data.createdNode(id, node);
         }
         for (int i = 0; i < 50; i++) {
             double angle = i * 2.399963D;
@@ -1015,13 +1449,24 @@ public final class ForgottenLakeEncounterStructure {
         return x >> 4 == cx && z >> 4 == cz;
     }
 
+    private static void supply(World w, ForgottenLakeEncounterData d, String id, String node, int x, int y, int z,
+        int tier, int ax, int az, int cx, int cz) {
+        if (!owner(x, z, cx, cz) || d.created(id, node)) return;
+        if (!w.setBlock(x, y, z, ForgottenLakeEncounterRegistry.sealedChest, chestFacing(ax - x, az - z), 2)) return;
+        TileEntity tile = w.getTileEntity(x, y, z);
+        if (tile instanceof TileEntitySealedChest) {
+            ((TileEntitySealedChest) tile).initializeClickUnlock(tier, id);
+            d.createdNode(id, node);
+        }
+    }
+
     private static void chest(World w, ForgottenLakeEncounterData d, String id, String node, int x, int y, int z,
         int tier, int platform, int cx, int cz) {
         if (!owner(x, z, cx, cz) || d.created(id, node)) return;
         int facing = platform < 0 ? 4
             : chestFacing(
-                -Math.cos(platform * Math.PI / (d.layoutVersion(id) == 3 ? 4 : 2)),
-                -Math.sin(platform * Math.PI / (d.layoutVersion(id) == 3 ? 4 : 2)));
+                -Math.cos(platform * Math.PI / (d.layoutVersion(id) >= 3 ? 4 : 2)),
+                -Math.sin(platform * Math.PI / (d.layoutVersion(id) >= 3 ? 4 : 2)));
         if (!w.setBlock(x, y, z, ForgottenLakeEncounterRegistry.sealedChest, facing, 2)) return;
         TileEntity t = w.getTileEntity(x, y, z);
         if (t instanceof TileEntitySealedChest) {

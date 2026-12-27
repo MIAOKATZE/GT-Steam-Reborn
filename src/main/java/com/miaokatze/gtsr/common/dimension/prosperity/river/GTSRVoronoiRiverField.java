@@ -4,6 +4,7 @@
 package com.miaokatze.gtsr.common.dimension.prosperity.river;
 
 import java.util.HashMap;
+import java.util.function.BiPredicate;
 
 import com.miaokatze.gtsr.common.dimension.framework.genlayer.GTSRGenLayerChain;
 import com.miaokatze.gtsr.common.dimension.framework.structure.GTSRWorldgenHash;
@@ -2606,7 +2607,12 @@ public final class GTSRVoronoiRiverField {
     }
 
     public static ArrivalSearch beginNearestArrival(long seed, int x, int z, boolean arrival) {
-        return new ArrivalSearch(seed, x, z, arrival);
+        return new ArrivalSearch(seed, x, z, arrival, null);
+    }
+
+    /** Dry-shore lookup with an additional constraint on the native lake centre. */
+    public static ArrivalSearch beginNearestArrival(long seed, int x, int z, BiPredicate<Integer, Integer> eligible) {
+        return new ArrivalSearch(seed, x, z, true, eligible);
     }
 
     /** One lake per step, in precisely the original seven-by-seven order. */
@@ -2615,17 +2621,19 @@ public final class GTSRVoronoiRiverField {
         private final long seed;
         private final int x, z, baseGx, baseGz;
         private final boolean arrival;
+        private final BiPredicate<Integer, Integer> eligible;
         private final double[] c = new double[4];
         private int index;
         private boolean found;
         private double bestD = Double.POSITIVE_INFINITY;
         private int bestX, bestZ, bestArrivalX, bestArrivalZ;
 
-        private ArrivalSearch(long seed, int x, int z, boolean arrival) {
+        private ArrivalSearch(long seed, int x, int z, boolean arrival, BiPredicate<Integer, Integer> eligible) {
             this.seed = seed;
             this.x = x;
             this.z = z;
             this.arrival = arrival;
+            this.eligible = eligible;
             baseGx = (int) Math.floor(x / LAKE_INTERVAL + 0.5D);
             baseGz = (int) Math.floor(z / LAKE_INTERVAL + 0.5D);
         }
@@ -2638,6 +2646,17 @@ public final class GTSRVoronoiRiverField {
             return found ? new int[] { bestArrivalX, bestArrivalZ } : null;
         }
 
+        /** Centre of the same selected lake. Its verified dry arrival remains the teleport destination. */
+        public int[] center() {
+            return found ? new int[] { bestX, bestZ } : null;
+        }
+
+        /** The positive world edge is exclusive. Apply only to destinations, never to terrain sampling. */
+        public static boolean fitsWorld(int x, int z, int radius) {
+            int limit = 30_000_000 - radius;
+            return x >= -limit && x < limit && z >= -limit && z < limit;
+        }
+
         public void step() {
             if (done()) return;
             int gx = baseGx - 3 + index % 7, gz = baseGz - 3 + index / 7;
@@ -2648,8 +2667,10 @@ public final class GTSRVoronoiRiverField {
             if (lakeAt(seed, ax, az) >= LAKE_ISLAND) return;
             double dx = ax - (double) x, dz = az - (double) z, d = dx * dx + dz * dz;
             if (d >= bestD) return;
+            if (arrival && !fitsWorld(ax, az, 0)) return;
+            if (eligible != null && !eligible.test(ax, az)) return;
             int[] target = arrival ? sanzuArrivalColumn(seed, ax, az) : null;
-            if (arrival && target == null) return;
+            if (arrival && (target == null || !fitsWorld(target[0], target[1], 0))) return;
             bestD = d;
             bestX = ax;
             bestZ = az;

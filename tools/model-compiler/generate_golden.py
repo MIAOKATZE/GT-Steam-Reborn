@@ -6,7 +6,7 @@ import struct
 import json
 
 REPO = Path(__file__).resolve().parents[2]
-ROOT = REPO / 'src/main/resources/assets/gtsr/liminal'
+ROOT = REPO / 'model/assets/gtsr/liminal'
 OUT = REPO.parent / '.artifacts/gtsr-rigmesh'
 rows = []
 for obj in sorted(ROOT.glob('*/models/*.obj')):

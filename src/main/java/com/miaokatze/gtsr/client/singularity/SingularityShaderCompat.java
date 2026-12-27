@@ -101,7 +101,7 @@ public final class SingularityShaderCompat {
         }
     }
 
-    static boolean isShaderPackInUse(int currentProgram) {
+    public static boolean isShaderPackInUse(int currentProgram) {
         return currentProgram != 0 || isIrisShaderPackInUse();
     }
 

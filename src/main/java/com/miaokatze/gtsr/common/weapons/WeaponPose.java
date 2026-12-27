@@ -93,7 +93,8 @@ public final class WeaponPose {
     public static Physical physical(EntityPlayer p, WeaponKind kind, float partial) {
         Vec3 r = right(p, partial), u = up(p, partial), f = forward(p, partial);
         Vec3 origin = carriedPoint(p, partial, 0, 0, 0);
-        if (kind != WeaponKind.LM12 && kind != WeaponKind.T20) return new Physical(origin, r, u, f);
+        if (kind != WeaponKind.LM12 && kind != WeaponKind.T20 && kind != WeaponKind.CONTAINMENT)
+            return new Physical(origin, r, u, f);
         Vec3 grip = localGrip(), pivot = carriedPoint(p, partial, grip.xCoord, grip.yCoord, grip.zCoord);
         Vec3 target = EntityWeaponProjectile.aimTarget(p.worldObj, p, eye(p, partial), f);
         Vec3 delta = Vec3.createVectorHelper(
@@ -140,6 +141,7 @@ public final class WeaponPose {
 
     /** Mean of existing barrel minimum-Z end vertices, measured from actual v87/v88 OBJ. */
     public static Vec3 localMuzzle(WeaponKind kind) {
+        if (kind == WeaponKind.CONTAINMENT) return Vec3.createVectorHelper(0, .06, -1.45);
         if (kind == WeaponKind.SINGULARITY) return Vec3.createVectorHelper(0, .076875, -1.359375);
         if (kind == WeaponKind.T20) return Vec3.createVectorHelper(-.0003125125, .076875, -1.359375);
         if (kind == WeaponKind.QLZ04) return Vec3.createVectorHelper(0, .0006249125, -1.325);
@@ -150,11 +152,14 @@ public final class WeaponPose {
         return Vec3.createVectorHelper(0, .34, .28);
     }
 
-    /** Fifty-tick remote crush reaches at tick ten, holds, then returns during the final ten ticks. */
+    /** Extend outside the sight line, close at the tick-ten detonation, absorb the recoil at the elbow. */
     public static Vec3 remoteHand(float progress) {
-        double reach = progress < .2F ? progress * 5 : progress < .8F ? 1 : (1 - progress) * 5;
-        reach = Math.max(0, Math.min(1, reach));
-        return Vec3.createVectorHelper(-1.05 + .15 * reach, .28 + .5 * reach, .50 - .6 * reach);
+        double reach = smooth(progress * 5);
+        double recoil = smooth((progress - .2) / .07) - smooth((progress - .27) / .15);
+        return Vec3.createVectorHelper(
+            -1.07 - .07 * reach,
+            .045 + .19 * reach - .095 * recoil,
+            .13 - .51 * reach + .14 * recoil);
     }
 
     public static Vec3 localSupport() {
@@ -185,6 +190,9 @@ public final class WeaponPose {
     public static Vec3 reloadOffset(WeaponKind kind, float progress) {
         if (progress <= 0 || progress >= 1) return Vec3.createVectorHelper(0, 0, 0);
         double reach = progress < .25 ? progress / .25 : progress < .65 ? 1 : (1 - progress) / .35;
+        // The QLZ drum and box slide through the same open side of the receiver.
+        // Keep both end faces between the two seats throughout the exchange.
+        if (kind == WeaponKind.QLZ04) return Vec3.createVectorHelper(-1.05 * reach, -.16 * reach, 0);
         double fetch = progress < .25 ? progress / .25 : progress < .65 ? (.65 - progress) / .4 : 0;
         return Vec3.createVectorHelper(-1.35 * reach, -.45 * fetch, -.35 * fetch);
     }
@@ -192,8 +200,8 @@ public final class WeaponPose {
     /** Left feed attachments sit ahead of the torso, including while ammunition is fetched. */
     public static Vec3 attachmentOffset(WeaponKind kind, String part, float progress) {
         if (!"magazine".equals(part) && !"belt".equals(part)) return Vec3.createVectorHelper(0, 0, 0);
-        Vec3 movement = "belt".equals(part) || kind == WeaponKind.QLZ04 ? reloadOffset(kind, progress)
-            : Vec3.createVectorHelper(0, 0, 0);
+        if (kind == WeaponKind.QLZ04) return reloadOffset(kind, progress);
+        Vec3 movement = "belt".equals(part) ? reloadOffset(kind, progress) : Vec3.createVectorHelper(0, 0, 0);
         // The imported attachment's rear edge is local Z=.42; -.1 places it at world forward=.1496.
         return movement.addVector(0, 0, -.1);
     }

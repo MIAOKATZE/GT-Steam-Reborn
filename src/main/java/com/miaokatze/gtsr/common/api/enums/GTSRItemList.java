@@ -151,6 +151,8 @@ public enum GTSRItemList implements IItemContainer {
     MimicAmmo762Pack,
     MimicAmmo20Pack,
     MimicAmmo35Pack,
+    PortableContainment,
+    ContainmentAmmo,
 
     ;
 

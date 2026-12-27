@@ -5,13 +5,17 @@ package com.miaokatze.gtsr.loader.recipes;
 
 import static com.miaokatze.gtsr.ContractSupport.check;
 import static com.miaokatze.gtsr.ContractSupport.checks;
+import static com.miaokatze.gtsr.ContractSupport.get;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -21,6 +25,7 @@ import net.minecraftforge.fluids.FluidStack;
 
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.dimension.prosperity.air.GTSRProsperityAirMaterials;
+import com.miaokatze.gtsr.common.isotope.IsotopeMaterials;
 
 import cpw.mods.fml.common.registry.GameData;
 import cpw.mods.fml.relauncher.Side;
@@ -37,7 +42,7 @@ import gregtech.api.util.GTRecipe;
 import gregtech.api.util.GTRecipeBuilder;
 
 /**
- * Production registration and native GT .277 lookup with isolated item identities and three source-equivalent
+ * Production registration and native GT .279 lookup with isolated item identities and three source-equivalent
  * schematic recipes. No FML mod lifecycle, game, complete modpack recipe graph or third-party transformer runs.
  */
 public final class PortableWeaponRecipeContracts {
@@ -55,9 +60,12 @@ public final class PortableWeaponRecipeContracts {
         GTSRItemList[] outputs = { GTSRItemList.PortableLM12, GTSRItemList.PortableT20, GTSRItemList.PortableQLZ04,
             GTSRItemList.PortableSingularity, GTSRItemList.Ammo762Pack, GTSRItemList.Ammo20Pack,
             GTSRItemList.Ammo35Pack, GTSRItemList.MimicAmmo762Pack, GTSRItemList.MimicAmmo20Pack,
-            GTSRItemList.MimicAmmo35Pack };
+            GTSRItemList.MimicAmmo35Pack, GTSRItemList.PortableContainment };
         for (GTSRItemList output : outputs) output.set(item("gtsr_contract:" + output.name()));
         GTSRItemList.SteamEntangledSingularity.set(item("gtsr_contract:singularity"));
+        GTSRItemList.CriticalSteamEntangledSingularity.set(item("gtsr_contract:critical"));
+        GTSRItemList.ContainmentAmmo.set(item("gtsr_contract:magazine"));
+        preparePowders();
 
         check(
             RecipeMaps.assemblerRecipes.getAllRecipes()
@@ -71,12 +79,12 @@ public final class PortableWeaponRecipeContracts {
         PortableWeaponRecipes.auditRegisteredRecipes();
         check(
             RecipeMaps.assemblerRecipes.getAllRecipes()
-                .size() == 13,
-            "ten production recipes plus three schematics");
+                .size() == 44,
+            "eleven single recipes, thirty interchangeable magazines and three schematics");
 
         List<GTRecipe> portable = new ArrayList<>();
-        int[] ticks = { 600, 800, 1000, 1200, 200, 300, 400, 1200, 1200, 1200 };
-        int[] eut = { 30, 120, 480, 1920, 30, 120, 480, 30720, 30720, 30720 };
+        int[] ticks = { 600, 800, 1000, 1200, 200, 300, 400, 1200, 1200, 1200, 1600 };
+        int[] eut = { 30, 120, 480, 1920, 30, 120, 480, 30720, 30720, 30720, 30720 };
         for (int i = 0; i < outputs.length; i++) {
             final GTSRItemList expected = outputs[i];
             List<GTRecipe> found = new ArrayList<>();
@@ -101,6 +109,7 @@ public final class PortableWeaponRecipeContracts {
             check(selectors == 1, "exactly one selector for " + expected);
             portable.add(recipe);
         }
+        checkMagazines(portable);
 
         GTRecipe qlz = portable.get(2);
         ItemStack[] oldQlz = inputs(qlz, 3);
@@ -139,7 +148,53 @@ public final class PortableWeaponRecipeContracts {
         qlz.mDuration = originalDuration;
         System.out.println(
             "PASS portable recipe lookup: checks=" + checks()
-                + " production=10 schematic_fixtures=3 selector=24 game_started=false full_modpack_graph=false");
+                + " production="
+                + portable.size()
+                + " schematic_fixtures=3 selector=24 game_started=false full_modpack_graph=false");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void preparePowders() throws Exception {
+        // Simulate GT++ item identities from the live catalog, excluding retired and ticking dusts.
+        Map<String, Item> powders = (Map<String, Item>) get(IsotopeMaterials.class, "POWDERS");
+        for (Object spec : (Object[]) get(get(IsotopeMaterials.class, "DATA"), "powders")) {
+            String key = (String) get(spec, "key");
+            if (key.startsWith("nuclide_") && !(boolean) get(spec, "legacy"))
+                powders.put(key, item("gtsr_contract:" + key));
+        }
+    }
+
+    private static void checkMagazines(List<GTRecipe> portable) {
+        Set<Item> powders = new HashSet<>();
+        int[] batches = new int[5];
+        for (GTRecipe recipe : RecipeMaps.assemblerRecipes.getAllRecipes()) {
+            if (!GTSRItemList.ContainmentAmmo.isStackEqual(recipe.mOutputs[0])) continue;
+            check(recipe.mDuration == 200 && recipe.mEUt == 7680, "IV magazine assembly takes ten seconds");
+            ItemStack[] items = inputs(recipe, -1);
+            check(items.length == 3 && recipe.mFluidInputs.length == 0, "two ingredients and a selector");
+            check(
+                GTSRItemList.CriticalSteamEntangledSingularity.isStackEqual(items[0]) && items[0].stackSize == 1,
+                "one critical singularity per batch");
+            int count = recipe.mOutputs[0].stackSize;
+            check(count == 1 || count == 2 || count == 4, "valid magazine batch");
+            batches[count]++;
+            Item powder = items[1].getItem();
+            check(powders.add(powder), "one magazine recipe per nuclide");
+            check(items[1].stackSize == (count == 1 ? 4 : 1), "powder cost per batch");
+            check(
+                powder.delegate.name()
+                    .endsWith("_crit") == (count == 4),
+                "sealed powders yield four");
+            check(
+                items[2].getItem() == ItemList.Circuit_Integrated.getItem() && items[2].getItemDamage() == 24,
+                "portable selector");
+            check(recipe.isRecipeInputEqual(true, new FluidStack[0], items), "batch can be consumed");
+            check(
+                items[0].stackSize == 0 && items[1].stackSize == 0 && items[2].stackSize == 1,
+                "consume the singularity and powder but retain the selector");
+            portable.add(recipe);
+        }
+        check(batches[1] == 12 && batches[2] == 8 && batches[4] == 10, "magazine batch distribution");
     }
 
     private static void unique(GTRecipe expected, GTRecipe cached, String scenario) {
@@ -222,6 +277,8 @@ public final class PortableWeaponRecipeContracts {
             ItemList.Electric_Piston_MV,
             ItemList.Electric_Piston_HV,
             ItemList.Field_Generator_EV,
+            ItemList.Field_Generator_LuV,
+            ItemList.Emitter_LuV,
             ItemList.Sensor_LuV)) item.set(item("gtsr_contract:" + item.name()));
         item("TConstruct:materials"); // Only the moss item's identity/meta is supplied; no TConstruct lifecycle runs.
         Fluid abyss = new Fluid("gtsr_portable_contract_abyss");

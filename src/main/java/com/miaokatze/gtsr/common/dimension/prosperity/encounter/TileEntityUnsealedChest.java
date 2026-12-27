@@ -12,6 +12,9 @@ import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
+import net.minecraft.network.NetworkManager;
+import net.minecraft.network.Packet;
+import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraftforge.common.util.FakePlayer;
@@ -33,6 +36,23 @@ public final class TileEntityUnsealedChest extends TileEntity implements IInvent
 
     public int getRewardTier() {
         return rewardTier;
+    }
+
+    @Override
+    public Packet getDescriptionPacket() {
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setInteger("rewardTier", rewardTier);
+        return new S35PacketUpdateTileEntity(xCoord, yCoord, zCoord, 1, tag);
+    }
+
+    @Override
+    public void onDataPacket(NetworkManager network, S35PacketUpdateTileEntity packet) {
+        rewardTier = Math.max(
+            0,
+            Math.min(
+                5,
+                packet.func_148857_g()
+                    .getInteger("rewardTier")));
     }
 
     public boolean canBeginReward() {

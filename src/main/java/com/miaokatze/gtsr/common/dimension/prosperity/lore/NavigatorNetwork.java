@@ -28,6 +28,7 @@ import net.minecraftforge.common.util.FakePlayer;
 import com.miaokatze.gtsr.client.lore.NavigatorClient;
 import com.miaokatze.gtsr.common.commands.RuinLocateCommand;
 import com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRuins;
+import com.miaokatze.gtsr.common.dimension.prosperity.travel.BeaconNavigationNetwork;
 import com.miaokatze.gtsr.common.network.ServerPacketAuthority;
 
 import cpw.mods.fml.common.FMLCommonHandler;
@@ -109,8 +110,19 @@ public final class NavigatorNetwork {
     }
 
     public static void open(EntityPlayerMP player) {
-        if (eligible(player)) NETWORK.sendTo(new Result(player, -1, 0, 0, 0), player);
-        else player.addChatMessage(new ChatComponentTranslation("gtsr.navigator.dimension"));
+        if (!eligible(player)) {
+            player.addChatMessage(new ChatComponentTranslation("gtsr.navigator.dimension"));
+        } else if (player.isSneaking()) {
+            // A late result from a closed panel must not re-pin the entrance after an explicit release.
+            ACTIVE.removeIf(job -> job.compass && job.player == player);
+            synchronized (QUEUE) {
+                QUEUE.removeIf(pending -> pending.player == player);
+                QUEUED.set(QUEUE.size());
+            }
+            boolean released = BeaconNavigationNetwork.unpin(player);
+            player.addChatMessage(
+                new ChatComponentTranslation(released ? "gtsr.navigator.released" : "gtsr.navigator.hint"));
+        } else NETWORK.sendTo(new Result(player, -1, 0, 0, 0), player);
     }
 
     private static boolean eligible(EntityPlayerMP player) {
@@ -161,7 +173,7 @@ public final class NavigatorNetwork {
                 continue;
             }
             job.lookup.step();
-            if (job.lookup.done()) job.complete.accept(job.lookup.result());
+            if (job.lookup.done()) job.complete.accept(job.compass ? job.lookup.compassResult() : job.lookup.result());
             else ACTIVE.addLast(job);
         }
     }
@@ -243,6 +255,7 @@ public final class NavigatorNetwork {
 
     private static void respond(EntityPlayerMP player, Query query, String id, int ox, int oz,
         RuinLocateCommand.Location nearest) {
+        if (nearest != null && !BeaconNavigationNetwork.pin(player, id, nearest.x, nearest.z)) nearest = null;
         Result result = new Result(
             player,
             query.index,
@@ -257,9 +270,7 @@ public final class NavigatorNetwork {
         if (nearest != null) player.addChatMessage(
             new ChatComponentTranslation(
                 "gtsr.navigator.found",
-                new ChatComponentTranslation(
-                    "forgotten_lake_court".equals(id) ? "lore.chapter.hanging_great_tree.title"
-                        : "lore.entry.structures." + id + ".title"),
+                new ChatComponentTranslation("lore.entry.structures." + id + ".title"),
                 nearest.x,
                 nearest.z,
                 result.distance));

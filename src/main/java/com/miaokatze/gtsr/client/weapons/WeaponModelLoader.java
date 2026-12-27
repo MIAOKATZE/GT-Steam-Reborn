@@ -26,7 +26,7 @@ public final class WeaponModelLoader {
     }
 
     // Forge owns any backend attached by its OBJ handler. Only our display lists require explicit deletion.
-    private static final ModelCache<String, IModelCustom> MODELS = new ModelCache<>(9, model -> {});
+    private static final ModelCache<String, IModelCustom> MODELS = new ModelCache<>(11, model -> {});
     private static boolean missingCasing;
 
     private WeaponModelLoader() {}

@@ -14,6 +14,7 @@ import com.miaokatze.gtsr.client.encounter.GlScope;
 import com.miaokatze.gtsr.client.weapons.outpost.CurvedAimTrajectoryRenderer;
 import com.miaokatze.gtsr.common.weapons.EntityWeaponProjectile;
 import com.miaokatze.gtsr.common.weapons.WeaponKind;
+import com.miaokatze.gtsr.common.weapons.WeaponMode;
 
 /** GT-Outpost ProjectileObjRenderer velocity-facing nose (+Z), MiaoKatze, AGPL-3.0-or-later. */
 final class PortableProjectileRenderer extends Render {
@@ -29,24 +30,42 @@ final class PortableProjectileRenderer extends Render {
         y += visual.yCoord - physicalY;
         z += visual.zCoord - physicalZ;
         if (kind == WeaponKind.SINGULARITY) {
+            if (entity.isDead || FieldMesh.eyeDistanceSquared(x, y, z) >= 112 * 112) return;
             try (GlScope scope = new GlScope()) {
-                GL11.glTranslated(x, y, z);
-                boolean critical = ((EntityWeaponProjectile) entity).critical();
-                GL11.glDisable(GL11.GL_TEXTURE_2D);
-                GL11.glDisable(GL11.GL_LIGHTING);
-                GL11.glEnable(GL11.GL_BLEND);
-                GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE);
-                GL11.glColor4f(critical ? .7F : 1, critical ? .2F : 1, 1, .9F);
-                GL11.glRotatef(entity.ticksExisted * 11, 0, 1, 0);
-                for (int ring = 0; ring < 3; ring++) {
-                    GL11.glRotatef(60, 1, 0, 0);
-                    GL11.glBegin(GL11.GL_LINE_LOOP);
-                    for (int i = 0; i < 24; i++) {
-                        double a = i * Math.PI * 2 / 24;
-                        GL11.glVertex3d(Math.cos(a) * .14, 0, Math.sin(a) * .14);
-                    }
-                    GL11.glEnd();
+                FieldMesh mesh = new FieldMesh(x, y, z);
+                boolean charged = projectile.mode() == WeaponMode.ALTERNATE;
+                int tint = PortableSingularityRenderer.color(projectile.critical());
+                double distance = mesh.distance();
+                double visible = FieldMesh.clamp((distance - .18) / .8) * FieldMesh.attenuation(distance, 112);
+                if (visible <= 0) return;
+                int steps = FieldMesh.low() || distance > 44 ? 3 : charged ? 8 : 6;
+                mesh.begin(true);
+                for (int i = 1; i <= steps; i++) {
+                    float age = i * (charged ? 2.2F : 1.6F) / steps;
+                    if (age > projectile.flightAge() - 1 + partial) break;
+                    Vec3 tail = visualPoint(projectile, partial - age);
+                    double power = visible * (1 - i / (steps + 1D));
+                    mesh.halo(
+                        tail.xCoord - visual.xCoord,
+                        tail.yCoord - visual.yCoord,
+                        tail.zCoord - visual.zCoord,
+                        0,
+                        (charged ? .135 : .092) * power,
+                        charged && i == 1 ? 0xFFBC7D : tint,
+                        .36 * power,
+                        0,
+                        6);
                 }
+                mesh.draw();
+                PortableSingularityRenderer.drawCore(
+                    mesh,
+                    projectile.flightAge() + partial,
+                    charged ? .127 : .086,
+                    .47,
+                    projectile.critical(),
+                    charged,
+                    true,
+                    visible);
             }
             return;
         }
@@ -63,7 +82,8 @@ final class PortableProjectileRenderer extends Render {
             float elevation = speed > 1e-6 ? (float) Math.toDegrees(Math.asin(vy / speed)) : -entity.rotationPitch;
             GL11.glRotatef(heading, 0, 1, 0);
             GL11.glRotatef(-elevation, 1, 0, 0);
-            float scale = projectile.fragment() ? .12F : .5F;
+            float scale = projectile.fragment() ? .12F
+                : kind == WeaponKind.LM12 ? .13F : kind == WeaponKind.T20 ? .27F : .36F;
             GL11.glScalef(scale, scale, scale);
             GL11.glEnable(GL11.GL_TEXTURE_2D);
             GL11.glEnable(GL11.GL_NORMALIZE);
@@ -77,13 +97,10 @@ final class PortableProjectileRenderer extends Render {
         Vec3 origin = projectile.visualOrigin(), direction = projectile.visualDirection();
         if (origin == null || direction == null)
             return Vec3.createVectorHelper(projectile.posX, projectile.posY, projectile.posZ);
-        return CurvedAimTrajectoryRenderer.point(
-            origin,
-            direction,
-            projectile.kind(),
-            Math.max(0, projectile.flightAge() - 1 + partial),
-            projectile.fragment(),
-            projectile.mode());
+        double age = Math.max(0, projectile.flightAge() - 1 + partial);
+        Vec3 point = CurvedAimTrajectoryRenderer
+            .point(origin, direction, projectile.kind(), age, projectile.fragment(), projectile.mode());
+        return WeaponView.flight(projectile, age, point);
     }
 
     protected ResourceLocation getEntityTexture(Entity entity) {

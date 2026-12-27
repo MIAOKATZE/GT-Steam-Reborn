@@ -12,9 +12,18 @@ public final class SceneBossCache {
 
     private Object world;
     private SceneBossSignal signal;
+    private int victoryTicks;
 
     public void receive(Object current, int dimension, UUID player, SceneBossSignal s) {
         if (current == null || !s.valid || !s.sane() || dimension != s.dimension || !s.player.equals(player)) return;
+        // A clear is a transition. The persistent site snapshot also reaches players returning to an empty treasury.
+        if (s.state != 3 || current != world
+            || signal == null
+            || signal.kind != s.kind
+            || !s.site.equals(signal.site)
+            || !s.player.equals(signal.player)
+            || signal.dimension != dimension) victoryTicks = 0;
+        else if (signal.state == 2) victoryTicks = 60;
         if (s.state == 1) {
             s.renderRevivalTicks = s.revivalTicks;
             if (current == world && signal != null
@@ -36,6 +45,7 @@ public final class SceneBossCache {
     }
 
     public void tick(Object current) {
+        if (victoryTicks > 0) victoryTicks--;
         if (current == null || current != world) clear();
         else if (signal != null && signal.state == 1) signal.renderRevivalTicks = Math
             .min(signal.revivalDuration(), Math.min(signal.revivalTicks + 10, signal.renderRevivalTicks + 1));
@@ -45,8 +55,13 @@ public final class SceneBossCache {
         return current != null && current == world ? signal : null;
     }
 
+    public boolean showVictory() {
+        return victoryTicks > 0;
+    }
+
     public void clear() {
         world = null;
         signal = null;
+        victoryTicks = 0;
     }
 }

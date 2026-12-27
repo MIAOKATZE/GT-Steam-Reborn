@@ -5,10 +5,11 @@ package com.miaokatze.gtsr.common.weapons;
 
 public enum WeaponKind {
 
-    LM12(0, "lm12", 2, 5, 1, 500, 15, 0, 50),
-    T20(1, "t20", 10, 8, 8, 160, 12, .005, 50),
-    QLZ04(2, "qlz04", 12, 10, 12, 60, 3, .035, 40),
-    SINGULARITY(3, "singularity", 0, 0, 20, 1, .45, .00315, 100);
+    LM12(0, "lm12", 4, 5, 1, 500, 15, 0, 50),
+    T20(1, "t20", 20, 8, 8, 160, 12, .005, 50),
+    QLZ04(2, "qlz04", 24, 10, 12, 60, 3, .035, 40),
+    SINGULARITY(3, "singularity", 0, 0, 20, 1, .45, .00315, 100),
+    CONTAINMENT(4, "containment", 720, 25, 80, 1, 4, 0, 0);
 
     public final int id, interval, capacity, reloadTicks;
     public final String modelKey;

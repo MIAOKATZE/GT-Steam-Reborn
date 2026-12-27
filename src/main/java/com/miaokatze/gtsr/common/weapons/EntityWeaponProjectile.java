@@ -15,10 +15,12 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.AxisAlignedBB;
-import net.minecraft.util.DamageSource;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
+import net.minecraftforge.common.util.ForgeDirection;
+
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EncounterHitboxes;
 
 import cpw.mods.fml.common.registry.IEntityAdditionalSpawnData;
 import io.netty.buffer.ByteBuf;
@@ -27,7 +29,7 @@ import io.netty.buffer.ByteBuf;
 public final class EntityWeaponProjectile extends Entity implements IEntityAdditionalSpawnData {
 
     private WeaponKind weapon = WeaponKind.LM12;
-    private EntityLivingBase shooter;
+    WeaponDamageSource.Launch launch;
     private UUID shooterId;
     private float damage, penetration;
     private int fire;
@@ -95,6 +97,7 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
             critical,
             shotEnchantments,
             mode == WeaponMode.ALTERNATE);
+        node.launch = launch;
         if (mode == WeaponMode.ALTERNATE) node.explodeInstantly();
         else worldObj.spawnEntityInWorld(node);
         setDead();
@@ -112,7 +115,7 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
     public EntityWeaponProjectile(World world, EntityLivingBase owner, WeaponKind kind, float damage, float penetration,
         int fire) {
         this(world);
-        this.shooter = owner;
+        launch = new WeaponDamageSource.Launch(owner, kind);
         shooterId = owner.getUniqueID();
         weapon = kind;
         this.damage = damage;
@@ -170,11 +173,13 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
         double nearest = eye.squareDistanceTo(target);
         for (Object object : world.getEntitiesWithinAABBExcludingEntity(
             owner,
-            owner.boundingBox.addCoord(look.xCoord * 100, look.yCoord * 100, look.zCoord * 100)
-                .expand(1, 1, 1))) {
+            EncounterHitboxes.candidates(
+                owner.boundingBox.addCoord(look.xCoord * 100, look.yCoord * 100, look.zCoord * 100)
+                    .expand(1, 1, 1)))) {
             Entity entity = (Entity) object;
             if (entity.isDead || !(entity instanceof EntityLivingBase) || !entity.canBeCollidedWith()) continue;
-            MovingObjectPosition hit = entity.boundingBox.expand(.1, .1, .1)
+            MovingObjectPosition hit = EncounterHitboxes.attackBounds(entity)
+                .expand(.1, .1, .1)
                 .calculateIntercept(eye, end);
             if (hit != null && eye.squareDistanceTo(hit.hitVec) < nearest) {
                 target = hit.hitVec;
@@ -223,12 +228,6 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
                     }
                 }
             }
-            if (shooter == null && shooterId != null) for (Object object : worldObj.loadedEntityList)
-                if (object instanceof EntityLivingBase && ((Entity) object).getUniqueID()
-                    .equals(shooterId)) {
-                        shooter = (EntityLivingBase) object;
-                        break;
-                    }
             // Minecraft's block DDA mutates its input Vec3; entity intersections need the original segment.
             MovingObjectPosition hit = worldObj.func_147447_a(
                 Vec3.createVectorHelper(start.xCoord, start.yCoord, start.zCoord),
@@ -254,27 +253,37 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
             }
             List<?> candidates = worldObj.getEntitiesWithinAABBExcludingEntity(
                 this,
-                boundingBox
-                    .addCoord(
-                        probeEnd.xCoord - start.xCoord,
-                        probeEnd.yCoord - start.yCoord,
-                        probeEnd.zCoord - start.zCoord)
-                    .expand(reach + .2, reach + .2, reach + .2));
+                EncounterHitboxes.candidates(
+                    boundingBox
+                        .addCoord(
+                            probeEnd.xCoord - start.xCoord,
+                            probeEnd.yCoord - start.yCoord,
+                            probeEnd.zCoord - start.zCoord)
+                        .expand(reach + .2, reach + .2, reach + .2)));
             for (Object object : candidates) {
                 Entity e = (Entity) object;
-                if (e.isDead || e == shooter
+                if (e.isDead || excludes(e, false)
                     || (weapon != WeaponKind.SINGULARITY && !(e instanceof EntityLivingBase))
                     || !e.canBeCollidedWith()) continue;
+                AxisAlignedBB bounds = EncounterHitboxes.attackBounds(e);
                 Vec3 contact;
-                if (airburst) contact = proximityIntercept(e.boundingBox, start, probeEnd, 1.5);
+                if (airburst) contact = proximityIntercept(bounds, start, probeEnd, 1.5);
                 else {
-                    MovingObjectPosition intercept = e.boundingBox.expand(reach, reach, reach)
-                        .calculateIntercept(start, probeEnd);
-                    contact = e.boundingBox.expand(reach, reach, reach)
-                        .isVecInside(start) ? start : intercept == null ? null : intercept.hitVec;
+                    AxisAlignedBB expanded = bounds.expand(reach, reach, reach);
+                    MovingObjectPosition intercept = expanded.calculateIntercept(start, probeEnd);
+                    contact = expanded.isVecInside(start) ? start : intercept == null ? null : intercept.hitVec;
                 }
                 double distance = contact == null ? Double.MAX_VALUE : start.squareDistanceTo(contact);
                 if (distance <= nearest) {
+                    // A near miss behind cover cannot fire the fuse. A direct path farther along the
+                    // same high-speed step can still reach the exposed part of the target.
+                    if (weapon == WeaponKind.T20 && !exposed(worldObj, contact, bounds)) {
+                        if (!airburst) continue;
+                        MovingObjectPosition direct = bounds.calculateIntercept(start, probeEnd);
+                        if (direct == null || start.squareDistanceTo(direct.hitVec) >= nearest) continue;
+                        contact = direct.hitVec;
+                        distance = start.squareDistanceTo(contact);
+                    }
                     nearest = distance;
                     hit = new MovingObjectPosition(e);
                     hit.hitVec = contact;
@@ -291,6 +300,25 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
         motionY -= fragment ? 0 : WeaponMode.gravity(weapon, mode);
     }
 
+    // An account can have another body before a shell lands. Preserve self-splash only for the original body.
+    boolean excludes(Entity target, boolean splash) {
+        return shooterId != null && shooterId.equals(target.getUniqueID())
+            && (!splash || launch == null || launch.get() != target);
+    }
+
+    // A restored UUID can credit damage, but cannot prove which life fired the shot. Resolve only at impact.
+    EntityLivingBase credit() {
+        if (launch != null) {
+            EntityLivingBase shooter = launch.get();
+            if (shooter == null || shooter.isDead) return null;
+            return shooter instanceof EntityPlayerMP player && !WeaponController.connected(player) ? null : shooter;
+        }
+        if (shooterId != null) for (Object object : worldObj.loadedEntityList)
+            if (object instanceof EntityLivingBase living && !living.isDead && shooterId.equals(living.getUniqueID()))
+                return living;
+        return null;
+    }
+
     private void impact(MovingObjectPosition hit) {
         Vec3 at = hit.hitVec == null ? Vec3.createVectorHelper(posX, posY, posZ) : hit.hitVec;
         if (weapon == WeaponKind.SINGULARITY) {
@@ -299,32 +327,39 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
             detonate();
             return;
         }
+        EntityLivingBase source = credit();
         if (!fragment && weapon == WeaponKind.QLZ04 && mode == WeaponMode.ALTERNATE) {
             splitFragments(at);
         } else if (!fragment && (weapon == WeaponKind.QLZ04 || weapon == WeaponKind.T20)) {
             double radius = weapon == WeaponKind.T20 ? (mode == WeaponMode.ALTERNATE ? 2.5 : 1) : 2;
+            Vec3 origin = weapon == WeaponKind.T20 ? blastOrigin(hit, at) : at;
             List<?> nearby = worldObj.getEntitiesWithinAABB(
                 EntityLivingBase.class,
-                AxisAlignedBB.getBoundingBox(
-                    at.xCoord - radius,
-                    at.yCoord - radius,
-                    at.zCoord - radius,
-                    at.xCoord + radius,
-                    at.yCoord + radius,
-                    at.zCoord + radius));
+                EncounterHitboxes.candidates(
+                    AxisAlignedBB.getBoundingBox(
+                        at.xCoord - radius,
+                        at.yCoord - radius,
+                        at.zCoord - radius,
+                        at.xCoord + radius,
+                        at.yCoord + radius,
+                        at.zCoord + radius)));
             for (Object o : nearby) {
                 EntityLivingBase e = (EntityLivingBase) o;
-                double dx = Math.max(e.boundingBox.minX, Math.min(at.xCoord, e.boundingBox.maxX)) - at.xCoord;
-                double dy = Math.max(e.boundingBox.minY, Math.min(at.yCoord, e.boundingBox.maxY)) - at.yCoord;
-                double dz = Math.max(e.boundingBox.minZ, Math.min(at.zCoord, e.boundingBox.maxZ)) - at.zCoord;
-                if (dx * dx + dy * dy + dz * dz <= radius * radius || e == hit.entityHit)
-                    applyDamage(e, damage, penetration, fire, this, shooter);
+                if (excludes(e, true)) continue;
+                if (e != hit.entityHit) {
+                    if (EncounterHitboxes.distanceSquared(e, at.xCoord, at.yCoord, at.zCoord) > radius * radius)
+                        continue;
+                    if (weapon == WeaponKind.T20 && !exposed(worldObj, origin, EncounterHitboxes.attackBounds(e)))
+                        continue;
+                }
+                applyDamage(e, damage, penetration, fire, this, source);
             }
         } else if (hit.entityHit instanceof EntityLivingBase)
-            applyDamage((EntityLivingBase) hit.entityHit, damage, penetration, fire, this, shooter);
+            applyDamage((EntityLivingBase) hit.entityHit, damage, penetration, fire, this, source);
         if (weapon != WeaponKind.LM12 && !fragment) {
             Effect effect = new Effect();
-            effect.entityId = shooter == null ? -1 : shooter.getEntityId();
+            effect.entityId = launch != null && source != null && source.worldObj == worldObj ? source.getEntityId()
+                : -1;
             effect.kind = weapon.id;
             effect.type = 1;
             effect.mode = mode;
@@ -334,6 +369,28 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
             effect.z = at.zCoord;
             WeaponNetwork.effect(worldObj, effect);
         }
+    }
+
+    /** Start just outside the struck face. Keep the true impact for damage radius and visuals. */
+    static Vec3 blastOrigin(MovingObjectPosition hit, Vec3 at) {
+        if (hit.typeOfHit != MovingObjectPosition.MovingObjectType.BLOCK) return at;
+        ForgeDirection face = ForgeDirection.getOrientation(hit.sideHit);
+        return at.addVector(face.offsetX * .001, face.offsetY * .001, face.offsetZ * .001);
+    }
+
+    /** Use the closest point on the actual combat hull, including the upper parts of large bosses. */
+    static boolean exposed(World world, Vec3 from, AxisAlignedBB hull) {
+        double x = Math.max(hull.minX, Math.min(hull.maxX, from.xCoord));
+        double y = Math.max(hull.minY, Math.min(hull.maxY, from.yCoord));
+        double z = Math.max(hull.minZ, Math.min(hull.maxZ, from.zCoord));
+        if (x == from.xCoord && y == from.yCoord && z == from.zCoord) return true;
+        // Vanilla DDA mutates its starting vector. Splash victims share the same explosion origin.
+        return world.func_147447_a(
+            Vec3.createVectorHelper(from.xCoord, from.yCoord, from.zCoord),
+            Vec3.createVectorHelper(x, y, z),
+            false,
+            true,
+            false) == null;
     }
 
     /** First contact with the exact rounded AABB, including fast segments that enter and leave in one tick. */
@@ -398,11 +455,11 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
             child.weapon = weapon;
             child.mode = mode;
             child.fragment = true;
-            child.shooter = shooter;
+            child.launch = launch;
             child.shooterId = shooterId;
             child.shotEnchantments = shotEnchantments;
             child.critical = critical;
-            child.damage = 2;
+            child.damage = 4F * (damage / WeaponKind.QLZ04.damage);
             child.penetration = penetration;
             child.fire = fire;
             child.visualOrigin = Vec3.createVectorHelper(at.xCoord, at.yCoord, at.zCoord);
@@ -465,28 +522,19 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
      */
     public static boolean applyDamage(EntityLivingBase target, float damage, float penetration, int fire,
         Entity projectile, EntityLivingBase shooter) {
-        if (target == null || target.isDead || target.isEntityInvulnerable()) return false;
-        if (target instanceof EntityPlayer && shooter instanceof EntityPlayer && target != shooter) {
-            if (!((EntityPlayer) shooter).canAttackPlayer((EntityPlayer) target)) return false;
-            if (shooter instanceof EntityPlayerMP && !((EntityPlayerMP) shooter).mcServer.isPVPEnabled()) return false;
-        }
-        int prior = target.hurtResistantTime;
-        target.hurtResistantTime = 0;
-        float armor = Math.max(0, target.getTotalArmorValue() - Math.max(0, penetration));
-        DamageSource source = new WeaponDamageSource(
+        if (target == null) return false;
+        EntityWeaponProjectile shot = projectile instanceof EntityWeaponProjectile ? (EntityWeaponProjectile) projectile
+            : null;
+        WeaponDamageSource source = new WeaponDamageSource(
             "gtsr.portable",
             projectile,
             shooter,
-            projectile instanceof EntityWeaponProjectile
-                ? ((EntityWeaponProjectile) projectile).shotEnchantments.looting
-                : 0).setProjectile()
-                    .setDamageBypassesArmor();
-        boolean accepted;
-        try {
-            accepted = target.attackEntityFrom(source, Math.max(0, damage) * (25 - Math.min(20, armor)) / 25f);
-        } finally {
-            target.hurtResistantTime = prior;
-        }
+            shot == null ? 0 : shot.shotEnchantments.looting);
+        source.setProjectile()
+            .setDamageBypassesArmor();
+        if (shot != null && shot.weapon == WeaponKind.QLZ04) source.setExplosion();
+        float armor = Math.max(0, target.getTotalArmorValue() - Math.max(0, penetration));
+        boolean accepted = source.hit(target, Math.max(0, damage) * (25 - Math.min(20, armor)) / 25f);
         if (accepted && fire > 0) target.setFire(Math.min(3, fire) * 5);
         return accepted;
     }
@@ -546,8 +594,9 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
             initialMuzzle = Vec3
                 .createVectorHelper(n.getDouble("muzzleX"), n.getDouble("muzzleY"), n.getDouble("muzzleZ"));
         }
+        launch = null;
         try {
-            if (n.hasKey("shooter")) shooterId = UUID.fromString(n.getString("shooter"));
+            shooterId = n.hasKey("shooter") ? UUID.fromString(n.getString("shooter")) : null;
         } catch (IllegalArgumentException ignored) {
             shooterId = null;
         }

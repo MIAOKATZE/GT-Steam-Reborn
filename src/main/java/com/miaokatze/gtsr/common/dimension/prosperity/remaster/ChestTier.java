@@ -3,72 +3,102 @@
 
 package com.miaokatze.gtsr.common.dimension.prosperity.remaster;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.miaokatze.gtsr.common.dimension.framework.structure.GTSRWorldgenHash;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.TileEntitySealedChest;
 
-/** Reward difficulty is independent of the seal. Rolls are stable per world/site/node, never world.rand. */
+/** Classify the challenge from the owning site. A local captain is not a dungeon boss. */
 public final class ChestTier {
-
-    private static final int RARE_PERCENT = 10;
 
     private ChestTier() {}
 
-    public static boolean bossReward(JsonObject node) {
-        return "combat".equals(RemasterRuntime.string(node, "unlockMode", ""))
-            && RemasterRuntime.string(node, "combatModule", "")
-                .endsWith("-boss-group");
+    public static boolean bossReward(RemasterSite site, JsonObject node) {
+        if (!"combat".equals(RemasterRuntime.string(node, "unlockMode", ""))) return false;
+        String module = RemasterRuntime.string(node, "combatModule", "");
+        return ("fallen_foundry".equals(site.prefab) && "foundry-boss-group".equals(module))
+            || ("subsided_factory".equals(site.prefab) && "factory-boss-group".equals(module));
     }
 
-    /** Legacy authoring flag retained for callers; it no longer grants non-boss tier V. */
-    public static boolean rareEligible(JsonObject node) {
-        String mode = RemasterRuntime.string(node, "unlockMode", "");
-        return ("combat".equals(mode) || "puzzle".equals(mode)) && node.has("rareTier5")
-            && node.get("rareTier5")
-                .getAsBoolean();
+    public static boolean antimemeReward(RemasterSite site, JsonObject node) {
+        if (!"fiction_expansion_project".equals(site.prefab)
+            || !"combat".equals(RemasterRuntime.string(node, "unlockMode", ""))
+            || !"antimeme-victory".equals(RemasterRuntime.string(node, "combatModule", ""))) return false;
+        return numberedVault(node, "antimeme-vault-", 10);
+    }
+
+    private static boolean numberedVault(JsonObject node, String prefix, int count) {
+        String id = RemasterRuntime.string(node, "id", "");
+        if (id.length() != prefix.length() + 1 || !id.startsWith(prefix)) return false;
+        int index = id.charAt(prefix.length()) - '0';
+        return index >= 0 && index < count;
+    }
+
+    /** Only the captain's vault is tied to both the captain and all barracks in that site. */
+    static boolean captain(RemasterSite site, JsonObject node) {
+        return "combat".equals(RemasterRuntime.string(node, "unlockMode", ""))
+            && (site.prefab + "-boss-group").equals(RemasterRuntime.string(node, "combatModule", ""))
+            && "medium".equals(RemasterRuntime.string(site.plan().metadata, "category", ""));
+    }
+
+    /** Stable per site. Select one vault without making successive visits reroll the contents. */
+    private static boolean vault(RemasterSite site, JsonObject node) {
+        String group = RemasterRuntime.string(node, "combatModule", ""), selected = null;
+        long best = 0;
+        for (JsonElement entry : RemasterRuntime.array(site.plan().metadata, "lootPlan7")) {
+            JsonObject candidate = entry.getAsJsonObject();
+            if (numberedVault(candidate, "deep-vault-", 3)
+                || !"combat".equals(RemasterRuntime.string(candidate, "unlockMode", ""))
+                || !group.equals(RemasterRuntime.string(candidate, "combatModule", ""))) continue;
+            long roll = GTSRWorldgenHash.splitmix64(hash(site, candidate, "vault"));
+            if (selected == null || roll > best) {
+                best = roll;
+                selected = RemasterRuntime.string(candidate, "id", "");
+            }
+        }
+        return RemasterRuntime.string(node, "id", "")
+            .equals(selected);
+    }
+
+    private static boolean defended(RemasterSite site, JsonObject node) {
+        String module = RemasterRuntime.string(node, "combatModule", "");
+        for (JsonElement entry : RemasterRuntime.array(site.plan().metadata, "encounterClusters7")) {
+            JsonObject group = entry.getAsJsonObject();
+            if (module.equals(RemasterRuntime.string(group, "id", ""))) return RemasterRuntime.array(group, "members")
+                .size() >= 3
+                || RemasterRuntime.array(group, "sealedSpawners")
+                    .size() > 0;
+        }
+        return false;
     }
 
     public static int resolveTier(RemasterSite site, JsonObject node) {
+        if (antimemeReward(site, node)) return 5;
+        if (bossReward(site, node)) return numberedVault(node, "deep-vault-", 3) || vault(site, node) ? 5 : 4;
+        if (captain(site, node)) return vault(site, node) ? 4 : 3;
         int fixed = clamp(RemasterRuntime.integer(node, "tier", 1));
         int lo = clamp(RemasterRuntime.integer(node, "tierMin", fixed));
         int hi = clamp(RemasterRuntime.integer(node, "tierMax", node.has("tierMin") ? lo : fixed));
-        if (hi < lo) hi = lo;
-        String mode = RemasterRuntime.string(node, "unlockMode", "");
-        boolean conditional = "combat".equals(mode) || "puzzle".equals(mode) || "story".equals(mode);
-        return resolve(
-            hash(site, node, "tier"),
-            hash(site, node, "special-tier"),
-            lo,
-            hi,
-            bossReward(node),
-            conditional);
+        int cap = 2;
+        if ("combat".equals(RemasterRuntime.string(node, "unlockMode", "")) && defended(site, node))
+            cap = RemasterRuntime.industrialBossSite(site) ? 4 : 3;
+        hi = Math.min(cap, Math.max(lo, hi));
+        lo = Math.min(lo, hi);
+        return lo + positive(GTSRWorldgenHash.splitmix64(hash(site, node, "tier")), hi - lo + 1);
     }
 
     public static int resolveNativeTier(TileEntitySealedChest tile, int fixed, boolean boss, boolean conditional) {
-        String key = tile.getWorldObj()
-            .getSeed() + ":"
-            + tile.getEncounterId()
-            + ":"
-            + tile.getPlatformId()
-            + ":"
-            + tile.xCoord
-            + ":"
-            + tile.yCoord
-            + ":"
-            + tile.zCoord;
         fixed = clamp(fixed);
-        return resolve(hash(key + ":tier"), hash(key + ":special-tier"), fixed, fixed, boss, conditional);
-    }
-
-    private static int resolve(long baseHash, long specialHash, int lo, int hi, boolean boss, boolean conditional) {
-        // Mix the identity hash before using its high 53 bits; FNV's low-bit modulus biases rare rolls.
-        int roll = (int) ((GTSRWorldgenHash.splitmix64(specialHash) >>> 11) / (double) GTSRWorldgenHash.UNIT_DIVISOR
-            * 100);
-        if (boss) return roll < RARE_PERCENT ? 5 : roll < RARE_PERCENT * 2 ? 4 : 3;
-        if (conditional && hi >= 4 && roll < RARE_PERCENT) return 4;
-        lo = Math.min(3, lo);
-        hi = Math.min(3, hi);
-        return lo + positive(baseHash, hi - lo + 1);
+        if (!boss) return Math.min(conditional ? 4 : 2, fixed);
+        // The old procedural ruins also classified minor guardians as bosses.
+        if (tile.getEncounterId()
+            .startsWith("echo:")) {
+            com.miaokatze.gtsr.common.dimension.prosperity.echo.RuinSite owner = com.miaokatze.gtsr.common.dimension.prosperity.echo.RuinsEncounterData
+                .get(tile.getWorldObj())
+                .site(tile.getEncounterId());
+            return owner != null && owner.kind < 2 && owner.kind >= 0 ? Math.max(3, fixed) : Math.min(2, fixed);
+        }
+        return Math.max(3, fixed);
     }
 
     public static int clamp(int tier) {

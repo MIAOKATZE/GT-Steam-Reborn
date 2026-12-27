@@ -16,6 +16,9 @@ public final class CompactSceneTerrain {
     // Both authored footprints fit with a natural apron; preserve the original surface anchor.
     public static final int HALF_X = 60, HALF_Z = 60, TRANSITION = 36;
     public static final int OUTER_X = HALF_X + TRANSITION, OUTER_Z = HALF_Z + TRANSITION;
+    // Preserve the branch grid and the outer biome check. New crane yards extend into the old apron.
+    private static final int INDUSTRIAL_EXTENSION = 15;
+    private static final int FACTORY_FLOOR_DEPTH = 52;
     private static final long SALT = 0x434F4D5041435438L;
     private static final Map<String, Branch[]> CACHE = new LinkedHashMap<String, Branch[]>(256, .75f, true) {
 
@@ -44,6 +47,11 @@ public final class CompactSceneTerrain {
 
         public int originZ() {
             return centerZ - (roster == 2 ? 78 : 60);
+        }
+
+        public boolean overlaps(int x0, int z0, int x1, int z1, int margin) {
+            int radius = outer(roster) + margin;
+            return x0 <= centerX + radius && x1 >= centerX - radius && z0 <= centerZ + radius && z1 >= centerZ - radius;
         }
 
         public boolean contains(int x, int z) {
@@ -143,7 +151,7 @@ public final class CompactSceneTerrain {
                     z = gz * CELL_SIZE + 128 + (int) Math.floorMod(h >>> 32, CELL_SIZE - 256);
                     if (ProsperityTerrainProfile.chainRosterIndexAt(seed, x >> 2, z >> 2) != roster) return;
                     y = ProsperityTerrainProfile.originalHeightAt(seed, x, z);
-                    if (y < 24 || y > (roster == 2 ? 140 : 200)) return;
+                    if (y < (roster == 0 ? FACTORY_FLOOR_DEPTH + 5 : 24) || y > (roster == 2 ? 140 : 200)) return;
                     for (Branch existing : branches)
                         if (Math.abs(x - existing.centerX) < outer(roster) + outer(existing.roster) + 24
                             && Math.abs(z - existing.centerZ) < outer(roster) + outer(existing.roster) + 24) return;
@@ -228,14 +236,15 @@ public final class CompactSceneTerrain {
 
     private static int blendedHeight(long seed, int x, int z, int dx, int dz, int surfaceY, int originalHeight,
         int roster) {
-        int half = roster == 2 ? 78 : HALF_X;
+        int extension = roster == 2 ? 0 : INDUSTRIAL_EXTENSION;
+        int half = roster == 2 ? 78 : HALF_X + extension;
         double edge = Math.max(Math.max(0, Math.abs(dx) - half), Math.max(0, Math.abs(dz) - half));
-        double t = Math.min(1.0D, edge / TRANSITION);
+        double t = Math.min(1.0D, edge / (TRANSITION - extension));
         double blend = t * t * (3.0D - 2.0D * t);
-        // Retain the authored 120-square foundation and courtyard, but give its apron broad,
-        // asymmetric knolls and shallow dry hollows. The compact support vanishes smoothly at
-        // both boundaries, so the native terrain outside the branch is byte-for-byte unchanged.
-        double relief = Math.sin(Math.PI * t) * Math.sin(Math.PI * t)
+        // Ease the shorter apron toward the original relief without a cliff at the crane tracks.
+        double relief = (TRANSITION - extension) / (double) TRANSITION
+            * Math.sin(Math.PI * t)
+            * Math.sin(Math.PI * t)
             * (Math.sin(dx / 19.0D + dz / 31.0D) * (roster == 1 ? 4.0D : 2.6D)
                 + Math.cos(dz / 17.0D - dx / 37.0D) * 1.4D);
         // South-facing entry routes stay broad and quiet; forest relief grows along the flanks.
@@ -263,34 +272,50 @@ public final class CompactSceneTerrain {
             // Broad, soil-covered factory knoll; foundry shoulders rise between the authored bays.
             double rim = Math.min(1D, Math.min(HALF_X - Math.abs(dx), HALF_Z - Math.abs(dz)) / 12D);
             double mound = roster == 0
-                ? 7D * Math.max(0D, 1D - Math.pow((dx - 12D) / 43D, 2) - Math.pow((dz + 23D) / 37D, 2))
+                ? 1.7D * Math.max(0D, 1D - Math.pow((dx - 12D) / 43D, 2) - Math.pow((dz + 23D) / 37D, 2))
                 : Math.min(2D, Math.max(0D, 1.4D + 1.1D * Math.sin(dx / 13D) + .8D * Math.cos(dz / 17D)));
             height += mound * rim;
         }
         return (int) Math.round(Math.max(originalHeight - 12, Math.min(originalHeight + 12, height)));
     }
 
-    public static int heightAt(long seed, int x, int z, int originalHeight) {
-        for (Branch b : cell(seed, Math.floorDiv(x, CELL_SIZE), Math.floorDiv(z, CELL_SIZE))) {
-            if (!b.contains(x, z)) continue;
-            return blendedHeight(seed, x, z, x - b.centerX, z - b.centerZ, b.surfaceY, originalHeight, b.roster);
+    // Keep the original admission survey and the whole industrial apron byte-for-byte stable. The
+    // largest branch has 128 - 114 blocks to its cell boundary, enough for a twelve-block crossfade.
+    static int heightAt(long seed, int x, int z) {
+        int gx = Math.floorDiv(x, CELL_SIZE), gz = Math.floorDiv(z, CELL_SIZE);
+        for (Branch b : branches(seed, gx, gz)) {
+            int dx = x - b.centerX, dz = z - b.centerZ;
+            int distance = Math.max(Math.abs(dx), Math.abs(dz)) - outer(b.roster);
+            if (distance >= 13) continue;
+            int original = ProsperityTerrainProfile.originalHeightAt(seed, x, z);
+            if (distance < 0) return blendedHeight(seed, x, z, dx, dz, b.surfaceY, original, b.roster);
+            if (distance <= 1) return original;
+            double t = (distance - 1) / 12D;
+            int wild = ProsperityTerrainProfile.reliefAt(seed, x, z, true);
+            return original + (int) Math.round((wild - original) * t * t * (3D - 2D * t));
         }
-        return originalHeight;
+        return ProsperityTerrainProfile.reliefAt(seed, x, z, true);
+    }
+
+    // The public API returns defensive copies. A terrain column only needs a read-only view.
+    private static synchronized Branch[] branches(long seed, int gx, int gz) {
+        Branch[] cached = CACHE.get(seed + ":" + gx + ":" + gz);
+        return cached != null ? cached : cell(seed, gx, gz);
     }
 
     /** A conservative column mask also protects explicitly authored AIR and the entry sightline. */
     public static boolean decorColumn(Branch b, int x, int z, int radius) {
         int dx = x - b.centerX, dz = z - b.centerZ;
         if (!b.contains(x - radius, z - radius) || !b.contains(x + radius, z + radius)) return false;
-        if (Math.abs(dx) <= outer(b.roster) - TRANSITION + radius + 2
-            && Math.abs(dz) <= outer(b.roster) - TRANSITION + radius + 2) return false;
+        int reserve = outer(b.roster) - TRANSITION + (b.roster == 2 ? 0 : INDUSTRIAL_EXTENSION) + radius + 2;
+        if (Math.abs(dx) <= reserve && Math.abs(dz) <= reserve) return false;
         int routeX = b.roster == 0 ? -42 : 0;
         return !(dz > HALF_Z && Math.abs(dx - routeX) <= 18 + radius);
     }
 
     /** Reserve only chunks intersecting these local branches from natural tree/scatter decoration. */
     public static boolean reservedChunk(long seed, int cx, int cz) {
-        for (Branch b : cell(seed, Math.floorDiv(cx << 4, CELL_SIZE), Math.floorDiv(cz << 4, CELL_SIZE)))
+        for (Branch b : branches(seed, Math.floorDiv(cx << 4, CELL_SIZE), Math.floorDiv(cz << 4, CELL_SIZE)))
             if ((cx << 4) <= b.centerX + outer(b.roster) && (cx << 4) + 15 >= b.centerX - outer(b.roster)
                 && (cz << 4) <= b.centerZ + outer(b.roster)
                 && (cz << 4) + 15 >= b.centerZ - outer(b.roster)) return true;

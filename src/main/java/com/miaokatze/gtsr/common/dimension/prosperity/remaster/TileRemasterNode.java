@@ -15,6 +15,18 @@ public final class TileRemasterNode extends TileEntity {
     public String siteId = "", nodeId = "", role = "", display = "{}";
     public NBTTagCompound geometryOrigin = new NBTTagCompound();
     private boolean loaded;
+    private BranchBeeSpawner bees;
+
+    public boolean isBeeSpawner() {
+        return bees != null;
+    }
+
+    void initializeBees(int delay) {
+        role = "branchBees";
+        bees = new BranchBeeSpawner(this, delay);
+        markDirty();
+        worldObj.markBlockForUpdate(xCoord, yCoord, zCoord);
+    }
 
     public void initialize(String site, String node, String role) {
         this.siteId = site;
@@ -36,6 +48,10 @@ public final class TileRemasterNode extends TileEntity {
 
     @Override
     public void updateEntity() {
+        if (bees != null) {
+            if (worldObj != null && !worldObj.isRemote) bees.updateSpawner();
+            return;
+        }
         if (worldObj != null && !worldObj.isRemote && siteId.isEmpty() && geometryOrigin.hasKey("site"))
             RemasterRuntime.initializeNatural(this);
         if (worldObj != null && !worldObj.isRemote && !siteId.isEmpty()) {
@@ -54,6 +70,7 @@ public final class TileRemasterNode extends TileEntity {
         siteId = n.getString("siteId");
         nodeId = n.getString("nodeId");
         role = n.getString("role");
+        bees = "branchBees".equals(role) ? new BranchBeeSpawner(this, n.getShort("beeDelay")) : null;
         display = n.hasKey("display") ? n.getString("display") : "{}";
         geometryOrigin = n.getCompoundTag("gtsr.remasterGeometryOrigin");
     }
@@ -64,13 +81,14 @@ public final class TileRemasterNode extends TileEntity {
         n.setString("siteId", siteId);
         n.setString("nodeId", nodeId);
         n.setString("role", role);
+        if (bees != null) n.setShort("beeDelay", (short) bees.spawnDelay);
         n.setString("display", display);
         n.setTag("gtsr.remasterGeometryOrigin", geometryOrigin);
     }
 
     @Override
     public net.minecraft.util.AxisAlignedBB getRenderBoundingBox() {
-        return "spawner".equals(role)
+        return isBeeSpawner() || "spawner".equals(role)
             ? net.minecraft.util.AxisAlignedBB
                 .getBoundingBox(xCoord - 1, yCoord - 1, zCoord - 1, xCoord + 2, yCoord + 2, zCoord + 2)
             : super.getRenderBoundingBox();

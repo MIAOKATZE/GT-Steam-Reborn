@@ -3,17 +3,104 @@
 
 package com.miaokatze.gtsr.common.dimension.prosperity.encounter;
 
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Set;
+import java.util.WeakHashMap;
+
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.NetworkManager;
 import net.minecraft.network.Packet;
 import net.minecraft.network.play.server.S35PacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.world.World;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.ChestTier;
+import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterRuntime;
 
 /** No inventory exists while sealed: automation cannot extract a deferred roll. */
 public class TileEntitySealedChest extends TileEntity {
+
+    // Server-thread only. Only gates with a pending transition need to listen, and none retain a world.
+    private static final Set<TileEntitySealedChest> WAITING = Collections.newSetFromMap(new WeakHashMap<>());
+    private boolean observed, ready, currentTier;
+    private String sealKind = "guards";
+    private long nextResist;
+    // Description only. The saved owner ledger remains the sole authority for unlocking.
+    private int[] targets;
+
+    public boolean isSealReady() {
+        return ready || openingTicks >= 0;
+    }
+
+    public String getSealKind() {
+        return sealKind;
+    }
+
+    public int remainingTargets() {
+        return targets == null ? 0 : targets[0];
+    }
+
+    public int targetCount() {
+        return targets == null ? 0 : targets[1];
+    }
+
+    public int cageMark(int index) {
+        return targets != null && index >= 0 && index + 2 < targets.length ? targets[index + 2] : 0;
+    }
+
+    private int[] pendingTargets() {
+        if (ready) return null;
+        if (!remasterSite.isEmpty()) return RemasterRuntime.sealTargets(this);
+        if (platform < 0 || encounter.startsWith("echo:")) return null;
+        ForgottenLakeEncounterData data = ForgottenLakeEncounterData.get(worldObj);
+        int total = data.guardCount(encounter, platform), remaining = total;
+        for (int i = 0; i < total; i++) if (data.guardDead(encounter, platform, i)) remaining--;
+        return new int[] { remaining, total };
+    }
+
+    private void observe() {
+        if (observed || worldObj == null || worldObj.isRemote || encounter.isEmpty()) return;
+        if (!currentTier) {
+            int revised = remasterSite.isEmpty() ? nativeTier(tier) : RemasterRuntime.rewardTier(this);
+            if (revised <= 0) return;
+            tier = revised;
+            currentTier = true;
+            markDirty();
+        }
+        sealKind = !altarInstance.isEmpty() ? "altar"
+            : !remasterSite.isEmpty() ? RemasterRuntime.sealKind(this)
+                : clickUnlock ? (storyEvent >= 0 ? "story" : "click") : platform < 0 ? "boss" : "guards";
+        ready = clickUnlock || allowed();
+        targets = pendingTargets();
+        observed = true;
+        if (!ready) WAITING.add(this);
+    }
+
+    public static void refresh(World world, String owner) {
+        if (world == null || world.isRemote || owner.isEmpty()) return;
+        WAITING.removeIf(chest -> {
+            if (chest.isInvalid()) return true;
+            if (chest.worldObj != world || !owner.equals(chest.encounter)) return false;
+            chest.ready = chest.allowed();
+            int[] next = chest.pendingTargets();
+            if (chest.ready || !Arrays.equals(next, chest.targets)) {
+                chest.targets = next;
+                world.markBlockForUpdate(chest.xCoord, chest.yCoord, chest.zCoord);
+            }
+            return chest.ready;
+        });
+    }
+
+    @Override
+    public void onChunkUnload() {
+        if (worldObj != null && !worldObj.isRemote) {
+            WAITING.remove(this);
+            observed = false;
+        }
+        super.onChunkUnload();
+    }
 
     private int tier = 1, platform = -1, openingTicks = -1;
     private String encounter = "";
@@ -74,6 +161,8 @@ public class TileEntitySealedChest extends TileEntity {
         platform = p;
         tier = ChestTier.clamp(t);
         if (remasterSite.isEmpty()) tier = nativeTier(tier);
+        currentTier = true;
+        observed = false;
         markDirty();
         worldObj.markBlockForUpdate(xCoord, yCoord, zCoord);
     }
@@ -127,6 +216,16 @@ public class TileEntitySealedChest extends TileEntity {
     }
 
     public void tryUnlockByClick(net.minecraft.entity.player.EntityPlayer player) {
+        if (worldObj == null || worldObj.isRemote || openingTicks >= 0) return;
+        observe();
+        unlock(player);
+        if (openingTicks < 0 && worldObj.getTotalWorldTime() >= nextResist) {
+            nextResist = worldObj.getTotalWorldTime() + 16;
+            worldObj.playSoundEffect(xCoord + .5, yCoord + .5, zCoord + .5, "gtsr:seal.resist", .52F, 1F);
+        }
+    }
+
+    private void unlock(net.minecraft.entity.player.EntityPlayer player) {
         if (!altarInstance.isEmpty()) {
             if (com.miaokatze.gtsr.common.dimension.prosperity.altar.SpacetimeAltarStory.chestClick(player, this)
                 && openingTicks < 0) startOpening();
@@ -149,7 +248,7 @@ public class TileEntitySealedChest extends TileEntity {
 
     private void startOpening() {
         openingTicks = 0;
-        worldObj.playSoundEffect(xCoord + .5, yCoord + .5, zCoord + .5, "portal.trigger", .45F, 1.5F);
+        worldObj.playSoundEffect(xCoord + .5, yCoord + .5, zCoord + .5, "gtsr:seal.wake", .66F, 1F);
         markDirty();
         worldObj.markBlockForUpdate(xCoord, yCoord, zCoord);
     }
@@ -172,6 +271,7 @@ public class TileEntitySealedChest extends TileEntity {
             }
             return;
         }
+        if (!observed) observe();
         // Clearing a fight unlocks the seal; opening still starts only with a player's right click.
         if (openingTicks < 0) return;
         if (++openingTicks < 60) {
@@ -240,6 +340,8 @@ public class TileEntitySealedChest extends TileEntity {
 
     public void readFromNBT(NBTTagCompound n) {
         super.readFromNBT(n);
+        observed = false;
+        currentTier = n.getBoolean("gradedSeal");
         tier = n.hasKey("tier") ? Math.max(1, Math.min(5, n.getInteger("tier"))) : 1;
         platform = n.hasKey("platform") ? n.getInteger("platform") : -1;
         encounter = n.getString("encounter");
@@ -255,6 +357,7 @@ public class TileEntitySealedChest extends TileEntity {
 
     public void writeToNBT(NBTTagCompound n) {
         super.writeToNBT(n);
+        n.setBoolean("gradedSeal", currentTier);
         n.setInteger("tier", tier);
         n.setInteger("platform", platform);
         n.setString("encounter", encounter);
@@ -270,11 +373,22 @@ public class TileEntitySealedChest extends TileEntity {
 
     public Packet getDescriptionPacket() {
         NBTTagCompound n = new NBTTagCompound();
-        writeToNBT(n);
+        observe();
+        n.setInteger("tier", tier);
+        n.setInteger("opening", openingTicks);
+        n.setBoolean("ready", isSealReady());
+        n.setString("kind", sealKind);
+        if (targets != null) n.setIntArray("targets", targets);
         return new S35PacketUpdateTileEntity(xCoord, yCoord, zCoord, 1, n);
     }
 
     public void onDataPacket(NetworkManager n, S35PacketUpdateTileEntity p) {
-        readFromNBT(p.func_148857_g());
+        NBTTagCompound tag = p.func_148857_g();
+        tier = ChestTier.clamp(tag.getInteger("tier"));
+        openingTicks = tag.getInteger("opening");
+        ready = tag.getBoolean("ready");
+        sealKind = tag.getString("kind");
+        int[] next = tag.getIntArray("targets");
+        targets = next.length == 2 || next.length == 6 ? next : null;
     }
 }

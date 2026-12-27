@@ -1,9 +1,13 @@
 package com.miaokatze.gtsr.crossmod.bq;
 
+import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
 import java.util.function.Consumer;
+import java.util.zip.CRC32;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
@@ -281,6 +285,7 @@ public final class BqInjectionSafetyRegression {
         migrationPersistence(null);
         for (String family : new String[] { "checkbox", "retrieval", "crafting", "location" }) migrationPersistence(family);
 
+        archiveContracts();
         check("server-start injection never broadcasts, including skip, refresh and prune passes",
             betterquesting.network.handlers.NetSettingSync.sends == 0
                 && betterquesting.network.handlers.NetQuestSync.sends == 0
@@ -288,6 +293,82 @@ public final class BqInjectionSafetyRegression {
 
         System.out.println("BQ native checks="+checks+" failures="+failures);
         if(failures!=0)throw new AssertionError(failures+" BQ safety regressions");
+    }
+
+    private static final String PACK = "assets/gtsr/bqquests/";
+    private static final String CHAPTER = PACK + "QuestLines/sample/QuestLine.json";
+    private static final String NODE = PACK + "QuestLines/sample/entry.json";
+    private static final String TASK = PACK + "Quests/sample/quest.json";
+
+    private static void packedManifest() {
+        JsonObject index = index(), lineSpec = spec(index);
+        lineSpec.addProperty("lineFile", CHAPTER);
+        JsonObject entry = lineSpec.getAsJsonArray("entries").get(0).getAsJsonObject();
+        entry.addProperty("entryFile", NODE);
+        entry.addProperty("questFile", TASK);
+        writeIndex(index);
+    }
+
+    private static void archive(boolean includeNode, boolean corrupt) throws Exception {
+        ByteArrayOutputStream data = new ByteArrayOutputStream();
+        int last;
+        try (ZipOutputStream zip = new ZipOutputStream(data)) {
+            // Deliberately not the manifest traversal order.
+            for (String name : new String[] { TASK, NODE, CHAPTER }) {
+                if (!includeNode && NODE.equals(name)) continue;
+                String source = TASK.equals(name) ? "quest.json" : NODE.equals(name) ? "entry.json" : "line.json";
+                byte[] bytes = (read(source).toString() + " ").getBytes(StandardCharsets.UTF_8);
+                CRC32 checksum = new CRC32();
+                checksum.update(bytes);
+                ZipEntry record = new ZipEntry(name);
+                record.setMethod(ZipEntry.STORED);
+                record.setSize(bytes.length);
+                record.setCrc(checksum.getValue());
+                zip.putNextEntry(record);
+                zip.write(bytes);
+                zip.closeEntry();
+            }
+            last = data.size() - 1;
+        }
+        byte[] bytes = data.toByteArray();
+        if (corrupt) bytes[last] = 9; // Still valid JSON, only CRC distinguishes this edit.
+        Files.write(resources.resolve(PACK + "leaves.zip"), bytes);
+    }
+
+    private static void rejectedPack(String kind) {
+        NBTTagCompound before = live.writeToNBT(new NBTTagCompound());
+        NBTTagCompound progress = live.writeProgressToNBT(new NBTTagCompound(), null);
+        BqQuestInjector.inject();
+        check(kind, QuestDatabase.INSTANCE.size() == 1 && QuestDatabase.INSTANCE.get(QUEST) == live
+            && line.get(QUEST) != null && !stamp() && before.equals(live.writeToNBT(new NBTTagCompound()))
+            && progress.equals(live.writeProgressToNBT(new NBTTagCompound(), null)));
+    }
+
+    private static void archiveContracts() throws Exception {
+        reset();
+        packedManifest();
+        archive(false, false);
+        rejectedPack("missing archived node aborts before mutation");
+        archive(true, true);
+        rejectedPack("corrupt stored leaf aborts before mutation");
+        edit("entry.json", q -> q.addProperty("questIDLow:4", 2));
+        archive(true, false);
+        rejectedPack("archived node still requires matching quest identity");
+        edit("entry.json", q -> q.addProperty("questIDLow:4", 1));
+        archive(true, false);
+        injectAndSave();
+        check("fresh archive refreshes, preserves claims and stamps after save",
+            stamp() && claimed(live) && "replacement".equals(live.getProperty(NativeProps.NAME)));
+
+        reset();
+        packedManifest();
+        write(CHAPTER, read("line.json"));
+        write(TASK, read("quest.json"));
+        rejectedPack("partial loose tree cannot take a node from an older archive");
+        write(NODE, read("entry.json"));
+        archive(true, true);
+        injectAndSave();
+        check("complete loose tree takes precedence over archive", stamp() && claimed(live));
     }
 
     private static void definitionStampRegression() throws Exception {

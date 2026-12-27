@@ -40,6 +40,16 @@ final class TestLabMetadata {
     private TestLabMetadata() {}
 
     static LabCase describe(TestLabTask task) {
+        if (task instanceof TestLabRoyalCourt) {
+            return new LabCase(
+                task.id(),
+                task.displayName(),
+                "server",
+                new LinkedHashSet<>(
+                    Arrays.asList("group:prosperity", "world:isolated-host", "in-process-test-player", "destructive")),
+                false,
+                false);
+        }
         if (task instanceof TestLabNativeTerminalOpen) {
             return new LabCase(
                 task.id(),
@@ -51,12 +61,13 @@ final class TestLabMetadata {
                 false,
                 false);
         }
-        if (task instanceof TestLabRecipeConflicts) {
+        if (task instanceof TestLabRecipeConflicts || task instanceof TestLabProsperity) {
+            String auditGroup = task instanceof TestLabProsperity ? "group:prosperity" : "group:recipes";
             return new LabCase(
                 task.id(),
                 task.displayName(),
                 "server",
-                new LinkedHashSet<>(Arrays.asList("group:recipes", "mutation:none", "input:no-os-input", "followup")),
+                new LinkedHashSet<>(Arrays.asList(auditGroup, "mutation:none", "input:no-os-input", "followup")),
                 false,
                 false);
         }

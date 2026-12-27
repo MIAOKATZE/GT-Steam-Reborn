@@ -37,6 +37,7 @@ public final class TestLabSupport implements LabModule, LabLifecycle {
         TestLabDimension.register();
         if (TestLabDimension.enabled()) {
             TestLabRuntime.register();
+            if (System.getProperty(RaidSync.KEY + "run") != null) RaidSync.register();
             LabRegistry.register(this);
             MiaoTestCommand.registerOpisHoldHook(id(), new MiaoTestCommand.OpisHoldHook() {
 

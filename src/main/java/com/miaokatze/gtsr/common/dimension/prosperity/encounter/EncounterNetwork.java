@@ -48,6 +48,10 @@ public final class EncounterNetwork {
         send(p, new Signal(p, 0, active, remaining, -1, 0, 0, 0));
     }
 
+    static void flight(EntityPlayerMP p, boolean locked) {
+        send(p, new Signal(p, 2, locked, 0, -1, 0, 0, 0));
+    }
+
     public static void guidance(EntityPlayerMP p, int entity, double x, double y, double z) {
         send(p, new Signal(p, 1, true, 0, entity, x, y, z));
     }
@@ -92,7 +96,7 @@ public final class EncounterNetwork {
             y = b.readDouble();
             z = b.readDouble();
             active = flag == 1;
-            valid = kind <= 1 && flag <= 1
+            valid = kind <= 2 && flag <= 1
                 && remaining <= 32
                 && entity >= -1
                 && Double.isFinite(x)

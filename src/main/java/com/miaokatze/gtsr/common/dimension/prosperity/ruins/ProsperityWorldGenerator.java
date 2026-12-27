@@ -3,6 +3,7 @@
 
 package com.miaokatze.gtsr.common.dimension.prosperity.ruins;
 
+import java.util.Collection;
 import java.util.Random;
 
 import net.minecraft.world.World;
@@ -16,6 +17,8 @@ import com.miaokatze.gtsr.common.dimension.framework.structure.PlacementGate;
 import com.miaokatze.gtsr.common.dimension.framework.structure.StructureBuilder;
 import com.miaokatze.gtsr.common.dimension.framework.structure.StructureRegistry;
 import com.miaokatze.gtsr.common.dimension.prosperity.ProsperityTerrainProfile;
+import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterSite;
+import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterWorldgen;
 import com.miaokatze.gtsr.common.dimension.prosperity.ruins.city.CityBlockResolver;
 import com.miaokatze.gtsr.common.dimension.prosperity.ruins.city.CityPlan;
 import com.miaokatze.gtsr.common.dimension.prosperity.ruins.city.CityPlanner;
@@ -135,15 +138,13 @@ public class ProsperityWorldGenerator implements IWorldGenerator, GTSROwnedGener
             return;
         }
         // Saved legacy buildings remain in the world; do not resume their geometry, nodes or actors.
-        boolean authored = com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterWorldgen
-            .generate(world, chunkX, chunkZ);
+        Collection<RemasterSite> authored = RemasterWorldgen.generateSites(world, chunkX, chunkZ);
         final long worldSeed = world.getSeed();
         if (com.miaokatze.gtsr.common.dimension.prosperity.CompactSceneTerrain
             .reservedChunk(worldSeed, chunkX, chunkZ)) {
             com.miaokatze.gtsr.common.dimension.prosperity.CompactSceneDecor.decorate(world, chunkX, chunkZ);
             return;
         }
-        if (authored) return;
         // 每 chunk 一个钳制 Sink：越界写入协议层丢弃并计数（每 256 chunk 汇总日志，02 代码 15 越界瑕疵修复）
         final BlockSink sink = new ChunkClampedSink(world, chunkX, chunkZ);
         // P17 S-B2：本 chunk 的 L1 名册下标<b>只解析一次</b>，机器权重 / 散布权重 / 植被档三族共用
@@ -158,8 +159,14 @@ public class ProsperityWorldGenerator implements IWorldGenerator, GTSROwnedGener
         // 沼泽中等、荒漠零树，并新增花/新草/沙砾三件；城 buffer 窗由上方 citiesNear return 天然保证——
         // <b>T7 起树趟扩三档（灌木/普通/巨树），植被身份走 vegRosterIndex</b>（sanzu 平面档当趟生效，
         // 见 {@link #vegRosterIndex}；机器/散布/结构仍用 GenLayer 面 rosterIndex，不受影响）——
-        ProsperityDecorPlacer
-            .decorate(world, worldSeed, chunkX, chunkZ, vegRosterIndex(worldSeed, chunkX, chunkZ, rosterIndex), sink);
+        int tier = vegRosterIndex(worldSeed, chunkX, chunkZ, rosterIndex);
+        if (authored.isEmpty()) {
+            ProsperityDecorPlacer.decorate(world, worldSeed, chunkX, chunkZ, tier, sink);
+        } else {
+            // Low plants and scree can fill the open corners without cutting a tree at a wall or blocking a door.
+            BlockSink outside = RemasterWorldgen.uncoveredGround(authored, chunkX, chunkZ, sink);
+            ProsperityDecorPlacer.decorate(world, worldSeed, chunkX, chunkZ, tier, outside, true);
+        }
         // Authored cache/machine/outpost/ruin families are selected by RemasterPlanner above.
     }
 

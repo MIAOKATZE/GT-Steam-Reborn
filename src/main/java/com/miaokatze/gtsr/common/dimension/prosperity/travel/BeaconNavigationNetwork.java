@@ -61,6 +61,32 @@ public final class BeaconNavigationNetwork {
         return false;
     }
 
+    /** Called only on the server thread, with the entrance returned by the bounded structure lookup. */
+    public static boolean pin(EntityPlayerMP player, String structure, int x, int z) {
+        if (!(player.worldObj.provider instanceof WorldProviderProsperityRuins) || !SurveyTarget.inBounds(x, z))
+            return false;
+        SurveyTarget.pin(player.getEntityData(), player.dimension, player.worldObj.getSeed(), structure, x, z);
+        syncSurvey(player, new int[] { x, z });
+        return true;
+    }
+
+    public static boolean unpin(EntityPlayerMP player) {
+        if (!SurveyTarget.clear(player.getEntityData())) return false;
+        syncSurvey(player, null);
+        return true;
+    }
+
+    private static void syncSurvey(EntityPlayerMP player, int[] position) {
+        Session session = SESSIONS.get(player);
+        if (session == null || session.player.get() != player
+            || session.world.get() != player.worldObj
+            || session.connection.get() != player.playerNetServerHandler) return;
+        session.pinned = position != null;
+        Target packet = new Target(session.nonce, player.dimension, position);
+        if (session.pinned) packet.reason = Reason.SURVEY;
+        NETWORK.sendTo(packet, player);
+    }
+
     public static void resetServerState() {
         synchronized (QUEUE) {
             QUEUE.clear();
@@ -93,6 +119,11 @@ public final class BeaconNavigationNetwork {
                         // Vanilla respawn can reuse Entity.equals IDs; replace the weak key as well.
                         SESSIONS.remove(player);
                         SESSIONS.put(player, session);
+                        if (player.worldObj.provider instanceof WorldProviderProsperityRuins) {
+                            int[] entrance = SurveyTarget
+                                .read(player.getEntityData(), player.dimension, player.worldObj.getSeed());
+                            if (entrance != null) syncSurvey(player, entrance);
+                        }
                     }
                     // Ack even without a beacon. Repeated hello packets do not reset targets or cause index queries.
                     if (session.lastHelloTick == Long.MIN_VALUE || player.ticksExisted - session.lastHelloTick >= 80) {
@@ -118,7 +149,8 @@ public final class BeaconNavigationNetwork {
                     iterator.remove();
                     continue;
                 }
-                if (!carries(player)) continue;
+                // A fixed entrance needs no inventory scans, generated-owner searches or periodic packets.
+                if (session.pinned || !carries(player)) continue;
                 if (player.dimension == 0)
                     SpacetimeAltarNavigationSearch.keepAlive(player.worldObj, player.posX, player.posZ);
                 if (player.ticksExisted % 40 != 0) continue;
@@ -185,7 +217,7 @@ public final class BeaconNavigationNetwork {
         final WeakReference<NetHandlerPlayServer> connection;
         final long nonce;
         final BeaconTargetLock target = new BeaconTargetLock();
-        private boolean sent;
+        private boolean sent, pinned;
         private int[] lastTarget;
         long lastHelloTick = Long.MIN_VALUE;
 
@@ -251,7 +283,8 @@ public final class BeaconNavigationNetwork {
 
     public enum Reason {
         NONE,
-        UNAVAILABLE
+        UNAVAILABLE,
+        SURVEY
     }
 
     public static final class Target implements IMessage {
@@ -297,10 +330,10 @@ public final class BeaconNavigationNetwork {
             int ordinal = buf.readUnsignedByte();
             if (ordinal >= Reason.values().length) return;
             reason = Reason.values()[ordinal];
-            valid = nonce != 0 && Math.abs((long) x) <= 30000000
-                && Math.abs((long) z) <= 30000000
+            valid = nonce != 0 && SurveyTarget.inBounds(x, z)
                 && (!acknowledgement || !found && reason == Reason.NONE)
-                && (dimension == 0 || reason == Reason.NONE);
+                && (reason != Reason.UNAVAILABLE || dimension == 0)
+                && (reason != Reason.SURVEY || dimension != 0 && found);
         }
     }
 

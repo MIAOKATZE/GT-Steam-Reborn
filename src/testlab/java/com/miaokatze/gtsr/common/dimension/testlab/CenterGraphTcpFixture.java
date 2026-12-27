@@ -110,7 +110,7 @@ public final class CenterGraphTcpFixture {
             MinecraftServer server = MinecraftServer.getServer();
             WorldServer world = server.worldServerForDimension(0);
             if (!ready) {
-                verifyWorld(world);
+                verifyWorld(world, ownedWorld, runId);
                 write(receiptDir, "server-ready.json", Collections.singletonMap("runId", runId));
                 ready = true;
             }
@@ -250,7 +250,7 @@ public final class CenterGraphTcpFixture {
         done = true;
     }
 
-    private void verifyWorld(WorldServer world) throws IOException {
+    static void verifyWorld(WorldServer world, Path ownedWorld, String runId) throws IOException {
         Path actual = world.getSaveHandler()
             .getWorldDirectory()
             .toPath()

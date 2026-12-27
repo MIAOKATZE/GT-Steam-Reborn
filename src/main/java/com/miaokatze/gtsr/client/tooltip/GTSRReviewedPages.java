@@ -26,6 +26,7 @@ import net.minecraft.util.ResourceLocation;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.miaokatze.gtsr.client.weapons.WeaponKeys;
 import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.items.SpacetimeAnchorBeacon;
@@ -242,6 +243,13 @@ public final class GTSRReviewedPages {
                         if (!block.has("variant")) out.block(GTSRReviewedCurve.chart(block));
                         else if (block.get("variant")
                             .getAsInt() == variant) out.chart(id, labels, GTSRReviewedCurve.chart(block));
+                    }
+                    case "line" -> {
+                        out.input(
+                            WeaponKeys.tooltip(
+                                block.get("text")
+                                    .getAsString()));
+                        cache[0] = false;
                     }
                     case "dynamic" -> {
                         String binding = block.get("binding")

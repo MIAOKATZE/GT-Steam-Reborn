@@ -8,6 +8,7 @@ import java.util.UUID;
 import net.minecraft.entity.player.EntityPlayerMP;
 
 import com.miaokatze.gtsr.client.lore.LoreClient;
+import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterRollout;
 
 import cpw.mods.fml.common.network.NetworkRegistry;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
@@ -37,7 +38,7 @@ public final class LoreNetwork {
 
         public int dimension, progress, sceneEntries, sceneBattles;
         public UUID player;
-        public boolean open, kingUnlocked, valid;
+        public boolean open, kingUnlocked, mimeticDefeated, fictionFinished, valid;
 
         public Snapshot() {}
 
@@ -49,13 +50,16 @@ public final class LoreNetwork {
             progress = HistoryProgress.snapshot(p);
             sceneEntries = HistoryProgress.sceneEntries(p);
             sceneBattles = HistoryProgress.sceneBattles(p);
+            mimeticDefeated = p.func_147099_x()
+                .hasAchievementUnlocked(ProsperityAchievements.ACHIEVEMENTS.get("defeat.do-02"));
+            fictionFinished = HistoryProgress.hasFinishedFiction(p);
             valid = true;
         }
 
         @Override
         public void fromBytes(ByteBuf buf) {
             valid = false;
-            if (buf.readableBytes() != 34) return;
+            if (buf.readableBytes() != 36) return;
             dimension = buf.readInt();
             player = new UUID(buf.readLong(), buf.readLong());
             int openByte = buf.readUnsignedByte();
@@ -63,12 +67,18 @@ public final class LoreNetwork {
             progress = buf.readInt();
             sceneEntries = buf.readInt();
             sceneBattles = buf.readInt();
+            int mimeticByte = buf.readUnsignedByte();
+            int finishedByte = buf.readUnsignedByte();
             if (openByte > 1 || kingByte > 1
+                || mimeticByte > 1
+                || finishedByte > 1
                 || (progress & ~HistoryProgress.VALID_MASK) != 0
                 || (sceneEntries & ~HistoryProgress.VALID_MASK) != 0
                 || (sceneBattles & ~HistoryProgress.VALID_MASK) != 0) return;
             open = openByte == 1;
             kingUnlocked = kingByte == 1;
+            mimeticDefeated = mimeticByte == 1;
+            fictionFinished = finishedByte == 1;
             valid = true;
         }
 
@@ -82,6 +92,8 @@ public final class LoreNetwork {
             buf.writeInt(progress);
             buf.writeInt(sceneEntries);
             buf.writeInt(sceneBattles);
+            buf.writeBoolean(mimeticDefeated);
+            buf.writeBoolean(fictionFinished);
         }
     }
 
@@ -125,8 +137,13 @@ public final class LoreNetwork {
             }
             boolean known = key.equals("lore.chapter.hanging_great_tree.title")
                 || key.equals("lore.entry.structures.spacetime_altar.title");
-            for (String id : com.miaokatze.gtsr.common.dimension.prosperity.echo.RuinSite.NAMES)
-                known |= key.equals("lore.entry.structures." + id + ".title");
+            String prefix = "lore.entry.structures.";
+            if (!known && key.length() > prefix.length() + 6 && key.startsWith(prefix) && key.endsWith(".title")) {
+                String id = key.substring(prefix.length(), key.length() - 6);
+                known = RemasterRollout.isActive(id);
+                if (!known) for (String legacy : com.miaokatze.gtsr.common.dimension.prosperity.echo.RuinSite.NAMES)
+                    known |= legacy.equals(id);
+            }
             valid = !buf.isReadable() && key.length() <= 120 && known;
         }
     }

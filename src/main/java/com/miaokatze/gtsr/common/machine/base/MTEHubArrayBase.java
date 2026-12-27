@@ -466,6 +466,10 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
             return;
         }
 
+        if (com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionTimeline.confined(player.worldObj)) {
+            player.addChatMessage(new net.minecraft.util.ChatComponentTranslation("gtsr.mimetic.active"));
+            return;
+        }
         World targetWorld = HubTeleportUtil.resolveTargetWorld(player, dim);
         if (targetWorld == null) {
             GTUtility.sendChatToPlayer(player, StatCollector.translateToLocal("gtsr.hub_status.teleport_fail_dim"));

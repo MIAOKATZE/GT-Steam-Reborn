@@ -40,6 +40,8 @@ import net.minecraftforge.client.model.ModelFormatException;
 import net.minecraftforge.client.model.obj.GroupObject;
 import net.minecraftforge.client.model.obj.WavefrontObject;
 
+import com.miaokatze.gtsr.common.weapons.WeaponKind;
+import com.miaokatze.gtsr.common.weapons.WeaponPose;
 import com.miaokatze.miaokatzecore.client.miaomodel.ModelCache;
 
 /** Runs with actual patched Minecraft/Forge classes, replacing only the Tessellator sink for event recording. */
@@ -74,7 +76,7 @@ public final class WeaponModelContracts {
                     .sorted()
                     .collect(Collectors.toList());
             }
-            check(sources.size() == 9, "all nine shipped weapon/heat/projectile/casing models");
+            check(sources.size() == 11, "all eleven shipped weapon/heat/projectile/casing models");
             int comparisons = 0;
             check(
                 ForgeWeaponModel.class.getMethod("renderAll")
@@ -86,6 +88,67 @@ public final class WeaponModelContracts {
                 WeaponModelData data = ForgeWeaponModel.capture(legacy, sha256(sourceBytes));
                 byte[] binary = encode(data);
                 WeaponModelData decoded = WeaponModelData.readCompiled(new ByteArrayInputStream(binary));
+                if (source.endsWith("lm12.obj")) {
+                    assembly(
+                        decoded,
+                        WeaponKind.LM12,
+                        "body",
+                        "barrel",
+                        "charging_handle",
+                        "cover",
+                        "magazine",
+                        "belt");
+                }
+                if (source.endsWith("t20.obj")) {
+                    assembly(
+                        decoded,
+                        WeaponKind.T20,
+                        "body",
+                        "barrel",
+                        "charging_handle",
+                        "cover",
+                        "magazine",
+                        "belt",
+                        "sled");
+                }
+                if (source.endsWith("qlz04.obj")) {
+                    assembly(
+                        decoded,
+                        WeaponKind.QLZ04,
+                        "body",
+                        "barrel",
+                        "charging_handle",
+                        "magazine",
+                        "cradle",
+                        "drum",
+                        "sled");
+                    drumSeat(decoded);
+                }
+                if (source.endsWith("containment.obj")) {
+                    assembly(
+                        decoded,
+                        WeaponKind.CONTAINMENT,
+                        "body",
+                        "cell",
+                        "core",
+                        "rotor",
+                        "wing0",
+                        "wing1",
+                        "wing2",
+                        "wing3");
+                }
+                if (source.endsWith("singularity.obj")) {
+                    assembly(
+                        decoded,
+                        WeaponKind.SINGULARITY,
+                        "body",
+                        "barrel",
+                        "crown",
+                        "keel",
+                        "voidcore",
+                        "horizon",
+                        "critical");
+                }
                 check(Arrays.equals(binary, encode(decoded)), "deterministic codec " + source);
                 check(Arrays.equals(sha256(sourceBytes), decoded.sourceSha256()), "source hash " + source);
                 ForgeWeaponModel restored = new ForgeWeaponModel(decoded);
@@ -104,7 +167,9 @@ public final class WeaponModelContracts {
                         + " allSha256="
                         + hex(sha256(record(legacy::renderAll, recorder))));
             }
-            check(comparisons == 696, "696 shipped model draw calls");
+            // 11 renderAll, 2 batches of missing/duplicate names per model and 44 distinct part groups.
+            check(comparisons == 11 + 3 * (22 + 44), "all shipped draw comparisons");
+            animation();
             bulletLifecycle(models, recorder);
             fixtures(recorder);
             loading(recorder);
@@ -114,6 +179,146 @@ public final class WeaponModelContracts {
                     .size() + " shippedDrawComparisons=" + comparisons + " checks=" + checks());
         } finally {
             replaceTessellator(original);
+        }
+    }
+
+    private static void assembly(WeaponModelData model, WeaponKind kind, String... names) {
+        List<String> parts = new ArrayList<>(Arrays.asList(names));
+        for (WeaponModelData.Group group : model.groups)
+            check(!group.faces.isEmpty() && parts.remove(group.name), "unique " + kind + " part " + group.name);
+        check(parts.isEmpty(), "missing " + kind + " parts " + parts);
+        WeaponView view = new WeaponView(
+            Vec3.createVectorHelper(0, 0, 0),
+            Vec3.createVectorHelper(1, 0, 0),
+            Vec3.createVectorHelper(0, 1, 0),
+            Vec3.createVectorHelper(0, 0, -1),
+            0);
+        Vec3 tip = view.muzzle(kind), grip = view.point(WeaponPose.localGrip());
+        double height = 2 * Math.tan(Math.toRadians(35));
+        check(
+            tip.xCoord / -tip.zCoord > .04 * height && tip.yCoord / tip.zCoord > .04 * height,
+            kind + " front clear of crosshair");
+        check(
+            tip.yCoord / tip.zCoord < .23 * height && grip.yCoord / grip.zCoord < .5 * height,
+            kind + " muzzle and grip visible");
+        // The front of the mesh must surround the point used by the projectile and beam.
+        Vec3 muzzle = WeaponPose.localMuzzle(kind);
+        float front = Float.POSITIVE_INFINITY;
+        for (float[] position : model.positions) front = Math.min(front, position[2]);
+        check(Math.abs(front - muzzle.zCoord) < 1E-6, kind + " muzzle plane");
+        double x = 0, y = 0;
+        int points = 0;
+        for (float[] position : model.positions) {
+            if (position[2] != front) continue;
+            x += position[0];
+            y += position[1];
+            points++;
+        }
+        check(
+            points > 0 && Math.abs(x / points - muzzle.xCoord) < 1E-6 && Math.abs(y / points - muzzle.yCoord) < 1E-6,
+            kind + " axis");
+    }
+
+    private static void animation() {
+        for (WeaponKind kind : WeaponKind.values()) {
+            Vec3 world = Vec3.createVectorHelper(.46, -.68, 1.3), view = Vec3.createVectorHelper(.18, -.2, 1);
+            check(
+                WeaponView.flight(world, world, view, kind, 0, 0)
+                    .squareDistanceTo(view) < 1e-10,
+                kind + " shot origin");
+            check(WeaponView.flight(world, world, view, kind, 0, 4) == world, kind + " shot rejoins flight");
+        }
+        float last = 0;
+        for (int frame = 0; frame <= 1000; frame++) {
+            float reload = frame / 1000F;
+            float transfer = WeaponMotion.transfer(reload);
+            check(transfer >= last && transfer <= 1, "one-way transfer clock");
+            last = transfer;
+            if (WeaponMotion.feedOffset(WeaponKind.T20, reload).xCoord < 0)
+                check(WeaponMotion.cover(reload) == -64, "feed clears raised cover");
+            if (transfer > 0 && transfer < 1) {
+                Vec3 slide = WeaponPose.attachmentOffset(WeaponKind.QLZ04, "magazine", transfer);
+                check(slide.zCoord == 0 && slide.yCoord <= 0 && slide.xCoord < 0, "side withdrawal between seats");
+                for (boolean drum : new boolean[] { true, false }) {
+                    Vec3 grip = slide.addVector(drum ? -.212 : -.123, WeaponMotion.DRUM_Y, .130);
+                    Vec3 hand = WeaponMotion.feedHand(WeaponKind.QLZ04, drum, reload);
+                    check(grip.squareDistanceTo(hand) < 1e-10, "hand follows outer feed face");
+                }
+            }
+        }
+        check(WeaponMotion.cover(1) == 0 && WeaponMotion.bolt(1, 0) == 0 && last == 1, "latched after reload");
+        for (int shots = 1; shots <= 8; shots++) {
+            check(WeaponMotion.drum(8 - shots, 0) == WeaponMotion.drum(9 - shots, 3), "continuous indexing");
+            check(WeaponMotion.drum(8 - shots, 3) == -45 * shots, "one chamber per shot");
+        }
+    }
+
+    private static void drumSeat(WeaponModelData model) {
+        Vec3 muzzle = WeaponPose.localMuzzle(WeaponKind.QLZ04);
+        double inner = 1, outer = 0, ceiling = 1, axle = 0, boxTop = -1;
+        int bodySeats = 0, cradleSeats = 0, boxSeats = 0;
+        for (WeaponModelData.Group group : model.groups) {
+            boolean wheel = group.name.equals("drum"), carrier = group.name.equals("cradle");
+            boolean box = group.name.equals("magazine");
+            for (WeaponModelData.Polygon face : group.faces) {
+                double minX = 2, maxX = -2, minY = 2, maxY = -2, minZ = 2, maxZ = -2, farthest = 0;
+                for (int index : face.positions) {
+                    float[] point = model.positions[index];
+                    double x = point[0], y = point[1], z = point[2];
+                    minX = Math.min(x, minX);
+                    maxX = Math.max(x, maxX);
+                    minY = Math.min(y, minY);
+                    maxY = Math.max(y, maxY);
+                    minZ = Math.min(z, minZ);
+                    maxZ = Math.max(z, maxZ);
+                    double r = Math.hypot(x - WeaponMotion.DRUM_X, y - WeaponMotion.DRUM_Y);
+                    farthest = Math.max(farthest, r);
+                    if (wheel) inner = Math.min(inner, r);
+                    int end = z == 0 ? 1 : z == .26F ? 2 : 0;
+                    if (r < .08) {
+                        if (group.name.equals("body")) bodySeats |= end;
+                        if (carrier) cradleSeats |= end;
+                        if (box) boxSeats |= end;
+                    }
+                }
+                if (wheel) {
+                    check(minZ >= .008F && maxZ <= .252F, "rotor between bearing faces");
+                    outer = Math.max(outer, farthest);
+                } else if (carrier || box) {
+                    check(minZ >= 0 && maxZ <= .26F, "feed inside split receiver");
+                    if (box) boxTop = Math.max(boxTop, maxY);
+                    else if (maxZ >= .008F && minZ <= .252F) axle = Math.max(axle, farthest);
+                } else {
+                    // Bounding every face lets us include all intermediate angles and the whole side slide.
+                    if (maxZ > 0 && minZ < .26F) ceiling = Math.min(ceiling, minY);
+                    if (minZ < .26F) {
+                        double dx = Math.max(0, Math.max(minX - muzzle.xCoord, muzzle.xCoord - maxX));
+                        double dy = Math.max(0, Math.max(minY - muzzle.yCoord, muzzle.yCoord - maxY));
+                        check(Math.hypot(dx, dy) > .044, "clear sightline through the front housing");
+                    }
+                }
+            }
+        }
+        check(bodySeats == 3 && cradleSeats == 3 && boxSeats == 3, "both feeds mate with both receiver seats");
+        check(axle > .032 && inner * Math.cos(Math.PI / 16) - axle > .002, "pivot clears wheel bore");
+        check(ceiling - Math.max(WeaponMotion.DRUM_Y + outer, boxTop) > .008, "full sweep and reload clearance");
+        for (int step = 0; step < 8; step++) {
+            double angle = Math.toRadians(WeaponMotion.drum(8 - step, 3));
+            for (float plane : new float[] { .008F, .252F }) {
+                double sumX = 0, sumY = 0;
+                int count = 0;
+                for (float[] p : model.positions) {
+                    if (p[2] != plane) continue;
+                    double x = p[0] - WeaponMotion.DRUM_X, y = p[1] - WeaponMotion.DRUM_Y;
+                    double dx = x * Math.cos(angle) - y * Math.sin(angle) + WeaponMotion.DRUM_X - muzzle.xCoord;
+                    double dy = x * Math.sin(angle) + y * Math.cos(angle) + WeaponMotion.DRUM_Y - muzzle.yCoord;
+                    if (Math.hypot(dx, dy) > .02) continue;
+                    sumX += dx;
+                    sumY += dy;
+                    count++;
+                }
+                check(count == 8 && Math.hypot(sumX, sumY) / count < 1E-6, "indexed marker on muzzle axis " + step);
+            }
         }
     }
 

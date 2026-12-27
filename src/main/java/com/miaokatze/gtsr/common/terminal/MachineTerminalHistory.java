@@ -23,6 +23,7 @@ import com.miaokatze.gtsr.common.items.HubTerminal;
 import com.miaokatze.gtsr.common.machine.MTECriticalMachine;
 import com.miaokatze.gtsr.common.machine.MTECrustMatterAggregator;
 import com.miaokatze.gtsr.common.machine.MTESingularityDrillingHub;
+import com.miaokatze.gtsr.common.machine.MTESpacetimeCalibration;
 import com.miaokatze.gtsr.common.machine.MTESteamHubArray;
 import com.miaokatze.gtsr.common.machine.MTEWaterHubArray;
 import com.miaokatze.gtsr.common.machine.base.IHubCacheNode;
@@ -51,7 +52,8 @@ public final class MachineTerminalHistory {
         TCDS,
         AGGREGATOR,
         ENTANGLEMENT,
-        WORKER
+        WORKER,
+        CALIBRATION
     }
 
     private MachineTerminalHistory() {}
@@ -86,6 +88,7 @@ public final class MachineTerminalHistory {
         if (base == null) return null;
         Object machine = base.getMetaTileEntity();
         if (machine instanceof MTECriticalMachine) return Kind.CRITICAL;
+        if (machine instanceof MTESpacetimeCalibration) return Kind.CALIBRATION;
         if (machine instanceof MTESteamHubArray) return Kind.STEAM_HUB;
         if (machine instanceof MTEWaterHubArray) return Kind.WATER_HUB;
         if (machine instanceof MTESingularityDrillingHub) return Kind.DRILLING_HUB;

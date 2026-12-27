@@ -23,6 +23,7 @@ public final class WeaponMode {
     }
 
     public static int interval(WeaponKind kind, int mode) {
+        if (kind == WeaponKind.CONTAINMENT && mode == ALTERNATE) return 4;
         return kind == WeaponKind.QLZ04 && mode == DRUM ? 4 : kind.interval;
     }
 
@@ -33,6 +34,10 @@ public final class WeaponMode {
     public static double gravity(WeaponKind kind, int mode) {
         // Scaling speed and gravity together doubles range while preserving flight duration.
         return kind.gravity * (kind == WeaponKind.SINGULARITY && mode == ALTERNATE ? 2 : 1);
+    }
+
+    static int lm12SpinLimit(int mode) {
+        return mode == ALTERNATE ? 80 : 160;
     }
 
     public static int lm12Interval(int spin, int mode) {

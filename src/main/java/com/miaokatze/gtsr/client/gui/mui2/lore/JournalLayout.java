@@ -3,6 +3,7 @@
 
 package com.miaokatze.gtsr.client.gui.mui2.lore;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiFunction;
 
@@ -76,6 +77,7 @@ final class JournalLayout {
     private final MiaoSegmentedControl tabs;
     private final MiaoButton reading;
     private final TextWidget<?> position;
+    private String entryPosition = "";
     private boolean articleOnly;
     private int viewportWidth;
     private int viewportHeight;
@@ -107,6 +109,8 @@ final class JournalLayout {
         book = IKey.dynamic(session::bookTitle)
             .asWidget()
             .name("journal.title")
+            .color(selectedInk)
+            .shadow(rowShadow)
             .alignment(Alignment.CenterLeft);
         panel.child(book);
         List<String> sections = session.tabs();
@@ -125,13 +129,11 @@ final class JournalLayout {
                 articleOnly = !articleOnly;
                 resize(viewportWidth, viewportHeight);
             });
-        position = IKey.dynamic(
-            () -> (session.entries()
-                .indexOf(session.selectedEntry()) + 1) + " / "
-                + session.entries()
-                    .size())
+        position = IKey.dynamic(() -> entryPosition)
             .asWidget()
             .name("journal.entry-position")
+            .color(rowInk)
+            .shadow(rowShadow)
             .alignment(Alignment.Center);
         panel.child(reading)
             .child(position);
@@ -142,10 +144,10 @@ final class JournalLayout {
         title = IKey.dynamic(() -> "§l" + session.articleTitle())
             .asWidget()
             .name("journal.article-title")
+            .color(selectedInk)
+            .shadow(rowShadow)
             .alignment(Alignment.CenterLeft);
-        panel.child(
-            title.addTooltipLine(IKey.dynamic(session::articleTitle))
-                .tooltipAutoUpdate(true));
+        panel.child(title);
         appendix = button("journal.appendix", "", () -> { session.toggleAppendix(); }).label(session::appendixTitle);
         panel.child(appendix);
         body = new MiaoScrollList(skin);
@@ -166,12 +168,16 @@ final class JournalLayout {
     }
 
     public void resize(int width, int height) {
+        resize(width, height, true);
+    }
+
+    private void resize(int width, int height, boolean retainScroll) {
         viewportWidth = width;
         viewportHeight = height;
-        int w = Math.max(1, Math.min(490, width - 12));
-        int h = Math.max(1, Math.min(260, height - 12));
+        int w = Math.max(1, Math.min(570, width - 12));
+        int h = Math.max(1, Math.min(334, height - 12));
         panel.size(w, h);
-        directoryWidth = w >= 430 ? 134 : 104;
+        directoryWidth = w >= 430 ? 142 : 104;
         articleLeft = articleOnly ? SIDE : SIDE + directoryWidth + 7;
         articleWidth = w - SIDE - articleLeft;
         articleBottom = h - 28;
@@ -196,7 +202,7 @@ final class JournalLayout {
         appendix.pos(w - SIDE - 160, footer)
             .size(103, 17);
         refreshDirectory();
-        refreshArticle(true);
+        refreshArticle(retainScroll);
     }
 
     public boolean keyPressed(char key, int code) {
@@ -210,9 +216,10 @@ final class JournalLayout {
             List<String> ids = session.entries();
             int index = ids.indexOf(session.selectedEntry()) + (code == 200 ? -1 : 1);
             chooseEntry(ids.get(Math.max(0, Math.min(ids.size() - 1, index))));
-        } else if (key >= '1' && key <= '4') chooseTab(
-            session.tabs()
-                .get(key - '1'));
+        } else if (key >= '1' && key - '1' < session.tabs()
+            .size()) chooseTab(
+                session.tabs()
+                    .get(key - '1'));
         else return false;
         return true;
     }
@@ -246,6 +253,8 @@ final class JournalLayout {
         scrollRestore = retainScroll && body.isValid() ? body.getScrollArea()
             .getScrollY()
             .getScroll() : -1;
+        List<String> entries = session.entries();
+        entryPosition = (entries.indexOf(session.selectedEntry()) + 1) + " / " + entries.size();
         appendix.setEnabled(session.hasAppendix());
         int titleWidth = articleWidth - 4;
         int titleHeight = Math.max(15, textHeight("§l" + session.articleTitle(), titleWidth) + 4);
@@ -259,13 +268,10 @@ final class JournalLayout {
         int offset = 3;
         List<String> story = session.paragraphs();
         for (int i = 0; i < story.size(); i++) {
-            String paragraph = story.get(i);
-            int textHeight = textHeight(paragraph, width);
+            Paragraph paragraph = new Paragraph(story.get(i), width);
+            int textHeight = paragraph.lines.size() * lineHeight;
             paragraphs.child(
-                IKey.str(paragraph)
-                    .asWidget()
-                    .name("journal.paragraph." + i)
-                    .alignment(Alignment.TopLeft)
+                paragraph.name("journal.paragraph." + i)
                     .pos(3, offset)
                     .size(width, textHeight));
             offset += textHeight + 5;
@@ -286,6 +292,11 @@ final class JournalLayout {
     }
 
     void selectionChanged(boolean tabChanged) {
+        if (tabChanged && articleOnly) {
+            articleOnly = false;
+            resize(viewportWidth, viewportHeight, false);
+            return;
+        }
         if (tabChanged) refreshDirectory();
         refreshArticle(false);
         directoryRestoreUpdates = 2;
@@ -294,6 +305,41 @@ final class JournalLayout {
     private int textHeight(String text, int width) {
         return wrap.apply(text, width)
             .size() * lineHeight;
+    }
+
+    /** A shadow pass ending in an open underline would also underline the start of the foreground pass. */
+    static String closeUnderline(String line) {
+        return line.lastIndexOf("§n") > line.lastIndexOf("§r") ? line + "§r" : line;
+    }
+
+    /** Use the font's formatted continuation lines for both measurement and drawing, with room below each underline. */
+    private final class Paragraph extends TextWidget<Paragraph> {
+
+        private final List<String> lines;
+
+        private Paragraph(String text, int width) {
+            super(IKey.str(text));
+            lines = new ArrayList<>(wrap.apply(text, Math.max(10, width - (rowShadow ? 2 : 1))));
+            lines.replaceAll(JournalLayout::closeUnderline);
+        }
+
+        @Override
+        public void draw(ModularGuiContext context, WidgetThemeEntry<?> theme) {
+            int y = 0;
+            for (String line : lines) {
+                UiBehaviors.drawFittedSingleLine(
+                    line,
+                    0,
+                    y,
+                    getArea().width,
+                    lineHeight,
+                    rowInk,
+                    rowShadow,
+                    Alignment.TopLeft,
+                    false);
+                y += lineHeight;
+            }
+        }
     }
 
     private void refreshDirectory() {
@@ -312,7 +358,6 @@ final class JournalLayout {
                 .variant(MiaoButton.Variant.ROW)
                 .selectedIf(() -> id.equals(session.selectedEntry()))
                 .action(() -> chooseEntry(id));
-            entry.tooltipBuilder(tooltip -> tooltip.addLine(IKey.str(title)));
             directoryRows.child(
                 entry.pos(3, top)
                     .size(width, height));

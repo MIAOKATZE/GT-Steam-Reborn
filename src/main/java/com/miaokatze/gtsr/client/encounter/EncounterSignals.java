@@ -10,6 +10,7 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.network.INetHandler;
 
 import com.miaokatze.gtsr.client.network.ClientRecipientIdentity;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ArenaFlight;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EncounterNetwork;
 import com.miaokatze.gtsr.common.fx.GTSRGlowFX;
 
@@ -41,7 +42,9 @@ public final class EncounterSignals {
                 if (world != received) clear();
                 world = received;
                 audience = receivedAudience;
-                if (s.kind == 0) {
+                if (s.kind == 2) {
+                    ArenaFlight.receive(mc.thePlayer, s.active);
+                } else if (s.kind == 0) {
                     progressTicks = s.active ? 60 : 0;
                     remaining = s.remaining;
                 } else {
@@ -85,6 +88,10 @@ public final class EncounterSignals {
 
     public static boolean progressActive() {
         return audience != null && audience.current() && progressTicks > 0;
+    }
+
+    static boolean showVictory() {
+        return SCENE.showVictory();
     }
 
     public static int remaining() {

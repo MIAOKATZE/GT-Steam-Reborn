@@ -5,6 +5,8 @@ package com.miaokatze.gtsr.common.dimension.prosperity.remaster;
 
 import net.minecraft.nbt.NBTTagCompound;
 
+import com.google.gson.JsonObject;
+
 /** A persisted revision-seven anchor. The prefab name and variant never change after registration. */
 public final class RemasterSite {
 
@@ -12,12 +14,25 @@ public final class RemasterSite {
     public final int variant, x, y, z;
     public final long seed;
     public final String layout;
+    // Plan selection is deliberately outside id(): a revision never creates another progress ledger.
+    public final int planRevision;
+    private final JsonObject descriptor;
+    // Old saves retain their cage coordinates, chest facings and factory plan under the same site ID.
+    final boolean originalSpawners;
 
     public RemasterSite(String prefab, int variant, long seed, int x, int y, int z) {
         this(prefab, variant, seed, x, y, z, "compact-prefab");
     }
 
     public RemasterSite(String prefab, int variant, long seed, int x, int y, int z, String layout) {
+        this(prefab, variant, seed, x, y, z, layout, false, RemasterCatalog.current(prefab, variant));
+    }
+
+    private RemasterSite(String prefab, int variant, long seed, int x, int y, int z, String layout,
+        boolean originalSpawners, JsonObject descriptor) {
+        this.descriptor = descriptor;
+        this.planRevision = descriptor == null ? -1 : RemasterCatalog.revision(descriptor);
+        this.originalSpawners = originalSpawners;
         this.prefab = prefab;
         this.variant = variant;
         this.seed = seed;
@@ -31,8 +46,21 @@ public final class RemasterSite {
         return "echo:r7:" + seed + ":" + prefab + ":" + variant + ":" + x + ":" + z + ":" + layout;
     }
 
+    private boolean savedFactory() {
+        return originalSpawners && variant == 0 && "subsided_factory".equals(prefab);
+    }
+
+    boolean knownPlan() {
+        return descriptor != null && (!originalSpawners || planRevision == 0);
+    }
+
+    public JsonObject descriptor() {
+        if (!knownPlan()) throw new IllegalStateException("Unavailable remaster plan " + id());
+        return descriptor;
+    }
+
     public RemasterPrefab plan() {
-        return RemasterCatalog.get(prefab, variant);
+        return savedFactory() ? RemasterCatalog.savedFactory() : RemasterCatalog.get(descriptor());
     }
 
     public boolean intersects(int cx, int cz) {
@@ -59,15 +87,36 @@ public final class RemasterSite {
         return z + bound("max", 2);
     }
 
+    private int authoredBound(String side, int axis) {
+        if (savedFactory()) return "min".equals(side) ? plan().min[axis] : plan().max[axis];
+        return descriptor().getAsJsonArray(side)
+            .get(axis)
+            .getAsInt();
+    }
+
+    public int minY() {
+        return y + authoredBound("min", 1);
+    }
+
+    public int maxY() {
+        return y + authoredBound("max", 1);
+    }
+
+    /** Player progress excludes the natural entry apron, which only participates in chunk ownership. */
+    boolean containsAuthored(int px, int py, int pz) {
+        return px >= x + authoredBound("min", 0) && px <= x + authoredBound("max", 0)
+            && pz >= z + authoredBound("min", 2)
+            && pz <= z + authoredBound("max", 2)
+            && py >= minY()
+            && py <= maxY() + 2;
+    }
+
     private int bound(String side, int axis) {
         // The native canopy/encounter bound is independent of the fixed preview capture's extent.
         if ("tree-overlay".equals(layout)) return "min".equals(side) ? axis == 0 ? 0 : -8 : axis == 0 ? 320 : 312;
-        com.google.gson.JsonObject descriptor = RemasterCatalog.descriptor(prefab, variant);
-        int authored = descriptor.getAsJsonArray(side)
-            .get(axis)
-            .getAsInt();
+        int authored = authoredBound(side, axis);
         if (!"natural-prefab".equals(layout)) return authored;
-        int entry = descriptor.getAsJsonObject("placement")
+        int entry = descriptor().getAsJsonObject("placement")
             .getAsJsonObject("futurePlacement")
             .getAsJsonArray("entrance")
             .get(axis)
@@ -81,33 +130,30 @@ public final class RemasterSite {
     }
 
     public int entryX() {
-        com.google.gson.JsonObject entry = entrance();
+        JsonObject entry = entrance();
         return entry != null && entry.has("x") ? x + entry.get("x")
             .getAsInt() : x + authoredMin(0) + 4;
     }
 
     public int entryZ() {
-        com.google.gson.JsonObject entry = entrance();
+        JsonObject entry = entrance();
         return entry != null && entry.has("z") ? z + entry.get("z")
             .getAsInt() : z + authoredMin(2) + 4;
     }
 
     private int authoredMin(int axis) {
-        return "tree-overlay".equals(layout) ? bound("min", axis)
-            : RemasterCatalog.descriptor(prefab, variant)
-                .getAsJsonArray("min")
-                .get(axis)
-                .getAsInt();
+        return "tree-overlay".equals(layout) ? bound("min", axis) : authoredBound("min", axis);
     }
 
     public int entryY() {
-        com.google.gson.JsonObject entry = entrance();
+        JsonObject entry = entrance();
         return entry != null && entry.has("topY") ? y + entry.get("topY")
             .getAsInt() + 1 : y + 1;
     }
 
-    private com.google.gson.JsonObject entrance() {
-        return RemasterCatalog.entrance(prefab, variant);
+    private JsonObject entrance() {
+        // The shallow factory has no surfaceEntrance of its own. Keep its revision-zero surface access.
+        return RemasterCatalog.entrance(descriptor());
     }
 
     public NBTTagCompound save() {
@@ -119,17 +165,25 @@ public final class RemasterSite {
         n.setInteger("y", y);
         n.setInteger("z", z);
         n.setString("layout", layout);
+        n.setInteger("planRevision", planRevision);
+        n.setBoolean("distributedSpawners", !originalSpawners);
         return n;
     }
 
     public static RemasterSite read(NBTTagCompound n) {
+        String prefab = n.getString("prefab");
+        int variant = n.getInteger("variant");
+        // Absence always means the released baseline, even after later revisions are installed.
+        int revision = n.getInteger("planRevision");
         return new RemasterSite(
-            n.getString("prefab"),
-            n.getInteger("variant"),
+            prefab,
+            variant,
             n.getLong("seed"),
             n.getInteger("x"),
             n.getInteger("y"),
             n.getInteger("z"),
-            n.getString("layout"));
+            n.getString("layout"),
+            !n.getBoolean("distributedSpawners"),
+            RemasterCatalog.savedDescriptor(prefab, variant, revision));
     }
 }

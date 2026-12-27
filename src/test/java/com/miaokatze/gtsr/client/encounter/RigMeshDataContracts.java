@@ -23,6 +23,11 @@ import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossVitality;
+
 /** Standalone Java8 contracts. Expected model streams come from an independent source-OBJ oracle. */
 public final class RigMeshDataContracts {
 
@@ -184,13 +189,10 @@ public final class RigMeshDataContracts {
         } while (value != 0);
     }
 
-    /** Independent binary fixture: a literal unit triangle, raw scalars 0 and 1, no Java writer involved. */
-    private static byte[] literalBinary(int vertexIndex, boolean degenerate, boolean duplicateGroup)
-        throws IOException {
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        DataOutputStream out = new DataOutputStream(bytes);
+    /** Literal unit triangle, raw scalars 0 and 1. Independent of the production writer. */
+    private static void header(DataOutputStream out, int version) throws IOException {
         out.writeInt(0x4753524d);
-        out.writeByte(1);
+        out.writeByte(version);
         out.write(new byte[32]);
         varint(out, 2);
         out.writeLong(0);
@@ -199,6 +201,13 @@ public final class RigMeshDataContracts {
         for (int n : new int[] { 0, 0, 0, 1, 0, 0, 0, 1, 0 }) varint(out, n);
         varint(out, 3);
         for (int n : new int[] { 0, 1, 1, 1, 0, 0 }) varint(out, n);
+    }
+
+    private static byte[] literalBinary(int vertexIndex, boolean degenerate, boolean duplicateGroup)
+        throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        DataOutputStream out = new DataOutputStream(bytes);
+        header(out, 1);
         varint(out, duplicateGroup ? 2 : 1);
         for (int g = 0; g < (duplicateGroup ? 2 : 1); g++) {
             varint(out, 4);
@@ -211,12 +220,60 @@ public final class RigMeshDataContracts {
         return bytes.toByteArray();
     }
 
+    private static void splitPlanes() throws Exception {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        DataOutputStream out = new DataOutputStream(bytes);
+        header(out, 2);
+        varint(out, 2);
+        varint(out, 4);
+        out.writeBytes("root");
+        for (int n : new int[] { 2, 3, 3 }) varint(out, n);
+        varint(out, 4);
+        out.writeBytes("leaf");
+        for (int n : new int[] { 1, 3 }) varint(out, n);
+        int start = bytes.size();
+        // Position groups [0 1 2, 1 0 2] [0 2 1]. UV groups [2 1 0, 1 2 1] [0 1 2].
+        out.write(new byte[] { 0, 2, 2, 1, 1, 4, 0, 4, 1 });
+        out.write(new byte[] { 4, 1, 1, 2, 2, 1, 0, 2, 2 });
+        byte[] good = bytes.toByteArray();
+        RigMeshData model = binary(good);
+        check(
+            Arrays.equals(
+                model.groups()
+                    .get("root"),
+                new int[] { 0, 2, 1, 1, 2, 0, 1, 1, 0, 2, 2, 1 }),
+            "Deltas continue across polygon boundaries in both planes");
+        check(
+            Arrays.equals(
+                model.groups()
+                    .get("leaf"),
+                new int[] { 0, 0, 2, 1, 1, 2 }),
+            "Position and UV accumulators reset at each group");
+        check(Arrays.equals(compiled(model), good), "Canonical independent v2 fixture");
+        for (int i = 0; i < good.length; i++) {
+            byte[] cut = Arrays.copyOf(good, i);
+            rejected("V2 truncation " + i, () -> binary(cut));
+        }
+        rejected("V2 trailing data", () -> binary(Arrays.copyOf(good, good.length + 1)));
+        for (int[] mutation : new int[][] { { 0, 1 }, { 3, 2 }, { 2, 0 }, { 9, 1 }, { 10, 2 }, { 15, 1 } }) {
+            byte[] invalid = good.clone();
+            invalid[start + mutation[0]] = (byte) mutation[1];
+            rejected("Bad plane index or degenerate fan " + mutation[0], () -> binary(invalid));
+        }
+        byte[] noncanonical = good.clone();
+        noncanonical[start] = (byte) 128;
+        noncanonical[start + 1] = 0;
+        rejected("V2 overlong zero", () -> binary(noncanonical));
+    }
+
     private static void malformedBinary() throws Exception {
         byte[] good = literalBinary(0, false, false);
         RigMeshData mesh = binary(good);
         exact(mesh.positions(), new double[] { 0, 0, 0, 1, 0, 0, 0, 1, 0 }, "Independent binary position table");
         exact(mesh.texCoords(), new double[] { 0, 1, 1, 1, 0, 0 }, "Independent binary UV table");
         check(mesh.triangles() == 1, "Independent binary triangle");
+        byte[] upgraded = compiled(mesh);
+        check(upgraded[4] == 2 && resolvedDigest(binary(upgraded)).equals(resolvedDigest(mesh)), "V1 to V2");
         for (int i = 0; i < good.length; i++) {
             final byte[] cut = Arrays.copyOf(good, i);
             rejected("Truncation " + i, () -> binary(cut));
@@ -225,7 +282,7 @@ public final class RigMeshDataContracts {
         magic[0] = 0;
         rejected("Magic", () -> binary(magic));
         byte[] version = good.clone();
-        version[4] = 2;
+        version[4] = 3;
         rejected("Version", () -> binary(version));
         byte[] trailing = Arrays.copyOf(good, good.length + 1);
         rejected("Trailing byte", () -> binary(trailing));
@@ -295,6 +352,187 @@ public final class RigMeshDataContracts {
         repository.onResourceManagerReload(null);
         RigAsset restored = repository.get("test");
         check(restored.triangles == 3 && restored.hasClip("idle") && reads[0] == 4, "default restored");
+        String bones = "{\"groups\":[{\"name\":\"first\"},{\"name\":\"second\"},{\"name\":\"eye__glow\"}],"
+            + "\"animations\":{}";
+        for (String lights : new String[] { null, "[]", "[\"second\"]" }) {
+            String json = bones + (lights == null ? "" : ",\"emissive_groups\":" + lights) + "}";
+            pack.put(base + "rig_animation.json", json.getBytes(StandardCharsets.UTF_8));
+            repository.onResourceManagerReload(null);
+            RigAsset reloaded = repository.get("test");
+            check(reloaded.isEmissive("eye__glow") == !"[]".equals(lights), "An empty list clears legacy glow");
+            check(reloaded.isEmissive("second") == "[\"second\"]".equals(lights), "Explicit emissive bone");
+        }
+    }
+
+    private static void formClock() {
+        int span = BossVitality.SHIFT_TICKS;
+        for (int phase = 2; phase <= 4; phase++) {
+            double start = BossRigMotion.formTick(phase - 1, 0, 0);
+            for (int half = 0; half <= span * 2; half++) {
+                double time = BossRigMotion.formTick(phase, span - half / 2, (half % 2) * .5F);
+                check(time == start + half * .5, "Continuous form after tracking or rejoining");
+            }
+            check(BossRigMotion.formTick(phase, 0, .75F) == start + span, "Hold form between attacks");
+        }
+    }
+
+    private static void animationContracts(String code, byte[] source, Path resources) throws IOException {
+        RigAsset asset = new RigAsset(
+            "gtsr",
+            code,
+            path -> path.getResourcePath()
+                .endsWith(".obj")
+                    ? new ByteArrayInputStream(source)
+                    : Files.newInputStream(
+                        resources.resolve(
+                            path.getResourcePath()
+                                .substring("liminal/".length()))));
+        for (String clip : Arrays.asList("idle", "walk", "spawn", "attack", "death"))
+            check(asset.hasClip(clip), code + " " + clip);
+        boolean boss = Arrays.asList("dc-02", "dc-08", "dc-10", "do-01", "do-02")
+            .contains(code);
+        check(asset.hasClip("combat_forms") == boss, code + " combat form binding");
+        if (code.startsWith("dr-") || code.startsWith("di-")) {
+            check(asset.hasCornerShading(), code + " AO provenance and shape");
+            check(!asset.rig.has("emissive_uv_offsets"), code + " lamps stay inside the packed chart");
+            check(asset.radiance("", 0) == .64F, code + " rest intensity");
+            if (code.startsWith("di-")) check(asset.frames("stagger") == 12, code + " recoil");
+            if (code.equals("di-10")) {
+                check(asset.frames("mirror_return") == 11, "Shield return until recovery");
+                check(asset.radiance("mirror_return", 8) == 1, "Counter flash reaches the bolt");
+            }
+        }
+        for (Map.Entry<String, JsonElement> entry : asset.rig.getAsJsonObject("animations")
+            .entrySet()) {
+            String name = entry.getKey();
+            JsonObject clip = entry.getValue()
+                .getAsJsonObject();
+            int frames = clip.get("frames")
+                .getAsInt();
+            boolean forms = name.equals("combat_forms");
+            int span = BossVitality.SHIFT_TICKS;
+            if (forms) check(
+                frames == 3 * span && !clip.get("loop")
+                    .getAsBoolean(),
+                code + " finite morph timeline");
+            Set<Integer> differentPairs = new LinkedHashSet<>();
+            for (JsonElement element : clip.getAsJsonArray("tracks")) {
+                JsonObject track = element.getAsJsonObject();
+                String group = RigAsset.text(track, "group", "");
+                check(asset.groups.containsKey(group), code + " " + name + " " + group);
+                JsonArray keys = track.getAsJsonArray("keys");
+                double previous = -1;
+                for (JsonElement key : keys) {
+                    double t = key.getAsJsonArray()
+                        .get(0)
+                        .getAsDouble();
+                    check(t >= 0 && t <= frames && t > previous, code + " " + name + " key order " + group);
+                    if (RigAsset.text(track, "channel", "")
+                        .startsWith("vis")) {
+                        double v = key.getAsJsonArray()
+                            .get(1)
+                            .getAsDouble();
+                        check(v == 0 || v == 1, code + " binary visibility " + group);
+                    }
+                    previous = t;
+                }
+                if (!forms) continue;
+                boolean step = RigAsset.text(track, "channel", "")
+                    .startsWith("vis");
+                for (int from = 0; from < 3; from++) {
+                    for (int to = from + 1; to < 4; to++) {
+                        if (RigAsset.sample(keys, from * span, step) != RigAsset.sample(keys, to * span, step))
+                            differentPairs.add(from * 4 + to);
+                    }
+                }
+            }
+            if (forms) check(differentPairs.size() == 6, code + " four distinct forms");
+        }
+        if (boss) {
+            check(asset.hasClip("exposed"), code + " vulnerable posture");
+            Set<String> actions = new LinkedHashSet<>();
+            String[] eye = { "idle", "cognitive_erasure", "phase_excision", "gravity_inversion", "unremembered_bolt",
+                "mirror_echo", "witness_gaze", "blind_spot", "final_erasure" };
+            String[] court = { "idle", "boundary_erasure", "gravity_fold", "edict_projection", "rift_storm",
+                "mirror_plane", "tidal_lock", "orbital_shear", "court_verdict" };
+            boolean hovering = code.startsWith("do-");
+            int count = hovering ? 8 : 7;
+            for (int id = 1; id <= count; id++) {
+                String action = code.equals("do-02") ? eye[id]
+                    : code.equals("do-01") ? court[id]
+                        : code.equals("dc-10") ? BossRigMotion.kingClip(id)
+                            : BossRigMotion.industrialClip(code.equals("dc-02"), id);
+                check(asset.hasClip(action) && actions.add(action), code + " unique skill " + id);
+                check(asset.clipTime(action, 1.5) == 1.5, code + " synchronized skill " + id);
+            }
+            if (hovering) {
+                String part = code.equals("do-01") ? "reliquary__glow" : "aperture__glow";
+                String death = code.equals("do-01") ? "death" : "death_a";
+                check(asset.clipTime("spawn", 300) == 120 && asset.clipTime(death, 300) == 240, code + " life cycle");
+                if (code.equals("do-01")) {
+                    check(!asset.visible(part, "spawn", 110, -1), "Ritual excludes combat assembly");
+                    check(!asset.visible(part, "idle", 0, -1), "Ritual excludes hovering parts");
+                    check(
+                        asset.triangles <= RigAsset.number(asset.rig.getAsJsonObject("production"), "budget", 0),
+                        "Court triangle budget");
+                    for (String bone : asset.groups.keySet()) {
+                        if (!bone.startsWith("verdict_") && !bone.startsWith("ephemeris_")) continue;
+                        check(!asset.visible(bone, "idle", 0, -1), "Ritual excludes " + bone);
+                        check(asset.visible(bone, "court_verdict", 99, 180), "Final court formation " + bone);
+                        check(!asset.visible(bone, death, 240, 180), "Court dispersal " + bone);
+                    }
+                }
+                check(!asset.visible(part, "spawn", 0, 0), code + " assembly starts hidden");
+                check(asset.visible(part, "spawn", 120, 0), code + " assembly complete");
+                check(!asset.visible(part, death, 240, 180), code + " assembly fully dispersed");
+                for (int phase = 0; phase < 4; phase++) {
+                    for (String action : actions) check(
+                        asset.visible(part, action, 12, phase * BossVitality.SHIFT_TICKS),
+                        code + " combat assembly " + phase + " " + action);
+                }
+            }
+        }
+        if (code.equals("dc-02")) {
+            check(asset.hasClip("revival") && asset.clipTime("revival", 300) == 208, "Foundry awakening");
+            for (String foot : Arrays.asList("foot_l", "foot_r")) check(
+                "root".equals(RigAsset.text(asset.groups.get(foot), "parent", "")),
+                "Foot independent of pelvic twist");
+        }
+        if (code.equals("dc-02") || code.equals("dc-08")) {
+            String endPart = code.equals("dc-02") ? "ram_r__glow" : "royal_heart__glow";
+            check(!asset.visible(endPart, "attack", 12, 120), code + " inherits closed parent");
+            check(asset.visible(endPart, "attack", 12, 180), code + " terminal part survives skill change");
+        }
+        if (code.equals("dc-10")) {
+            check(!asset.visible("astrolabe_0", "spawn", 0, 0), "Dormant throne");
+            for (String bone : asset.groups.keySet())
+                check(!asset.isEmissive(bone), "Throne uses world light: " + bone);
+            for (String ring : Arrays.asList("vacuum_ring_0", "vacuum_ring_1")) {
+                check(!asset.visible(ring, "idle", 0, 0), "Clear robe at rest");
+                check(!asset.visible(ring, "royal_shock", 22, 0), "Clear robe during the palm strike");
+                check(asset.visible(ring, "sound_vacuum", 31, 0), "Vacuum has its own pair of rings");
+            }
+        }
+        if (code.equals("do-02")) {
+            check(
+                "aperture".equals(RigAsset.text(asset.groups.get("pupil"), "parent", ""))
+                    && "pupil".equals(RigAsset.text(asset.groups.get("pupil__glow"), "parent", "")),
+                "The moving pupil stays in the original iris and carries its own highlight");
+            for (int i = 0; i < 8; i++) check(
+                "aperture".equals(RigAsset.text(asset.groups.get("shutter_" + i), "parent", "")),
+                "Shutter follows the iris " + i);
+            for (String name : asset.groups.keySet()) {
+                check(
+                    name.matches(
+                        "root|body|(aperture|pupil|shutter_[0-7])(__glow)?"
+                            + "|cognition_[0-4](_(mass|membrane)_[0-3](__glow)?)?"),
+                    "Eye details must follow the original segmented ring " + name);
+            }
+            check(asset.hasClip("projection"), "Independent story projection");
+            check(!asset.visible("aperture__glow", "spawn", 0, -1), "Projection starts hidden");
+            check(asset.visible("aperture__glow", "idle", 0, 120), "Third-form eye");
+            check(Files.isRegularFile(resources.resolve("do-02/textures/model/do-02_alt.png")), "Counter window skin");
+        }
     }
 
     public static void main(String[] args) throws Exception {
@@ -302,7 +540,9 @@ public final class RigMeshDataContracts {
             throw new IllegalArgumentException("<assets/gtsr/liminal> <golden.tsv> <active-models.txt>");
         fixtures();
         malformedBinary();
+        splitPlanes();
         resourceReload();
+        formClock();
         Path root = Paths.get(args[0]);
         Set<String> active = new LinkedHashSet<>();
         for (String line : Files.readAllLines(Paths.get(args[2]), StandardCharsets.UTF_8)) {
@@ -322,6 +562,11 @@ public final class RigMeshDataContracts {
             String code = fields[0];
             check(covered.add(code), code + " Independent golden is unique");
             byte[] source = Files.readAllBytes(root.resolve(code + "/models/" + code + ".obj"));
+            if (active.contains(code)) animationContracts(
+                code,
+                source,
+                Paths.get(args[2])
+                    .getParent());
             check(
                 hex(
                     MessageDigest.getInstance("SHA-256")
@@ -329,6 +574,17 @@ public final class RigMeshDataContracts {
                 code + " Golden source identity");
             RigMeshData original = RigMeshData.readObj(new ByteArrayInputStream(source));
             RigMeshData loaded = binary(compiled(original));
+            exact(loaded.positions(), original.positions(), code + " Complete position table");
+            exact(loaded.texCoords(), original.texCoords(), code + " Complete UV table");
+            for (Map.Entry<String, int[]> group : original.groups()
+                .entrySet()) {
+                check(
+                    Arrays.equals(
+                        group.getValue(),
+                        loaded.groups()
+                            .get(group.getKey())),
+                    code + " Complete indices for " + group.getKey());
+            }
             int faces = Integer.parseInt(fields[7]);
             for (RigMeshData value : new RigMeshData[] { original, loaded }) {
                 check(resolvedDigest(value).equals(fields[2]), code + " Independent resolved xyz/UV bit/order digest");

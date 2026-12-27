@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "seed": 47,
+  "protect": ["seal"],
+  "masks": {
+    "key": {"type":"facing","direction":[0.41,0.84,-0.53],"range":[0,0.88],"steps":5},
+    "fill": {"type":"facing","direction":[-0.66,0.68,0.19],"range":[0,0.89],"steps":4},
+    "base": {"type":"union","inputs":["key","fill"]},
+    "shade": {"type":"invert","input":"base"},
+    "contact": {"type":"ao","range":[0.06,0.88],"steps":5},
+    "shine": {"type":"gloss","direction":[-0.27,0.98,0.17],"view":[0.13,0.12,-1],"roughness":0.5,"range":[0.14,0.98],"steps":5},
+    "shoulder": {"type":"gloss","direction":[0.11,0.97,-0.2],"view":[-0.2,0.12,1],"roughness":0.53,"range":[0.16,0.95],"steps":5},
+    "specular": {"type":"union","inputs":["shine","shoulder"]},
+    "soft": {"type":"edge","range":[0.25,0.96],"steps":4},
+    "highlight": {"type":"multiply","inputs":["base","soft"]},
+    "clean": {"type":"invert","input":"contact"},
+    "glint": {"type":"multiply","inputs":["highlight","clean"]}
+  },
+  "layers": [
+    {"op":"tone","mask":"shade","delta":-9},
+    {"op":"tone","mask":"base","delta":14},
+    {"op":"tone","mask":"contact","delta":-25},
+    {"op":"tone","mask":"specular","delta":21,"materials":["brass","bone","steel","ochre","violet","patina"]},
+    {"op":"tone","mask":"glint","delta":14}
+  ]
+}

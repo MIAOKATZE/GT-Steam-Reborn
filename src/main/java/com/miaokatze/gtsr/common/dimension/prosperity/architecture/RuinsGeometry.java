@@ -92,8 +92,8 @@ public final class RuinsGeometry {
             if ((connections & 1) != 0) box(a, .375, 0, .375, .625, .0625, .625);
             if ((connections & 2) != 0) box(a, .375, .9375, .375, .625, 1, .625);
         } else if (shape == 5) {
-            box(a, .4375, 0, .4375, .5625, collision ? 1.5 : 1.0625, .5625);
-            box(a, .40625, 1, .40625, .59375, 1.0625, .59375);
+            box(a, .4375, 0, .4375, .5625, collision ? 1.5 : .9375, .5625);
+            if (!collision) box(a, .40625, .9375, .40625, .59375, 1, .59375);
             if (supported) box(a, .3125, 0, .3125, .6875, .0625, .6875);
             for (int s = 2; s < 6; s++) if ((connections & (1 << s)) != 0) {
                 double x = s == 4 ? 0 : .46875, X = s == 5 ? 1 : .53125, z = s == 2 ? 0 : .46875,

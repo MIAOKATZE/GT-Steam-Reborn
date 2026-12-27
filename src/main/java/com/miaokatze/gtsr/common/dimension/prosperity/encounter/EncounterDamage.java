@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.
+
+package com.miaokatze.gtsr.common.dimension.prosperity.encounter;
+
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.projectile.EntityArrow;
+import net.minecraft.util.DamageSource;
+import net.minecraft.util.EntityDamageSource;
+import net.minecraft.util.EntityDamageSourceIndirect;
+
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
+import com.miaokatze.gtsr.common.weapons.EntityWeaponProjectile;
+import com.miaokatze.gtsr.common.weapons.WeaponDamageSource;
+import com.miaokatze.gtsr.common.weapons.WeaponKind;
+
+/** Classify the actual attack. A weapon switched into the shooter's hand after launch is irrelevant. */
+public final class EncounterDamage {
+
+    public enum Projectile {
+        NONE,
+        BOW,
+        BOLT,
+        DART
+    }
+
+    private EncounterDamage() {}
+
+    public static boolean infinity(DamageSource source) {
+        String key = source.getDamageType();
+        return "infinity".equals(key) || "damage.gtnl.infinity".equals(key);
+    }
+
+    /** Execution normally writes zero and publishes death directly. Route it through the boss's hurt path. */
+    public static boolean strikeInfinity(Entity target, EntityPlayer player) {
+        if (!BossCombatEffects.isBoss(target)) return false;
+        if (!target.worldObj.isRemote)
+            target.attackEntityFrom(new EntityDamageSource("infinity", player).setDamageBypassesArmor(), 500);
+        return true;
+    }
+
+    public static boolean ranged(DamageSource source) {
+        return !infinity(source) && (source.isProjectile() || source instanceof EntityDamageSourceIndirect
+            || source.getSourceOfDamage() != null && source.getSourceOfDamage() != source.getEntity());
+    }
+
+    public static boolean gun(DamageSource source) {
+        return source instanceof WeaponDamageSource;
+    }
+
+    public static WeaponKind weapon(DamageSource source) {
+        Entity direct = source.getSourceOfDamage();
+        if (!gun(source)) return null;
+        if (direct instanceof EntityWeaponProjectile) return ((EntityWeaponProjectile) direct).kind();
+        if ("gtsr.singularity".equals(source.getDamageType())) return WeaponKind.SINGULARITY;
+        if ("gtsr.radiation".equals(source.getDamageType())) return WeaponKind.CONTAINMENT;
+        return null;
+    }
+
+    public static boolean radiation(DamageSource source) {
+        return "radiation".equals(source.getDamageType()) || "gtsr.radiation".equals(source.getDamageType())
+            || nuclear(source);
+    }
+
+    public static boolean nuclear(DamageSource source) {
+        return "nuke".equals(source.getDamageType()) || "nuke.player".equals(source.getDamageType());
+    }
+
+    public static boolean explosion(DamageSource source) {
+        return !infinity(source) && (source.isExplosion() || weapon(source) == WeaponKind.QLZ04);
+    }
+
+    public static Projectile projectile(DamageSource source) {
+        if (!ranged(source) || gun(source)) return Projectile.NONE;
+        Entity direct = source.getSourceOfDamage();
+        String name = direct == null ? ""
+            : direct.getClass()
+                .getName();
+        // TConstruct's bolt, shuriken and throwing knife all descend from EntityArrow and report "arrow".
+        if (name.equals("tconstruct.weaponry.entity.BoltEntity") || "bolt".equals(source.getDamageType()))
+            return Projectile.BOLT;
+        if (name.equals("tconstruct.weaponry.entity.ShurikenEntity")
+            || name.equals("tconstruct.weaponry.entity.ThrowingKnifeEntity")
+            || name.equals("tconstruct.tools.entity.DaggerEntity")
+            || "shuriken".equals(source.getDamageType())
+            || "dart".equals(source.getDamageType())) return Projectile.DART;
+        if (direct instanceof EntityArrow || "arrow".equals(source.getDamageType())) return Projectile.BOW;
+        return Projectile.NONE;
+    }
+
+    public static boolean courtRestricts(int phase, Projectile type) {
+        if (type == Projectile.NONE || phase <= 1) return false;
+        return phase == 2 ? type != Projectile.DART : phase == 3 ? type != Projectile.BOW : type != Projectile.BOLT;
+    }
+
+    static float cap(EntityEncounterBase victim, DamageSource source) {
+        boolean court = victim instanceof EntityOldEcho && ((EntityOldEcho) victim).isCourtBattle();
+        if (infinity(source) && BossCombatEffects.isBoss(victim)) return court ? 200 : 500;
+        if (gun(source)) return Float.MAX_VALUE;
+        Projectile type = projectile(source);
+        if (court) return courtRestricts(((EntityOldEcho) victim).getCombatPhase(), type) ? BossVitality.RANGED_CAP
+            : Float.MAX_VALUE;
+        if (type != Projectile.NONE) return BossVitality.RANGED_CAP;
+        if (explosion(source) || radiation(source)) return Float.MAX_VALUE;
+        return ranged(source) && BossCombatEffects.isBoss(victim) ? BossVitality.RANGED_CAP : Float.MAX_VALUE;
+    }
+}

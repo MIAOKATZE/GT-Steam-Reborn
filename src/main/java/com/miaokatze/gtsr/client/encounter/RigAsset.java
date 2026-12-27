@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -19,6 +20,7 @@ import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.util.ResourceLocation;
 
+import org.joml.Matrix4d;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 
@@ -35,6 +37,13 @@ import com.miaokatze.gtsr.client.render.ClientDisplayList;
  */
 public final class RigAsset {
 
+    /** Tall rigs sample light near their eyes, well beyond the reach of a service light on the floor. */
+    static void light(int packed, boolean large) {
+        int sky = packed >>> 16;
+        int ambient = (large ? 12 : 8) * 16 - (sky * 3 >> 2);
+        OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, Math.max(ambient, packed & 65535), sky);
+    }
+
     interface Opener {
 
         InputStream open(ResourceLocation path) throws IOException;
@@ -43,10 +52,23 @@ public final class RigAsset {
     final JsonObject rig;
     final Map<String, JsonObject> groups = new LinkedHashMap<String, JsonObject>();
     private final RigMeshData mesh;
+    private final byte[] occlusion;
+    private final boolean stageLights;
+    private final JsonArray levels;
     public final ResourceLocation texture;
     public final String code;
     public final int triangles;
     private final Map<String, Integer> lists = new HashMap<String, Integer>();
+    private final Map<String, Map<String, BoneTracks>> clips = new HashMap<>();
+    private final Set<String> emissive = new HashSet<>();
+    private final Set<String> translucent = new HashSet<>();
+
+    /** Index once on load. Keep transform order within each bone and the last authored visibility track. */
+    private static final class BoneTracks {
+
+        private final JsonArray transforms = new JsonArray();
+        private JsonArray visibility;
+    }
 
     public void release() {
         for (int list : lists.values()) GL11.glDeleteLists(list, 1);
@@ -76,13 +98,45 @@ public final class RigAsset {
         for (JsonElement e : rig.getAsJsonArray("groups")) {
             JsonObject g = e.getAsJsonObject();
             String name = text(g, "name", "");
+            if (g.has("translucent") && g.get("translucent")
+                .getAsBoolean()) translucent.add(name);
             if (groups.put(name, g) != null) throw new IOException("Duplicate group " + name);
         }
         for (String name : groups.keySet()) validateChain(name, new HashSet<String>());
+        // An explicit empty list retires emissive passes without renaming bones used by existing clips.
+        JsonArray lights = rig.getAsJsonArray("emissive_groups");
+        if (lights == null || lights.size() > 0) {
+            for (String name : groups.keySet()) if (name.endsWith("__glow")) emissive.add(name);
+            if (lights != null) for (JsonElement light : lights) emissive.add(light.getAsString());
+        }
+        for (Map.Entry<String, JsonElement> clip : rig.getAsJsonObject("animations")
+            .entrySet()) {
+            Map<String, BoneTracks> bones = new HashMap<>();
+            clips.put(clip.getKey(), bones);
+            JsonArray tracks = clip.getValue()
+                .getAsJsonObject()
+                .getAsJsonArray("tracks");
+            if (tracks == null) continue;
+            for (JsonElement element : tracks) {
+                JsonObject track = element.getAsJsonObject();
+                BoneTracks bone = bones.computeIfAbsent(text(track, "group", ""), key -> new BoneTracks());
+                String channel = text(track, "channel", "");
+                if (channel.equals("visible") || channel.equals("visibility"))
+                    bone.visibility = track.getAsJsonArray("keys");
+                else bone.transforms.add(track);
+            }
+        }
         mesh = loadMesh(resources, modid, root, code);
         for (String group : mesh.groups()
             .keySet()) if (!groups.containsKey(group)) throw new IOException("Missing rig group " + group);
         triangles = mesh.triangles();
+        levels = rig.getAsJsonArray("emissive_levels");
+        if (levels != null && levels.size() == 0) throw new IOException("Empty light levels for " + code);
+        stageLights = switch (code) {
+            case "dc-02", "dc-08", "do-01", "do-02" -> true;
+            default -> false;
+        };
+        occlusion = stageLights || levels != null ? BossSurface.read(resources, texture, mesh) : null;
     }
 
     private static RigMeshData loadMesh(Opener resources, String modid, String root, String code) throws IOException {
@@ -161,6 +215,12 @@ public final class RigAsset {
             .has(name);
     }
 
+    double frames(String name) {
+        JsonObject clip = rig.getAsJsonObject("animations")
+            .getAsJsonObject(name);
+        return clip == null ? 0 : number(clip, "frames", 1);
+    }
+
     public double clipTime(String name, double gameTick) {
         JsonObject c = rig.getAsJsonObject("animations")
             .getAsJsonObject(name);
@@ -170,35 +230,51 @@ public final class RigAsset {
             .getAsBoolean() ? t % f : Math.min(f, t);
     }
 
-    private boolean visible(String name, JsonArray tracks, double t) {
-        JsonObject g = groups.get(name);
-        String p = text(g, "parent", "");
-        if (!p.isEmpty() && !visible(p, tracks, t)) return false;
-        boolean visible = number(g, "visible", number(g, "visibility", 1)) != 0;
-        for (JsonElement e : tracks) {
-            JsonObject tr = e.getAsJsonObject();
-            String ch = text(tr, "channel", "");
-            if (text(tr, "group", "").equals(name) && (ch.equals("visible") || ch.equals("visibility")))
-                visible = sample(tr.getAsJsonArray("keys"), t, true) == 1;
-        }
-        return visible;
+    private Map<String, BoneTracks> layer(String clip) {
+        return clips.getOrDefault(clip, Collections.emptyMap());
     }
 
-    /** 逐层应用静止绝对pivot的delta，严格维持JSON中轨道顺序，不重新叠加静止变换。 */
-    private void chain(String name, JsonArray tracks, double t) {
+    boolean visible(String name, String clip, double t, double formTick) {
         JsonObject g = groups.get(name);
         String p = text(g, "parent", "");
-        if (!p.isEmpty()) chain(p, tracks, t);
-        for (JsonElement e : tracks) {
+        if (!p.isEmpty() && !visible(p, clip, t, formTick)) return false;
+        BoneTracks form = formTick < 0 ? null : layer("combat_forms").get(name);
+        BoneTracks action = layer(clip).get(name);
+        if (form != null && form.visibility != null) {
+            if (sample(form.visibility, formTick, true) != 1) return false;
+            return action == null || action.visibility == null || sample(action.visibility, t, true) == 1;
+        }
+        if (action != null && action.visibility != null) return sample(action.visibility, t, true) == 1;
+        return number(g, "visible", number(g, "visibility", 1)) != 0;
+    }
+
+    /** 父骨先变形再执行动作，子骨在这个局部坐标系中继续叠加，绝对 pivot 只应用一次。 */
+    private void chain(String name, String clip, double t, double formTick) {
+        JsonObject g = groups.get(name);
+        String p = text(g, "parent", "");
+        if (!p.isEmpty()) chain(p, clip, t, formTick);
+        if (formTick >= 0) apply(g, layer("combat_forms").get(name), formTick, null);
+        apply(g, layer(clip).get(name), t, null);
+    }
+
+    void transform(Matrix4d target, String bone, String clip, double t) {
+        apply(groups.get(bone), layer(clip).get(bone), t, target);
+    }
+
+    private static void apply(JsonObject g, BoneTracks tracks, double t, Matrix4d target) {
+        if (tracks == null) return;
+        for (JsonElement e : tracks.transforms) {
             JsonObject tr = e.getAsJsonObject();
-            if (!text(tr, "group", "").equals(name)) continue;
             String ch = text(tr, "channel", "");
-            if (ch.equals("visible") || ch.equals("visibility")) continue;
             String axis = text(tr, "axis", text(g, "axis", "+Y"));
             int a = "XYZ".indexOf(axis.charAt(axis.length() - 1));
             double sign = axis.startsWith("-") ? -1 : 1, v = sample(tr.getAsJsonArray("keys"), t, false);
             double x = a == 0 ? sign : 0, y = a == 1 ? sign : 0, z = a == 2 ? sign : 0;
-            if (ch.equals("translate")) GL11.glTranslated(x * v, y * v, z * v);
+            // BossPose brackets the complete ordered transform with the same absolute pivot.
+            if (target != null) {
+                if (ch.equals("translate")) target.translate(x * v, y * v, z * v);
+                else if (ch.equals("rotate")) target.rotate(Math.toRadians(v), x, y, z);
+            } else if (ch.equals("translate")) GL11.glTranslated(x * v, y * v, z * v);
             else if (ch.equals("rotate")) {
                 JsonArray pivot = g.getAsJsonArray("pivot");
                 double px = pivot.get(0)
@@ -214,12 +290,32 @@ public final class RigAsset {
         }
     }
 
-    private double[] uv(String name, String group, double t) {
-        JsonObject frames = rig.getAsJsonObject("emissive_frames"),
-            offsets = rig.getAsJsonObject("emissive_uv_offsets");
+    boolean hasCornerShading() {
+        return occlusion != null;
+    }
+
+    private int lightState(String name, double t) {
+        JsonObject frames = rig.getAsJsonObject("emissive_frames");
+        return frames != null && frames.has(name) ? (int) sample(frames.getAsJsonArray(name), t, true) : 0;
+    }
+
+    // One indexed lamp swatch follows the contact keys, without crossing a chart border.
+    float radiance(String name, double t) {
+        if (levels == null) return 1;
+        int step = Math.max(0, Math.min(lightState(name, t), levels.size() - 1));
+        return Math.max(
+            0,
+            Math.min(
+                1,
+                levels.get(step)
+                    .getAsFloat()));
+    }
+
+    private void offsetUv(String name, String group, double t) {
+        JsonObject offsets = rig.getAsJsonObject("emissive_uv_offsets");
         if (offsets == null || offsets.entrySet()
-            .isEmpty()) return new double[] { 0, 0 };
-        int state = frames != null && frames.has(name) ? (int) sample(frames.getAsJsonArray(name), t, true) : 0;
+            .isEmpty()) return;
+        int state = lightState(name, t);
         String key = text(groups.get(group), "emissive_uv_key", group);
         JsonArray values = offsets.has(key) ? offsets.getAsJsonArray(key)
             : offsets.has(group) ? offsets.getAsJsonArray(group)
@@ -230,10 +326,12 @@ public final class RigAsset {
                     .getAsJsonArray();
         JsonArray v = values.get(Math.max(0, Math.min(state, values.size() - 1)))
             .getAsJsonArray();
-        return new double[] { v.get(0)
-            .getAsDouble(),
+        GL11.glTranslated(
+            v.get(0)
+                .getAsDouble(),
             -v.get(1)
-                .getAsDouble() };
+                .getAsDouble(),
+            0);
     }
 
     /** Caller supplies position/yaw. Lightmap and every matrix restored even if a group fails. */
@@ -241,21 +339,33 @@ public final class RigAsset {
         render(name, gameTick, 1F);
     }
 
+    boolean isEmissive(String group) {
+        return emissive.contains(group);
+    }
+
     /** Alpha belongs to the model draw, including emissive parts and cached geometry. */
     public void render(String name, double gameTick, float alpha) {
+        render(name, gameTick, alpha, -1, texture);
+    }
+
+    void render(String name, double gameTick, float alpha, double formTick, ResourceLocation skin) {
+        render(name, gameTick, alpha, formTick, skin, null);
+    }
+
+    void render(String name, double gameTick, float alpha, double formTick, ResourceLocation skin, BossPose pose) {
         alpha = Math.max(0, Math.min(1, alpha));
         if (alpha <= 0) return;
-        JsonObject clip = rig.getAsJsonObject("animations")
-            .getAsJsonObject(name);
-        JsonArray tracks = clip != null ? clip.getAsJsonArray("tracks") : new JsonArray();
-        if (tracks == null) tracks = new JsonArray();
         double t = clipTime(name, gameTick);
+        float lamp = radiance(name, t);
         try (GlScope scope = new GlScope()) {
             OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
             Minecraft.getMinecraft()
                 .getTextureManager()
-                .bindTexture(texture);
-            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
+                .bindTexture(skin);
+            GL11.glTexParameteri(
+                GL11.GL_TEXTURE_2D,
+                GL11.GL_TEXTURE_MIN_FILTER,
+                stageLights && occlusion != null ? GL11.GL_LINEAR : GL11.GL_NEAREST);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
@@ -267,32 +377,44 @@ public final class RigAsset {
                 GL11.glDepthMask(false);
             } else GL11.glDisable(GL11.GL_BLEND);
             GL11.glColor4f(1, 1, 1, alpha);
+            if (occlusion != null) BossSurface.apply(alpha, stageLights);
+            int nextCorner = 32;
             for (Map.Entry<String, int[]> part : mesh.groups()
                 .entrySet()) {
+                int first = nextCorner;
+                nextCorner += part.getValue().length / 2;
                 String group = part.getKey();
-                if (!visible(group, tracks, t)) continue;
-                boolean glow = group.endsWith("__glow");
-                JsonArray eg = rig.getAsJsonArray("emissive_groups");
-                if (eg != null) for (JsonElement e : eg) glow |= e.getAsString()
-                    .equals(group);
+                if (!visible(group, name, t, formTick)) continue;
+                boolean glow = isEmissive(group);
                 try (GlScope groupScope = new GlScope()) {
-                    chain(group, tracks, t);
-                    double[] offset = glow ? uv(name, group, t) : new double[] { 0, 0 };
+                    if (pose == null) chain(group, name, t, formTick);
+                    else GL11.glMultMatrix(pose.matrix(this, group, t, formTick));
+                    // Thin, two-sided surfaces are authored after the opaque groups. Their atlas carries alpha.
+                    if (translucent.contains(group)) {
+                        GL11.glEnable(GL11.GL_BLEND);
+                        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+                        GL11.glDisable(GL11.GL_CULL_FACE);
+                        GL11.glDepthMask(false);
+                    }
                     if (glow) {
                         GL11.glDisable(GL11.GL_LIGHTING);
+                        float gain = pose != null ? pose.radiance(code, group) : lamp;
+                        GL11.glColor4f(gain, gain, gain, alpha);
                         OpenGlHelper.setActiveTexture(OpenGlHelper.lightmapTexUnit);
                         GL11.glDisable(GL11.GL_TEXTURE_2D);
                         OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
+                        if (levels == null) {
+                            GL11.glMatrixMode(GL11.GL_TEXTURE);
+                            offsetUv(name, group, t);
+                            GL11.glMatrixMode(GL11.GL_MODELVIEW);
+                        }
                     }
-                    GL11.glMatrixMode(GL11.GL_TEXTURE);
-                    GL11.glTranslated(offset[0], offset[1], 0);
-                    GL11.glMatrixMode(GL11.GL_MODELVIEW);
                     Integer list = lists.get(group);
                     if (list == null) {
                         list = ClientDisplayList.compile(() -> {
                             Tessellator tess = Tessellator.instance;
                             tess.startDrawing(GL11.GL_TRIANGLES);
-                            drawMesh(tess, part.getValue());
+                            drawMesh(tess, part.getValue(), glow ? -1 : first);
                             tess.draw();
                         });
                         lists.put(group, list);
@@ -307,7 +429,7 @@ public final class RigAsset {
      * 与旧OBJ扇形三角化后的角点顺序及法线运算顺序一致。只在编译display list时执行，
      * 后续动画仍通过原有分组矩阵和缓存列表绘制，不每帧展开网格或创建角点数组。
      */
-    private void drawMesh(Tessellator tess, int[] indices) {
+    private void drawMesh(Tessellator tess, int[] indices, int first) {
         double[] positions = mesh.positions(), texCoords = mesh.texCoords();
         for (int i = 0; i < indices.length; i += 6) {
             int p0 = indices[i] * 3, p1 = indices[i + 2] * 3, p2 = indices[i + 4] * 3;
@@ -318,6 +440,10 @@ public final class RigAsset {
                 n = Math.sqrt(nx * nx + ny * ny + nz * nz);
             for (int corner = 0; corner < 6; corner += 2) {
                 int p = indices[i + corner] * 3, uv = indices[i + corner + 1] * 2;
+                if (occlusion != null && first >= 0) {
+                    int shade = 255 - (occlusion[first++] & 255) / 3;
+                    tess.setColorOpaque(shade, shade, shade);
+                }
                 tess.setNormal((float) (nx / n), (float) (ny / n), (float) (nz / n));
                 tess.addVertexWithUV(
                     positions[p],

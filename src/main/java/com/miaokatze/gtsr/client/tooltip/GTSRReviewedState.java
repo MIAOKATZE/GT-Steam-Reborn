@@ -5,6 +5,7 @@ package com.miaokatze.gtsr.client.tooltip;
 
 import java.util.Locale;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.StatCollector;
@@ -17,6 +18,7 @@ import com.miaokatze.gtsr.common.machine.base.MTERemoteWorkerNode;
 import com.miaokatze.gtsr.common.weapons.PortableWeapons;
 import com.miaokatze.gtsr.common.weapons.WeaponController;
 import com.miaokatze.gtsr.common.weapons.WeaponEnchantments;
+import com.miaokatze.gtsr.common.weapons.WeaponKind;
 import com.miaokatze.miaokatzecore.api.tooltip.component.NativeTooltipPage;
 
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
@@ -34,8 +36,17 @@ final class GTSRReviewedState {
                 String line = binding(stack, meta);
                 if (line != null) page.line(line);
             }
-            case "ammo" -> page
-                .line(tr("ammo", WeaponController.remaining(stack), PortableWeapons.ammoKind(stack).capacity));
+            case "ammo" -> {
+                if (PortableWeapons.kind(stack) == WeaponKind.CONTAINMENT) {
+                    var world = Minecraft.getMinecraft().theWorld;
+                    if (world != null) {
+                        int ticks = WeaponController.beamRemaining(stack, world.getTotalWorldTime());
+                        if (ticks > 0) page.line(tr("beam_remaining", reading(ticks / 20.0)));
+                    }
+                } else {
+                    page.line(tr("ammo", WeaponController.remaining(stack), PortableWeapons.ammoKind(stack).capacity));
+                }
+            }
             case "damage" -> {
                 var kind = PortableWeapons.kind(stack);
                 page.line(

@@ -212,10 +212,13 @@ public final class WeaponNetwork {
             b.writeInt(s.mode);
             b.writeInt(s.chargeTicks);
             b.writeInt(s.chargeDuration);
+            b.writeInt(s.beamTicks);
             b.writeFloat(s.heat);
             b.writeFloat(s.spin);
             b.writeBoolean(s.focusing);
             b.writeBoolean(s.overheated);
+            int hud = (s.hit ? 1 : 0) | (s.inFlight ? 2 : 0) | (s.alternateAmmo ? 4 : 0);
+            if (hud != 0) b.writeByte(hud);
         }
 
         public void fromBytes(ByteBuf b) {
@@ -237,10 +240,16 @@ public final class WeaponNetwork {
             s.mode = b.readInt();
             s.chargeTicks = b.readInt();
             s.chargeDuration = b.readInt();
+            s.beamTicks = b.readInt();
             s.heat = b.readFloat();
             s.spin = b.readFloat();
             s.focusing = b.readBoolean();
             s.overheated = b.readBoolean();
+            // The HUD flags are absent in earlier receipts and in the steady state.
+            int hud = b.isReadable() ? b.readUnsignedByte() : 0;
+            s.hit = (hud & 1) != 0;
+            s.inFlight = (hud & 2) != 0;
+            s.alternateAmmo = (hud & 4) != 0;
         }
     }
 

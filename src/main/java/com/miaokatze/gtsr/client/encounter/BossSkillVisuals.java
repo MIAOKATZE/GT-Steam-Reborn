@@ -3,10 +3,9 @@
 
 package com.miaokatze.gtsr.client.encounter;
 
-import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Iterator;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -16,44 +15,44 @@ import net.minecraft.entity.Entity;
 import net.minecraft.util.StatCollector;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossReadout;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 
-/** Watched cast counters produce tick-owned notices; rendering never restarts their lifetime. */
+/** Cast counters drive short particle bursts. The title reads the current action even between announcements. */
 public final class BossSkillVisuals {
 
     private static WorldClient world;
+    private static EntityOldEcho nearest;
     private static final Map<UUID, Casts> casts = new HashMap<>();
-    private static final int LIFETIME = 60;
-
-    private static final class Notice {
-
-        final int skill;
-        int age;
-
-        Notice(int skill) {
-            this.skill = skill;
-        }
-    }
 
     private static final class Casts {
 
-        final int[] kingCounters = new int[5];
-        int serial;
+        final int[] kingCounters = new int[10];
+        final int[] remaining = new int[10];
+        int serial, active;
         boolean seen;
-        final List<Notice> notices = new ArrayList<>();
+
+        void pulse(int id) {
+            if (id >= 1 && id <= remaining.length) remaining[id - 1] = 24;
+        }
     }
 
     private BossSkillVisuals() {}
 
     public static void clear() {
         world = null;
+        nearest = null;
         casts.clear();
+    }
+
+    static EntityOldEcho nearest(Minecraft mc) {
+        return nearest != null && nearest.worldObj == mc.theWorld && nearest.isEntityAlive() ? nearest : null;
     }
 
     public static void tick() {
         Minecraft mc = Minecraft.getMinecraft();
         if (world != mc.theWorld) {
-            casts.clear();
+            clear();
             world = mc.theWorld;
         }
         if (world == null || mc.thePlayer == null) {
@@ -61,21 +60,32 @@ public final class BossSkillVisuals {
             return;
         }
         if (mc.isGamePaused()) return;
-        for (Casts c : casts.values()) {
-            c.seen = false;
-            Iterator<Notice> it = c.notices.iterator();
-            while (it.hasNext()) if (++it.next().age >= LIFETIME) it.remove();
-        }
+        nearest = null;
+        double closest = Double.MAX_VALUE;
+        for (Casts c : casts.values()) c.seen = false;
         for (Object object : world.loadedEntityList) {
             if (!(object instanceof Entity)) continue;
             Entity e = (Entity) object;
             boolean king = e instanceof EntitySilentKing;
-            if (!king && !(e instanceof EntityOldEcho && ((EntityOldEcho) e).getKind()
-                .hasBossBar())) continue;
-            if (e.isDead || mc.thePlayer.getDistanceSqToEntity(e) > 128 * 128) continue;
-            boolean active = king ? ((EntitySilentKing) e).getEncounterState() == 2
-                : ((EntityOldEcho) e).getEncounterState() == EntityOldEcho.COMBAT;
-            if (!active) continue;
+            if (!king && !(e instanceof EntityOldEcho) || !e.isEntityAlive()) continue;
+            double distance = mc.thePlayer.getDistanceSqToEntity(e);
+            if (distance > 128 * 128) continue;
+            if (king) {
+                if (((EntitySilentKing) e).getEncounterState() != EntitySilentKing.ACTIVE) continue;
+            } else {
+                EntityOldEcho echo = (EntityOldEcho) e;
+                if (echo.getEncounterState() != EntityOldEcho.COMBAT || echo.isApparition()
+                    || !echo.isCourtBattle() && !echo.getKind()
+                        .hasBossBar())
+                    continue;
+                // Reuse this tick's scan. A closer minor encounter cannot hide a final boss or the player's hit count.
+                boolean inRange = echo.isCourtBattle() ? distance <= 112 * 112 : distance < 64 * 64;
+                if (inRange && (nearest == null
+                    || (echo.isFinalBattle() == nearest.isFinalBattle() ? distance < closest : echo.isFinalBattle()))) {
+                    nearest = echo;
+                    closest = distance;
+                }
+            }
             Casts c = casts.get(e.getUniqueID());
             boolean fresh = c == null;
             if (fresh) {
@@ -84,6 +94,16 @@ public final class BossSkillVisuals {
                 casts.put(e.getUniqueID(), c);
             }
             c.seen = true;
+            int skill = king ? ((EntitySilentKing) e).getSkillId() : ((EntityOldEcho) e).getSkillId();
+            boolean meteor = king && ((EntitySilentKing) e).getMeteorTicks() >= 0;
+            boolean shifting = king ? ((EntitySilentKing) e).getLockTicks() > 0
+                : ((EntityOldEcho) e).getPhaseLockTicks() > 0;
+            if (shifting) Arrays.fill(c.remaining, 0);
+            else {
+                for (int i = 0; i < c.remaining.length; i++) if (c.remaining[i] > 0) c.remaining[i]--;
+                if (skill != c.active) c.pulse(skill);
+            }
+            c.active = skill;
             if (e instanceof EntityOldEcho && ((EntityOldEcho) e).hasReinforcedBones()) {
                 // Watched duration keeps this armor shell alive for the full server immunity window.
                 for (int i = 0; i < 4; i++) {
@@ -100,21 +120,16 @@ public final class BossSkillVisuals {
             }
             if (king) {
                 EntitySilentKing k = (EntitySilentKing) e;
-                for (int i = 0; i < 5; i++) {
+                for (int i = 0; i < c.kingCounters.length; i++) {
                     int counter = k.getSkillCastSerial(i + 1);
-                    if (!fresh && counter != c.kingCounters[i]) add(c, i + 1);
+                    if (!fresh && !shifting && counter != c.kingCounters[i]) c.pulse(i + 1);
                     c.kingCounters[i] = counter;
                 }
-                if (fresh && k.getSkillId() != 0) add(c, k.getSkillId());
-                if (fresh && k.getMeteorTicks() >= 0) add(c, 3);
+                if (fresh && !shifting && meteor) c.pulse(EntitySilentKing.SKILL_CROWN);
             } else {
                 EntityOldEcho echo = (EntityOldEcho) e;
                 int serial = echo.getSkillAnnouncementSerial();
-                if (!fresh && serial != c.serial) {
-                    add(c, echo.getAnnouncedSkill());
-                    if (echo.getKind() == com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind.DC08) add(c, 8);
-                }
-                if (fresh && echo.getSkillId() != 0) add(c, echo.getSkillId());
+                if (!fresh && !shifting && serial != c.serial) c.pulse(echo.getAnnouncedSkill());
                 c.serial = serial;
             }
         }
@@ -123,51 +138,29 @@ public final class BossSkillVisuals {
         while (it.hasNext()) if (!it.next().seen) it.remove();
     }
 
-    private static void add(Casts c, int skill) {
-        if (skill < 1 || skill > 8) return;
-        // A repeated cast jumps again, while distinct simultaneous royal skills remain separate.
-        Iterator<Notice> it = c.notices.iterator();
-        while (it.hasNext()) if (it.next().skill == skill) it.remove();
-        if (c.notices.size() >= 5) c.notices.remove(0);
-        c.notices.add(new Notice(skill));
-    }
-
     public static int recentMask(Entity entity) {
         Casts c = casts.get(entity.getUniqueID());
         int mask = 0;
-        if (c != null) for (Notice n : c.notices) if (n.age < 24) mask |= 1 << (n.skill - 1);
+        if (c != null) for (int i = 0; i < c.remaining.length; i++) if (c.remaining[i] > 0) mask |= 1 << i;
         return mask;
     }
 
-    /** Labels sit beside the bar when possible, below it on narrow GUI scales. */
-    public static int[] position(int screenWidth, int barX, int barY, int textWidth, int index, int age) {
-        int width = Math.min(Math.max(0, textWidth), Math.max(0, screenWidth - 8));
-        int x = barX - width - 10, y = barY + 12 + index * 14;
-        if (x < 4) {
-            x = Math.max(4, (screenWidth - width) / 2);
-            y = barY + 47 + index * 14;
-        }
-        int bounce = age < 12 ? -(int) Math.round(Math.sin(Math.PI * Math.max(0, age) / 12) * 6) : 0;
-        return new int[] { Math.max(4, Math.min(x, Math.max(4, screenWidth - width - 4))), y + bounce, width };
+    static String title(Entity entity, String code, String name) {
+        return heading(code, name, BossReadout.primary(entity), BossReadout.secondary(entity));
     }
 
-    public static void draw(Entity entity, int screenWidth, int barX, int barY) {
-        if (entity == null || world != Minecraft.getMinecraft().theWorld) return;
-        Casts c = casts.get(entity.getUniqueID());
-        if (c == null) return;
-        Minecraft mc = Minecraft.getMinecraft();
-        String code = entity instanceof EntitySilentKing ? "dc-10" : ((EntityOldEcho) entity).getKind().code;
-        int index = 0;
-        for (Notice n : c.notices) {
-            String key = "echo.skill." + code + "." + n.skill;
-            String name = StatCollector.translateToLocal(key);
-            if (name.equals(key)) name = StatCollector.translateToLocal("echo.warning." + code);
-            String text = "§l" + name + "§r";
-            text = mc.fontRenderer.trimStringToWidth(text, Math.max(1, screenWidth - 12));
-            int[] p = position(screenWidth, barX, barY, mc.fontRenderer.getStringWidth(text), index++, n.age);
-            net.minecraft.client.gui.Gui.drawRect(p[0] - 2, p[1] - 2, p[0] + p[2] + 2, p[1] + 11, 0xD018151F);
-            mc.fontRenderer
-                .drawStringWithShadow(text, p[0], p[1], entity instanceof EntitySilentKing ? 0xFFE39B : 0xF0C5FF);
-        }
+    static String heading(String code, String name, int primary, int secondary) {
+        String title = "§l" + name + "§r";
+        if (primary > 0) title += label(code, primary);
+        if (secondary > 0 && secondary != primary) title += label(code, secondary);
+        return title;
     }
+
+    private static String label(String code, int skill) {
+        String key = "echo.skill." + code + "." + skill;
+        String name = StatCollector.translateToLocal(key);
+        if (name.equals(key)) return "";
+        return "  §7·  §f§l" + name + "§r";
+    }
+
 }

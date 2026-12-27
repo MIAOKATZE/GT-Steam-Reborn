@@ -22,6 +22,7 @@ import com.miaokatze.gtsr.common.machine.MTECriticalMachine;
 import com.miaokatze.gtsr.common.machine.MTEDecayWarehouse;
 import com.miaokatze.gtsr.common.machine.MTEFluidFuelReactor;
 import com.miaokatze.gtsr.common.machine.MTEIsotopeSource;
+import com.miaokatze.gtsr.common.machine.MTESpacetimeCalibration;
 import com.miaokatze.gtsr.common.terminal.TerminalServerSessions;
 
 import cpw.mods.fml.relauncher.Side;
@@ -61,9 +62,10 @@ public final class CriticalMachineTerminalFactory implements UIFactory<PosGuiDat
         return held != null && held.getItem() instanceof HubTerminal;
     }
 
-    public static boolean isIsotopeController(Object controller) {
+    public static boolean usesIndustrialTerminal(Object controller) {
         return controller instanceof MTEDecayWarehouse || controller instanceof MTEIsotopeSource
-            || controller instanceof MTEFluidFuelReactor;
+            || controller instanceof MTEFluidFuelReactor
+            || controller instanceof MTESpacetimeCalibration;
     }
 
     private static Object machine(PosGuiData data) {
@@ -85,7 +87,7 @@ public final class CriticalMachineTerminalFactory implements UIFactory<PosGuiDat
         if (controller instanceof MTECriticalMachine critical)
             return (data.getWorld().isRemote || hasTerminal(player)) && critical.getCriticalState()
                 .canUse(player);
-        return isIsotopeController(controller) && (data.getWorld().isRemote
+        return usesIndustrialTerminal(controller) && (data.getWorld().isRemote
             || hasTerminal(player) && ((IGregTechTileEntity) data.getTileEntity()).isUseableByPlayer(player));
     }
 
@@ -101,6 +103,11 @@ public final class CriticalMachineTerminalFactory implements UIFactory<PosGuiDat
         if (controller instanceof MTECriticalMachine critical)
             return new MTECriticalMachineTerminalGui(critical).build(data, manager, settings);
         if (controller instanceof MTEDecayWarehouse warehouse) return DecayWarehouseTerminal.build(warehouse, manager);
+        if (controller instanceof MTESpacetimeCalibration calibration) return SpacetimeTerminal.build(
+            data,
+            calibration,
+            manager,
+            () -> canInteractWith(data.getPlayer(), data) && machine(data) == controller);
         return IsotopeTerminal
             .build(controller, manager, () -> canInteractWith(data.getPlayer(), data) && machine(data) == controller);
     }
@@ -111,7 +118,7 @@ public final class CriticalMachineTerminalFactory implements UIFactory<PosGuiDat
         if (panel instanceof CriticalTerminalPanel)
             return new com.miaokatze.gtsr.common.gui.mui2.BoundedTerminalScreen("gtsr", panel, 568, 300);
         var screen = new ModularScreen("gtsr", panel);
-        if (isIsotopeController(machine(data))) V9MachineUi.industrial()
+        if (usesIndustrialTerminal(machine(data))) V9MachineUi.industrial()
             .attachScreen(screen);
         return screen;
     }

@@ -47,7 +47,9 @@ dependencies {
 
     // GT5U rendering signatures use JOML; GTNH supplies it at runtime.
     compileOnly("org.joml:joml:1.10.8")
+    compileOnly("com.github.GTNewHorizons:Controlling:2.1.11:dev") { transitive = false }
     testCompileOnly("org.joml:joml:1.10.8")
+    testRuntimeOnly("org.joml:joml:1.10.8") { transitive = false }
 
     // Dependencies aligned with GTNH 2.9.3 正式版基线
     api("com.github.GTNewHorizons:Applied-Energistics-2-Unofficial:rv3-beta-1104-GTNH:dev") { transitive = false }
@@ -89,6 +91,12 @@ dependencies {
     compileOnly("com.github.GTNewHorizons:BetterQuesting:3.8.96-GTNH:dev") { transitive = false }
     // Native fluid contracts exercise BQ's real NBT retrieval matching, not a placeholder matcher.
     testCompileOnly("com.github.GTNewHorizons:BetterQuesting:3.8.96-GTNH:dev") { transitive = false }
+    // Werkstoff tool profiles reuse TGregworks IDs. TConstruct remains optional at runtime.
+    compileOnly("com.github.GTNewHorizons:TinkersConstruct:1.14.123-GTNH:dev") { transitive = false }
+    testCompileOnly("com.github.GTNewHorizons:TinkersConstruct:1.14.123-GTNH:dev") { transitive = false }
+    compileOnly("TGregworks:TGregworks:1.7.10-GTNH-1.0.34:deobf") { transitive = false }
+    testCompileOnly("TGregworks:TGregworks:1.7.10-GTNH-1.0.34:deobf") { transitive = false }
+    compileOnly("com.github.GTNewHorizons:Mantle:0.5.4:dev") { transitive = false }
     // Official GTNH item-load migration API; no custom world scanner or registry allocator.
     compileOnly("com.github.GTNewHorizons:Postea:1.2.9:dev") { transitive = false }
     testCompileOnly("com.github.GTNewHorizons:Postea:1.2.9:dev") { transitive = false }
@@ -103,7 +111,7 @@ dependencies {
 }
 
 // Prefer the matching local Core build unless a distribution repository was explicitly requested.
-def resolveLocalCoreJar = { String explicitProp, String exactName ->
+def resolveLocalCoreJar = { String explicitProp, String coreVersion, String classifier ->
     def explicit = providers.gradleProperty(explicitProp).orNull
     if (explicit != null) {
         def explicitFile = file(explicit)
@@ -115,29 +123,71 @@ def resolveLocalCoreJar = { String explicitProp, String exactName ->
     if (providers.gradleProperty("miaokatzeCoreRepository").isPresent()) {
         return null
     }
-    def siblingLibs = file("../MIAOKATZE-Core/build/libs")
-    if (!siblingLibs.isDirectory()) {
-        return null
+    // Use the same indexed assembly for both variants, even while the next Core tag is pending.
+    def index = layout.projectDirectory.file("../MIAOKATZE-Core/build/local-core/${coreVersion}.txt")
+    def stem = providers.fileContents(index).asText.orNull?.trim()
+    def base = "miaokatzecore-v${coreVersion}"
+    if (stem != null && !(stem ==~ /miaokatzecore-v\d+\.\d+\.\d+(?:-[A-Za-z0-9_.+-]+)?/))
+        throw new GradleException("Invalid Core index ${index.asFile}. Run assemble in MIAOKATZE-Core.")
+    def artifact = file("../MIAOKATZE-Core/build/libs/${stem ?: base}-${classifier}.jar")
+    if (stem != null && !artifact.isFile())
+        throw new GradleException("Missing indexed Core JAR ${artifact}. Run assemble in MIAOKATZE-Core.")
+    // A pre-tag assembly carries the previous git tag in its name. Match the embedded release for both variants.
+    if (stem != null && stem != base && !stem.startsWith(base + '-')) {
+        new java.util.jar.JarFile(artifact).withCloseable { jar ->
+            def entry = jar.getEntry("mcmod.info")
+            def mods = entry ? jar.getInputStream(entry).withCloseable { new groovy.json.JsonSlurper().parse(it) } : []
+            if (!mods.any { it.modid == 'miaokatzecore' && it.version == coreVersion })
+                throw new GradleException("Core index $index does not identify a $coreVersion build: $artifact")
+        }
     }
-    def exact = new File(siblingLibs, exactName)
-    return exact.isFile() ? exact : null
+    return artifact.isFile() ? artifact : null
 }
 
+def coreApi = configurations.dependencyScope("gtsrCoreApi")
+configurations.api.extendsFrom(coreApi.get())
+def coreInput = configurations.resolvable("gtsrCoreInput") {
+    extendsFrom(coreApi.get())
+    transitive = false
+}
+def verifyCore = tasks.register("verifyFirearmCore") {
+    group = "verification"
+    inputs.files(coreInput)
+    doLast {
+        def artifact = inputs.files.singleFile
+        new java.util.jar.JarFile(artifact).withCloseable { jar ->
+            if (jar.manifest?.mainAttributes?.getValue("Miaokatze-Testlab-Variant") != null)
+                throw new GradleException("GTSR requires the ordinary Core dev JAR. Selected: $artifact")
+            def missing = ["FirearmCatalog", "FireMode", "Magazine", "Modifiers", "ShotClock", "ShotTimeline", "AimResponse",
+                           "Trigger"].findAll { !jar.getEntry("com/miaokatze/miaokatzecore/api/firearm/${it}.class") }
+            if (!jar.getEntry('com/miaokatze/miaokatzecore/client/firearm/FirearmHud$Warning.class')) missing.add("FirearmHud")
+            ["api/animation/MiaoBlockMotion", "client/animation/render/BlockMotionSample",
+             "client/animation/render/BlockMotionRenderer"].each { name ->
+                if (!jar.getEntry("com/miaokatze/miaokatzecore/${name}.class")) missing.add(name)
+            }
+            if (missing)
+                throw new GradleException("Missing Core API $missing in $artifact. " +
+                    "Assemble the matching MIAOKATZE-Core or use -PmiaokatzeCoreDevJar=<matching-dev.jar>.")
+        }
+    }
+}
+tasks.named("compileJava") { dependsOn(verifyCore) }
+
 dependencies {
-    def coreVersion = providers.gradleProperty("miaokatzeCoreVersion").getOrElse("1.0.22")
+    def coreVersion = providers.gradleProperty("miaokatzeCoreVersion").getOrElse("1.0.26")
     def coreDevJar = resolveLocalCoreJar(
         "miaokatzeCoreDevJar",
-        "miaokatzecore-v${coreVersion}-dev.jar"
+        coreVersion, "dev"
     )
     if (coreDevJar != null) {
-        api(files(coreDevJar))
+        add(coreApi.name, files(coreDevJar))
     } else {
-        api("com.miaokatze.miaokatzecore:miaokatzecore:${coreVersion}:dev") { transitive = false }
+        add(coreApi.name, "com.miaokatze.miaokatzecore:miaokatzecore:${coreVersion}:dev") { transitive = false }
     }
 
     def resolvedCoreTestlabDevJar = resolveLocalCoreJar(
         "miaokatzeCoreTestlabDevJar",
-        "miaokatzecore-v${coreVersion}-testlab-dev.jar"
+        coreVersion, "testlab-dev"
     )
     def testlabCore = resolvedCoreTestlabDevJar != null
         ? project.files(resolvedCoreTestlabDevJar)

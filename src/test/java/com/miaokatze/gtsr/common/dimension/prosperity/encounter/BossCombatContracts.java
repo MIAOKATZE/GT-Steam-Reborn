@@ -76,9 +76,14 @@ public final class BossCombatContracts {
         LifeDisintegrationPotion.registerEvents();
         check(Potion.potionTypes[potion.id] == potion && potion.isBadEffect(), "registered real harmful Potion");
         timing();
+        com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoSquadContracts.verify();
+        com.miaokatze.gtsr.common.dimension.prosperity.echo.EndgameCombatContracts.verify();
+        com.miaokatze.gtsr.common.dimension.prosperity.echo.BossSkillContracts.verify();
+        com.miaokatze.gtsr.client.echo.BossFieldContracts.verify();
         scopeAndDamage(potion);
         lifecycle(potion);
         rejectionAndAbsorption(potion);
+        com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterAdmissionContracts.verify();
         System.out.println("BOSS CONTRACT PASS checks=" + checks() + " scope=isolated-patched-MC-no-game");
     }
 
@@ -101,11 +106,14 @@ public final class BossCombatContracts {
             EchoAttacker echo = (EchoAttacker) allocate(EchoAttacker.class);
             echo.kind = kind;
             boolean expected = kind == EchoKind.DC02 || kind == EchoKind.DC08;
+            check(BossCombatEffects.isBoss(echo) == expected, "story apparition and non-boss exclusion " + kind);
+            echo.battle = true;
+            expected |= kind == EchoKind.DO02 || kind == EchoKind.DO01;
             check(BossCombatEffects.isBoss(echo) == expected, "exact boss roster " + kind);
             FixturePlayer target = player();
             check(BossCombatEffects.hit(echo, target, DamageSource.generic, 2), "physical accepted " + kind);
             equal(expected ? 94 : 98, target.getHealth(), "physical multiplier " + kind);
-            check(target.isPotionActive(potion) == expected, "potion restricted to three bosses " + kind);
+            check(target.isPotionActive(potion) == expected, "potion restricted to five bosses " + kind);
         }
         FixturePlayer target = player();
         check(BossCombatEffects.hit(king, target, DamageSource.magic, 3), "magic accepted");
@@ -300,6 +308,12 @@ public final class BossCombatContracts {
     private static final class EchoAttacker extends EntityOldEcho {
 
         private EchoKind kind;
+        private boolean battle;
+
+        @Override
+        public String getEncounterId() {
+            return !battle ? "ritual" : kind == EchoKind.DO01 ? "court:fixture" : "mimetic:fixture";
+        }
 
         private EchoAttacker() {
             super(null);

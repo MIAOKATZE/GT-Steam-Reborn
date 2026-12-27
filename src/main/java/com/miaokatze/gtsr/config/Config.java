@@ -20,6 +20,8 @@ public class Config {
 
     /** Reduce decorative 2D UI animation; authoritative construction and recipe information remain visible. */
     public static boolean criticalUiReducedMotion = false;
+    public static int prosperityCameraStrength = 80;
+    public static boolean prosperityThroneInversion = true;
 
     /** Client decoration quality; OFF leaves ordinary machine blocks and business behavior intact. */
     public static String machineVisualQuality = "STANDARD";
@@ -344,6 +346,20 @@ public class Config {
             "STANDARD",
             "Ordinary machine decorations: OFF, LOW, STANDARD or HIGH. Never changes production.",
             new String[] { "OFF", "LOW", "STANDARD", "HIGH" });
+
+        prosperityCameraStrength = configuration.getInt(
+            "prosperityCameraStrength",
+            "client",
+            80,
+            0,
+            100,
+            "Prosperity boss camera and edge effects, in percent. 0 disables all camera motion including inversion. Aiming dampens impacts.");
+
+        prosperityThroneInversion = configuration.getBoolean(
+            "prosperityThroneInversion",
+            "client",
+            true,
+            "Turn the first-person view upside down while caught by the Silent King. Disable to keep a level horizon without changing the attack.");
 
         criticalUiReducedMotion = configuration.getBoolean(
             "criticalUiReducedMotion",

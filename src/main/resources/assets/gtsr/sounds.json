@@ -1,4 +1,40 @@
 {
+  "scene.cinder": {
+    "category": "ambient",
+    "sounds": [
+      {
+        "name": "gtsr:combat/scene_cinder",
+        "stream": false
+      }
+    ]
+  },
+  "scene.cistern": {
+    "category": "ambient",
+    "sounds": [
+      {
+        "name": "gtsr:combat/scene_cistern",
+        "stream": false
+      }
+    ]
+  },
+  "scene.bough": {
+    "category": "ambient",
+    "sounds": [
+      {
+        "name": "gtsr:combat/scene_bough",
+        "stream": false
+      }
+    ]
+  },
+  "scene.vault": {
+    "category": "ambient",
+    "sounds": [
+      {
+        "name": "gtsr:combat/scene_vault",
+        "stream": false
+      }
+    ]
+  },
   "scene.entry": {
     "category": "music",
     "sounds": [
@@ -9,11 +45,38 @@
     ]
   },
   "silent_king.battle": {
-    "category": "music",
+    "category": "master",
     "sounds": [
       {
         "name": "gtsr:music/silent_king",
         "stream": true
+      }
+    ]
+  },
+  "colossus.press": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/colossus_press",
+        "stream": false
+      }
+    ]
+  },
+  "colossus.shear": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/colossus_shear",
+        "stream": false
+      }
+    ]
+  },
+  "colossus.jet": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/colossus_jet",
+        "stream": false
       }
     ]
   },
@@ -71,6 +134,42 @@
       }
     ]
   },
+  "colossus.lock": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/colossus_lock",
+        "stream": false
+      }
+    ]
+  },
+  "colossus.brake": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/colossus_brake",
+        "stream": false
+      }
+    ]
+  },
+  "colossus.vent": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/colossus_vent",
+        "stream": false
+      }
+    ]
+  },
+  "colossus.strike": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/colossus_strike",
+        "stream": false
+      }
+    ]
+  },
   "colossus.slam": {
     "category": "hostile",
     "sounds": [
@@ -93,7 +192,7 @@
     "category": "hostile",
     "sounds": [
       {
-        "name": "gtsr:combat/creature_attack",
+        "name": "gtsr:combat/creature_slag_ridge_hunter_attack",
         "stream": false
       }
     ]
@@ -102,7 +201,7 @@
     "category": "hostile",
     "sounds": [
       {
-        "name": "gtsr:combat/creature_death",
+        "name": "gtsr:combat/creature_slag_ridge_hunter_death",
         "stream": false
       }
     ]
@@ -111,7 +210,7 @@
     "category": "hostile",
     "sounds": [
       {
-        "name": "gtsr:combat/creature_hurt",
+        "name": "gtsr:combat/creature_slag_ridge_hunter_hurt",
         "stream": false
       }
     ]
@@ -120,7 +219,7 @@
     "category": "hostile",
     "sounds": [
       {
-        "name": "gtsr:combat/creature_idle",
+        "name": "gtsr:combat/creature_slag_ridge_hunter_idle",
         "stream": false
       }
     ]
@@ -139,6 +238,15 @@
     "sounds": [
       {
         "name": "gtsr:combat/entity_di-01_attack",
+        "stream": false
+      }
+    ]
+  },
+  "entity.di-01.impact": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_di-01_impact",
         "stream": false
       }
     ]
@@ -175,6 +283,15 @@
     "sounds": [
       {
         "name": "gtsr:combat/entity_di-02_attack",
+        "stream": false
+      }
+    ]
+  },
+  "entity.di-02.impact": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_di-02_impact",
         "stream": false
       }
     ]
@@ -251,6 +368,15 @@
       }
     ]
   },
+  "entity.di-04.impact": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_di-04_impact",
+        "stream": false
+      }
+    ]
+  },
   "entity.di-04.death": {
     "category": "hostile",
     "sounds": [
@@ -283,6 +409,15 @@
     "sounds": [
       {
         "name": "gtsr:combat/entity_di-05_attack",
+        "stream": false
+      }
+    ]
+  },
+  "entity.di-05.impact": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_di-05_impact",
         "stream": false
       }
     ]
@@ -359,6 +494,15 @@
       }
     ]
   },
+  "entity.di-07.impact": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_di-07_impact",
+        "stream": false
+      }
+    ]
+  },
   "entity.di-07.death": {
     "category": "hostile",
     "sounds": [
@@ -391,6 +535,15 @@
     "sounds": [
       {
         "name": "gtsr:combat/entity_di-08_attack",
+        "stream": false
+      }
+    ]
+  },
+  "entity.di-08.impact": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_di-08_impact",
         "stream": false
       }
     ]
@@ -458,11 +611,47 @@
       }
     ]
   },
+  "entity.di-10.parry": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_di-10_parry",
+        "stream": false
+      }
+    ]
+  },
+  "entity.di-10.return": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_di-10_return",
+        "stream": false
+      }
+    ]
+  },
+  "entity.di-10.shatter": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_di-10_shatter",
+        "stream": false
+      }
+    ]
+  },
   "entity.di-10.attack": {
     "category": "hostile",
     "sounds": [
       {
         "name": "gtsr:combat/entity_di-10_attack",
+        "stream": false
+      }
+    ]
+  },
+  "entity.di-10.impact": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_di-10_impact",
         "stream": false
       }
     ]
@@ -503,6 +692,15 @@
       }
     ]
   },
+  "entity.di-11.impact": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_di-11_impact",
+        "stream": false
+      }
+    ]
+  },
   "entity.di-11.death": {
     "category": "hostile",
     "sounds": [
@@ -539,6 +737,15 @@
       }
     ]
   },
+  "entity.di-12.impact": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_di-12_impact",
+        "stream": false
+      }
+    ]
+  },
   "entity.di-12.death": {
     "category": "hostile",
     "sounds": [
@@ -571,6 +778,15 @@
     "sounds": [
       {
         "name": "gtsr:combat/entity_di-13_attack",
+        "stream": false
+      }
+    ]
+  },
+  "entity.di-13.impact": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_di-13_impact",
         "stream": false
       }
     ]
@@ -674,6 +890,24 @@
       }
     ]
   },
+  "entity.do-02.key": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-02_key",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-02.erase": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-02_erase",
+        "stream": false
+      }
+    ]
+  },
   "entity.do-02.attack": {
     "category": "hostile",
     "sounds": [
@@ -715,6 +949,15 @@
     "sounds": [
       {
         "name": "gtsr:combat/entity_dr-01_attack",
+        "stream": false
+      }
+    ]
+  },
+  "entity.dr-01.impact": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_dr-01_impact",
         "stream": false
       }
     ]
@@ -791,6 +1034,15 @@
       }
     ]
   },
+  "entity.dr-03.impact": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_dr-03_impact",
+        "stream": false
+      }
+    ]
+  },
   "entity.dr-03.death": {
     "category": "hostile",
     "sounds": [
@@ -827,6 +1079,15 @@
       }
     ]
   },
+  "entity.dr-04.impact": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_dr-04_impact",
+        "stream": false
+      }
+    ]
+  },
   "entity.dr-04.death": {
     "category": "hostile",
     "sounds": [
@@ -841,6 +1102,14 @@
     "sounds": [
       {
         "name": "gtsr:combat/entity_dr-04_hurt",
+        "stream": false
+      },
+      {
+        "name": "gtsr:combat/entity_dr-04_hurt_shell",
+        "stream": false
+      },
+      {
+        "name": "gtsr:combat/entity_dr-04_hurt_soft",
         "stream": false
       }
     ]
@@ -1007,6 +1276,15 @@
       }
     ]
   },
+  "entity.dr-09.impact": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_dr-09_impact",
+        "stream": false
+      }
+    ]
+  },
   "entity.dr-09.death": {
     "category": "hostile",
     "sounds": [
@@ -1070,11 +1348,38 @@
       }
     ]
   },
+  "entity.dr-11.mend": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_dr-11_mend",
+        "stream": false
+      }
+    ]
+  },
+  "entity.dr-11.healed": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_dr-11_healed",
+        "stream": false
+      }
+    ]
+  },
   "entity.dr-11.attack": {
     "category": "hostile",
     "sounds": [
       {
         "name": "gtsr:combat/entity_dr-11_attack",
+        "stream": false
+      }
+    ]
+  },
+  "entity.dr-11.impact": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_dr-11_impact",
         "stream": false
       }
     ]
@@ -1111,6 +1416,15 @@
     "sounds": [
       {
         "name": "gtsr:combat/entity_dr-12_attack",
+        "stream": false
+      }
+    ]
+  },
+  "entity.dr-12.impact": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_dr-12_impact",
         "stream": false
       }
     ]
@@ -1178,11 +1492,29 @@
       }
     ]
   },
+  "entity.dr-14.splash": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_dr-14_splash",
+        "stream": false
+      }
+    ]
+  },
   "entity.dr-14.attack": {
     "category": "hostile",
     "sounds": [
       {
         "name": "gtsr:combat/entity_dr-14_attack",
+        "stream": false
+      }
+    ]
+  },
+  "entity.dr-14.impact": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_dr-14_impact",
         "stream": false
       }
     ]
@@ -1219,6 +1551,15 @@
     "sounds": [
       {
         "name": "gtsr:combat/entity_dr-15_attack",
+        "stream": false
+      }
+    ]
+  },
+  "entity.dr-15.impact": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_dr-15_impact",
         "stream": false
       }
     ]
@@ -1295,6 +1636,15 @@
       }
     ]
   },
+  "entity.dr-17.impact": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_dr-17_impact",
+        "stream": false
+      }
+    ]
+  },
   "entity.dr-17.death": {
     "category": "hostile",
     "sounds": [
@@ -1327,6 +1677,15 @@
     "sounds": [
       {
         "name": "gtsr:combat/entity_dr-18_attack",
+        "stream": false
+      }
+    ]
+  },
+  "entity.dr-18.impact": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_dr-18_impact",
         "stream": false
       }
     ]
@@ -1403,6 +1762,15 @@
       }
     ]
   },
+  "entity.dr-20.impact": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_dr-20_impact",
+        "stream": false
+      }
+    ]
+  },
   "entity.dr-20.death": {
     "category": "hostile",
     "sounds": [
@@ -1426,6 +1794,78 @@
     "sounds": [
       {
         "name": "gtsr:combat/entity_dr-20_idle",
+        "stream": false
+      }
+    ]
+  },
+  "hive.answer": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/hive_answer",
+        "stream": false
+      }
+    ]
+  },
+  "hive.release": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/hive_release",
+        "stream": false
+      }
+    ]
+  },
+  "hive.spore": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/hive_spore",
+        "stream": false
+      }
+    ]
+  },
+  "hive.gust": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/hive_gust",
+        "stream": false
+      }
+    ]
+  },
+  "hive.shear": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/hive_shear",
+        "stream": false
+      }
+    ]
+  },
+  "hive.backwash": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/hive_backwash",
+        "stream": false
+      }
+    ]
+  },
+  "hive.tension": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/hive_tension",
+        "stream": false
+      }
+    ]
+  },
+  "hive.snap": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/hive_snap",
         "stream": false
       }
     ]
@@ -1529,6 +1969,168 @@
       }
     ]
   },
+  "king.crush.load": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_crush_load",
+        "stream": false
+      }
+    ]
+  },
+  "king.crush.break": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_crush_break",
+        "stream": false
+      }
+    ]
+  },
+  "king.crush.roll": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_crush_roll",
+        "stream": false
+      }
+    ]
+  },
+  "king.silence.listen": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_silence_listen",
+        "stream": false
+      }
+    ]
+  },
+  "king.silence.breach": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_silence_breach",
+        "stream": false
+      }
+    ]
+  },
+  "king.silence.close": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_silence_close",
+        "stream": false
+      }
+    ]
+  },
+  "king.meteor.lock": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_meteor_lock",
+        "stream": false
+      }
+    ]
+  },
+  "king.meteor.fall": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_meteor_fall",
+        "stream": false
+      }
+    ]
+  },
+  "king.domain.out": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_domain_out",
+        "stream": false
+      }
+    ]
+  },
+  "king.domain.in": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_domain_in",
+        "stream": false
+      }
+    ]
+  },
+  "king.pull.hit": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_pull_hit",
+        "stream": false
+      }
+    ]
+  },
+  "king.seal.first": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_seal_first",
+        "stream": false
+      }
+    ]
+  },
+  "king.seal.second": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_seal_second",
+        "stream": false
+      }
+    ]
+  },
+  "king.orbit.pass": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_orbit_pass",
+        "stream": false
+      }
+    ]
+  },
+  "king.orbit.cast": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_orbit_cast",
+        "stream": false
+      }
+    ]
+  },
+  "king.edict.close": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_edict_close",
+        "stream": false
+      }
+    ]
+  },
+  "king.verdict.stamp": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_verdict_stamp",
+        "stream": false
+      }
+    ]
+  },
+  "king.verdict.final": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_verdict_final",
+        "stream": false
+      }
+    ]
+  },
   "king.death": {
     "category": "hostile",
     "sounds": [
@@ -1615,6 +2217,24 @@
     "sounds": [
       {
         "name": "gtsr:combat/king_warning",
+        "stream": false
+      }
+    ]
+  },
+  "oathguard.thrust": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/oathguard_thrust",
+        "stream": false
+      }
+    ]
+  },
+  "oathguard.cut": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/oathguard_cut",
         "stream": false
       }
     ]
@@ -1811,6 +2431,30 @@
       "weapons/magazine_reload"
     ]
   },
+  "weapons.feed_out": {
+    "category": "player",
+    "sounds": [
+      "weapons/feed_out"
+    ]
+  },
+  "weapons.feed_guide": {
+    "category": "player",
+    "sounds": [
+      "weapons/feed_guide"
+    ]
+  },
+  "weapons.feed_seat": {
+    "category": "player",
+    "sounds": [
+      "weapons/feed_seat"
+    ]
+  },
+  "weapons.drum_stop": {
+    "category": "player",
+    "sounds": [
+      "weapons/drum_stop"
+    ]
+  },
   "weapons.reload_done": {
     "category": "player",
     "sounds": [
@@ -1851,6 +2495,628 @@
     "category": "player",
     "sounds": [
       "weapons/coilgun_charge"
+    ]
+  },
+  "colossus.vice": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/colossus_vice",
+        "stream": false
+      }
+    ]
+  },
+  "colossus.overload": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/colossus_overload",
+        "stream": false
+      }
+    ]
+  },
+  "hive.wings": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/hive_wings",
+        "stream": false
+      }
+    ]
+  },
+  "hive.hatch": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/hive_hatch",
+        "stream": false
+      }
+    ]
+  },
+  "king.seal": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_seal",
+        "stream": false
+      }
+    ]
+  },
+  "king.orbit": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_orbit",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-02.mirror": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-02_mirror",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-02.gaze": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-02_gaze",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-02.phase": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-02_phase",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-02.excision": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-02_excision",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-02.inversion": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-02_inversion",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-02.bolt": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-02_bolt",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-02.exposed": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-02_exposed",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-01.lock": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-01_lock",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-01.provoke": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-01_provoke",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-01.sentence": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-01_sentence",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-01.birth": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-01_birth",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-01.boundary_erasure": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-01_boundary_erasure",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-01.gravity_fold": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-01_gravity_fold",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-01.edict_projection": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-01_edict_projection",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-01.rift_storm": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-01_rift_storm",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-01.mirror_plane": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-01_mirror_plane",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-01.tidal_lock": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-01_tidal_lock",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-01.orbital_shear": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-01_orbital_shear",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-01.court_verdict": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-01_court_verdict",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-01.phase": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-01_phase",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-01.hurt": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-01_hurt",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-01.death": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-01_death",
+        "stream": false
+      }
+    ]
+  },
+  "weapons.containment_lock": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "gtsr:weapons/containment_lock",
+        "stream": false
+      }
+    ]
+  },
+  "weapons.containment_pulse": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "gtsr:weapons/containment_pulse",
+        "stream": false
+      }
+    ]
+  },
+  "weapons.containment_bloom": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "gtsr:weapons/containment_bloom",
+        "stream": false
+      }
+    ]
+  },
+  "weapons.containment_arc": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "gtsr:weapons/containment_arc",
+        "stream": false
+      }
+    ]
+  },
+  "weapons.containment_quench": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "gtsr:weapons/containment_quench",
+        "stream": false
+      }
+    ]
+  },
+  "weapons.singularity_open": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "gtsr:weapons/singularity_open",
+        "stream": false
+      }
+    ]
+  },
+  "weapons.singularity_close": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "gtsr:weapons/singularity_close",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-02.rewind": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-02_rewind",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-02.paradox": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-02_paradox",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-02.tremor": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-02_tremor",
+        "stream": false
+      }
+    ]
+  },
+  "colossus.rail": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/colossus_rail",
+        "stream": false
+      }
+    ]
+  },
+  "colossus.pressure": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/colossus_pressure",
+        "stream": false
+      }
+    ]
+  },
+  "colossus.upheaval": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/colossus_upheaval",
+        "stream": false
+      }
+    ]
+  },
+  "hive.tide": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/hive_tide",
+        "stream": false
+      }
+    ]
+  },
+  "hive.snare": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/hive_snare",
+        "stream": false
+      }
+    ]
+  },
+  "hive.chorus": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/hive_chorus",
+        "stream": false
+      }
+    ]
+  },
+  "king.throne": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_throne",
+        "stream": false
+      }
+    ]
+  },
+  "king.throne.lift_1": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_throne_lift_3",
+        "volume": 0.7943,
+        "stream": false
+      }
+    ]
+  },
+  "king.throne.hit_1": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_throne_hit_1",
+        "stream": false
+      }
+    ]
+  },
+  "king.throne.lift_2": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_throne_lift_2",
+        "stream": false
+      }
+    ]
+  },
+  "king.throne.hit_2": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_throne_hit_2",
+        "stream": false
+      }
+    ]
+  },
+  "king.throne.lift_3": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_throne_lift_3",
+        "stream": false
+      }
+    ]
+  },
+  "king.throne.hit_3": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_throne_hit_3",
+        "stream": false
+      }
+    ]
+  },
+  "king.throne.lift_4": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_throne_lift_4",
+        "stream": false
+      }
+    ]
+  },
+  "king.throne.hit_4": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_throne_hit_4",
+        "stream": false
+      }
+    ]
+  },
+  "king.edict": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_edict",
+        "stream": false
+      }
+    ]
+  },
+  "king.verdict": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_verdict",
+        "stream": false
+      }
+    ]
+  },
+  "weapons.singularity_loop": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "gtsr:weapons/singularity_loop",
+        "stream": false
+      }
+    ]
+  },
+  "weapons.containment_loop": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "gtsr:weapons/containment_loop",
+        "stream": false
+      }
+    ]
+  },
+  "weapons.beam_loop": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "gtsr:weapons/beam_loop",
+        "stream": false
+      }
+    ]
+  },
+  "colossus.battle": {
+    "category": "master",
+    "sounds": [
+      {
+        "name": "gtsr:music/colossus",
+        "stream": true
+      }
+    ]
+  },
+  "hive.battle": {
+    "category": "master",
+    "sounds": [
+      {
+        "name": "gtsr:music/hive",
+        "stream": true
+      }
+    ]
+  },
+  "antimeme.battle": {
+    "category": "master",
+    "sounds": [
+      {
+        "name": "gtsr:music/antimeme",
+        "stream": true
+      }
+    ]
+  },
+  "court.battle": {
+    "category": "master",
+    "sounds": [
+      {
+        "name": "gtsr:music/court",
+        "stream": true
+      }
+    ]
+  },
+  "seal.wake": {
+    "category": "block",
+    "sounds": [
+      {
+        "name": "gtsr:combat/seal_wake",
+        "stream": false
+      }
+    ]
+  },
+  "seal.release": {
+    "category": "block",
+    "sounds": [
+      {
+        "name": "gtsr:combat/seal_release",
+        "stream": false
+      }
+    ]
+  },
+  "seal.resist": {
+    "category": "block",
+    "sounds": [
+      {
+        "name": "gtsr:combat/seal_resist",
+        "stream": false
+      }
+    ]
+  },
+  "colossus.birth": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/colossus_birth",
+        "stream": false
+      }
+    ]
+  },
+  "hive.birth": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/hive_birth",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-01.impact": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-01_impact",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-02.impact": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-02_impact",
+        "stream": false
+      }
     ]
   }
 }

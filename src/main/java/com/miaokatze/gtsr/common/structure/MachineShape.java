@@ -20,7 +20,6 @@ import java.util.stream.Collectors;
 
 import net.minecraft.block.Block;
 import net.minecraft.item.ItemStack;
-import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
 import org.apache.commons.lang3.tuple.Pair;
@@ -34,7 +33,6 @@ import com.gtnewhorizon.structurelib.structure.IStructureElementCheckOnly;
 import com.gtnewhorizon.structurelib.structure.StructureDefinition;
 import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.blocks.TileRunawaySingularity;
-import com.miaokatze.gtsr.common.blocks.TileSpacetimeSingularity;
 import com.miaokatze.gtsr.common.structure.ReviewedGeometry.BlockState;
 import com.miaokatze.gtsr.common.structure.ReviewedGeometry.Glass;
 import com.miaokatze.gtsr.common.structure.ReviewedGeometry.Piece;
@@ -325,10 +323,8 @@ public final class MachineShape {
             if (world.isAirBlock(x, y, z)) return true;
             if (world.getBlock(x, y, z) != seat.block() || !(machine instanceof IMetaTileEntity mte)) return false;
             IGregTechTileEntity owner = mte.getBaseMetaTileEntity();
-            if (owner == null) return false;
-            TileEntity node = world.getTileEntity(x, y, z);
-            if (node instanceof TileRunawaySingularity runaway) return runaway.isManagedBy(owner);
-            return node instanceof TileSpacetimeSingularity spacetime && spacetime.ownedBy(owner);
+            return owner != null && world.getTileEntity(x, y, z) instanceof TileRunawaySingularity core
+                && core.isManagedBy(owner);
         }
 
         @Override

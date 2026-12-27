@@ -4,7 +4,6 @@
 package com.miaokatze.gtsr.client.encounter;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.entity.Render;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.ResourceLocation;
@@ -14,9 +13,12 @@ import org.lwjgl.opengl.GL11;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
 
-/** Dynamic code routing for the append-only echo roster; world-unit rigs need no model scale. */
+/** DO02 hangs face down inside the archive rings. Only the combat form turns to pursue a player. */
 public final class EchoEntityRenderer extends Render {
 
+    private static final ResourceLocation EXPOSED_EYE = new ResourceLocation(
+        "gtsr",
+        "liminal/do-02/textures/model/do-02_alt.png");
     private final RigRepository repository;
 
     public EchoEntityRenderer(RigRepository repository) {
@@ -31,48 +33,104 @@ public final class EchoEntityRenderer extends Render {
         if (asset == null) return;
         try (GlScope scope = new GlScope()) {
             GL11.glTranslated(x, y, z);
-            GL11.glRotatef(180 - (echo.getEncounterState() == EntityOldEcho.IDLE ? echo.getHomeYaw() : yaw), 0, 1, 0);
+            boolean mimetic = echo.isMimeticBattle();
+            boolean court = echo.isCourtBattle();
+            float facing = echo.getEncounterState() == EntityOldEcho.IDLE ? echo.getHomeYaw() : yaw;
+            // Both bosses use the server's head bearing. The court holds its opening axis except on pursuit.
+            if (mimetic || court)
+                facing = BossRigMotion.facing(echo.prevRotationYawHead, echo.rotationYawHead, partial);
+            else if (echo.isMajorBoss() && echo.getEncounterState() != EntityOldEcho.IDLE)
+                facing = BossRigMotion.facing(echo.prevRotationYaw, echo.rotationYaw, partial);
+            GL11.glRotatef(180 - facing, 0, 1, 0);
             GL11.glEnable(GL11.GL_NORMALIZE);
-            int light = entity.getBrightnessForRender(partial);
-            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, light & 65535, light >>> 16);
+            RigAsset.light(entity.getBrightnessForRender(partial), echo.isMajorBoss() || echo.isApparition());
             String clip = echo.getVisualClip();
             double tick = echo.getVisualTicks(partial);
-            boolean industrial = echo.getKind() == EchoKind.DC02 || echo.getKind() == EchoKind.DC08;
-            if (industrial && echo.getIndustrialBossStage() == 2 && echo.getHealth() > 0) {
-                int skill = echo.getSkillId();
-                if (skill > 0) {
-                    boolean foundry = echo.getKind() == EchoKind.DC02;
-                    double attack = echo.getSkillTicks() + partial;
-                    clip = BossRigMotion.clip(foundry, skill);
-                    tick = BossRigMotion.clock(foundry, skill, attack);
-                    double[] pose = BossRigMotion.pose(foundry, skill, attack);
-                    GL11.glRotated(pose[0], 0, 1, 0);
-                    GL11.glRotated(pose[1], 1, 0, 0);
-                    GL11.glTranslated(0, pose[2], 0);
-                } else if (echo.getPhaseLockTicks() > 0) {
-                    clip = echo.getKind() == EchoKind.DC02 ? "gravity_salvo" : "command_pulse";
-                    tick = 60 - echo.getPhaseLockTicks() + partial;
-                }
+            if (mimetic || court) {
+                // Match the suspended body to its server hitbox. The articulated rim extends beyond it.
+                float scale = echo.height / (court ? 45.5F : 40F);
+                GL11.glScalef(scale, scale, scale);
+            } else if (echo.isApparition()) {
+                // Pivot the 40-unit rig about its center. Local -Z now looks down at the starter.
+                GL11.glTranslatef(0, echo.height * .5F, 0);
+                GL11.glRotatef(-90, 1, 0, 0);
+                GL11.glScalef(.40F, .40F, .40F);
+                GL11.glTranslatef(0, -20, 0);
             }
-            asset.render(clip, tick, echo.getDeathAlpha(partial) * CubeRuneParticle.spawnAlpha(echo, partial));
+            if (echo.getHealth() > 0) {
+                if (echo.getKind()
+                    .isHeavy()) {
+                    boolean foundry = echo.getKind() == EchoKind.DC02;
+                    int skill = echo.getSkillId();
+                    if (echo.getIndustrialBossStage() < 2) {
+                        clip = foundry ? "revival" : "spawn";
+                        tick = echo.getRevivalTicks() + (echo.getIndustrialBossStage() == 1 ? partial : 0);
+                        // Frame 46 is the first complete hive. The dormant boss must remain visible.
+                        if (!foundry) tick = 46 + (asset.frames(clip) - 46) * tick / 208;
+                    } else if (echo.isExposed()) {
+                        clip = "exposed";
+                        tick = echo.ticksExisted + partial;
+                    } else if (skill > 0) {
+                        clip = BossRigMotion.industrialClip(foundry, skill);
+                        tick = echo.getSkillTicks() + partial;
+                    }
+                } else if (echo.getKind()
+                    .isMinor()) {
+                        int stagger = echo.staggerAge();
+                        if (stagger >= 0 && asset.hasClip("stagger")) {
+                            clip = "stagger";
+                            tick = stagger + partial;
+                        } else if (echo.mirrorGuarding()) {
+                            int age = echo.mirrorAge();
+                            // A late return can end on the shield thrust, never mask the forward hit.
+                            if (age >= 0 && age < asset.frames("mirror_return")) {
+                                clip = "mirror_return";
+                                tick = age + partial;
+                            }
+                        }
+                    } else if ((mimetic || court) && echo.isExposed()) {
+                        clip = "exposed";
+                        tick = echo.getSkillTicks() + partial;
+                    } else if (echo.getKind() == EchoKind.DO02 && echo.getDemonstrationStage() == 1) {
+                        clip = "projection";
+                    } else if (echo.getKind() == EchoKind.DO01 && !court) {
+                        // The ritual's 120-frame assembly is compressed into the 80-tick spawn window.
+                        tick = "spawn".equals(clip) ? tick * 1.5 : tick - 80;
+                    }
+            } else if (echo.isMajorBoss()) {
+                double elapsed = echo.getDeathAnimationTicks() + partial;
+                int duration = echo.getDeathAnimationDuration();
+                tick = mimetic && "death_b".equals(clip) ? BossRigMotion.scarDeathTick(elapsed, duration)
+                    : BossRigMotion.deathTick(elapsed, duration, asset.frames(clip));
+            }
+            double form = echo.isMajorBoss()
+                ? BossRigMotion.formTick(echo.getCombatPhase(), echo.getPhaseLockTicks(), partial)
+                : -1;
+            int action = echo.getHealth() > 0 && !echo.isExposed() && !echo.awakening() ? echo.getSkillId() : 0;
+            BossPose pose = echo.isMajorBoss() ? BossPose.of(echo, asset.code, clip, tick, action, facing, partial)
+                : null;
+            asset.render(
+                clip,
+                tick,
+                echo.getDeathAlpha(partial) * CubeRuneParticle.spawnAlpha(echo, partial),
+                form,
+                mimetic && echo.isExposed() ? EXPOSED_EYE : asset.texture,
+                pose);
         }
         Minecraft mc = Minecraft.getMinecraft();
-        if (echo.getKind() == EchoKind.DO02 && echo.getCustomNameTag()
-            .endsWith("99*")) {
+        if (!echo.isApparition() && (echo.isCourtBattle() || !echo.getKind()
+            .isRitual()) && mc.objectMouseOver != null && mc.objectMouseOver.entityHit == entity) {
             try (GlScope scope = new GlScope()) {
-                func_147906_a(entity, echo.getCommandSenderName(), x, y + echo.height, z, 256);
+                func_147906_a(entity, EchoBossStyle.name(echo.getKind().code, echo.isMajorBoss()), x, y, z, 32);
             }
-        } else if (!echo.getKind()
-            .isRitual() && mc.objectMouseOver != null && mc.objectMouseOver.entityHit == entity) {
-                try (GlScope scope = new GlScope()) {
-                    func_147906_a(entity, echo.getCommandSenderName(), x, y, z, 32);
-                }
-            }
+        }
     }
 
     @Override
     protected ResourceLocation getEntityTexture(Entity entity) {
-        String code = ((EntityOldEcho) entity).getKind().code;
+        EntityOldEcho echo = (EntityOldEcho) entity;
+        if (echo.isMimeticBattle() && echo.isExposed()) return EXPOSED_EYE;
+        String code = echo.getKind().code;
         return new ResourceLocation("gtsr", "liminal/" + code + "/textures/model/" + code + ".png");
     }
 }

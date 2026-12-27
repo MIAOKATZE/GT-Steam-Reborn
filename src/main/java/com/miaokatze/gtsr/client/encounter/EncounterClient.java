@@ -6,44 +6,62 @@ package com.miaokatze.gtsr.client.encounter;
 import java.util.List;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.audio.ISound;
-import net.minecraft.client.audio.MovingSound;
+import net.minecraft.client.audio.SoundCategory;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.resources.IReloadableResourceManager;
 import net.minecraft.client.resources.IResourceManager;
 import net.minecraft.client.resources.IResourceManagerReloadListener;
-import net.minecraft.util.ResourceLocation;
+import net.minecraftforge.client.event.FOVUpdateEvent;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
+import net.minecraftforge.client.event.sound.PlaySoundEvent17;
 import net.minecraftforge.common.MinecraftForge;
 
+import org.apache.commons.lang3.ArrayUtils;
+
 import com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRuins;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatEffects;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntityResidualOathguard;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.TileEntitySealedChest;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.TileEntityUnsealedChest;
+import com.miaokatze.gtsr.config.Config;
+import com.miaokatze.gtsr.main.GTSteamReborn;
 
 import cpw.mods.fml.client.registry.ClientRegistry;
 import cpw.mods.fml.client.registry.RenderingRegistry;
 import cpw.mods.fml.common.FMLCommonHandler;
+import cpw.mods.fml.common.Loader;
+import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 
 /** Local HUD/music owner. Never sets vanilla BossStatus or cancels another mod's overlay. */
 public final class EncounterClient extends Gui implements IResourceManagerReloadListener {
 
-    private static final int[] COLORS = { 0xCF554D, 0xD26746, 0xD67D42, 0xDB9548, 0xE0AE50, 0xE5C360, 0xCFCF65,
-        0xB3C16C, 0x95B774, 0x76AC7C, 0x58A586, 0x439C93, 0x399BA3, 0x3E9EB5, 0x4E9BC8, 0x5C94D5, 0x6E86DB, 0x8178D6,
-        0x966CCB, 0xAB66BF, 0xBC69AF, 0xCD72A2, 0xD67E99, 0xE1919E, 0xE6A2AA, 0xDAB0AA, 0xC3BDA0, 0xA8C3AB, 0x8CCBBB,
-        0x6ECCCE };
-
     private EntitySilentKing target;
-    private ThroneMusic music;
+    private final BattleScore music = new BattleScore();
     private final EchoBossOverlay echoOverlay = new EchoBossOverlay();
 
+    // Darkerer checks this list when the local player changes dimensions. Preserve pack and GTMD exclusions.
+    private static void preserveDusk() {
+        if (!Loader.isModLoaded("darkerer")) return;
+        try {
+            var list = Class.forName("glowredman.darkerer.DarkererConfig")
+                .getField("dimBlocklist");
+            int[] ids = (int[]) list.get(null);
+            if (!ArrayUtils.contains(ids, Config.prosperityDimId))
+                list.set(null, ArrayUtils.add(ids, Config.prosperityDimId));
+        } catch (ReflectiveOperationException | ClassCastException | LinkageError failure) {
+            GTSteamReborn.LOG.warn("Could not exclude Prosperity from Darkerer", failure);
+        }
+    }
+
     public static void register() {
+        preserveDusk();
         Minecraft mc = Minecraft.getMinecraft();
         RigRepository repository = new RigRepository("gtsr");
         EncounterClient owner = new EncounterClient();
+        CombatEffects.gravityReceiver = GravityView::receive;
         IReloadableResourceManager resources = (IReloadableResourceManager) mc.getResourceManager();
         resources.registerReloadListener(repository);
         resources.registerReloadListener(owner);
@@ -79,11 +97,28 @@ public final class EncounterClient extends Gui implements IResourceManagerReload
             .register(owner);
     }
 
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onMusic(PlaySoundEvent17 event) {
+        RoyalCue.listen(event);
+        if (event.category == SoundCategory.MUSIC && event.result != null
+            && Minecraft.getMinecraft()
+                .func_152345_ab()
+            && !music.allowMusic(event.result)) event.result = null;
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public void pressureFov(FOVUpdateEvent event) {
+        if (event.entity.worldObj != null && event.entity.worldObj.provider instanceof WorldProviderProsperityRuins)
+            CrushFeedback.correct(event);
+    }
+
     @SubscribeEvent
     public void tick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getMinecraft();
         EncounterSignals.tick();
+        GravityView.tick(mc);
+        GripInterpolation.tick(mc);
         BossSkillVisuals.tick();
         target = null;
         if (mc.theWorld != null && mc.thePlayer != null
@@ -95,27 +130,17 @@ public final class EncounterClient extends Gui implements IResourceManagerReload
                 EntitySilentKing king = (EntitySilentKing) object;
                 int state = king.getEncounterState();
                 double d = mc.thePlayer.getDistanceSqToEntity(king);
-                if (!king.isDead && state != 0 && state != 4 && d < distance) {
+                if (!king.isDead && !king.awaitingChallenge() && state != EntitySilentKing.DEFEATED && d < distance) {
                     target = king;
                     distance = d;
                 }
             }
         }
-        boolean play = target != null && (target.getEncounterState() == 1 || target.getEncounterState() == 2);
-        if (music != null && (mc.theWorld == null || mc.thePlayer == null
-            || !(mc.theWorld.provider instanceof WorldProviderProsperityRuins))) {
-            music.stop();
-            mc.getSoundHandler()
-                .stopSound(music);
-            music = null;
-        }
-        if (music != null && music.isDonePlaying()) music = null;
-        if (play && music == null) {
-            music = new ThroneMusic();
-            mc.getSoundHandler()
-                .playSound(music);
-        }
-        if (music != null) music.wanted = play;
+        CrushFeedback.tick(mc, target);
+        RoyalCue.tick(mc, target);
+        var scene = EncounterSignals.scene();
+        BattleCamera.tick(mc, scene);
+        music.tick(mc, scene);
     }
 
     @SubscribeEvent
@@ -123,6 +148,7 @@ public final class EncounterClient extends Gui implements IResourceManagerReload
         if (event.type != RenderGameOverlayEvent.ElementType.ALL) return;
         com.miaokatze.gtsr.common.dimension.prosperity.encounter.SceneBossSignal scene = EncounterSignals.scene();
         if (scene != null) {
+            BattleCamera.edges(event);
             echoOverlay.drawScene(event, scene);
             return;
         }
@@ -137,44 +163,13 @@ public final class EncounterClient extends Gui implements IResourceManagerReload
         if (legacy != null) echoOverlay.draw(event, legacy);
     }
 
-    static int kingLayerColor(int layers) {
-        return COLORS[Math.max(0, layers - 1) % COLORS.length];
-    }
-
     @Override
     public void onResourceManagerReload(IResourceManager manager) {
-        if (music != null) {
-            music.stop();
-            Minecraft.getMinecraft()
-                .getSoundHandler()
-                .stopSound(music);
-            music = null;
-        }
+        BattleCamera.clear();
+        RoyalCue.clear();
+        // Active grips are connection-bound simulation state. Reloading the texture atlas must not free the player.
+        music.reset(Minecraft.getMinecraft());
         target = null;
         BossSkillVisuals.clear();
-    }
-
-    private static final class ThroneMusic extends MovingSound {
-
-        boolean wanted = true;
-
-        ThroneMusic() {
-            super(new ResourceLocation("gtsr", "silent_king.battle"));
-            repeat = true;
-            field_147665_h = 0;
-            field_147666_i = ISound.AttenuationType.NONE;
-            volume = 0.01F; // SoundManager refuses zero-volume starts.
-        }
-
-        @Override
-        public void update() {
-            volume = wanted ? Math.min(0.55F, volume + 0.009F) : Math.max(0, volume - 0.012F);
-            if (!wanted && volume <= 0) donePlaying = true;
-        }
-
-        void stop() {
-            wanted = false;
-            donePlaying = true;
-        }
     }
 }

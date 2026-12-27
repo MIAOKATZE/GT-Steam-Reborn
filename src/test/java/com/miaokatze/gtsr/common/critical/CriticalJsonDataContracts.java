@@ -55,6 +55,57 @@ public final class CriticalJsonDataContracts {
         checks++;
     }
 
+    private static byte[] prefab(String source) throws Exception {
+        byte[] encoded = CriticalJsonData
+            .compilePrefab(new ByteArrayInputStream(source.getBytes(StandardCharsets.UTF_8)));
+        if (!source.equals(read(encoded))) throw new AssertionError("Lossy prefab");
+        CriticalGeometry.GsonVisitor visitor = new CriticalGeometry.GsonVisitor();
+        CriticalJsonData.decode(new ByteArrayInputStream(encoded), visitor);
+        if (!new JsonParser().parse(source)
+            .equals(visitor.root)) throw new AssertionError("Lossy prefab visitor");
+        checks++;
+        return encoded;
+    }
+
+    private static void damaged(byte[] original, int offset, int replace, String name) throws Exception {
+        byte[] body = Arrays.copyOfRange(original, 49, original.length);
+        body[offset] = (byte) replace;
+        byte[] changed = payload(body);
+        System.arraycopy(original, 9, changed, 9, 4); // Same expanded length, valid recomputed CRC.
+        reject(name, () -> read(changed));
+        reject(
+            name + " visitor",
+            () -> CriticalJsonData.decode(new ByteArrayInputStream(changed), new CriticalGeometry.GsonVisitor()));
+    }
+
+    private static void prefabs() throws Exception {
+        StringBuilder source = new StringBuilder("[[-16,0,0,16,0]");
+        for (int i = 1; i < 32; i++) {
+            source.append(",[")
+                .append((i & 15) - 16)
+                .append(',')
+                .append(i % 2 == 0 ? -i : i)
+                .append(',')
+                .append(15 - (i & 15))
+                .append(",1,")
+                .append(i * 181)
+                .append(']');
+        }
+        String slice = source.append(']')
+            .toString();
+        byte[] packed = prefab(slice), legacy = compile(slice);
+        if (packed[50] != 9 || legacy[50] != 8 || !slice.equals(read(legacy)))
+            throw new AssertionError("Run/legacy dispatch");
+        damaged(packed, 3, 1, "unaligned column");
+        damaged(packed, 5, 2, "run crosses column");
+        damaged(packed, 6, 0, "empty run");
+        String other = slice.replace("[-16,0,0,16,0]", "[-17,0,0,16,0]");
+        if (!Arrays.equals(prefab(other), compile(other))) throw new AssertionError("Unexpected cross-column encoding");
+        byte[] header = prefab("{\"名\":\"\\u6c14\",\"quoted\":\"\\\"\",\"inner\":[\"重复\",\"重复\",\"重复\"]}");
+        if (header[49] != 1) throw new AssertionError("Repeated string missing from dictionary");
+        damaged(prefab("{\"a\":\"x\"}"), 5, '0', "unquoted inline key");
+    }
+
     private static byte[] payload(byte[] data) throws Exception {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         DataOutputStream out = new DataOutputStream(bytes);
@@ -73,6 +124,7 @@ public final class CriticalJsonDataContracts {
     public static void main(String[] args) throws Exception {
         if (args.length != 2)
             throw new IllegalArgumentException("Expected source resources and generated resources directories");
+        prefabs();
         same(
             "{\"unknown\":{\"duplicate\":1,\"duplicate\":2},\"numbers\":[-0,0,1.0,1e0,1E+09,-1.234567890123456789,9007199254740993,2147483648],\"escapes\":[\"\\u4e2d\\u6587\",\"中文\",\"\\/\\\\\\\"\\b\\f\\n"
                 + "\\r"

@@ -5,7 +5,7 @@ package com.miaokatze.gtsr.common.dimension.prosperity.remaster;
 
 import java.util.List;
 
-/** Contained rollout: three standard scenes; saved records and registered assets remain readable. */
+/** All standard catalog scenes are active. Saved records retain their registered identities. */
 public final class RemasterRollout {
 
     private RemasterRollout() {}
