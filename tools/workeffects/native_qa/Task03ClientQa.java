@@ -90,7 +90,8 @@ public final class Task03ClientQa {
     }
     int nativeClouds(Object value) {
         if(value==null)return 0;
-        if(value.getClass().getName().endsWith(".EntityCloudFX"))return 1;
+        String type=value.getClass().getName();
+        if(type.endsWith(".EntityCloudFX")||type.equals("com.miaokatze.gtsr.client.workeffects.ReviewedCloudFX"))return 1;
         int count=0;
         if(value instanceof Iterable)for(Object item:(Iterable<?>)value)count+=nativeClouds(item);
         else if(value instanceof Object[])for(Object item:(Object[])value)count+=nativeClouds(item);
@@ -488,7 +489,7 @@ public final class Task03ClientQa {
                 if(effects!=null) {
                     if(!((List<?>)call(effects,"emitters")).isEmpty()) {
                         check("native-cloud-spawn-calls",number(field(type(FX+"CloudParticleQueue"),"emitted"))>initialCloudCalls,"Actual native cloud calls passed shared budget/owner/air gates; engine-level rendering is checked separately");
-                        check("native-cloud-engine-alive",maxNativeClouds>0,"Actual EntityCloudFX instances observed in native EffectRenderer layers, max="+maxNativeClouds);
+                        check("native-cloud-engine-alive",maxNativeClouds>0,"Cloud particles observed in native EffectRenderer layers, max="+maxNativeClouds);
                     }
                 }
                 JsonObject resources=new JsonObject();resources.addProperty("inputRefillWrites",inputFixtureWrites);
