@@ -88,6 +88,14 @@ class BattlePulseTest {
         assertTrue(pulse.widen(.85F) < 0);
         assertEquals(0, pulse.roll(.85F));
         assertEquals(0, pulse.lift(.85F));
+        // The paired raid samples halfway through a tick, including when a spectator has just returned.
+        for (int tick = 0; tick < 12; tick++) {
+            float delta = pulse.widen(.5F);
+            assertTrue(delta >= -1.95F && delta <= 0);
+            if (tick == 0) assertTrue(delta < 0);
+            pulse.tick(scene);
+        }
+        assertEquals(0, pulse.widen(.5F));
     }
 
     @Test

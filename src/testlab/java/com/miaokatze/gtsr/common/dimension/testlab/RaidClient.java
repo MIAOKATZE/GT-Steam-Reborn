@@ -177,10 +177,20 @@ public final class RaidClient {
             if (techniques == null && visible != null && visible.score() > 0) {
                 int track = visible.score();
                 float delta = BattleCamera.worldFov(70, .5F) - 70;
-                // A verdict deliberately narrows the lens (BattlePulse.IN, at most 2.1 degrees).
-                float minimum = verdict != null && visible.kind == SceneBossSignal.COURT ? -2.101F : 0;
-                require(Float.isFinite(delta) && delta >= minimum && delta < 3.8F, "Unsafe camera envelope " + delta);
-                if (verdict != null && delta < 0) report
+                // A contact pulse can outlive its skill. Its sign belongs to the boss, not the test lane.
+                // Bound each inward accent at full force, including the King's first-person crush.
+                float minimum = switch (visible.kind) {
+                    case SceneBossSignal.CAUSAL_OBSERVER -> -1.95F;
+                    case SceneBossSignal.COURT -> -2.1F;
+                    case SceneBossSignal.HIVE -> -1.32F;
+                    case SceneBossSignal.FOUNDRY -> -1.67F;
+                    case SceneBossSignal.KING -> -4.6F;
+                    default -> 0;
+                };
+                require(
+                    Float.isFinite(delta) && delta >= minimum - .001F && delta < 3.8F,
+                    "Unsafe camera envelope " + delta + " for " + visible.kind + "/" + visible.skill);
+                if (delta < 0) report
                     .put("inwardLens", Math.min(delta, ((Number) report.getOrDefault("inwardLens", 0F)).floatValue()));
                 if (delta > .001F) lensTicks[track]++;
                 lensPeak[track] = Math.max(lensPeak[track], delta);
