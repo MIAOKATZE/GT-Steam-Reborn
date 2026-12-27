@@ -47,6 +47,7 @@ import com.miaokatze.gtsr.common.structure.ControllerTooltips;
 import com.miaokatze.gtsr.common.structure.MachineShape;
 import com.miaokatze.gtsr.common.structure.MachineShape.Offsets;
 import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
+import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 
 import gregtech.api.enums.Materials;
 import gregtech.api.enums.Textures;
@@ -155,14 +156,21 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
 
         @Override
         public List<? extends Class<? extends IMetaTileEntity>> mteClasses() {
-            return this == OUTPUT ? ImmutableList.of(MTEHatchDynamo.class, MTEHatchDynamoMulti.class)
-                : ImmutableList.of(
+            if (this == OUTPUT) return ImmutableList.of(MTEHatchDynamo.class, MTEHatchDynamoMulti.class);
+            return PipelessSteamSupport.candidates(
+                ImmutableList.of(
                     MTEHatchInput.class,
                     MTEHatchCraftingInputME.class,
                     MTEHatchCraftingInputSlave.class,
                     MTEHatchPressureSteamInput.class,
                     MTEHatchCustomFluidBaseDebug.class,
-                    com.miaokatze.gtsr.common.machine.base.MTEHatchHighPressureSteamInput.class);
+                    com.miaokatze.gtsr.common.machine.base.MTEHatchHighPressureSteamInput.class),
+                true);
+        }
+
+        @Override
+        public boolean matchesHatch(IMetaTileEntity tile) {
+            return PipelessSteamSupport.matches(tile, mteClasses());
         }
 
         @Override
@@ -183,7 +191,9 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
         @Override
         public long count(MTEHeavySteamTurbine machine) {
             return this == OUTPUT ? machine.mDynamoHatches.size() + machine.multiDynamos.size()
-                : machine.mInputHatches.size() + machine.mDualInputHatches.size() + machine.pressureInputs.size();
+                : machine.mInputHatches.size() + machine.mDualInputHatches.size()
+                    + machine.pressureInputs.size()
+                    + PipelessSteamSupport.count(machine);
         }
     }
 
@@ -317,11 +327,14 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
         mGlassTier = -1;
         multiDynamos.clear();
         pressureInputs.clear();
+        PipelessSteamSupport.clear(this);
+        storedFluidsTick = Long.MIN_VALUE;
         Offsets offsets = mainOffsets();
         if (!checkPiece("main", offsets.a(), offsets.b(), offsets.c(), errors)) return;
         MachineShape shape = machineShape();
         if (mMaterialTier < 1 || (shape != null && !shape.matchesGlass(mMaterialTier, mGlassTier))
             || (pressureInputs.isEmpty() && mInputHatches.isEmpty()
+                && PipelessSteamSupport.count(this) == 0
                 && !GTSRHatchFluidAccess.hasWorkingFluidDualInput(mDualInputHatches))
             || mOutputHatches.isEmpty()
             || (mDynamoHatches.isEmpty() && multiDynamos.isEmpty())) {
@@ -336,6 +349,7 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
         }
         for (MTEHatch hatch : mInputHatches) hatch.updateTexture(casingIndex());
         for (MTEHatch hatch : pressureInputs) hatch.updateTexture(casingIndex());
+        PipelessSteamSupport.updateTextures(this, casingIndex());
         for (var hatch : mDualInputHatches) hatch.updateTexture(casingIndex());
         for (MTEHatch hatch : mOutputHatches) hatch.updateTexture(casingIndex());
         // Dynamo capacity changes do not emit recipe events; reuse GT's idle recheck schedule.
@@ -354,6 +368,7 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
 
     private boolean addFuelHatch(IGregTechTileEntity tile, int texture) {
         if (tile == null) return false;
+        if (PipelessSteamSupport.add(this, tile, texture)) return true;
         MTEHatchCustomFluidBase hatch = MTEHatchPressureSteamInput.steamInput(tile.getMetaTileEntity());
         if (hatch != null) {
             hatch.updateTexture(texture);
@@ -462,14 +477,19 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
         if (!mDualInputHatches.isEmpty()) {
             storedFluidsScratch.addAll(GTSRHatchFluidAccess.getDualFluidIdentities(mDualInputHatches));
         }
-        for (int i = 0, n = pressureInputs.size(); i < n; i++) {
-            MTEHatchCustomFluidBase hatch = pressureInputs.get(i);
-            if (hatch != null && hatch.isValid() && hatch.getFluid() != null && hatch.getFluid().amount > 0) {
-                storedFluidsScratch.add(hatch.getFluid());
-            }
-        }
+        collectSteamTanks(pressureInputs);
+        collectSteamTanks(gtsr$getAdditionalSteamSources());
         storedFluidsTick = now;
         return storedFluidsScratch;
+    }
+
+    private void collectSteamTanks(List<? extends MTEHatch> tanks) {
+        for (int i = 0, n = tanks.size(); i < n; i++) {
+            MTEHatch hatch = tanks.get(i);
+            if (hatch == null || !hatch.isValid()) continue;
+            FluidStack fluid = hatch.getFluid();
+            if (fluid != null && fluid.amount > 0) storedFluidsScratch.add(fluid);
+        }
     }
 
     private List<FluidStack> steamInputs(SteamFuel fuel) {
@@ -495,6 +515,7 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
         fuelSourcesScratch.clear();
         fuelSourcesScratch.addAll(mInputHatches);
         fuelSourcesScratch.addAll(pressureInputs);
+        fuelSourcesScratch.addAll(gtsr$getAdditionalSteamSources());
         return fuelSourcesScratch;
     }
 

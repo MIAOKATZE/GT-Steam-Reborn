@@ -1139,6 +1139,8 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
             if (classifyFluid(fluid) != type || !seen.add(GTUtility.FluidId.create(fluid))) continue;
             total += GTSRHatchFluidAccess.probeFluidAmountAcross(mInputHatches, fluid, required - total);
             total += GTSRHatchFluidAccess.probeFluidAmountFromDuals(mDualInputHatches, fluid, required - total);
+            // Each fluid identity occurs once here. One simulation spans every matching paid local tank.
+            total += PipelessSteamSupport.drain(this, fluid, required - total, true);
             if (total >= required) return total;
         }
         for (MTEHatchCustomFluidBase hatch : mPressureSteamInputs) {
