@@ -265,9 +265,15 @@ public final class ObserverCombat {
         }
         double y = owner.hasBattlefield() && !local ? owner.battlefieldY()
             : CombatGeometry.groundY(owner.worldObj, x, focus.posY, z);
-        double radius = skill == ObserverClock.EXPOSURE ? ObserverPattern.APERTURE
-            : skill == ObserverClock.VOLLEY ? 16
-                : skill == ObserverClock.GAZE ? 25 : skill == ObserverClock.ECLIPSE ? 24 : 3;
+        double radius = switch (skill) {
+            case ObserverClock.EXPOSURE -> ObserverPattern.ringOuter(skill);
+            case ObserverClock.VOLLEY -> Math.hypot(
+                ObserverPattern.column(1, ObserverPattern.COLUMNS - 1) + ObserverPattern.HALF_WIDTH,
+                ObserverPattern.HALF_LENGTH);
+            case ObserverClock.GAZE -> ObserverPattern.GAZE_MAX;
+            case ObserverClock.ECLIPSE -> ObserverPattern.outer(0);
+            default -> 3;
+        };
         return new CombatGeometry(CombatGeometry.LINE, x, y, z, x + dx / len, z + dz / len, radius, 0);
     }
 
@@ -368,7 +374,7 @@ public final class ObserverCombat {
 
     private void strike(int skill, int beat, int age) {
         CombatGeometry mark = marks[0];
-        boolean continuous = skill == ObserverClock.GAZE || skill == ObserverClock.ECLIPSE;
+        boolean continuous = ObserverClock.through(skill, beat) > ObserverClock.contact(skill, beat);
         for (Object raw : owner.worldObj.playerEntities) {
             EntityPlayer player = (EntityPlayer) raw;
             if (continuous && swept.contains(player.getUniqueID())
@@ -429,8 +435,11 @@ public final class ObserverCombat {
         } else if (ObserverClock.amount(id, 0) == 0) {
             if (age == at) coat(id);
         } else if (age >= at && age <= ObserverClock.last(id)) {
-            if (id != ObserverClock.VOLLEY) strike(id, 0, age);
-            else for (int i = 0; i < 3; i++) if (age == ObserverClock.contact(id, i)) strike(id, i, age);
+            for (int i = 0; i < ObserverClock.count(id, 4); i++) {
+                if (age < ObserverClock.contact(id, i) || age > ObserverClock.through(id, i)) continue;
+                strike(id, i, age);
+                break;
+            }
         }
         if (owner.getSkillId() == id && age >= ObserverClock.end(id)) {
             finish();

@@ -7,6 +7,7 @@ import org.joml.Matrix4d;
 import org.joml.Quaterniond;
 import org.joml.Vector3d;
 
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalTechniques;
 
@@ -16,6 +17,8 @@ public final class RoyalFlight {
     private static final double TAU = 2 * Math.PI;
     private final Vector3d pos = new Vector3d(), localEye = new Vector3d();
     private final float[] opacity = new float[7];
+    private final double[] across = new double[7], along = new double[7], level = new double[7];
+    private int waiting;
     private final Quaterniond mount = new Quaterniond(), target = new Quaterniond();
     private int slot;
     private double time, distance, floor, yaw, fx, fz, stop;
@@ -46,9 +49,9 @@ public final class RoyalFlight {
     }
 
     public static double wheelX(double t) {
-        if (t < 58) return -3 - 7 * blend(t, 36, 58);
+        if (t < 58) return -3 - (RoyalTechniques.PASS - 3) * blend(t, 36, 58);
         if (t <= 96) return RoyalTechniques.wheelX(t);
-        return 10 - 7.5 * blend(t, 96, 133) + 2.7 * arc(t);
+        return RoyalTechniques.PASS - (RoyalTechniques.PASS - 2.5) * blend(t, 96, 133) + 2.7 * arc(t);
     }
 
     public static double wheelY(double t) {
@@ -69,6 +72,45 @@ public final class RoyalFlight {
         if (t < 58) return (t - 58) * (.07 + .24 * blend(t, 36, 58));
         if (t <= 96) return (t - 58) * .31;
         return 11.78 + .31 * (t - 96) * (1 - .5 * blend(t, 96, 133));
+    }
+
+    /** Project each immutable lock onto the original cast basis, shared with the floor and swept-tip trails. */
+    void track(EntitySilentKing king) {
+        double x = king.getGravityX(), z = king.getGravityZ();
+        double dx = x - king.posX, dz = z - king.posZ, range = Math.hypot(dx, dz);
+        double ux = range > .001 ? dx / range : -Math.sin(Math.toRadians(king.getHomeYaw()));
+        double uz = range > .001 ? dz / range : Math.cos(Math.toRadians(king.getHomeYaw()));
+        waiting = 0;
+        for (int i = 0; i < 7; ++i) {
+            CombatGeometry mark = king.nail(i);
+            if (mark == null) {
+                waiting |= 1 << i;
+                continue;
+            }
+            project(i, mark.x - x, mark.y - king.getGravityY(), mark.z - z, ux, uz);
+        }
+    }
+
+    void project(int i, double x, double y, double z, double forwardX, double forwardZ) {
+        across[i] = x * forwardZ - z * forwardX;
+        along[i] = x * forwardX + z * forwardZ;
+        level[i] = y;
+    }
+
+    boolean locked(int i) {
+        return (waiting & 1 << i) == 0;
+    }
+
+    double nailX(int i) {
+        return across[i];
+    }
+
+    double nailY(int i) {
+        return level[i];
+    }
+
+    double nailZ(int i) {
+        return along[i];
     }
 
     void sample(int id, double t, double localX, double localZ, double y) {
@@ -114,14 +156,29 @@ public final class RoyalFlight {
             case EntitySilentKing.SKILL_SEAL -> {
                 double contact = RoyalTechniques.impact(slot, i);
                 double land = Math.max(0, Math.min(1, (t - contact + 9) / 9));
-                double release = blend(t, 137, 154), high = 10.3 + .5 * Math.sin(t * .06 + i);
-                x = RoyalTechniques.toothX(i);
-                y = floor + high + (2.49 - high) * land * land * (1 - release) + 2.8 * release;
-                z = distance + RoyalTechniques.toothZ(i);
-                roll = Math.PI + .145 * Math.sin(t * .07 + i) * (1 - blend(t, contact - 16, contact - 9));
+                double aim = locked(i) ? blend(t, RoyalTechniques.warning(slot, i), contact - 9) : 0;
+                double release = blend(t, 141 + i, 154 + i);
+                double high = 11.9 - .16 * v * v + .5 * Math.sin(t * .06 + i) + 2.4 * Math.sin(Math.PI * aim);
+                // Unfired teeth hang above the throne. A released tooth fans out only after leaving the ground.
+                double locked = aim * (1 - release);
+                x = 2.1 * v * (1 - locked) + across[i] * locked;
+                z = (4.8 + .22 * v * v) * (1 - locked) + (distance + along[i]) * locked;
+                y = floor + high + (level[i] + (2.49 - high) * land * land) * locked;
+                roll = Math.PI + .21 * Math.sin(t * .07 + i) * (1 - aim) + .39 * Math.sin(aim * Math.PI);
+                // Splay spent pins about their buried tips so stationary players still see seven distinct shafts.
+                double tilt = .38 * blend(t, contact + 1, contact + 10) * locked;
+                if (tilt > 0) {
+                    double angle = TAU * i / 7;
+                    double u = Math.tan(tilt) * Math.cos(angle), w = Math.tan(tilt) * Math.sin(angle);
+                    x += 2.49 * u;
+                    z += 2.49 * w;
+                    // In the -Z authored frame the rotated +Y axis must point back toward the buried end.
+                    roll += Math.atan2(u, Math.hypot(1, w));
+                    pitch = -Math.atan(w);
+                }
                 width = 1.57;
                 height = 1.58;
-                ready = 48;
+                ready = 43;
             }
             case EntitySilentKing.SKILL_CROWN -> {
                 double a = TAU * i / 7 + Math.min(104, t) * .059;

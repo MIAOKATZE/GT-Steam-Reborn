@@ -88,7 +88,7 @@ void main() {
             tone *= 1.-.78*shade;
         }
         if (abs(clock.y-1.) < .25) {
-            float gap = max(.07,3.-2.98*smoothstep(18.,64.,t));
+            float gap = max(.07,4.5-4.48*smoothstep(18.,64.,t));
             float across = abs(local.z-14.);
             float grainLine = abs(fract(across*10./gap)-.5);
             tone += (1.-smoothstep(.1,.24,grainLine))*.72*(1.-smoothstep(gap,gap+.12,across));

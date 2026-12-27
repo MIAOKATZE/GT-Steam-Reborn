@@ -41,6 +41,8 @@ public final class EchoTrial {
         else if (boss.isObserverBattle()) ObserverTrial.sample(boss, actor, slot, age, out);
         else if (boss.getKind() == EchoKind.DC08) HiveTrial.sample(boss, actor, slot, age, out);
         else if (age == 0 || age == FoundryClock.contact(slot, 0)
+            || slot == FoundryClock.VENT && (age == FoundryClock.contact(slot, 0) + FoundryClock.EXPOSED - 1
+                || age == FoundryClock.contact(slot, 0) + FoundryClock.EXPOSED)
             || age == FoundryClock.through(slot)
             || age == FoundryClock.through(slot) + 1
             || age == FoundryClock.end(slot)) {

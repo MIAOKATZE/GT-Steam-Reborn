@@ -262,6 +262,33 @@ public class CourtSceneTest {
     }
 
     @Test
+    public void everyLiveRiftHasFullWidthUntilItsLastPulse() {
+        int skill = CourtClock.RIFT;
+        CourtScene scene = scene(skill);
+        for (int beat = 1; beat < 3; ++beat) {
+            int start = CourtClock.contact(skill, beat), end = CourtClock.through(skill, beat);
+            int first = CourtClock.firstZone(skill, beat), last = CourtClock.firstZone(skill, beat + 1);
+            for (int t = start; t <= end; ++t) {
+                assertEquals((t - start) % 12 == 0, CourtLight.riftPulse(beat, t) == 1);
+                int[] corners = { 0 };
+                CourtLight capture = new CourtLight(skill) {
+
+                    @Override
+                    void vertex(double x, double y, double z, double u, double v, int rgb, double alpha) {
+                        if (y != .101 || v != 3) return;
+                        CourtClock.Area a = CourtClock.area(skill, first + corners[0]++ / 4);
+                        assertEquals(1, alpha, 1e-9);
+                        assertEquals(.5 * a.width, Math.abs((x - a.x) * a.cos - (z - a.z) * a.sin), 1e-8);
+                        assertEquals(.5 * a.depth, Math.abs((x - a.x) * a.sin + (z - a.z) * a.cos), 1e-8);
+                    }
+                };
+                capture.emit(scene, t, t % 2 == 0);
+                assertEquals(4 * (last - first), corners[0]);
+            }
+        }
+    }
+
+    @Test
     public void bloodHeatPulsesEightTimesAcrossSubsequentCasts() {
         for (int tick = 0; tick <= 208; tick++) {
             boolean hit = tick >= 20 && tick <= 160 && tick % 20 == 0;

@@ -23,7 +23,7 @@ class RoyalSceneTest {
 
         int faces, pieces, cards, plates, core, tilted;
         double high, center, sum;
-        final boolean[] steps = new boolean[216];
+        final boolean[] steps = new boolean[360];
 
         @Override
         IIcon icon(Skin skin) {
@@ -64,7 +64,7 @@ class RoyalSceneTest {
             }
             if (w == 1 && h == 1 && d == 1) {
                 int row = (int) Math.round(z / 6) + 1;
-                int index = row * 72 + (int) (x + 8.5) + 18 * (int) (z - 6 * (row - 1) + 1.5);
+                int index = row * 120 + (int) (x + 11.5) + 24 * (int) (z - 6 * (row - 1) + 2);
                 assertTrue(!steps[index]);
                 steps[index] = true;
                 ++plates;
@@ -133,11 +133,11 @@ class RoyalSceneTest {
             assertTrue(RoyalScene.stairHeight(row, hit - .5) > 0);
             assertEquals(0, RoyalScene.stairHeight(row, hit));
             Trace before = draw(stairs, hit - .5, 2), after = draw(stairs, hit, 2);
-            assertEquals(72 * (3 - row), before.plates);
-            assertEquals(72 * (2 - row), after.plates);
-            for (int i = 0; i < 216; i++) {
-                assertEquals(i >= row * 72, before.steps[i]);
-                assertEquals(i >= (row + 1) * 72, after.steps[i]);
+            assertEquals(120 * (3 - row), before.plates);
+            assertEquals(120 * (2 - row), after.plates);
+            for (int i = 0; i < 360; i++) {
+                assertEquals(i >= row * 120, before.steps[i]);
+                assertEquals(i >= (row + 1) * 120, after.steps[i]);
             }
         }
     }
@@ -176,7 +176,9 @@ class RoyalSceneTest {
                 peak = Math.max(peak, b.faces);
                 if (t == RoyalTechniques.length(slot) - 1) assertEquals(0, b.faces);
             }
-            assertTrue(peak > 0 && peak <= 700, "faces " + peak + " at slot " + slot);
+            assertTrue(
+                peak > 0 && peak <= (slot == EntitySilentKing.SKILL_SWEEP ? 3 * (360 + 9) : 700),
+                "faces " + peak + " at slot " + slot);
         }
     }
 }

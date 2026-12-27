@@ -174,6 +174,11 @@ final class CourtCombat {
                 cue(1, beat);
             }
             if (statusOnly) return;
+            // Re-test the live feet on each pulse. Crossings are one union and leaving carries no debuff.
+            if (skill == CourtClock.RIFT && age != at) {
+                if ((age - at) % CourtClock.RIFT_INTERVAL != 0) return;
+                swept.clear();
+            }
             int start = CourtClock.firstZone(skill, beat), end = CourtClock.firstZone(skill, beat + 1);
             double progress = CourtClock.progress(skill, beat, age);
             for (Object raw : owner.worldObj.playerEntities) {

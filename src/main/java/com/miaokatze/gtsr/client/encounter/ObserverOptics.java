@@ -92,6 +92,7 @@ final class ObserverOptics {
                 GL11.glMultMatrix(pose.matrix(iris));
                 GL11.glTranslated(0, 20, -9.11);
                 GL11.glRotated(-90, 1, 0, 0);
+                if (eye.getSkillId() == ObserverClock.ECLIPSE) ObserverEclipse.lens(eye.getSkillTicks() + partial);
                 rim(angle, eye, guard, white, reverse, inward, partial);
             } finally {
                 GL11.glPopMatrix();

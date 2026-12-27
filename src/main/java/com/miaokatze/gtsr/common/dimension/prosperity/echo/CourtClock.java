@@ -14,6 +14,7 @@ public final class CourtClock {
     public static final int FOLD_START = 58, FOLD_LAST = 92, FOLD_DAMAGE = 144;
     public static final int STOP = 48, RESUME = 108, COOLDOWN = 1200, LIMIT = 10, STASIS_DAMAGE = 180;
     public static final int BOIL_START = 48, INTERVAL = 20, PULSES = 8, TICK_DAMAGE = 10, WEIGHT_TICKS = 400;
+    public static final int RIFT_INTERVAL = 12;
     private static final String ERASE = "boundary_erasure", PROJECT = "edict_projection", STORM = "rift_storm",
         GRAVITY = "gravity_fold";
 
@@ -52,9 +53,9 @@ public final class CourtClock {
     }
 
     // Each row is one cast. Multiple marks on a beat form a union, never independent packets or hits.
-    private static final Cast[] BOOKLET = { null, new Cast(ERASE, 1, 115, hit(64, 108, box(0, 14, 32, 6))),
-        new Cast(PROJECT, 1, 109, hit(62, 112, ring(0, 14, 0, 5))),
-        new Cast(STORM, 2, 145, hit(60, 116, ring(0, 14, 0, 5)), hit(96, 128, ring(0, 14, 5, 12))),
+    private static final Cast[] BOOKLET = { null, new Cast(ERASE, 1, 115, hit(64, 108, box(0, 14, 36, 9))),
+        new Cast(PROJECT, 1, 109, hit(62, 112, ring(0, 14, 0, 7))),
+        new Cast(STORM, 2, 145, hit(60, 116, ring(0, 14, 0, 7)), hit(96, 128, ring(0, 14, 7, 15))),
         new Cast(STORM, 2, 141, hold(FOLD_START, FOLD_LAST, FOLD_DAMAGE, travel(0, 2, 14, 8, 24))),
         new Cast(PROJECT, 3, 85, hold(BOIL_START, BOIL_START + INTERVAL * PULSES - 1, 0, ring(0, 0, 0, 36))),
         new Cast(GRAVITY, 3, 159, hit(90, 164, box(-14.5, 0, 21, 40), box(14.5, 0, 21, 40))),
@@ -72,18 +73,18 @@ public final class CourtClock {
             4,
             301,
             hit(84, 120, ring(0, 0, 18, 36)),
-            hit(148, 144, box(0, 9, 8, 18)),
-            hit(200, 200, cut(-4, 0, 3.4, 35, 27), cut(5, 0, 3, 34, -36), cut(0, 4, 2.8, 34, 83))),
+            hold(148, 184, 144, box(0, 9, 8, 18)),
+            hold(200, 260, 200, cut(-4, 0, 3.4, 35, 27), cut(5, 0, 3, 34, -36), cut(0, 4, 2.8, 34, 83))),
         new Cast(ERASE, 4, 168, hit(RESUME, STASIS_DAMAGE, ring(0, 14, 0, 1))),
-        new Cast(STORM, 1, 138, hold(58, 87, 104, box(-9, 14, 4, 22), box(0, 14, 4, 22), box(9, 14, 4, 22))),
+        new Cast(STORM, 1, 138, hold(58, 87, 104, box(-10, 14, 5, 26), box(0, 14, 5, 26), box(10, 14, 5, 26))),
         new Cast(GRAVITY, 1, 77, hold(40, 40 + WEIGHT_TICKS - 1, 0, ring(0, 0, 0, 36))),
         new Cast(
             STORM,
             2,
             173,
-            hit(60, 80, ring(0, 14, 0, 4.6)),
-            hit(92, 92, ring(-6, 14, 0, 4.6)),
-            hit(124, 112, ring(5, 14, 0, 4.6))),
+            hit(60, 80, ring(0, 14, 0, 6)),
+            hit(92, 92, ring(-6, 14, 0, 6)),
+            hit(124, 112, ring(5, 14, 0, 6))),
         new Cast(GRAVITY, 2, 157, hold(64, 108, 144, travel(-9, 0, 22, 5, 27), travel(15, 0, 10, 5, 27))) };
 
     private CourtClock() {}

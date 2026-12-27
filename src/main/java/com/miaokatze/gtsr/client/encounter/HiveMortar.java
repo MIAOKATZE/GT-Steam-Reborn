@@ -39,7 +39,8 @@ final class HiveMortar {
         boolean mother = beat == 0;
         int start = mother ? HiveClock.RELEASE : HiveClock.contact(HiveClock.SPORE, 0);
         double age = tick - start, elapsed = tick - HiveClock.contact(HiveClock.SPORE, beat);
-        if (age < (mother ? -3 : 0) || impact != (elapsed >= 0) || elapsed >= 10) return 0;
+        int duration = HiveClock.span(HiveClock.SPORE, beat, 1);
+        if (age < (mother ? -3 : 0) || impact != (elapsed >= 0) || elapsed >= duration) return 0;
         double u = Math.max(0, HiveClock.flight(beat, tick));
         double span = Math.hypot(g.x - g.tx, g.z - g.tz);
         if (span < .01) return 0;
@@ -55,9 +56,8 @@ final class HiveMortar {
         dist = Math.sqrt(ex * ex + ey * ey + ez * ez);
         if (dist < .55) return 0;
         low = compact || budget < FULL || dist > 42;
-        size = impact ? g.radius * .25 : mother ? 1.03 : .68;
-        opacity = smooth((dist - size * 1.32) / 1.4) * seated;
-        if (impact) opacity *= .45 + .55 * smooth((dist - 2) / 3);
+        size = impact ? g.radius * .25 : mother ? 1.26 : .82;
+        opacity = impact ? .55 + .45 * smooth((dist - 2) / 3) : smooth((dist - size * 1.32) / 1.4) * seated;
         if (opacity <= 0) return 0;
         // Central difference is exact on the server's parabola. Keep the local right axis on the split line.
         double slope = impact ? 0 : (HiveClock.height(beat, u + .025) - HiveClock.height(beat, u - .025)) / .05;
@@ -73,8 +73,10 @@ final class HiveMortar {
         GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
         GL11.glBegin(GL11.GL_TRIANGLES);
         try {
-            if (impact) rupture(elapsed, mother);
-            else fly(age, elapsed, mother);
+            if (impact) {
+                residue(elapsed, duration);
+                if (elapsed < 10) rupture(elapsed, mother);
+            } else fly(age, elapsed, mother);
         } finally {
             GL11.glEnd();
         }
@@ -89,14 +91,13 @@ final class HiveMortar {
         width = 1 - .13 * launch + .21 * compress - pulse * .55;
         if (mother) size *= .55 + .45 * smooth((age + 3) / 3);
         else size *= .52 + .48 * smooth(age / 3);
-        // Keep the outer membrane readable without depth writes. The two yolks lie on the children's axes.
-        skin(false);
+        // Four embryos share the mother's translucent skin until the ricochet, even on the compact pass.
+        skin(false, mother);
         if (mother) {
-            double split = .275 + .14 * compress;
-            yolk(-split, -.07, .344);
-            yolk(split, .07, .344);
-        } else yolk(0, 0, .535);
-        skin(true);
+            double split = .35 + .14 * compress;
+            for (int i = 0; i < 24; i += 6) yolk(split * X[i], split * Y[i], .28, low ? 8 : 6);
+        } else yolk(0, 0, .535, low ? 6 : 4);
+        skin(true, mother);
         double wake = smooth(Math.max(0, age) / 3);
         for (int i = 0; i < 24; i += low ? 8 : 4) {
             double flex = .09 * Math.sin(.41 * age + i);
@@ -119,7 +120,7 @@ final class HiveMortar {
                 point(X[i] * .35, Y[i] * .35 - .21 * wake, -1.1 - wake * (1.45 + flex), DEW, 0);
             }
         }
-        // Twin wakes split along the same seam as the two yolks.
+        // Twin wakes peel away from the membrane.
         if (wake > 0) for (int side = -1; side <= 1; side += 2) {
             double y = .12 * Math.sin(age * .47);
             point(side * .61, y, -.73, GOLD, .94);
@@ -128,8 +129,7 @@ final class HiveMortar {
         }
     }
 
-    private void yolk(double center, double h, double r) {
-        int step = low ? 6 : 4;
+    private void yolk(double center, double h, double r, int step) {
         for (int i = 0; i < 24; i += step) {
             int j = (i + step) % 24;
             double ax = center + r * X[i], ay = h + r * Y[i], bx = center + r * X[j], by = h + r * Y[j];
@@ -148,8 +148,8 @@ final class HiveMortar {
         }
     }
 
-    private void skin(boolean front) {
-        int step = low ? 4 : 2;
+    private void skin(boolean front, boolean mother) {
+        int step = low ? mother ? 6 : 4 : 2;
         for (int i = 0; i < 24; i += step) {
             int j = (i + step) % 24, mid = i + step / 2;
             double sight = X[mid] * viewX + Y[mid] * viewY;
@@ -182,6 +182,33 @@ final class HiveMortar {
                     rim((i + 24 + side) % 24, c, h, 0, GOLD, .13);
                 }
             }
+        }
+    }
+
+    /** The wet rim and a second crop of motes last exactly as long as the server's entry hazard. */
+    private void residue(double age, int duration) {
+        width = length = 1;
+        int step = low ? 3 : 2;
+        double wet = .67 + .28 * Math.cos(age * .41);
+        for (int i = 0; i < 24; i += step) {
+            int j = (i + step) % 24;
+            double h = -.12, r = 3.89;
+            rim(i, r, h, 0, GOLD, .97);
+            rim(j, r, h, 0, DEW, .93);
+            rim(i, 3.25, h, 0, GREEN, .08);
+            rim(i, 3.25, h, 0, GREEN, .08);
+            rim(j, r, h, 0, DEW, .93);
+            rim(j, 3.25, h, 0, GREEN, .08);
+            if (low && i % 9 != 0) continue;
+            double u = (i * .31 + age / 8) % 1, alpha = (1 - u) * wet;
+            double spread = .53 + 2.44 * (.5 + .5 * X[(i * 5) % 24]) + .35 * u;
+            double lift = .09 + u * (duration > 12 ? 1.64 : 1.07);
+            rim(i, spread, lift, -.11, DEW, alpha);
+            rim(i, spread, lift, .11, GOLD, alpha);
+            rim(i, spread + .08, lift + .22, 0, PEARL, alpha);
+            rim(i, spread, lift, -.11, DEW, alpha);
+            rim(i, spread, lift, .11, GOLD, alpha);
+            rim(i, spread - .36, lift - .65 * u, 0, GREEN, .04);
         }
     }
 

@@ -35,6 +35,7 @@ public final class BattleCamera extends Gui {
     private static EntityClientPlayerMP player;
     private static SceneBossSignal boss;
     private static CombatEffects.Signal movingTool;
+    private static int nextToolAge;
     private static CombatEffects.Signal sweepingWing;
     private static int hurt, stasisImpactUntil;
     private static float viewImpulse, inversion, compression, eyeDrop, descent;
@@ -94,11 +95,13 @@ public final class BattleCamera extends Gui {
                 .equals(s.source)
             || machine.getSkillId() != s.skill
             || !machine.isEntityAlive()
-            || machine.foundryFlags() >>> 1 != 0) {
+            || FoundryClock.stopped(machine.foundryFlags()) != 0) {
             movingTool = null;
             return;
         }
         int age = first ? FoundryClock.contact(s.skill, 0) : machine.getSkillTicks();
+        if (first) nextToolAge = age;
+        if (age < nextToolAge) return;
         if (age > FoundryClock.through(s.skill)) {
             movingTool = null;
             return;
@@ -108,7 +111,9 @@ public final class BattleCamera extends Gui {
         if (strength <= 0 || !s.geometry.sharesFloor(world, x, y, z) || !machine.canEntityBeSeen(player)) return;
         double bearing = BattlePulse.toolBearing(s.skill, s.geometry, x, z, Math.toRadians(player.rotationYaw));
         MOTION.foundry(s.skill, 0, strength, bearing);
-        movingTool = null;
+        if (s.skill == FoundryClock.VENT && age < FoundryClock.through(s.skill)) nextToolAge = age + 1;
+        else if (s.skill == FoundryClock.TOW && age == FoundryClock.LAND) nextToolAge = FoundryClock.LASH;
+        else movingTool = null;
     }
 
     private static void followWing(CombatEffects.Signal s) {
@@ -153,7 +158,10 @@ public final class BattleCamera extends Gui {
             return;
         }
         if (boss.kind == SceneBossSignal.FOUNDRY && s.skill >= 3 && s.skill <= 10) {
-            movingTool = s.skill == 4 || s.skill == 5 || s.skill == 8 ? s : null;
+            movingTool = switch (s.skill) {
+                case 4, 5, FoundryClock.VENT, 8, FoundryClock.TOW -> s;
+                default -> null;
+            };
             if (movingTool != null || s.skill == 10) followTool(s, true);
             return;
         }

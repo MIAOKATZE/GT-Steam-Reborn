@@ -19,11 +19,11 @@ class ObserverVolleyTest {
     void shardsStaySolidAndLandOnTheLongAxisOfEachSlit() {
         Vector3d shaft = new Vector3d(), wing = new Vector3d(), spine = new Vector3d();
         for (int forward = -26; forward <= 26; forward += 2) {
-            for (int side = -2; side <= 2; side++) {
-                Vector3d port = ObserverMotion.socket(side + 2, 36, new Vector3d());
+            for (int i = 0; i < ObserverPattern.COLUMNS; i++) {
+                Vector3d port = ObserverMotion.socket(i, 36, new Vector3d());
                 port.z = forward;
                 for (int q = -28; q <= 0; q++) {
-                    ObserverFields.axes(port, 6 * side, q / 4.0, shaft, wing, spine);
+                    ObserverFields.axes(port, ObserverPattern.column(0, i), q / 4.0, shaft, wing, spine);
                     assertEquals(1, shaft.length(), 1e-7);
                     assertEquals(1, wing.length(), 1e-7);
                     assertEquals(1, spine.length(), 1e-7);
@@ -67,12 +67,14 @@ class ObserverVolleyTest {
     }
 
     @Test
-    void allFifteenTipsLeaveTheirMirrorsAndStopOnTheLockedRow() {
+    void everyShardLeavesItsOwnMirrorAndStopsOnTheLockedRow() {
         int skill = ObserverClock.VOLLEY;
+        assertEquals(7, ObserverMotion.PORTS.length);
+        assertEquals(ObserverPattern.COLUMNS, ObserverMotion.PORTS.length);
         Vector3d port = new Vector3d(), tip = new Vector3d();
         for (int k = 0; k < ObserverClock.count(skill, 4); k++) {
             int hit = ObserverClock.contact(skill, k);
-            for (int i = 0; i < 5; i++) {
+            for (int i = 0; i < ObserverPattern.COLUMNS; i++) {
                 double x = ObserverPattern.column(k, i);
                 ObserverMotion.socket(i, hit - 12, port)
                     .add(0, 0, -14);
@@ -93,5 +95,26 @@ class ObserverVolleyTest {
                 assertEquals(1, ObserverFields.travel(4), 1e-8);
             }
         }
+    }
+
+    @Test
+    void eclipseHasAFullSweepAndRaisesTheShuttersBeforeTheSecondCut() {
+        int skill = ObserverClock.ECLIPSE;
+        int start = ObserverClock.contact(skill, 0), lock = ObserverClock.lock(skill, 1);
+        int finish = ObserverClock.contact(skill, 1);
+        assertEquals(32, ObserverEclipse.radius(start), 1e-7);
+        for (int t = start; t <= lock; t++) {
+            assertEquals(1.5, ObserverMotion.bladeHeight(t), 1e-7);
+            assertTrue(ObserverPattern.contains(skill, t, 0, ObserverMotion.bladeRadius(t)));
+            assertTrue(ObserverEclipse.radius(t) >= ObserverEclipse.radius(t + 1) || t == lock);
+        }
+        for (int t = lock + 1; t < finish; t++) {
+            assertTrue(ObserverMotion.bladeHeight(t) > 1.5);
+            assertFalse(ObserverPattern.contains(skill, t, 0, ObserverMotion.bladeRadius(t)));
+        }
+        assertTrue(ObserverMotion.bladeHeight(finish - 7) > 9);
+        assertEquals(1.5, ObserverMotion.bladeHeight(finish), 1e-7);
+        assertTrue(ObserverPattern.contains(skill, finish, 0, ObserverMotion.bladeRadius(finish)));
+        assertEquals(10, ObserverEclipse.radius(ObserverClock.end(skill)), 1e-7);
     }
 }

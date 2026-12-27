@@ -102,7 +102,7 @@ final class FoundryContact {
         }
     }
 
-    // Each skid strikes, spits a short fan, then leaves a stream of hot filings behind the moving 7x3 shoulder.
+    // Each skid strikes, spits a short fan, then leaves a stream of hot filings behind the moving shoulder.
     private void skids(double age, double radius, double length) {
         // A compressed bow of hot air rides the leading face, never the entire warned lane.
         int slices = low ? 6 : 16;
@@ -152,7 +152,7 @@ final class FoundryContact {
         }
     }
 
-    // Both 30-block flanges hit together. The second burst follows the paving wave at 1.5 blocks per tick.
+    // Both flanges hit together. The second burst follows the paving wave at 1.5 blocks per tick.
     private void girder(double age, double radius, double length) {
         int joints = low ? 4 : 9;
         for (int i = 0; i < joints; i++) {

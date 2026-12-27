@@ -10,9 +10,11 @@ public final class HiveClock {
     public static final int INCUBATION = 200, BLESSING = 160, SILK = 92, MARCH = 40, BEES = 48;
     public static final int CHORUS_DELAY = 2400, THRESHOLD = 11;
     public static final double MOUTH_Y = 4.14534, MOUTH_FORWARD = 3.08373;
-    private static final int[][] BEATS = { {}, { 40, 56, 72 }, { 40, 72 }, { 40 }, { 50, 72, 94 }, { 40 }, { 40, 86 },
-        { 48, 68, 88 }, { 40, 56, 72, 88, 104 }, { 36 }, { 40 }, { 40, 70 }, { 40, 60, 80, 100 }, { 40, 78 },
-        { 46, 70, 94 } };
+    public static final double PULSE_RADIUS = 11.5, WING_REACH = 13.5, WING_HALF = Math.toRadians(20);
+    static final double NEEDLE_END = 29;
+    private static final int[][] BEATS = { {}, { 40, 56, 72 }, { 40, 72 }, { 40 }, { 50, 66, 82, 98, 114 }, { 40 },
+        { 40, 86 }, { 48, 68, 88 }, { 40, 56, 72, 88, 104 }, { 36 }, { 40 }, { 40, 70 }, { 40, 60, 80, 100 },
+        { 40, 73, 106 }, { 46, 64, 82, 100, 118 } };
     private static final int[] END = { 0, 127, 116, 85, 146, 242, 149, 141, 162, 168, 262, 171, 181, 148, 143 };
     private static final String[] CLIPS = { "idle", "summon_brood", "brood_mortar", "command_pulse", "brood_mortar",
         "command_pulse", "wing_wheel", "split_eggs", "brood_ring", "split_eggs", "recall", "summon_brood",
@@ -51,7 +53,7 @@ public final class HiveClock {
     static int marks(int skill, int beat) {
         return switch (skill) {
             case 1 -> beat == 0 ? 4 : 2;
-            case 2 -> beat == 0 ? 1 : 2;
+            case 2 -> beat == 0 ? 1 : 4;
             case 7, 13 -> 5;
             case 8, 9, 11 -> 2;
             default -> 1;
@@ -67,13 +69,28 @@ public final class HiveClock {
             default -> WARNING;
         };
         return switch (skill) {
+            case SPORE -> beat == 0 ? 12 : 22;
+            case 3 -> 6;
+            case 4 -> 22;
             case 5 -> BLESSING;
             case 6 -> 19;
             case 9 -> SILK;
             case 10 -> end(skill) - contact(skill, 0);
             case 11 -> MARCH + 1;
             case 13 -> 25;
+            case 14 -> 16;
             default -> 10;
+        };
+    }
+
+    /** Offset from impact to the last frame at which a shot is still seated in its port. */
+    public static int lead(int skill) {
+        return switch (skill) {
+            case 4 -> 31;
+            case 7 -> 23;
+            case 13 -> 8;
+            case 14 -> 33;
+            default -> 0;
         };
     }
 
@@ -88,9 +105,9 @@ public final class HiveClock {
 
     public static boolean wingHit(CombatGeometry g, int beat, int elapsed, double x, double z) {
         double dx = x - g.x, dz = z - g.z, d2 = dx * dx + dz * dz;
-        if (elapsed < 0 || elapsed > 18 || d2 < 9 - 1E-8 || d2 > 121 + 1E-8) return false;
+        if (elapsed < 0 || elapsed > 18 || d2 < 9 - 1E-8 || d2 > g.radius * g.radius + 1E-8) return false;
         double a = wing(beat, elapsed) + Math.atan2(g.tx - g.x, g.tz - g.z);
-        return dx * Math.sin(a) + dz * Math.cos(a) + 1E-8 >= Math.sqrt(d2) * Math.cos(Math.toRadians(16));
+        return dx * Math.sin(a) + dz * Math.cos(a) + 1E-8 >= Math.sqrt(d2) * Math.cos(WING_HALF);
     }
 
     static boolean needleHit(CombatGeometry g, int age, double x, double z) {
@@ -112,17 +129,19 @@ public final class HiveClock {
         return t * t * (3 - 2 * t);
     }
 
-    /** Disks carry the locked launch X/Z in their otherwise unused second endpoint. */
-    static CombatGeometry sac(int side, double x, double y, double z, double dx, double dz) {
-        double start = side == 0 ? MOUTH_FORWARD : 14;
+    /** Slot 0 leaves the mouth. Slots 1–4 rebound from the one landing point along both locked axes. */
+    public static CombatGeometry spore(int slot, double x, double y, double z, double dx, double dz) {
+        double start = slot == 0 ? MOUTH_FORWARD : 14;
+        double side = slot == 1 ? -8 : slot == 2 ? 8 : 0;
+        double forward = slot == 3 ? 6 : slot == 4 ? 22 : 14;
         return new CombatGeometry(
             CombatGeometry.POINT,
-            x + 14 * dx + 7 * side * dz,
+            x + forward * dx + side * dz,
             y,
-            z + 14 * dz - 7 * side * dx,
+            z + forward * dz - side * dx,
             x + start * dx,
             z + start * dz,
-            side == 0 ? 4 : 3,
+            slot == 0 ? 5.5 : 4,
             0);
     }
 
@@ -137,8 +156,8 @@ public final class HiveClock {
 
     public static double travel(int skill, double age) {
         return switch (skill) {
-            case 4 -> clamp((age + 31) / 31);
-            case 14 -> smooth((age + 33) / 19);
+            case 4 -> clamp((age + lead(4)) / lead(4));
+            case 14 -> smooth((age + lead(14)) / 19);
             case 13 -> clamp(age / 24);
             default -> 0;
         };
@@ -166,8 +185,9 @@ public final class HiveClock {
         if (age >= 0) return start + (end - start) * travel(13, age);
         int bank = slot % 5 - 2;
         double offset = needleOffset(slot), spread = .55 * offset;
-        double dx = g.tx - g.x, dz = g.tz - g.z, divisor = 19 * 19 + spread * spread;
-        double fx = (19 * dx - spread * dz) / divisor, fz = (19 * dz + spread * dx) / divisor;
+        double path = NEEDLE_END - 5;
+        double dx = g.tx - g.x, dz = g.tz - g.z, divisor = path * path + spread * spread;
+        double fx = (path * dx - spread * dz) / divisor, fz = (path * dz + spread * dx) / divisor;
         double radius = Math.abs(bank) == 1 ? 3.74 : 4.9;
         double gate = Math.signum(bank) * radius * .8660254;
         double forward = bank == 0 ? MOUTH_FORWARD : .5 * radius;
@@ -176,6 +196,6 @@ public final class HiveClock {
     }
 
     static double needleOffset(int slot) {
-        return 6 * (slot % 5 - 2) - 2 * (slot / 5);
+        return (slot >= 10 ? 7 : 6) * (slot % 5 - 2) - (slot / 5 == 1 ? 3 : 0);
     }
 }

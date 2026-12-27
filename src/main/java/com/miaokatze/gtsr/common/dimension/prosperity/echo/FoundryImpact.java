@@ -10,7 +10,7 @@ final class FoundryImpact {
 
     private FoundryImpact() {}
 
-    static void apply(EntityPlayer p, CombatGeometry g, int skill, double forwardX, double forwardZ) {
+    static void apply(EntityPlayer p, CombatGeometry g, int skill, int beat, double forwardX, double forwardZ) {
         double dx = p.posX - g.x, dz = p.posZ - g.z;
         double force = .6, lift = .25;
         if (skill == 2) {
@@ -28,7 +28,10 @@ final class FoundryImpact {
             dz = -forwardX * sign;
             force = skill == 4 ? 1.3 : skill == 10 ? .85 : .58;
             lift = .12;
-        } else if (skill == 8) {
+        } else if (skill == FoundryClock.TOW && beat == 0) {
+            force = 1.34;
+            lift = .42;
+        } else if (skill == 8 || skill == FoundryClock.TOW) {
             // Velocity at the severed wrist is tangential, not along the cable.
             double tangent = dz;
             dz = -dx;

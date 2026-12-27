@@ -191,14 +191,17 @@ final class SilentKingSkillContracts {
         if (slot == 4) player.setPosition(1.5, 40, 0);
         cast(slot);
         EntityPlayer late = join();
-        if (mode == 1) player.setPosition(30, 40, 19);
+        if (mode == 1) {
+            if (slot == 6) player.setPosition(10, 40, 6);
+            else player.setPosition(30, 40, 19);
+        }
         int touch = switch (slot) {
             case 1 -> 40;
             case 2 -> 42;
             case 3 -> 124;
             case 4 -> 32;
             case 5 -> 86;
-            case 6 -> 96;
+            case 6 -> 60;
             case 7 -> 71;
             default -> 54;
         };
@@ -212,9 +215,16 @@ final class SilentKingSkillContracts {
         };
         double startX = player.posX, startZ = player.posZ;
         for (int t = 1; t < RoyalTechniques.length(slot); ++t) {
-            if (mode == 2 && t == touch - 1) player.setPosition(30, 40, 19);
+            if (mode == 2 && t == touch - 1) {
+                if (slot == 6) player.setPosition(10, 40, 6);
+                else player.setPosition(30, 40, 19);
+            }
             tick();
-            check(damage() == (t >= touch && mode == 0 ? damage : 0), "one unscaled impact " + slot + "/" + t);
+            // Moving before any warning moves all seven. Stepping away after two locks dodges exactly those two.
+            int nails = Math.min(7, Math.max(0, (t - 48) / 12));
+            int expected = slot == 6 ? Math.max(0, nails - (mode == 2 ? 2 : 0)) * damage
+                : t >= touch && mode == 0 ? damage : 0;
+            check(damage() == expected, "one unscaled impact " + slot + "/" + t);
             check((int) get(player, "effects") == 0, "retired silence, slowness and marks must stay retired");
             check(king.isExposed() == (slot == 3 && mode != 0 && t >= 124 && t < 194), "only a star miss opens armour");
             if (mode == 0 && t < touch)
@@ -225,7 +235,9 @@ final class SilentKingSkillContracts {
         if (mode == 0 && slot == 4) check(Math.abs(player.posX - 5.5) < 1e-6, "sleeve impulse ends beyond its disk");
         if (mode == 0 && slot == 12)
             check(player.posZ > 2 && player.posY == 40 && player.motionY == 0, "moving centre pulls sideways only");
-        if (slot == 6) check((float) get(late, "damage") == 22, "a later connection can see a later nail");
+        if (slot == 6) check(
+            (float) get(late, "damage") == 22 * (mode == 0 ? 7 : mode == 1 ? 0 : 2),
+            "a teammate standing in the old lock receives only the warned nails");
         check(king.getSkillId() == 0 && field(0) == null && field(6) == null, "all warnings released");
     }
 
@@ -245,13 +257,15 @@ final class SilentKingSkillContracts {
         for (int i = 0; i < 3; i++) {
             CombatGeometry step = RoyalTechniques.mark(5, i, 5, 44, 8, angle, 0);
             double x = 5 + dx * 6 * (i - 1), z = 8 + dz * 6 * (i - 1);
-            check(step.contains(x + 8.999 * dz + 1.99 * dx, 44, z - 8.999 * dx + 1.99 * dz), "full stair");
-            check(!step.contains(x + 9.001 * dz, 44, z - 9.001 * dx), "stair outside");
+            check(step.contains(x + 11.999 * dz + 2.49 * dx, 44, z - 11.999 * dx + 2.49 * dz), "full stair");
+            check(!step.contains(x + 12.001 * dz, 44, z - 12.001 * dx), "stair outside");
         }
         for (int i = 0; i < 7; ++i) {
             CombatGeometry nail = RoyalTechniques.mark(6, i, 5, 44, 8, angle, 0);
-            double across = (nail.x - 5) * dz - (nail.z - 8) * dx;
-            check(Math.abs(across - RoyalTechniques.toothX(i)) < 1e-7, "correct aisle order");
+            check(nail.x == 5 && nail.z == 8 && nail.radius == 2.8, "each nail centres on the actual lock");
+            check(
+                nail.contains(5 + 2.799 * dx, 44, 8 + 2.799 * dz) && !nail.contains(5 + 2.801 * dx, 44, 8 + 2.801 * dz),
+                "circular landing footprint");
         }
     }
 
@@ -303,8 +317,8 @@ final class SilentKingSkillContracts {
 
     private void movingWheel() throws Exception {
         EntityPlayer left = join(), right = join();
-        left.setPosition(10, 40, 10);
-        right.setPosition(10, 40, -10);
+        left.setPosition(10, 40, 13);
+        right.setPosition(10, 40, -13);
         cast(7);
         for (int t = 1; t < 159; t++) {
             tick();
@@ -330,11 +344,20 @@ final class SilentKingSkillContracts {
         cast(6);
         EntityPlayer late = null;
         for (int t = 1; t < 193; ++t) {
-            int i = Math.min(6, Math.max(0, (t - 49) / 12));
-            player.setPosition(field(i).x, 40, field(i).z);
-            if (t == 17) late = join();
-            if (late != null) late.setPosition(player.posX, 40, player.posZ);
+            int i = Math.min(6, Math.max(0, (t - 44) / 12));
+            // Cross each lock with a moving target. The previous lock remains under the observing teammate.
+            player.setPosition(10 + .125 * i, 40, (i - 3) * 2);
+            if (t == 45) late = join();
+            int landing = Math.min(6, Math.max(0, (t - 49) / 12));
+            if (late != null) late.setPosition(10 + .125 * landing, 40, (landing - 3) * 2);
             tick();
+            if (t < 192) for (int j = 0; j < 7; j++) {
+                CombatGeometry nail = field(j);
+                if (t < 44 + j * 12) check(nail == null, "never assign a future nail early");
+                else check(
+                    nail != null && nail.x == 10 + .125 * j && nail.z == (j - 3) * 2,
+                    "locks retain their separate fractional positions at tick " + t);
+            }
             check(damage() == Math.min(7, Math.max(0, (t - 48) / 12)) * 22, "one hit per tooth");
         }
         check((float) get(late, "damage") == 6 * 22, "only forewarned nails can hit");

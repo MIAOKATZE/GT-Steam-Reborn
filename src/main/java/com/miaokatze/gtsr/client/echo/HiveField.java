@@ -9,6 +9,10 @@ import static com.miaokatze.gtsr.common.dimension.prosperity.echo.HiveClock.smoo
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.EntityPlayer;
 
+import org.joml.Matrix4d;
+import org.joml.Vector3d;
+
+import com.miaokatze.gtsr.client.encounter.HiveMotion;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatEffects;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
@@ -21,6 +25,8 @@ final class HiveField {
     private static final int JADE = 0x4dcbb8, HONEY = 0xf7b653, BONE = 0xffefb6, EDGE = 0xff8b46;
     private static final double TAU = 2 * Math.PI;
     private final BossFieldMesh mesh;
+    private final HiveMotion ventPose = new HiveMotion();
+    private final Vector3d slit = new Vector3d();
     private CombatGeometry g;
     private boolean low;
     private int limit;
@@ -43,7 +49,7 @@ final class HiveField {
         g = s.geometry;
         mesh.hiveSurface(g);
         int id = s.skill, beat = s.direction, duration = HiveClock.span(id, beat, s.stage);
-        if (duration <= 0 || g.radius <= 0) return;
+        if (duration <= 0 || clock >= duration || g.radius <= 0) return;
         double age = s.stage == 1 ? clock : clock - duration;
         double progress = smooth(clock / duration);
         switch (id) {
@@ -53,14 +59,15 @@ final class HiveField {
                 pollen(age);
             }
             case 4, 14 -> {
-                mesh.build(BossFieldMesh.Style.HIVE, g, id, s.stage, clock, duration, compact, s.sequence);
-                if (age < 0) mortar(id, age);
-                else rupture(age);
+                if (age < 0) {
+                    mesh.build(BossFieldMesh.Style.HIVE, g, id, s.stage, clock, duration, compact, s.sequence);
+                    mortar(id, beat, age, source);
+                } else rupture(age, duration);
             }
             case 5, 10, 12 -> chambers(id, beat, age, source);
             case 6 -> wing(beat, age);
             case 9 -> silk(age, source);
-            case 13 -> needle(age, s.sequence & 31);
+            case 13 -> needle(age, s.sequence & 31, source);
         }
         mesh.solid = mesh.size;
     }
@@ -231,12 +238,30 @@ final class HiveField {
         }
     }
 
-    private void mortar(int id, double age) {
+    /** The growing shell rides the caster up to release. A launched shot uses only the locked server path. */
+    private void charge(EntityOldEcho source, int id, int beat, double age) {
+        if (source == null || source.getSkillId() != id) return;
+        double axis = -Math.toRadians(source.rotationYaw);
+        Matrix4d body = ventPose.emission(id, HiveClock.contact(id, beat) + age, axis);
+        slit.sub(source.posX, source.posY, source.posZ);
+        body.rotateY(-Math.PI - axis)
+            .transformPosition(slit);
+        slit.add(source.posX, source.posY, source.posZ);
+    }
+
+    private void mortar(int id, int beat, double age, EntityOldEcho source) {
+        if (age <= -HiveClock.lead(id) - 5) return;
         boolean heavy = id == 14;
         double u = HiveClock.travel(id, age);
         double x = g.tx + u * (g.x - g.tx), z = g.tz + u * (g.z - g.tz);
-        double y = g.y + HiveClock.altitude(id, age, 0), start = smooth((age + (heavy ? 38 : 36)) / 5);
-        double r = (heavy ? 1.03 : .83) * start;
+        double y = g.y + HiveClock.altitude(id, age, 0), start = smooth((age + HiveClock.lead(id) + 5) / 5);
+        double r = (heavy ? 1.29 : 1.06) * start;
+        if (age < -HiveClock.lead(id)) {
+            slit.set(x, y, z);
+            charge(source, id, beat, age);
+            sac(slit.x, slit.y, slit.z, r, 1.17 * r, heavy ? 2 * r : 1.07 * r, age * .089, HONEY, start);
+            return;
+        }
         sac(x, y, z, r, 1.17 * r, heavy ? 2 * r : 1.07 * r, age * .089, HONEY, start);
         // Keep the wake on the actual arc, including the pause just before a seeker drops.
         int n = low ? 4 : 12;
@@ -257,6 +282,19 @@ final class HiveField {
                 .22 * (1 - f),
                 heavy ? JADE : EDGE,
                 start * (1 - f) * mesh.airVisibility(px, py, pz, .74));
+        }
+        if (!low) {
+            // Smaller vesicles travel in the wake, not on separate collision paths.
+            for (int i = 0; i < 4; i++) {
+                double before = age - 1.4 - .71 * i;
+                double at = HiveClock.travel(id, before), a = age * .36 + i * 1.57;
+                double side = r * (.68 + .16 * i);
+                double px = g.tx + at * (g.x - g.tx) + Math.sin(a) * side;
+                double pz = g.tz + at * (g.z - g.tz) + Math.cos(a) * side;
+                double py = g.y + HiveClock.altitude(id, before, 0) + .17 * i;
+                double size = (.37 - .05 * i) * r;
+                sac(px, py, pz, size, size, size * 1.42, a, JADE, start * smooth((age + HiveClock.lead(id)) / 4));
+            }
         }
         if (!heavy) return;
         ring(x, z, .65 * r, y - g.y - .48, .077, BONE, .83, low ? 8 : 16, false);
@@ -279,10 +317,13 @@ final class HiveField {
         double axis = Math.atan2(g.tx - g.x, g.tz - g.z);
         double draw = smooth((age + 20) / 15) * smooth(-age / 5);
         double kick = smooth((age + 4) / 4) * smooth((8 - age) / 8);
-        double port = 2.64 + 1.24 * load + .67 * draw - .32 * kick, top = 5.25 + .74 * draw - .83 * kick;
+        double radius = 2.64 + 1.24 * load + .67 * draw - .32 * kick;
+        Matrix4d body = ventPose.emission(3, age + HiveClock.contact(3, 0), axis);
         double spread = smooth((age + 4) / 5), tip = 2.51 + 1.46 * spread;
         for (int i = 0; i < 6; i++) {
-            double a = axis + TAU * i / 6;
+            double angle = TAU * i / 6;
+            body.transformPosition(slit.set(-radius * Math.sin(angle), 5.44, -radius * Math.cos(angle)));
+            double port = Math.hypot(slit.x, slit.z), top = slit.y, a = Math.atan2(slit.x, slit.z);
             double w = .13 + .18 * spread, h = .43 + .33 * Math.cos(2 * i + age * .52);
             double distance = mesh.airVisibility(g.x + port * Math.sin(a), g.y + 2, g.z + port * Math.cos(a), 3);
             double jet = heat * (.44 + .56 * distance);
@@ -299,11 +340,11 @@ final class HiveField {
         if (age < 0) return;
         billow(axis, age, heat, low ? 3 : 7);
         if (!low && age > 2) billow(axis + .16, age - 2, .68 * heat, 4);
-        ring(g.x, g.z, 7.78, .18, .16, BONE, .98 * smooth((5 - age) / 5), low ? 12 : 36, true);
+        ring(g.x, g.z, g.radius - .22, .18, .16, BONE, .96, low ? 12 : 36, true);
     }
 
     private void billow(double axis, double age, double heat, int slices) {
-        double u = clamp(age / 6), front = g.radius * (1 - .57 * (1 - u) * (1 - u));
+        double u = clamp(age / (HiveClock.span(3, 0, 1) - 1)), front = g.radius * (1 - .57 * (1 - u) * (1 - u));
         double step = TAU / (6 * slices);
         for (int i = 0; i < 6 * slices; i++) {
             double a = axis + step * (i - slices * .5), b = a + step;
@@ -343,7 +384,39 @@ final class HiveField {
         mesh.air(x, y, z, color, opacity * (near + (1 - near) * visibility));
     }
 
-    private void rupture(double age) {
+    private void rupture(double age, int duration) {
+        // The generic impact seal fades to zero. Keep this live edge and new vesicles visible through the last tick.
+        double pulse = .71 + .23 * Math.cos(age * .52);
+        ring(g.x, g.z, g.radius - .17, .135, .16, BONE, pulse, low ? 10 : 24, true);
+        ring(g.x, g.z, g.radius - .58, .095, .25, HONEY, .69, low ? 10 : 24, true);
+        int seeds = low ? 8 : 24;
+        for (int i = 0; i < seeds; i++) {
+            double u = (age * .112 + i * .618) % 1, a = TAU * i / seeds + .25 * u;
+            double r = g.radius * (.14 + .48 * (.5 + .5 * Math.sin(i * 4.41)) + .26 * u);
+            double x = g.x + Math.sin(a) * r, z = g.z + Math.cos(a) * r;
+            double floor = mesh.floor(x, z);
+            if (Math.abs(floor - g.y) > 1) continue;
+            double y = floor + .19 + (1.26 + .43 * Math.sin(i * 1.74)) * u;
+            double alpha = (1 - u * u) * mesh.airVisibility(x, y, z, .63);
+            if (i % 4 == 0) {
+                double size = .14 + .16 * Math.sin(u * Math.PI);
+                sac(x, y, z, size, size, 1.46 * size, a + .13 * age, JADE, 1 - u * u);
+            }
+            streak(x, y, z, -.37 * Math.sin(a), -.83 * u, -.37 * Math.cos(a), .135, HONEY, alpha);
+        }
+        if (!low) {
+            double rise = smooth(age / 5) * smooth((duration - age) / 5);
+            int row = 12;
+            for (int i = 0; i < row; i++) {
+                double a = TAU * i / row + age * .038, b = a + TAU / row;
+                double r = g.radius * .87;
+                double h = (.57 + .47 * Math.sin(age * .77 + i * 7)) * rise;
+                mist(a, r, .13, EDGE, .51 * rise);
+                mist(b, r, .13, HONEY, .34 * rise);
+                mist(a, r - 1.16, h + .21, JADE, .12 * rise);
+            }
+        }
+        if (age >= 10) return;
         double fade = 1 - clamp(age / 10), reach = Math.sqrt(1 - fade);
         int count = low ? 12 : 28;
         ring(g.x, g.z, g.radius * reach, .28, .21, 0xffc371, fade, count, true);
@@ -407,19 +480,19 @@ final class HiveField {
     }
 
     private void wing(int beat, double age) {
-        double head = Math.atan2(g.tx - g.x, g.tz - g.z), half = Math.toRadians(16);
+        double head = Math.atan2(g.tx - g.x, g.tz - g.z), half = HiveClock.WING_HALF;
         double a = head + HiveClock.wing(beat, age), end = head + HiveClock.wing(beat, 18);
         int slices = low ? 9 : 18;
         double lo = Math.min(a, end) - half, hi = Math.max(a, end) + half;
         for (int i = 0; i < slices; i++) {
             double start = lo + (hi - lo) * i / slices, stop = lo + (hi - lo) * (i + 1) / slices;
-            arc(start, stop, 10.88, .079, JADE, .66);
+            arc(start, stop, g.radius - .12, .079, JADE, .66);
             arc(start, stop, 3.08, .069, JADE, .59);
         }
         for (int i = 0; i < slices; i++) {
             double start = a + half * (2. * i / slices - 1), stop = start + half * 2 / slices;
-            arc(start, stop, 10.73, .19, BONE, .96);
-            if (!low) arc(start, stop, 9.87, .13, EDGE, .54);
+            arc(start, stop, g.radius - .27, .19, BONE, .96);
+            if (!low) arc(start, stop, g.radius - 1.13, .13, EDGE, .54);
         }
         for (int i = 0; i <= 8; i++) {
             double b = a + half * (i / 4. - 1);
@@ -427,8 +500,8 @@ final class HiveField {
             ribbon(
                 g.x + 3.1 * Math.sin(b),
                 g.z + 3.1 * Math.cos(b),
-                g.x + 10.6 * Math.sin(b),
-                g.z + 10.6 * Math.cos(b),
+                g.x + (g.radius - .4) * Math.sin(b),
+                g.z + (g.radius - .4) * Math.cos(b),
                 .173,
                 seam ? .109 : .19,
                 seam ? BONE : HONEY,
@@ -440,7 +513,7 @@ final class HiveField {
         int feathers = low ? 7 : 15;
         for (int i = 0; i < feathers; i++) {
             double u = (i + .5) / feathers, f = a + (beat == 0 ? -1 : 1) * half * u;
-            double r = 10.47 - 1.54 * u, x = g.x + Math.sin(f) * r, z = g.z + Math.cos(f) * r;
+            double r = g.radius - .53 - 2.12 * u, x = g.x + Math.sin(f) * r, z = g.z + Math.cos(f) * r;
             double trail = f + (beat == 0 ? -1 : 1) * (.13 + .29 * u);
             double y = g.y + .27 + .83 * u + .131 * Math.cos(age * .62 + i * .7);
             streak(
@@ -522,7 +595,7 @@ final class HiveField {
         }
     }
 
-    private void needle(double age, int slot) {
+    private void needle(double age, int slot, EntityOldEcho source) {
         double dx = g.tx - g.x, dz = g.tz - g.z, len = Math.max(.001, Math.hypot(dx, dz));
         double ux = dx / len, uz = dz / len;
         if (age < 0) {
@@ -531,7 +604,7 @@ final class HiveField {
                 double t = (i + .5) / n, x = g.x + t * dx, z = g.z + t * dz;
                 double weight = .4 + .57 * smooth((age + 40) / 39);
                 for (int side = -1; side <= 1; side += 2) {
-                    double rx = .82 * side * uz, rz = -.82 * side * ux;
+                    double rx = (g.radius - .08) * side * uz, rz = -(g.radius - .08) * side * ux;
                     ribbon(
                         x + rx - ux * .56,
                         z + rz - uz * .56,
@@ -549,17 +622,24 @@ final class HiveField {
         double wind = smooth((age + 24) / 12);
         double x = HiveClock.needle(g, slot, false, age), z = HiveClock.needle(g, slot, true, age);
         double y = g.y + HiveClock.altitude(13, age, slot);
+        if (age < -HiveClock.lead(13)) {
+            slit.set(x, y, z);
+            charge(source, 13, slot / 5, age);
+            x = slit.x;
+            y = slit.y;
+            z = slit.z;
+        }
         double q = wind * mesh.airVisibility(x, y, z, .85);
         if (age >= 0) {
-            ring(x, z, .81, .11, .107, 0xff622c, .96, 12, true);
-            if (!low) ring(x, z, .69, .14, .062, BONE, .93, 12, true);
+            ring(x, z, g.radius - .11, .11, .107, 0xff622c, .96, 12, true);
+            if (!low) ring(x, z, g.radius - .21, .14, .062, BONE, .93, 12, true);
         }
         double pitch = .82 * smooth(-age / 8), cos = Math.cos(pitch), sin = Math.sin(pitch);
-        double reach = wind * 1.31, tail = wind * 1.13;
+        double reach = wind * 1.65, tail = wind * 1.42;
         for (int i = 0; i < 8; i++) {
             double a = TAU * i / 8, b = a + TAU / 8;
-            double rx = .42 * Math.cos(a) * wind, ry = .39 * Math.sin(a) * wind;
-            double sx = .42 * Math.cos(b) * wind, sy = .39 * Math.sin(b) * wind;
+            double rx = .56 * Math.cos(a) * wind, ry = .51 * Math.sin(a) * wind;
+            double sx = .56 * Math.cos(b) * wind, sy = .51 * Math.sin(b) * wind;
             double ax = x + uz * rx + ux * sin * ry, az = z - ux * rx + uz * sin * ry;
             double bx = x + uz * sx + ux * sin * sy, bz = z - ux * sx + uz * sin * sy;
             int tint = i % 4 == 0 ? BONE : i % 2 == 1 ? 0x5b3025 : HONEY;

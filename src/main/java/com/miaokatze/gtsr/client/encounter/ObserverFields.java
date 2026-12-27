@@ -41,18 +41,20 @@ final class ObserverFields {
     void draw(EntityOldEcho eye, CombatGeometry g, double t, double ox, double oy, double oz, float partial) {
         int id = eye.getSkillId();
         if (!ObserverClock.terrain(id) && id != ObserverClock.GAZE) return;
-        int linger = id == ObserverClock.VOLLEY ? 13 : id == ObserverClock.EXPOSURE ? 17 : 1;
+        int linger = id == ObserverClock.VOLLEY ? 13 : id == ObserverClock.GAZE ? 1 : 17;
         if (t >= ObserverClock.last(id) + linger) return;
         double angle = Math.atan2(g.tx - g.x, g.tz - g.z);
         GL11.glTranslated(g.x - ox, g.y - oy, g.z - oz);
         GL11.glRotated(Math.toDegrees(angle), 0, 1, 0);
         double flash = id == ObserverClock.EXPOSURE ? smooth(t, 37, 44) * smooth(t, 46, 44) : 0;
-        if (id == ObserverClock.EXPOSURE || id == ObserverClock.GAZE) {
+        if (id != ObserverClock.VOLLEY) {
             if (!BossPose.optic(eye, partial, optic)) optic.set(eye.posX, eye.posY + eye.height * .5, eye.posZ);
             optic.sub(g.x, g.y, g.z)
                 .rotateY(-angle);
         }
-        int contact = id == ObserverClock.VOLLEY ? ObserverClock.last(id) : ObserverClock.contact(id, 0);
+        boolean repeat = (id == ObserverClock.EXPOSURE || id == ObserverClock.ECLIPSE)
+            && t >= ObserverClock.lock(id, 1);
+        int contact = id == ObserverClock.VOLLEY || repeat ? ObserverClock.last(id) : ObserverClock.contact(id, 0);
         boolean shader = t < contact && TechniqueMaterial.floor(3, PEARL, 0, 0, t, contact);
         Tessellator b = Tessellator.instance;
         try {
@@ -61,23 +63,63 @@ final class ObserverFields {
                 color(PEARL, (.14 + .21 * smooth(t, 0, 44) + .45 * smooth(t, 39, 44)) * smooth(t, 48, 44));
                 if (t < 48) sector(0, TAU, 0, ObserverPattern.APERTURE, .038, 72);
             } else if (id == ObserverClock.VOLLEY) lanes(null, t);
-            else arcs(null, t, id);
+            else if (t < ObserverClock.through(id, 0) + 1) arcs(null, t, id);
+            if (repeat) ring(null, id, t - contact);
             b.draw();
         } finally {
             if (shader) ShaderProgram.unbind();
         }
-        if (id == ObserverClock.VOLLEY) {
+        if (id == ObserverClock.VOLLEY || id == ObserverClock.ECLIPSE) {
             b.startDrawingQuads();
-            volley(null, eye, g, t, angle);
+            if (id == ObserverClock.VOLLEY) volley(null, eye, g, t, angle);
+            else ObserverEclipse.steel(t);
             b.draw();
         }
         try (TechniqueLight light = TechniqueLight.begin(t)) {
-            if (id == ObserverClock.EXPOSURE) shutter(light, t, flash);
-            else if (id == ObserverClock.VOLLEY) {
+            if (id == ObserverClock.EXPOSURE) {
+                if (t < 61) shutter(light, t, flash);
+            } else if (id == ObserverClock.VOLLEY) {
                 lanes(light, t);
                 volley(light, eye, g, t, angle);
-            } else arcs(light, t, id);
+            } else {
+                if (t < ObserverClock.through(id, 0) + 1) arcs(light, t, id);
+                if (id == ObserverClock.ECLIPSE) ObserverEclipse.cut(light, optic, t);
+            }
+            if (repeat) ring(light, id, t - contact);
         }
+    }
+
+    /** The closing ring is a second snapshot. Both safe edges stay fixed as the countdown travels between them. */
+    private void ring(TechniqueLight light, int skill, double age) {
+        double inner = ObserverPattern.ringInner(skill), outer = ObserverPattern.ringOuter(skill);
+        boolean eclipse = skill == ObserverClock.ECLIPSE;
+        double ramp = smooth(age, -22, 0), hot = smooth(age, -4, 0) * smooth(age, 8, 0);
+        double fade = smooth(age, 16, 0);
+        int tint = eclipse ? 0xff4a81 : ICE;
+        if (light == null) {
+            color(eclipse ? 0xa8225a : 0x80baff, (.19 + .18 * ramp + .39 * hot) * smooth(age, 4, 0));
+            if (age < 4) sector(0, TAU, inner, outer, .052, 96);
+            return;
+        }
+        arc(light, PEARL, .91 * fade, 0, TAU, inner, .27, FLOOR, 64);
+        arc(light, PEARL, .91 * fade, 0, TAU, outer, .36, FLOOR, 96);
+        double r = inner + (outer - inner) * (1 - ramp);
+        arc(light, tint, fade, 0, TAU, r, .61 + .46 * hot, FLOOR + .03, 96);
+        for (int i = 0; i < 16; i++) {
+            double angle = TAU * i / 16 + (eclipse ? 0 : age * .043);
+            double x = Math.sin(angle), z = Math.cos(angle);
+            double end = (i & 1) == 0 ? outer : inner;
+            if (!eclipse && age < 2) {
+                light.beam(RAY, tint, ramp * .71, optic.x, optic.y, optic.z, x * end, .13, z * end, .07, .31);
+            }
+            arc(light, tint, fade, angle - .1, angle + .1, end, .43, .28 + hot * 1.24, 5);
+            if (age < 0) continue;
+            double span = Math.min(1, age / 7);
+            double h = (eclipse ? 6.7 : 3.8) * span * (1 - age / 17);
+            light.beam(PRISM, PEARL, fade, x * end, .14, z * end, x * end, .46 + h, z * end, .42, .031);
+            if (hot > 0) light.beam(FLARE, tint, hot, x * inner, .16, z * inner, x * outer, .16, z * outer, .42, 1.56);
+        }
+        if (hot > 0) light.pulse(PEARL, 1.18 * hot, optic.x, optic.y, optic.z, 1.7, 3.7);
     }
 
     /** A single ribbon lies flat against the paving, including at a grazing camera angle. */
@@ -217,8 +259,8 @@ final class ObserverFields {
                 dz * outer,
                 .11,
                 j == 0 ? .79 : .29);
-            if (wake > 0) for (int k = 0; k < 7; k++) {
-                double d = inner + .33 + k * 2.18;
+            if (wake > 0) for (int k = 0; k < 10; k++) {
+                double d = inner + .33 + (outer - inner - .66) * k / 9;
                 double h = 1.35 + .96 * Math.sin(j * 5.26 + k * 8.4 + t * .42);
                 light.beam(
                     SPARK,
@@ -253,14 +295,14 @@ final class ObserverFields {
         }
     }
 
-    /** Every row keeps its full 2 by 6 footprint. The twin glints close on the locked column. */
+    /** The twin glints close on the locked column without shrinking its damage footprint. */
     private static void lanes(TechniqueLight light, double t) {
         double half = ObserverPattern.HALF_WIDTH, end = ObserverPattern.HALF_LENGTH;
         for (int k = 0; k < 3; k++) {
             int at = ObserverClock.contact(ObserverClock.VOLLEY, k), lock = ObserverClock.lock(ObserverClock.VOLLEY, k);
             if (t < lock || t >= at + 1) continue;
             double hot = smooth(t, at - 15, at), converge = smooth(t, lock, at);
-            for (int i = 0; i < 5; i++) {
+            for (int i = 0; i < ObserverPattern.COLUMNS; i++) {
                 double x = ObserverPattern.column(k, i);
                 if (light == null) {
                     color(hot > .5 ? 0xb53550 : 0x664369, .22 + .19 * hot);
@@ -303,7 +345,7 @@ final class ObserverFields {
             double travel = travel(age), lag = travel - travel(age - 4);
             // At most two lights per mirror. The next row starts charging as the previous impact fades.
             double flash = smooth(age, -16, -12) * smooth(age, -5, -12);
-            for (int i = 0; i < 5; i++) {
+            for (int i = 0; i < ObserverPattern.COLUMNS; i++) {
                 double x = ObserverPattern.column(k, i);
                 if (light != null && flash > 0) {
                     // The flash rides the recoiling mirror. The projectile keeps the original launch position.
@@ -318,7 +360,7 @@ final class ObserverFields {
                     if (light == null) shard(x, age, k);
                     else if (travel > 0 && age < 4) needle(light, x, travel, lag, age);
                 }
-                if (light != null && age >= 0) fracture(light, x, age, i + 5 * k);
+                if (light != null && age >= 0) fracture(light, x, age, i + ObserverPattern.COLUMNS * k);
             }
         }
     }
@@ -335,7 +377,7 @@ final class ObserverFields {
         spine.cross(shaft, wing);
     }
 
-    /** A real eight-faced shard slews from its flight direction onto the 2 x 6 slit. */
+    /** A real eight-faced shard slews into its locked slit, unfurling to full length only on the ground. */
     private void shard(double x, double age, int row) {
         double load = smooth(age, -16, -12) * smooth(age, 6, 1);
         if (load <= 0) return;
@@ -343,14 +385,14 @@ final class ObserverFields {
         double y = head.y + .41 * smooth(age, -7, 0);
         Tessellator b = Tessellator.instance;
         for (int end = -1; end <= 1; end += 2) {
-            double s = 2.91 * load * end;
+            double s = (2.91 + (ObserverPattern.HALF_LENGTH - 3) * smooth(age, -4, 0)) * load * end;
             double a = head.x + shaft.x * s, h = y + shaft.y * s, z = head.z + shaft.z * s;
             for (int i = 0; i < 4; i++) {
                 color(i == 0 ? PEARL : i == 2 ? 0x4a467d : row == 1 ? ICE : 0xff92c1, .91 * load);
                 b.addVertex(a, h, z);
                 for (int j = i; j <= i + 1; j++) {
                     Vector3d axis = (j & 1) == 0 ? wing : spine;
-                    double d = (axis == wing ? .76 : .36) * load * ((j & 2) == 0 ? 1 : -1);
+                    double d = (axis == wing ? ObserverPattern.HALF_WIDTH * .75 : .39) * load * ((j & 2) == 0 ? 1 : -1);
                     b.addVertex(head.x + d * axis.x, y + d * axis.y, head.z + d * axis.z);
                 }
                 b.addVertex(a, h, z);
@@ -390,7 +432,8 @@ final class ObserverFields {
         if (q <= 0) return;
         for (int i = 0; i < 5; i++) {
             double a = (i + lane * .23) * 2.39996;
-            double dx = Math.cos(a) * .96, dz = Math.sin(a) * 2.8;
+            double dx = Math.cos(a) * (ObserverPattern.HALF_WIDTH - .04),
+                dz = Math.sin(a) * (ObserverPattern.HALF_LENGTH - .2);
             double speed = 3.2 + .91 * (i % 4), tail = Math.max(0, q - .108);
             double y = TIP + speed * q * (1 - q);
             light.beam(

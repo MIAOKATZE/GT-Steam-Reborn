@@ -39,29 +39,36 @@ public final class ObserverClock {
 
     public static int count(int skill, int phase) {
         if (end(skill) < 0 || phase < 1 || phase > 4) return -1;
-        return skill == VOLLEY ? 3 : 1;
+        return skill == VOLLEY ? 3 : skill == EXPOSURE || skill == ECLIPSE ? 2 : 1;
     }
 
     public static int contact(int skill, int beat) {
         if (beat < 0 || beat >= count(skill, 4)) return -1;
-        return FIRST[skill] + 22 * beat;
+        return skill == ECLIPSE && beat == 1 ? 134 : FIRST[skill] + 22 * beat;
     }
 
     public static int lock(int skill, int beat) {
         int at = contact(skill, beat);
-        return at < 0 ? -1 : beat == 0 ? 0 : at - 32;
+        return at < 0 ? -1 : beat == 0 ? 0 : at - (skill == VOLLEY ? 32 : 22);
     }
 
     public static int amount(int skill, int beat) {
         if (contact(skill, beat) < 0) return -1;
-        return beat == 0 ? DAMAGE[skill] : beat == 1 ? 56 : 64;
+        if (beat == 0) return DAMAGE[skill];
+        if (skill == EXPOSURE) return 24;
+        if (skill == ECLIPSE) return 36;
+        return beat == 1 ? 56 : 64;
     }
 
     public static int last(int skill) {
+        return through(skill, count(skill, 4) - 1);
+    }
+
+    public static int through(int skill, int beat) {
+        if (beat != 0) return contact(skill, beat);
         return switch (skill) {
             case SKIP -> 631;
             case NEGATIVE -> 115;
-            case VOLLEY -> contact(VOLLEY, 2);
             case GAZE -> 98;
             case REVERSE -> 339;
             case ECLIPSE -> 112;

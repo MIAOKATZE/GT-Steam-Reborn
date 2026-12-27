@@ -138,7 +138,8 @@ final class BattlePulse {
     void foundry(int skill, int beat, double proximity, double bearing) {
         if (proximity <= 0 || beat != 0) return;
         Accent accent = switch (skill) {
-            case 1, 10, 11 -> Accent.HAMMER;
+            case 1, 10, 11, FoundryClock.TOW -> Accent.HAMMER;
+            case FoundryClock.VENT -> Accent.OUT;
             case 2 -> Accent.RAM;
             case 4 -> Accent.VISE;
             case 5, 8 -> Accent.SHEAR;
@@ -147,7 +148,8 @@ final class BattlePulse {
         if (accent == null) return;
         double weight = switch (skill) {
             case 1, 10 -> 1;
-            case 4 -> .75;
+            case 4, FoundryClock.TOW -> .75;
+            case FoundryClock.VENT -> .58;
             case 5 -> .52;
             case 8 -> .85;
             default -> .89;

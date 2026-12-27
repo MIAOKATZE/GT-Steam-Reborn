@@ -59,6 +59,7 @@ final class BattlefieldScenes {
     }
 
     void receive(Entity entity, CombatEffects.Signal s) {
+        if (entity instanceof EntitySilentKing king && s.skill == EntitySilentKing.SKILL_SEAL) king.receiveNail(s);
         Scene old = casts.get(s.source);
         if (old != null && old.skill == s.skill && old.serial == s.sequence / 32) {
             if (old instanceof HiveScene hive) hive.receive(s);

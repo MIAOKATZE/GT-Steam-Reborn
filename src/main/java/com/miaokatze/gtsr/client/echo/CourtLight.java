@@ -95,7 +95,7 @@ class CourtLight {
         int s = scene.skill;
         int beat = 0;
         while (beat + 1 < CourtClock.count(s) && t >= CourtClock.through(s, beat) + 1) ++beat;
-        if (s != CourtClock.WEIGHT && s != CourtClock.BOIL) {
+        if (s != CourtClock.WEIGHT && s != CourtClock.BOIL && s != CourtClock.RIFT) {
             double progress = CourtClock.progress(s, beat, t);
             int from = CourtClock.firstZone(s, beat), to = CourtClock.firstZone(s, beat + 1);
             int start = beat == 0 ? 0 : CourtClock.through(s, beat - 1) + 1;
@@ -105,8 +105,7 @@ class CourtLight {
                 * (1 - smooth(t, CourtClock.through(s, beat), CourtClock.through(s, beat) + 5));
             if (alpha > .002) for (int i = from; i < to; i++) {
                 Area area = CourtClock.area(s, i);
-                double slope = s == CourtClock.RIFT && beat == 1 ? Math.tan(CourtScene.spineTilt(t)) : 0;
-                mark(area, progress, charge, alpha, scene.geometry.radius, slope);
+                mark(area, progress, charge, alpha, scene.geometry.radius, 0);
                 if (s == CourtClock.TIDE && t < hit) {
                     // A low track runs ahead of each breaker. Neither track crosses the eight-block passage.
                     for (int j = -1; j <= 1; j += 2) {
@@ -305,13 +304,14 @@ class CourtLight {
 
     private void gate(double t) {
         double alpha = hold(t, 1, 20, 65, 79);
-        double gap = 3 - 2.98 * smooth(t, 18, 64), flash = hold(t, 56, 64, 65, 80);
+        double depth = CourtClock.area(CourtClock.GATE, 0).depth * .5;
+        double gap = depth - (depth - .02) * smooth(t, 18, 64), flash = hold(t, 56, 64, 65, 80);
         for (int side = -1; side <= 1; side += 2) {
             double z = 14 + side * gap;
             double scope = smooth(Math.abs(eyeZ - z), .25, 1.28);
-            curtain(-16, z, 16, z, .08, 5 + 15 * flash, ICE, .78 * alpha * scope);
-            stripe(-16, .105, z, 16, .105, z, .175, WHITE, alpha);
-            for (int i = -15; i <= 15; ++i) {
+            curtain(-18, z, 18, z, .08, 5 + 15 * flash, ICE, .78 * alpha * scope);
+            stripe(-18, .105, z, 18, .105, z, .175, WHITE, alpha);
+            for (int i = -17; i <= 17; ++i) {
                 double h = .14 + .72 * noise(i) + flash * 4.8 * noise(-i);
                 double visibility = smooth(Math.hypot(i - eyeX, z - eyeZ), .32, 1.1);
                 ray(i, .09, z, i, h, z, .044, .013, WHITE, alpha * visibility, 0);
@@ -322,24 +322,26 @@ class CourtLight {
         }
         for (int k = -10; k <= 10; k++) {
             double z = 14 + gap * k / 10.;
-            stripe(-16, .09, z, 16, .09, z, .014, WHITE, alpha * .46);
+            stripe(-18, .09, z, 18, .09, z, .014, WHITE, alpha * .46);
         }
     }
 
     private void spikes(double t) {
-        for (int x = -5; x <= 5; x++) for (int z = -5; z <= 5; z++) {
-            if (x * x + z * z > 25) continue;
+        if (t <= 50 || t >= 94) return;
+        int r = (int) CourtClock.area(CourtClock.SPIKES, 0).radius;
+        for (int x = -r; x <= r; x++) for (int z = -r; z <= r; z++) {
+            if (x * x + z * z > r * r) continue;
             double h = CourtScene.spike(x, z, t);
             if (h <= .04) continue;
             double alpha = hold(t, 50, 61, 65, 83);
-            int k = (x + 5) * 11 + z + 5;
+            int k = (x + r) * (2 * r + 1) + z + r;
             double skew = .32 * smooth(h, 0, 3);
             double u = x * 1.04 + skew * (noise(k + 131) - .5);
             double w = 14 + z * 1.04 + skew * (noise(k + 83) - .5);
             ray(x - .28, h * .31, 14 + z, u, h + .08, w, .025, .085, ICE, 0, alpha);
             ray(u, h, w, u, h + 1.3, w, .09, 0, WHITE, alpha, 0);
         }
-        shock(0, 14, t - 62, 5.2);
+        shock(0, 14, t - 62, r);
     }
 
     private void lightning(double t, double x, double y, double z, double u, double v, double w, int seed, double alpha,
@@ -372,13 +374,14 @@ class CourtLight {
     }
 
     private void storm(CourtScene scene, double t) {
+        Area halo = CourtClock.area(CourtClock.BOLT, 1);
         double core = hold(t, 51, 60, 62, 72), burst = hold(t, 87, 96, 99, 116);
         double f = smooth(t, 51, 60);
         double ion = hold(t, 24, 52, 60, 71);
         if (ion > .002) {
             for (int i = 0; i < (low ? 12 : 32); i++) {
                 double angle = 2.4 * i + t * .023, q = (noise(i) + t * .062) % 1;
-                double r = 4.85 * (1 - q), h = .1 + q * q * (.8 + 3.3 * f);
+                double r = (halo.inner - .15) * (1 - q), h = .1 + q * q * (.8 + 3.3 * f);
                 ray(
                     r * cos(angle),
                     h,
@@ -408,14 +411,14 @@ class CourtLight {
                 .36,
                 40);
             for (int i = 0; i < (low ? 4 : 8); ++i) {
-                double a = i * 2.4, r = 2 + 2.6 * noise(i);
+                double a = i * 2.4, r = 2 + (halo.inner - 2.4) * noise(i);
                 lightning(t, r * cos(a), .1, 14 + r * sin(a), 0, 9 * core, 14, 14 * i, core, .102, 11);
             }
         }
         if (burst > .002) {
             int n = low ? 10 : 22;
             for (int i = 0; i < n; i++) {
-                double a = i * 2 * PI / n, r = 6.6 + noise(i) * 4;
+                double a = i * 2 * PI / n, r = halo.inner + .8 + noise(i) * (halo.radius - halo.inner - 1.6);
                 double x = r * sin(a), z = 14 + r * cos(a);
                 double h = (5.5 + noise(i + 13) * 9.5) * smooth(t, 86, 96);
                 lightning(t, x, .05, z, x * 1.16, h, 14 + (z - 14) * 1.16, i * 28, burst, .12, 12);
@@ -424,17 +427,18 @@ class CourtLight {
                     x,
                     .2,
                     z,
-                    sin(a + 2 * PI / n) * 8,
+                    sin(a + 2 * PI / n) * 11,
                     .3,
-                    14 + cos(a + 2 * PI / n) * 8,
+                    14 + cos(a + 2 * PI / n) * 11,
                     i * 38,
                     burst,
                     .074,
                     5);
             }
         }
-        shock(0, 14, t - 60, 5);
-        if (t >= 96 && t < 118) ring(0, .23, 14, 5 + 7 * smooth(t, 96, 118), .22, ICE, burst);
+        shock(0, 14, t - 60, halo.inner);
+        if (t >= 96 && t < 118)
+            ring(0, .23, 14, halo.inner + (halo.radius - halo.inner) * smooth(t, 96, 118), .22, ICE, burst);
     }
 
     private void fever(CourtScene scene, double t) {
@@ -616,9 +620,20 @@ class CourtLight {
     }
 
     private void rift(CourtScene scene, double t) {
-        // Three independent rigid displacements unwind in reverse. Never obscure the next live cut.
-        double rim = hold(t, 79, 92, 260, 299), axis = hold(t, 143, 153, 244, 278);
-        double split = hold(t, 192, 200, 226, 263);
+        // The next warning begins while the previous rift is still harmful. Draw both footprints.
+        int skill = CourtClock.RIFT;
+        for (int k = 0; k < CourtClock.count(skill); ++k) {
+            int first = CourtClock.contact(skill, k), last = CourtClock.through(skill, k);
+            int from = k == 0 ? 0 : CourtClock.contact(skill, k - 1);
+            double alpha = hold(t, from, from + 5, last, last + 5);
+            if (alpha < .001) continue;
+            double slope = k == 1 ? Math.tan(CourtScene.spineTilt(t)) : 0;
+            for (int i = CourtClock.firstZone(skill, k); i < CourtClock.firstZone(skill, k + 1); ++i)
+                mark(CourtClock.area(skill, i), 0, smooth(t, from, first), alpha, scene.geometry.radius, slope);
+        }
+        double rim = hold(t, 79, 92, 260, 299);
+        double axis = hold(t, 143, 148, CourtClock.through(skill, 1), 191);
+        double split = hold(t, 191, 200, CourtClock.through(skill, 2), 278);
         if (rim > .001) {
             double bound = Math.max(18.01, Math.min(36, scene.geometry.radius));
             band(0, .019, 0, 18, bound, 0x020613, rim * .96, rim, 3);
@@ -634,7 +649,7 @@ class CourtLight {
                 ray(x, h, z, u, h, w, .036, .036, ICE, rim * .69, rim * .69);
             }
         }
-        if (axis > .001) fissure(CourtClock.area(CourtClock.RIFT, 1), .031, axis, 0x010515);
+        if (axis > .001) openCut(1, t, axis);
         double tear = fracture(t);
         if (tear > .001) {
             for (int i = 0; i < 3; i++) {
@@ -664,18 +679,45 @@ class CourtLight {
                 }
             }
         }
-        if (split < .001) return;
-        for (int i = 2; i < 5; i++) {
-            Area a = CourtClock.area(CourtClock.RIFT, i);
-            double r = .5 * a.depth, x = r * a.sin, z = r * a.cos;
-            double h = split * (i - 1) * 1.72;
-            fissure(a, .101, split, 0x030611);
-            for (int side = -1; side <= 1; side += 2) {
-                double u = a.x + side * split * a.cos * a.width * .5;
-                double v = a.z - side * split * a.sin * a.width * .5;
-                curtain(u - x, v - z, u + x, v + z, .06, 2.8 * h, BLUE, .39 * split);
-                stripe(u - x, .12, v - z, u + x, .12, v + z, .16, WHITE, split);
+        if (split > .001) for (int i = 2; i < 5; ++i) openCut(i, t, split);
+    }
+
+    static double riftPulse(int beat, double t) {
+        int first = CourtClock.contact(CourtClock.RIFT, beat);
+        int last = CourtClock.through(CourtClock.RIFT, beat);
+        if (t < first - 4 || t > last + 5) return 0;
+        double dt = t - first;
+        double distance = Math.abs(dt - CourtClock.RIFT_INTERVAL * Math.rint(dt / CourtClock.RIFT_INTERVAL));
+        return 1 - smooth(distance, 0, 5);
+    }
+
+    private void openCut(int zone, double t, double split) {
+        Area a = CourtClock.area(CourtClock.RIFT, zone);
+        int beat = CourtClock.beat(CourtClock.RIFT, zone);
+        double pulse = riftPulse(beat, t);
+        double half = a.width * .5 * split, r = a.depth * .5;
+        double x = r * a.sin, z = r * a.cos;
+        fissure(a, .101, split, 0x030611);
+        // The dark trough and its two live lips retain the exact server width through the final pulse.
+        for (int side = -1; side <= 1; side += 2) {
+            double u = a.x + side * half * a.cos, v = a.z - side * half * a.sin;
+            double near = smooth(Math.abs((eyeX - u) * a.cos - (eyeZ - v) * a.sin), .12, 1.3);
+            double h = split * (4 + zone * 1.6 + 4.4 * pulse);
+            curtain(u - x, v - z, u + x, v + z, .13, h, ICE, split * near * (.24 + .34 * pulse));
+            stripe(u - x, .14, v - z, u + x, .14, v + z, .16 + .21 * pulse, WHITE, split);
+            for (int j = 0; j < (low ? 12 : 32); ++j) {
+                double q = j * 2.4 + zone * 1.33;
+                double along = r * (2 * noise(j + zone * 47) - 1);
+                double height = (.36 + .64 * Math.abs(sin(q + t * .23))) * (1.2 + 4.8 * pulse) * split;
+                double sx = u + along * a.sin, sz = v + along * a.cos;
+                ray(sx, .14, sz, sx, height, sz, .06 + .066 * pulse, .007, WHITE, split * near, 0);
             }
+        }
+        // Two descending sheets meet at the centre, exactly on each damage tick.
+        for (int side = -1; side <= 1; side += 2) {
+            double d = side * half * (1 - pulse);
+            double u = a.x + d * a.cos, v = a.z - d * a.sin;
+            stripe(u - x, .17, v - z, u + x, .17, v + z, .31, BLUE, split * pulse);
         }
     }
 
@@ -684,10 +726,10 @@ class CourtLight {
         if (wet < .001) return;
         for (int j = 0; j < 3; j++) {
             Area a = CourtClock.area(CourtClock.RAIN, j);
-            int density = low ? 83 : 268;
+            int density = low ? 118 : 362;
             for (int i = 0; i < density; ++i) {
-                int k = (j * 277 + i) * 7;
-                double x = a.x + (noise(k) - .5) * 3.88, z = a.z + (noise(k + 1) - .5) * 21.88;
+                int k = (j * 367 + i) * 7;
+                double x = a.x + (noise(k) - .5) * (a.width - .12), z = a.z + (noise(k + 1) - .5) * (a.depth - .12);
                 double seed = noise(k + 2);
                 if (i < (low ? 3 : 8)) {
                     double wave = (seed + t * .069) % 1;

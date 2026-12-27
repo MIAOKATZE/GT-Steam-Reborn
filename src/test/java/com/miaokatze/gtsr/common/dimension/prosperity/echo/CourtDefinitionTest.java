@@ -48,6 +48,11 @@ public class CourtDefinitionTest {
                 JsonObject event = events.get(beat)
                     .getAsJsonObject();
                 assertEquals(zone, CourtClock.firstZone(skill, beat));
+                if (skill == CourtClock.RIFT && beat > 0) {
+                    assertEquals(CourtClock.RIFT_INTERVAL, n(event, "interval"));
+                    assertEquals(CourtClock.damage(skill, beat), n(event, "tickDamage"));
+                    assertEquals(0, (n(event, "b") - n(event, "t")) % CourtClock.RIFT_INTERVAL);
+                }
                 for (JsonElement e : event.getAsJsonArray("area")) {
                     JsonObject g = e.getAsJsonObject();
                     Area shape = CourtClock.area(skill, zone);

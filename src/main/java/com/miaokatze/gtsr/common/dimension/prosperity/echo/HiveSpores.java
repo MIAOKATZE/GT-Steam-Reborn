@@ -11,7 +11,7 @@ final class HiveSpores {
 
     private HiveSpores() {}
 
-    /** Sweep one locked arc segment. The disk, never the projectile, owns the only damage event. */
+    /** Sweep one locked arc segment. The landing disk owns the damage window. */
     static boolean clear(EntityOldEcho hive, CombatGeometry g, int beat, int tick) {
         double u = HiveClock.flight(beat, tick);
         if (u <= 0) return true;
@@ -34,7 +34,7 @@ final class HiveSpores {
 
     static boolean clear(EntityOldEcho owner, CombatGeometry g, int skill, int beat, int slot, int age) {
         if (skill == HiveClock.SPORE) return clear(owner, g, beat, age + HiveClock.contact(skill, beat));
-        int launch = skill == 4 ? -31 : skill == 14 ? -33 : -8;
+        int launch = -HiveClock.lead(skill);
         if (age < launch) return true;
         int before = Math.max(launch, age - 1);
         double x0, z0, x, z;

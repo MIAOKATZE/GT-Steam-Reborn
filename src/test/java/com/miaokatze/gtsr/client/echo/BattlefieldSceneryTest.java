@@ -138,7 +138,7 @@ class BattlefieldSceneryTest {
         assertEquals(10, CombatEffectsClient.span(Style.FOUNDRY, 1, s, 5));
         assertEquals(31, CombatEffectsClient.span(Style.FOUNDRY, 2, s, 5));
         assertEquals(10, CombatEffectsClient.span(Style.FOUNDRY, FoundryClock.SUNDER, s, 0));
-        assertEquals(10, CombatEffectsClient.span(Style.HIVE, HiveClock.SPORE, s, 5));
+        assertEquals(12, CombatEffectsClient.span(Style.HIVE, HiveClock.SPORE, s, 5));
         assertEquals(83, CombatEffectsClient.span(Style.COURT, CourtClock.FOLD, s, 5));
         assertEquals(12, CombatEffectsClient.span(Style.ROYAL, EntitySilentKing.SKILL_VERDICT, s, 12));
     }

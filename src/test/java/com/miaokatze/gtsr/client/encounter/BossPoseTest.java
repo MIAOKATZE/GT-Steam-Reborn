@@ -135,14 +135,14 @@ class BossPoseTest {
     }
 
     @Test
-    void observerUsesFiveActualPortsAndEightActualLeaves() throws IOException {
+    void observerUsesActualPortsAndEightActualLeaves() throws IOException {
         RigAsset rig = rig("do-02");
         double form = BossRigMotion.formTick(4, 0, 0);
         for (int t : new int[] { 36, 58, 80 }) {
             BossPose pose = new BossPose();
             pose.begin("projection", t, t, 48, 0);
             pose.sampleObserver(6, t, 4, 0, 31, false);
-            for (int i = 0; i < 5; i++) {
+            for (int i = 0; i < ObserverMotion.PORTS.length; i++) {
                 String name = ObserverMotion.PORTS[i];
                 JsonArray pivot = rig.groups.get(name)
                     .getAsJsonArray("pivot");
@@ -175,10 +175,10 @@ class BossPoseTest {
                 blade.transformPosition(tip)
                     .mul(-.3, .3, -.3)
                     .add(0, 6.25, 0);
-                double outer = 24 - (t - 60) * 12 / 52D;
+                double outer = 31 - (t - 60) * 19 / 52D;
                 assertEquals(1.5, base.y, 1e-6);
                 assertEquals(outer - .6, base.x * Math.sin(angle) + base.z * Math.cos(angle), 1e-6);
-                assertEquals(outer - 5, Math.hypot(tip.x, tip.z), .15);
+                assertEquals(outer - 7, Math.hypot(tip.x, tip.z), .15);
             }
         }
         BossPose flip = new BossPose();
@@ -581,9 +581,9 @@ class BossPoseTest {
             assertTrue(tooth(pose, rig, i, 3, t - 9).y > 9);
             command(pose, rig, slot, t, 3);
             Vector3d p = tooth(pose, rig, i, 3, t);
-            assertEquals(-RoyalTechniques.toothX(i), p.x, 1e-6);
+            assertEquals(0, p.x, 1e-6);
             assertEquals(2.49, p.y, 1e-6);
-            assertEquals(-14 - RoyalTechniques.toothZ(i), p.z, 1e-6);
+            assertEquals(-14, p.z, 1e-6);
             assertTrue(
                 new Matrix4d().set(pose.matrix(rig, "crown_" + i, t, 120))
                     .m11() < -1.5);

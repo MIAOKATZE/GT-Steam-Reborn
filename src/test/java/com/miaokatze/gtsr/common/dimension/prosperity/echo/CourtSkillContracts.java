@@ -63,7 +63,31 @@ public final class CourtSkillContracts {
         new CourtSkillContracts().run(8, 0, 14, 58, 100, 88, 112, 118, 132);
         new CourtSkillContracts().run(9, 0, 16, 60, 112, 98, 124, 136, 152);
         new CourtSkillContracts().run(10, 0, 21, 84, 120);
-        new CourtSkillContracts().run(10, 0, 4, 148, 144, 200, 200);
+        new CourtSkillContracts().run(
+            10,
+            0,
+            5,
+            148,
+            144,
+            160,
+            144,
+            172,
+            144,
+            184,
+            144,
+            200,
+            200,
+            212,
+            200,
+            224,
+            200,
+            236,
+            200,
+            248,
+            200,
+            260,
+            200);
+        new CourtSkillContracts().riftExit();
         new CourtSkillContracts().run(12, 0, 14, 58, 104);
         new CourtSkillContracts().run(14, 0, 14, 60, 80, 92, 92, 124, 112);
         new CourtSkillContracts().run(15, 0, 14, 83, 144);
@@ -143,14 +167,34 @@ public final class CourtSkillContracts {
             "completed all groups");
     }
 
+    private void riftExit() throws Exception {
+        player.setPosition(5, 40, 0);
+        combat.begin(CourtClock.RIFT, player);
+        // The cast now points along +X. Local (0,5) is under all three cuts and is one hit per pulse.
+        for (int i = 2; i < 5; ++i) check(
+            CourtClock.area(CourtClock.RIFT, i)
+                .contains(0, 5, 0),
+            "intersection sample is inside all three finite belts");
+        int expected = 0;
+        for (int t = 1; t <= CourtClock.end(CourtClock.RIFT); ++t) {
+            if (t == 149 || t == 201 || t == 227) player.setPosition(0, 40, 10);
+            if (t == 171 || t == 223 || t == 261) player.setPosition(5, 40, 0);
+            if (t == 248) player.setPosition(0, 40, 4); // Centre of the first oblique strip only.
+            if (t == 148 || t == 172 || t == 184) expected += 144;
+            if (t == 200 || t == 224 || t == 248 || t == 260) expected += 200;
+            combat.tick();
+            check(damage() == expected, "leaving a fissure stops damage until a live re-entry at tick " + t);
+        }
+    }
+
     private void rainAndTide() throws Exception {
         player.setPosition(0, 40, 14);
         EntityPlayer gap = partner(), last = partner();
         gap.setPosition(4, 40, 14);
-        last.setPosition(0, 40, 26);
+        last.setPosition(0, 40, 28);
         combat.begin(12, player);
         for (int t = 1; t < 91; ++t) {
-            if (t == 87) last.setPosition(-11, 40, 25);
+            if (t == 87) last.setPosition(-12.5, 40, 27);
             if (t == 88) gap.setPosition(0, 40, 14);
             combat.tick();
         }

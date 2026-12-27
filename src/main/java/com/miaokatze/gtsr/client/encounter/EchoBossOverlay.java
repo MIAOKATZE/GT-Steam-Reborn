@@ -133,10 +133,18 @@ public final class EchoBossOverlay extends Gui {
                 if (tick < CourtClock.STOP) return "incoming";
                 return marks == CourtClock.LIMIT - 1 ? "last" : "";
             }
+            if (id == CourtClock.RIFT) {
+                if (tick < CourtClock.contact(id, 0)) return "rim";
+                return tick <= CourtClock.through(id, 2) ? "rift" : "";
+            }
             if (id == CourtClock.FOLD) return tick <= CourtClock.FOLD_LAST ? "ridge" : "";
             if (marks == CourtClock.LIMIT - 1 && id == 0) return "last";
         }
         if ("do-02".equals(code)) {
+            if (id == ObserverClock.ECLIPSE) {
+                if (tick <= ObserverClock.through(id, 0)) return "blades";
+                return tick < ObserverClock.contact(id, 1) ? "slam" : "";
+            }
             if (ObserverClock.causal(id)) {
                 if (tick >= ObserverClock.contact(id, 0)) return "";
                 return boss != null && (CausalBlade.lost(boss) || boss.isConvulsing()) ? "missing" : "fate";
@@ -144,7 +152,12 @@ public final class EchoBossOverlay extends Gui {
             if (id == ObserverClock.SKIP || id == ObserverClock.NEGATIVE || id == ObserverClock.REVERSE) return "";
         }
         if ("dc-02".equals(code)) {
-            if (id == 3 || id == 6 || id == 9) return "";
+            if (id == FoundryClock.BRACE) return "";
+            if (id == FoundryClock.VENT) return tick < FoundryClock.through(id) ? "vent" : "";
+            if (id == FoundryClock.TOW) {
+                if (tick < FoundryClock.LAND) return "landing";
+                return tick <= FoundryClock.through(id) ? "cable" : "";
+            }
             if (id == 1) return tick < FoundryClock.contact(id, 0) ? "fist" : "";
             if (id == 2) return tick < FoundryClock.contact(id, 0) + FoundryClock.CHARGE_STEPS ? "shoulder" : "";
             if (id == FoundryClock.SUNDER) return tick < FoundryClock.contact(id, 0) ? "beam" : "";

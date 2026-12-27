@@ -94,12 +94,18 @@ public final class CourtMotion {
         int first = CourtClock.contact(skill, 0);
         int last = Math.min(end - 24, CourtClock.through(skill, CourtClock.count(skill) - 1));
         double power = switch (skill) {
-            case CourtClock.RIFT -> span(36, 182, 203, 245);
+            case CourtClock.RIFT -> span(36, 182, 260, 295);
             case CourtClock.STASIS -> span(10, 48, 108, 135);
             default -> span(8, first, last, end - 8);
         };
         for (int i = 0; i < CourtClock.count(skill); i++) {
             int at = CourtClock.contact(skill, i);
+            if (skill == CourtClock.RIFT && i > 0) {
+                int lastPulse = CourtClock.through(skill, i);
+                at = Math.min(
+                    lastPulse,
+                    at + Math.max(0, (int) ((t - at + 3) / CourtClock.RIFT_INTERVAL)) * CourtClock.RIFT_INTERVAL);
+            }
             flash = Math.max(flash, span(at - 3, at, at + .5, at + 10));
         }
         if (skill == CourtClock.STASIS) flash = Math.max(flash, span(44, 48, 49, 56));
@@ -136,8 +142,14 @@ public final class CourtMotion {
                 case CourtClock.GATE -> {
                     if (k == 1) a[0] += 1.41 * span(18, 64, 66, 106);
                 }
-                case CourtClock.SPIKES -> a[0] -= sign * .64 * span(20, 54, 62, 96);
-                case CourtClock.BOLT -> a[(3 - k) % 3] += sign * 1.44 * span(10, 56, 82, 124);
+                case CourtClock.SPIKES -> {
+                    a[0] -= sign * .96 * span(20, 54, 62, 96);
+                    a[4] += (k - 1) * 1.8 * span(32, 55, 56, 64) + 1.7 * flash;
+                }
+                case CourtClock.BOLT -> {
+                    a[(3 - k) % 3] += sign * 1.44 * span(10, 56, 82, 124);
+                    a[4] += sign * 1.6 * flash;
+                }
                 case CourtClock.FOLD -> {
                     if (k == 0) a[1] += 1.04 * span(12, 73, 77, 129);
                 }
@@ -151,7 +163,10 @@ public final class CourtMotion {
                 case CourtClock.STASIS -> a[2] += sign * .44 * ramp(t, 12, 58);
                 case CourtClock.RAIN -> a[4] += (k - 1) * 2.75 * span(27, 57, 87, 125);
                 case CourtClock.WEIGHT -> a[0] += (k == 0 ? 1.47 : -.28) * span(8, 36, 44, 74);
-                case CourtClock.BOUNCE -> a[2] += sign * .45 * flash;
+                case CourtClock.BOUNCE -> {
+                    a[2] += sign * .76 * flash;
+                    a[0] += sign * (.53 * span(54, 76, 92, 114) - .47 * span(92, 116, 128, 151));
+                }
                 case CourtClock.TIDE -> a[1] += (k - 1) * .97 * span(15, 50, 100, 147);
             }
         }

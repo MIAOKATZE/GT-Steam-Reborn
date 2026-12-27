@@ -85,7 +85,7 @@ public final class ObserverContracts {
         data.updateObject(21, "");
         check(body.ignoreFrustumCheck, "apparition remains visible");
         data.updateObject(25, EchoKind.DC02.ordinal());
-        windows(body, new int[][] { { 4, 4, 107 }, { 8, 0, 148 }, { 9, 1, 107 }, { 11, 6, 163 } });
+        windows(body, new int[][] { { 4, 4, 107 }, { 8, 0, 148 }, { 9, 1, 146 }, { 11, 6, 163 } });
     }
 
     private static void windows(EntityOldEcho body, int[][] windows) {
@@ -120,40 +120,58 @@ public final class ObserverContracts {
                 ObserverClock.contact(id, 0) == first[i] && ObserverClock.end(id) == end[i]
                     && ObserverClock.amount(id, 0) == loss[i],
                 "observer clock " + id);
-            check(ObserverClock.count(id, 4) == (id == 6 ? 3 : 1) && ObserverClock.lock(id, 0) == 0, "beat " + id);
+            int beats = id == 6 ? 3 : id == 1 || id == 10 ? 2 : 1;
+            check(ObserverClock.count(id, 4) == beats && ObserverClock.lock(id, 0) == 0, "beat " + id);
+            check(ObserverClock.through(id, beats) == -1, "no duplicate final beat");
         }
         check(ObserverClock.lock(6, 1) == 38 && ObserverClock.lock(6, 2) == 60, "staggered row forecasts");
         check(!ObserverCombat.unlocked(4, 0) && !ObserverCombat.unlocked(4, 12), "no slot aliases");
     }
 
     private static void shapes() {
+        check(hit(1, 44, 0, 8.5) && !hit(1, 44, 0, 8.51), "exposure disk");
+        shutter(1, 44, 66, 5.5, 13);
+        shutter(10, 112, 134, 4, 16);
         for (int tick = 50; tick <= 98; tick++) {
-            double mid = -60 + 2.5 * (tick - 50);
+            double mid = -75 + 3.125 * (tick - 50);
             for (int sign : new int[] { -1, 1 }) {
-                check(hit(8, tick, mid + sign * 8, 10) && hit(8, tick, mid + sign * 8, 25), "16 degree edge");
-                check(!hit(8, tick, mid + sign * 8.01, 17), "no trail");
+                check(hit(8, tick, mid + sign * 12, 6) && hit(8, tick, mid + sign * 12, 31), "24 degree edge");
+                check(!hit(8, tick, mid + sign * 12.01, 17), "no trail");
             }
-            check(!hit(8, tick, mid, 9.99) && !hit(8, tick, mid, 25.01), "blind zones");
+            check(!hit(8, tick, mid, 5.99) && !hit(8, tick, mid, 31.01), "blind zones");
         }
         for (int tick = 60; tick <= 112; tick++) {
-            double edge = 24 - 12 * (tick - 60) / 52D;
+            double edge = 31 - 19 * (tick - 60) / 52D;
             for (int n = 0; n < 8; n++) {
                 double a = n * 45;
-                check(hit(10, tick, a - 12, edge) && hit(10, tick, a + 12, edge - 5), "eight exact leaves");
-                check(!hit(10, tick, a + 12.01, edge) && !hit(10, tick, a - 22.5, edge - 2), "open seams");
-                check(!hit(10, tick, a, edge + .01) && !hit(10, tick, a, edge - 5.01), "safe behind the blade");
+                check(hit(10, tick, a - 16, edge) && hit(10, tick, a + 16, edge - 7), "eight exact leaves");
+                check(!hit(10, tick, a + 16.01, edge) && !hit(10, tick, a - 22.5, edge - 2), "open seams");
+                check(!hit(10, tick, a, edge + .01) && !hit(10, tick, a, edge - 7.01), "safe behind the blade");
             }
         }
         CombatGeometry g = new CombatGeometry(CombatGeometry.LINE, 4, 40, 9, 5, 9, 16, 0);
         for (int k = 0; k < 3; k++) {
             int t = 48 + k * 22;
-            for (int x = -12; x <= 12; x += 6) {
-                int at = x + (k == 1 ? 3 : 0);
-                check(ObserverPattern.covers(g, 6, t, 7, 40, 9 - at - 1), "rotated shard edge");
-                check(!ObserverPattern.covers(g, 6, t, 7.01, 40, 9 - at), "shard length");
-                check(!ObserverPattern.covers(g, 6, t, 4, 40, 9 - at - 1.01), "shard width");
+            for (int x = -3; x <= 3; x++) {
+                double at = 5.5 * x + (k == 1 ? 2.75 : 0);
+                check(ObserverPattern.covers(g, 6, t, 9.5, 40, 9 - at - 1.75), "rotated shard edge");
+                check(!ObserverPattern.covers(g, 6, t, 9.51, 40, 9 - at), "shard length");
+                check(!ObserverPattern.covers(g, 6, t, 4, 40, 9 - at - 1.76), "shard width");
                 check(!ObserverPattern.covers(g, 6, t + 1, 4, 40, 9 - at), "no lingering shard");
             }
+        }
+    }
+
+    private static void shutter(int skill, int lock, int impact, double inner, double outer) {
+        check(ObserverClock.lock(skill, 1) == lock && ObserverClock.through(skill, 0) == lock, "second warning");
+        check(ObserverClock.last(skill) == impact && ObserverClock.contact(skill, 1) == impact, "single closure");
+        for (int t = lock + 1; t < impact; t++) {
+            for (int r = 0; r <= 31; r++) check(!hit(skill, t, 0, r), "no damage between shutters");
+        }
+        for (int a = 0; a < 360; a += 3) {
+            check(hit(skill, impact, a, inner) && hit(skill, impact, a, outer), "both annulus edges");
+            check(!hit(skill, impact, a, inner - .01) && !hit(skill, impact, a, outer + .01), "two escape routes");
+            check(!hit(skill, impact + 1, a, outer), "no lingering damage");
         }
     }
 
@@ -268,19 +286,19 @@ public final class ObserverContracts {
         start(slot);
         int total = 0;
         for (int t = 1; t <= ObserverClock.end(slot); t++) {
-            if (slot == 1) player.setPosition(safe ? 5.01 : 5, 40, 14);
-            if (slot == 6) player.setPosition(t == 70 ? 3 : 0, 40, safe ? 17.01 : 14);
-            if (slot == 8) player.setPosition(0, 40, safe ? 9.99 : 16);
+            if (slot == 1) player.setPosition(safe ? 13.01 : 8.5, 40, 14);
+            if (slot == 6) player.setPosition(t == 70 ? 2.75 : 0, 40, safe ? 19.51 : 14);
+            if (slot == 8) player.setPosition(0, 40, safe ? 5.99 : 16);
             if (slot == 10) player.setPosition(safe ? 6 : 0, 40, 16);
             player.rotationYaw = 15 * Math.min(12, Math.max(0, t - 54));
             opposite.rotationYaw = player.rotationYaw + 180;
             opposite.setPosition(player.posX, player.posY, player.posZ);
             tick();
             if (!safe) {
-                if (slot == 1 && t == 44) total += 48;
+                if (slot == 1) total += t == 44 ? 48 : t == 66 ? 24 : 0;
                 if (slot == 6) total += t == 48 ? 52 : t == 70 ? 56 : t == 92 ? 64 : 0;
                 if (slot == 8 && t == 71) total += 88;
-                if (slot == 10 && t == 73) total += 128;
+                if (slot == 10) total += t == 82 ? 128 : t == 134 ? 36 : 0;
             }
             check(loss(player) == total, "field " + slot + " at " + t + ", expected " + total + " got " + loss(player));
             check(loss(opposite) == total, "per-player field ignores view yaw at " + t);

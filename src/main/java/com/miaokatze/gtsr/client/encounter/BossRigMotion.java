@@ -96,21 +96,37 @@ public final class BossRigMotion {
             switch (skill) {
                 case EntitySilentKing.SKILL_ECHO -> {
                     double finger = hold(10, 32, 33, 40), contact = pulse(36, 50);
-                    left.set(0, 0, 5 * finger, 0, 0, 32 * finger - 6 * contact, 2 * finger);
-                    nod = -5 * pulse(28, 56);
+                    double raise = hold(2, 29, 33, 52);
+                    left.set(
+                        .21 * raise,
+                        -12 * raise,
+                        24 * raise,
+                        7 * raise,
+                        0,
+                        57 * finger - 18 * contact,
+                        18 * finger);
+                    twist = 8 * raise;
+                    bend = 5 * raise - 8 * contact;
+                    nod = -9 * pulse(28, 56);
+                    mantle = contact;
                 }
                 case EntitySilentKing.SKILL_PULSE -> {
                     double wrist = hold(12, 42, 64, 92), drift = hold(33, 55, 68, 90);
                     double up = hold(6, 39, 63, 86);
                     left.set(.17 * up, -22 * drift, 32 * up, -3 * up, 10 * drift, 45 * up, 94 * wrist);
                     gaze = 19 * hold(17, 48, 70, 88);
-                    lean = 5 * drift;
+                    lean = 9 * drift;
+                    twist = -11 * drift;
+                    right.set(.11 * up, -16 * drift, 16 * up, 5 * drift, 0, 19 * up, -28 * wrist);
+                    mantle = pulse(35, 80);
                 }
                 case EntitySilentKing.SKILL_SHOCK -> {
                     double up = hold(3, 29, 47, 70), sweep = hold(24, 37, 41, 67);
                     double swing = 47 * sweep - 17 * pulse(0, 33);
                     left.set(.16 * up, swing, 31 * up, 9 * sweep, swing, 28 * up, 72 * up);
-                    twist = 9 * sweep;
+                    twist = 14 * sweep;
+                    gaze = 19 * sweep;
+                    lean = 6 * sweep;
                     mantle = pulse(25, 65);
                 }
                 case EntitySilentKing.SKILL_SWEEP -> {
@@ -124,30 +140,51 @@ public final class BossRigMotion {
                         0,
                         88 * raised - 24 * order,
                         156 * hold(7, 34, 49, 63));
+                    right.set(.22 * raised, 19 * raised, 41 * raised, 0, 0, 57 * raised - 31 * order, -79 * raised);
+                    bend = 5 * raised - 9 * order;
                     nod = -8 * order;
                     seal = 38 * raised;
+                    mantle = order;
                 }
                 case EntitySilentKing.SKILL_ORBIT -> {
                     double cast = hold(5, 37, 52, 67), receive = hold(84, 123, 132, 153);
                     right.set(.27 * cast, -12 * cast, 58 * cast, 13 * cast, 0, 55 * cast, 146 * cast);
                     left.set(.27 * receive, 12 * receive, 58 * receive, -13 * receive, 0, 55 * receive, -146 * receive);
                     gaze = 29 * hold(11, 49, 58, 92) - 28 * hold(67, 94, 107, 147);
-                    tilt = -4 * pulse(0, 40);
+                    tilt = -7 * pulse(0, 40);
+                    twist = 13 * (cast - receive);
+                    lean = 6 * (receive - cast);
+                    mantle = pulse(34, 73) + pulse(96, 144);
                 }
                 case EntitySilentKing.SKILL_SEAL -> {
-                    double up = hold(4, 46, 131, 141), release = pulse(140, 175);
-                    double drive = tick < 54 || tick > 138 ? 0 : Math.pow(Math.sin((tick - 54) * Math.PI / 12), 4);
-                    left.set(
-                        .2 * up,
-                        18 * up,
-                        67 * up + 29 * release,
-                        -6 * up,
-                        0,
-                        72 * up - 24 * drive + 33 * release,
-                        -84 * up);
-                    gaze = 22 * hold(30, 51, 60, 102) - 22 * hold(90, 130, 148, 180);
-                    nod = -3 * drive;
-                    seal = 60 * up;
+                    double up = hold(4, 39, 135, 159), release = pulse(138, 180);
+                    // Alternate the two commanding hands. Every wrist reaches the bottom on its own nail's tick.
+                    double drive = 0, sway = 0;
+                    for (int i = 0; i < 7; ++i) {
+                        int hit = RoyalTechniques.impact(skill, i);
+                        double stroke = hold(hit - 6, hit, hit, hit + 8);
+                        drive += stroke;
+                        sway += (i % 2 == 0 ? 1 : -1) * stroke;
+                    }
+                    for (int side = -1; side <= 1; side += 2) {
+                        double drop = .5 * (drive - side * sway);
+                        Arm hand = side < 0 ? left : right;
+                        hand.set(
+                            .32 * up - .18 * drop,
+                            -side * (21 * up - 14 * drop),
+                            67 * up - 28 * drop + 27 * release,
+                            side * 8 * up,
+                            side * 17 * drop,
+                            81 * up - 46 * drop + 34 * release,
+                            -side * (106 * up - 59 * drop));
+                    }
+                    twist = 9 * sway;
+                    lean = -4 * sway;
+                    bend = 5 * up - 7 * drive;
+                    nod = 9 * pulse(24, 51) - 7 * drive + 13 * release;
+                    gaze = 11 * sway;
+                    seal = 60 * up + 22 * drive;
+                    mantle = .7 * drive + release;
                 }
                 case EntitySilentKing.SKILL_CROWN -> {
                     double up = hold(7, 67, 105, 124);

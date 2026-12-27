@@ -23,10 +23,11 @@ class FoundrySceneTest {
 
     private static final class Trace extends RuinBatch {
 
-        int faces, vertices, tiles, molten;
+        int faces, vertices, tiles, molten, crest;
         Skin skin;
         double minRadius = Double.MAX_VALUE, maxRadius, minAngle = 180, maxAngle = -180;
         double left = Double.MAX_VALUE, right = -Double.MAX_VALUE, firstX, firstZ, span;
+        double near = Double.MAX_VALUE, far;
         long signature;
 
         @Override
@@ -49,6 +50,11 @@ class FoundrySceneTest {
             if (!Double.isFinite(a + b + c) || u < 0 || u > 1 || v < 0 || v > 1)
                 throw new AssertionError("non-finite geometry or atlas coordinate");
             signature = 31 * signature + Double.doubleToLongBits(a + 17 * b + 43 * c) + color;
+            if (skin == Skin.EMBER && b >= .16) crest++;
+            if (skin == Skin.IRON) {
+                near = Math.min(near, Math.hypot(a, c));
+                far = Math.max(far, Math.hypot(a, c));
+            }
             if (skin == Skin.MELT) {
                 double radius = Math.hypot(a, c), angle = Math.toDegrees(Math.atan2(a, c));
                 minRadius = Math.min(minRadius, radius);
@@ -95,7 +101,7 @@ class FoundrySceneTest {
     void allWarningsSurviveMinimumParticlesAndGeometryIsSeekable() {
         for (int slot = 3; slot <= 10; slot++) {
             FoundryScene scene = scene(slot);
-            boolean warning = slot != 3 && slot != 6 && slot != 9;
+            boolean warning = slot != 3;
             assertEquals(warning, draw(scene, 9, 2).faces > 0, "warning " + slot);
             int end = FoundryClock.end(slot);
             for (int detail : new int[] { 0, 2 }) {
@@ -103,6 +109,24 @@ class FoundrySceneTest {
                 for (int t = 0; t < end; t++) forward[t] = draw(scene, t + .5, detail).signature;
                 for (int t = end - 1; t >= 0; t--) assertEquals(forward[t], draw(scene, t + .5, detail).signature);
             }
+        }
+    }
+
+    @Test
+    void theLastWarningFrameMarksBothBanksOfEachWaveAndTheWholeCableSweep() {
+        for (int detail : new int[] { 0, 2 }) {
+            FoundryScene vent = scene(6), tow = scene(9);
+            for (int i = 0; i < 3; i++) {
+                Trace ring = draw(vent, 31.5 + 24 * i, detail);
+                assertEquals(9 + 8 * i, ring.far, .12);
+                if (i > 0) assertEquals(8 * i - 1, ring.near, .12);
+                assertTrue(draw(vent, 34 + 24 * i, detail).crest >= 96);
+                assertEquals(0, draw(vent, 46 + 24 * i, detail).crest);
+            }
+            assertEquals(7.5, draw(tow, 71.5, detail).far, .12);
+            Trace arc = draw(tow, 87.5, detail);
+            assertEquals(4, arc.near, .12);
+            assertEquals(17, arc.far, .12);
         }
     }
 
@@ -115,16 +139,26 @@ class FoundrySceneTest {
             assertEquals(0, draw(scene, last + 1, detail).molten);
             for (double t = first; t < last + 1; t += .5) {
                 Trace trace = draw(scene, t, detail);
-                assertTrue(trace.molten > 200 && trace.span < 2.3);
+                assertTrue(
+                    trace.molten > 200 && trace.span < 2.3,
+                    "F" + slot
+                        + " at "
+                        + t
+                        + " detail "
+                        + detail
+                        + " vertices "
+                        + trace.molten
+                        + " span "
+                        + trace.span);
                 if (slot == 5) {
                     double angle = FoundryClock.angle(slot, t);
-                    assertEquals(angle - 6, trace.minAngle, 1E-6);
-                    assertEquals(angle + 6, trace.maxAngle, 1E-6);
-                    assertEquals(9, trace.minRadius, 1E-6);
-                    assertEquals(24, trace.maxRadius, 1E-6);
+                    assertEquals(angle - 10, trace.minAngle, 1E-6);
+                    assertEquals(angle + 10, trace.maxAngle, 1E-6);
+                    assertEquals(6, trace.minRadius, 1E-6);
+                    assertEquals(27, trace.maxRadius, 1E-6);
                 } else {
-                    assertEquals(-2, trace.left, 1E-6);
-                    assertEquals(2, trace.right, 1E-6);
+                    assertEquals(-4, trace.left, 1E-6);
+                    assertEquals(4, trace.right, 1E-6);
                 }
             }
         }

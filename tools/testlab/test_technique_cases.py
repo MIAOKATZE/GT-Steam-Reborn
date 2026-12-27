@@ -79,8 +79,17 @@ class TechniqueObservations(unittest.TestCase):
         with self.assertRaises(ValueError):
             cases.check_journey("H2", row, [screens, screens])
 
-    def test_hot_trough_burns_three_times_without_a_contact_hit(self):
-        hits = [dict(actor="pilot", amount=4, age=t) for t in (62, 82, 102)]
+    def test_rift_pulses_are_independent_but_crossings_do_not_stack(self):
+        hits = [dict(actor="pilot", amount=144, age=t) for t in range(148, 185, 12)]
+        hits += [dict(actor="pilot", amount=200, age=t) for t in range(200, 261, 12)]
+        cases.check_damage("C10", dict(damage=hits))
+        for invalid in (hits + [hits[-1]], [dict(hits[0], age=149)], [dict(hits[-1], age=272)]):
+            with self.assertRaises(ValueError):
+                cases.check_damage("C10", dict(damage=invalid))
+
+    def test_hot_trough_strikes_once_before_three_burns(self):
+        hits = [dict(actor="pilot", amount=28, age=42)]
+        hits += [dict(actor="pilot", amount=4, age=t) for t in (62, 82, 102)]
         cases.check_damage("F7", dict(damage=hits))
         for bad in (hits[1:], hits + [dict(hits[0], age=42)], [dict(h, age=h["age"] - 1) for h in hits]):
             with self.assertRaises(ValueError):

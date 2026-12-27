@@ -130,6 +130,19 @@ class TechniqueAudioTest {
             }
             form.getAsJsonArray("events")
                 .forEach(element -> {
+                    JsonObject event = element.getAsJsonObject();
+                    if (score == TechniqueScore.C10 && event.has("interval")) {
+                        for (int t = event.get("t")
+                            .getAsInt(); t <= event.get("b")
+                                .getAsInt(); t += event.get("interval")
+                                    .getAsInt()) {
+                            int pulse = t;
+                            assertTrue(
+                                Arrays.stream(score.cues)
+                                    .anyMatch(c -> c.stage() == 1 && score.at(c) == pulse),
+                                "rift at " + pulse);
+                        }
+                    }
                     int at = element.getAsJsonObject()
                         .get("t")
                         .getAsInt();
@@ -414,7 +427,7 @@ class TechniqueAudioTest {
             count += track.sounds.size();
         }
         assertEquals(62, TechniqueScore.values().length);
-        assertEquals(549, count);
+        assertEquals(587, count);
     }
 
     @Test

@@ -34,6 +34,47 @@ final class RoyalInkTest {
         }
     }
 
+    @Test
+    void sevenMovingFootprintsRemainExactAcrossFacingAndElevationChanges() {
+        int slot = EntitySilentKing.SKILL_SEAL;
+        RoyalFlight flight = new RoyalFlight();
+        Matrix4d pivot = new Matrix4d();
+        Vector3d eye = new Vector3d(0, 2, 18);
+        for (int k = 0; k < 16; ++k) {
+            double angle = k * Math.PI / 8, fx = Math.sin(angle), fz = Math.cos(angle);
+            for (int i = 0; i < 7; ++i) flight.project(i, i * 1.375 - 6, .5 * i, 5.25 - i * 2, fx, fz);
+            for (int i = 0; i < 7; ++i) {
+                int at = RoyalTechniques.impact(slot, i);
+                flight.sample(slot, at, 14 * fx, 14 * fz, -1);
+                flight.pose(i, pivot.identity(), eye);
+                assertEquals(14 * fx + i * 1.375 - 6, pivot.m30(), 1e-7);
+                assertEquals(1.49 + .5 * i, pivot.m31(), 1e-7);
+                assertEquals(14 * fz + 5.25 - i * 2, pivot.m32(), 1e-7);
+            }
+        }
+    }
+
+    @Test
+    void commandAlternatesWristsAndFansOutOverlappingNails() {
+        int slot = EntitySilentKing.SKILL_SEAL;
+        BossRigMotion.Command pose = new BossRigMotion.Command();
+        RoyalFlight flight = new RoyalFlight();
+        flight.sample(slot, 141, 0, -14, 0);
+        Vector3d[] points = new Vector3d[7];
+        for (int i = 0; i < 7; ++i) {
+            int at = RoyalTechniques.impact(slot, i);
+            pose.sample(slot, at, 3);
+            assertTrue((pose.right.palmPitch - pose.left.palmPitch) * (i % 2 == 0 ? 1 : -1) > 40);
+            Matrix4d pivot = new Matrix4d();
+            flight.pose(i, pivot, new Vector3d());
+            points[i] = pivot.getTranslation(new Vector3d());
+            double toFloor = -pivot.m31() / pivot.m11();
+            assertEquals(0, pivot.m30() + pivot.m10() * toFloor, 1e-7);
+            assertEquals(-14, pivot.m32() + pivot.m12() * toFloor, 1e-7);
+            for (int j = 0; j < i; ++j) assertTrue(points[i].distance(points[j]) > .65);
+        }
+    }
+
     private static void checkPath(int slot, int index, int start, int end) {
         RoyalInk ink = new RoyalInk();
         RoyalInk.Knot knot = new RoyalInk.Knot();

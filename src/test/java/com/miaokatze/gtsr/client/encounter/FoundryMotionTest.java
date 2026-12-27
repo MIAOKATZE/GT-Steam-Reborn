@@ -68,7 +68,8 @@ class FoundryMotionTest {
         BossPose sleeve = eye(rig, 4, 70, 180, -4.708, 2.406, -8.307);
         assertEquals(0, sleeve.opacity("forearm_r__glow"));
         assertEquals(1, sleeve.opacity("forearm_l"));
-        BossPose swing = eye(rig, 8, 75, 180, -3.313, 2.585, -13.407);
+        double angle = Math.toRadians(FoundryClock.angle(8, 75));
+        BossPose swing = eye(rig, 8, 75, 180, -16.8 * Math.sin(angle), 2.585, -16.8 * Math.cos(angle));
         assertEquals(0, swing.opacity("ram_l__glow"));
         assertEquals(1, swing.opacity("arm_l"));
         assertEquals(1, swing.opacity("hand_r"));
@@ -77,10 +78,9 @@ class FoundryMotionTest {
         swing.prepareOpacity(rig, rig.clipTime(FoundryClock.clip(8), 75), 180);
         assertEquals(1, swing.opacity("ram_l__glow"));
         assertEquals(0, eye(rig, 10, 109, 180, 4.231, 1.62, -8.692).opacity("hand_l"));
-        double travel = FoundryClock.progress(9, 56);
-        double x = 14.6 + FoundryClock.TOW_X * travel;
-        double z = -8.95 + FoundryClock.TOW_Z * travel;
-        BossPose hook = eye(rig, 9, 56, 180, x, 1.62, z);
+        BossPose hook = eye(rig, 9, 56, 180, -FoundryClock.HOOK_X, 1.62, -FoundryClock.HOOK_Z);
+        assertEquals(0, eye(rig, 9, 72, 180, 0, 1.62, 0).opacity("body"));
+        assertEquals(1, eye(rig, 9, 72, 180, 8, 1.62, 0).opacity("body"));
         assertEquals(0, hook.opacity("hand_l"));
         assertEquals(1, eye(rig, 11, 75, 180, 6.82, 1.62, -2).opacity("ram_l"));
     }
@@ -90,7 +90,7 @@ class FoundryMotionTest {
         RigAsset rig = actualRig();
         float previous = 0;
         for (int i = 0; i <= 40; i++) {
-            BossPose p = eye(rig, 8, 73, 90, -13, 1.62, -3 - i * .08);
+            BossPose p = eye(rig, 8, 73, 90, -16, 1.62, -3 - i * .08);
             float coverage = p.opacity("ram_l");
             assertTrue(coverage >= previous && coverage - previous < .1);
             assertEquals(coverage, p.opacity("ram_l__glow"));
@@ -164,6 +164,21 @@ class FoundryMotionTest {
     }
 
     @Test
+    void pressureAlternatesPistonsThenDrivesBothTogether() throws IOException {
+        RigAsset rig = rig();
+        for (int phase : new int[] { 3, 4 }) for (int beat = 0; beat < 3; beat++) {
+            int hit = FoundryClock.contact(6, beat);
+            for (int s : new int[] { -1, 1 }) {
+                String bone = s > 0 ? "hand_l" : "hand_r";
+                double raised = point(at(6, hit - 6, phase), rig, hit - 6, phase, bone, s * 4.91, 3.45, .0225).y;
+                double down = point(at(6, hit, phase), rig, hit, phase, bone, s * 4.91, 3.45, .0225).y;
+                boolean active = beat == 2 || (beat == 0 ? s < 0 : s > 0);
+                assertEquals(active, raised - down > 5, "vent " + phase + "/" + beat + "/" + bone);
+            }
+        }
+    }
+
+    @Test
     void eightLeavesAndNozzleOpenInTheThirdAsWellAsFourthForm() throws IOException {
         RigAsset rig = rig();
         Vector3d expected = new Vector3d();
@@ -185,14 +200,20 @@ class FoundryMotionTest {
         RigAsset rig = rig();
         for (int t = 46; t <= 100; t++) {
             Vector3d p = point(at(8, t, 4), rig, t, 4, "ram_l", 4.91, 2.82, -5.32);
-            assertEquals(16, Math.hypot(p.x, p.z), .01);
+            assertEquals(19, Math.hypot(p.x, p.z), .01);
             assertEquals(FoundryClock.angle(8, t), Math.toDegrees(Math.atan2(p.x, p.z)), .02);
+        }
+        for (int t = 88; t <= 118; t++) {
+            Vector3d p = point(at(9, t, 4), rig, t, 4, "ram_l", 4.91, 2.82, -5.32);
+            assertEquals(17, Math.hypot(p.x, p.z), .01);
+            assertEquals(FoundryClock.angle(9, t), Math.toDegrees(Math.atan2(p.x, p.z)), .02);
         }
         for (int t = 36; t <= 72; t++) {
             BossPose pose = at(9, t, 4);
+            pose.foundry.sample(9, t, 4, -1, (14 * 256 + 1) << 9);
             Vector3d wrist = point(pose, rig, t, 4, "hand_l", 4.91, 3.45, .0225);
-            assertEquals(-14.6, wrist.x + FoundryClock.TOW_X * FoundryClock.progress(9, t), 1E-6);
-            assertEquals(8.95, wrist.z + FoundryClock.TOW_Z * FoundryClock.progress(9, t), 1E-6);
+            assertEquals(FoundryClock.HOOK_X, wrist.x, 1E-6);
+            assertEquals(14 + FoundryClock.HOOK_Z, wrist.z + 14 * FoundryClock.pull(t), 1E-6);
             if (t == 56) for (String side : new String[] { "l", "r" })
                 assertTrue(point(pose, rig, t, 4, "foot_" + side, 0, 0, 0).y > 2);
         }
@@ -209,7 +230,8 @@ class FoundryMotionTest {
         assertTrue(FoundryClock.covers(10, 62, contact.x, contact.z));
         Vector3d support = point(impact, rig, 62, 4, "breaker_r", -5.03, .60, -1.75);
         assertEquals(.025, support.y, 1E-6);
-        assertFalse(FoundryClock.covers(10, 62, support.x, support.z));
+        assertTrue(FoundryClock.covers(10, 62, support.x, support.z));
+        assertFalse(FoundryClock.covers(10, 62, 8.01, support.z));
     }
 
     @Test

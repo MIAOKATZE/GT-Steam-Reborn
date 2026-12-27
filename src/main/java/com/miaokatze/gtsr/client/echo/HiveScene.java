@@ -12,8 +12,11 @@ import net.minecraft.client.renderer.ActiveRenderInfo;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.AxisAlignedBB;
 
+import org.joml.Matrix4d;
+import org.joml.Vector3d;
 import org.joml.Vector4d;
 
+import com.miaokatze.gtsr.client.encounter.HiveMotion;
 import com.miaokatze.gtsr.client.encounter.TechniqueLight;
 import com.miaokatze.gtsr.client.singularity.SingularityShaderCompat;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatEffects;
@@ -33,10 +36,12 @@ public final class HiveScene extends BattlefieldScenes.Scene {
 
     private static final int NECTAR = 0xffb648, MINT = 0x52f4b1, PEARL = 0xffefac;
     private static final Int2FloatOpenHashMap lamps = new Int2FloatOpenHashMap(80);
+    private static final HiveMotion lightPose = new HiveMotion();
+    private static final Vector3d lightPort = new Vector3d();
     private static WeakReference<WorldClient> lightWorld = new WeakReference<>(null);
     private static long stamp;
 
-    private final BlockMotionSample[] floor = new BlockMotionSample[88];
+    private final BlockMotionSample[] floor = new BlockMotionSample[15 * 7];
     private final double[] start = new double[floor.length];
     private final double[] px = new double[floor.length], pz = new double[floor.length];
     private final int[] index = new int[floor.length], cancelledAt = new int[32];
@@ -221,7 +226,7 @@ public final class HiveScene extends BattlefieldScenes.Scene {
         int lead = id == HiveClock.CHORUS || id == 5 ? 34 : id == 3 ? 24 : id == 13 ? 21 : 12;
         double strength = 0;
         for (int i = 0; HiveClock.contact(id, i) >= 0; i++) {
-            double age = time - HiveClock.contact(id, i) + (id == 7 ? 23 : id == 13 ? 8 : 0);
+            double age = time - HiveClock.contact(id, i) + HiveClock.lead(id);
             strength = Math.max(strength, smooth(age, -lead, -1) * (1 - smooth(age, 0, 12)));
         }
         return strength;
@@ -236,6 +241,7 @@ public final class HiveScene extends BattlefieldScenes.Scene {
                     * partial);
         double time = queen.getSkillTicks() + partial, glow = breath(id, time);
         if (glow > 0) {
+            Matrix4d body = lightPose.emission(id, time, heading);
             // Shared with the actual DR18 launch positions. Only the lower six open for the eggs and pollen.
             boolean sides = id == 1 || id == 12;
             int first = sides ? 0 : id == 3 || id == 7 ? 2 : 1;
@@ -243,28 +249,28 @@ public final class HiveScene extends BattlefieldScenes.Scene {
             // The lit pair follows the next bank to discharge. The other openings keep their subtler glow.
             int bank = id == 12 ? Math.max(0, (int) ((time - 30) / 20)) % 3 : last;
             double fall = id == 3 ? smooth(time - HiveClock.contact(3, 0), 0, 2.5) : 0;
-            double front = 3.58 + 4.01 * smooth(time - HiveClock.contact(3, 0), 1, 7);
+            double front = 3.58 + (HiveClock.PULSE_RADIUS - 4) * smooth(time - HiveClock.contact(3, 0), 0, 5);
             for (int row = first; row <= last; row++) {
                 double radius = 4.82 - row * 1.16 + 1.24 * glow;
-                double h = y + (row == 0 ? 11.65 : row == 1 ? 8.35 : 5.44);
+                double height = row == 0 ? 11.65 : row == 1 ? 8.35 : 5.44;
                 for (int i = 0; i < 6; i++) {
                     if (id == 13 && i != 1 && i != 5) continue;
                     if (sides && (i % 3 == 0 || id == 1 && (i == 2 || i == 4))) continue;
                     if (id == 1 && time > 48 && (time < 64 ? i == 1 : i == 5)) continue;
-                    double a = heading + i * Math.PI / 3;
-                    double dx = Math.sin(a), dz = Math.cos(a);
-                    double px = x + radius * dx, pz = z + radius * dz;
+                    double a = i * Math.PI / 3;
+                    double dx = Math.sin(heading + a), dz = Math.cos(heading + a);
+                    body.transformPosition(lightPort.set(-radius * Math.sin(a), height, -radius * Math.cos(a)));
+                    double px = x + lightPort.x, h = y + lightPort.y, pz = z + lightPort.z;
                     int color = id == HiveClock.CHORUS ? PEARL : NECTAR;
                     if (row == bank && (i == 1 || i == 5 || i == 0)) {
-                        double reach = radius + (front - radius) * fall;
                         remaining = focus(
                             l,
                             remaining,
                             color,
                             .94 * glow,
-                            x + dx * reach,
+                            px + (x + dx * front - px) * fall,
                             h + (y + .64 - h) * fall,
-                            z + dz * reach,
+                            pz + (z + dz * front - pz) * fall,
                             .76 + .53 * glow,
                             fall > 0 ? 2.8 : 2.36);
                     } else gland(l, color, .47 * glow, px, h, pz, 1.14 + .73 * glow);
@@ -375,7 +381,7 @@ public final class HiveScene extends BattlefieldScenes.Scene {
         if (skill == 9) {
             for (int row = 0; row <= 5; row++) {
                 for (int side = -1; side <= 1; side += 2) {
-                    double offset = side * 4.55 / length;
+                    double offset = side * (g.radius - .45) / length;
                     point(i, g.x + row * dx / 5. + dz * offset, g.z + row * dz / 5. - dx * offset, hit + row * .6);
                 }
             }

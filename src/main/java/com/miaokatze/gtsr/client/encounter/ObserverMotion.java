@@ -23,11 +23,11 @@ import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossVitality;
 final class ObserverMotion {
 
     private final double[] page = new double[5];
-    static final String[] PORTS = { "cognition_3_mass_2", "cognition_4_mass_1", "cognition_0_mass_0",
-        "cognition_1_mass_3", "cognition_2_mass_1" };
+    static final String[] PORTS = { "cognition_0_mass_3", "cognition_3_mass_2", "cognition_4_mass_1",
+        "cognition_0_mass_0", "cognition_1_mass_3", "cognition_2_mass_1", "cognition_0_mass_1" };
     private final Flight blades = new Flight();
     private int action;
-    private double frame, plate, negative, mirror, detach, floor, azimuth, modelScale;
+    private double frame, plate, negative, mirror, detach, floor, azimuth, modelScale, bloom, fold;
     private boolean released;
     private double last = Double.NaN, drag, bank, spasm;
     private float heading;
@@ -65,7 +65,7 @@ final class ObserverMotion {
         if (precise) spasm = 0;
         action = skill;
         frame = tick;
-        plate = negative = mirror = detach = azimuth = 0;
+        plate = negative = mirror = detach = azimuth = bloom = fold = 0;
         floor = -6.25;
         modelScale = .3;
         Arrays.fill(page, 0);
@@ -103,7 +103,8 @@ final class ObserverMotion {
             depth = -1.5 * flash;
             for (int k = 0; k < page.length; k++) page[k] = pulse(progress - .2 - k * .12, .09, .21);
         } else if (skill > 0) {
-            for (int i = 0; i < ObserverClock.count(skill, phase); i++) {
+            if (skill == ObserverClock.ECLIPSE) eclipsePose(tick);
+            else for (int i = 0; i < ObserverClock.count(skill, phase); i++) {
                 int start = ObserverClock.lock(skill, i);
                 if (i > 0) start = Math.max(start, ObserverClock.contact(skill, i - 1) + 1);
                 if (tick >= start) beat(skill, i, tick - ObserverClock.contact(skill, i), tick - start);
@@ -150,53 +151,60 @@ final class ObserverMotion {
         lid = Math.max(lid, clamp(Math.min((t + 9) / 5, -t / 3)));
         switch (skill) {
             case ObserverClock.EXPOSURE -> {
-                // The only exposure is the *closing* edge. The aperture opens again over an inert afterimage.
-                double open = smooth(frame / 29) * smooth((66 - frame) / 22);
-                lid = smooth((t + 6) / 6) * smooth((13 - t) / 11);
-                depth += 1.8 * open - 2.3 * hit;
-                dilate += 12 * open;
-                iris += 52 * lid;
-                roll -= 8 * open;
+                double open = smooth(age / (i == 0 ? 29 : 10)) * smooth((12 - t) / 12);
+                double close = smooth((t + 6) / 6) * smooth((13 - t) / 11);
+                lid = Math.max(lid, close);
+                plunge += side * 2.3 * open - 3.4 * tail;
+                depth += 3.2 * open - 4.8 * hit;
+                dilate += 16 * open;
+                iris += side * (52 * close + 23 * open);
+                roll -= 13 * side * open;
                 focus += open;
             }
             case ObserverClock.SKIP -> {
                 plate = step(age);
-                for (int k = 0; k < page.length; k++) page[k] = step(age - .79 * k) - plate;
-                shear += 15 * (step(age - 2) - plate);
+                double ghost = afterimage(age);
+                for (int k = 0; k < page.length; k++) page[k] = 2.1 * (step(age - .79 * k) - plate);
+                shear += 36 * (step(age - 2) - plate);
+                depth -= 4 * ghost;
+                iris += 25 * ghost;
+                plunge += 2.6 * ghost;
             }
             case ObserverClock.NEGATIVE -> {
                 double present = smooth(age / 34) * smooth((ObserverClock.end(skill) - age) / 8);
-                shear += 9 * present;
+                shear += 18 * present;
                 iris += 82 * (prime - tail * present);
-                depth -= 2 * present;
-                roll += 10 * pulse(t, 21, 9);
+                depth -= 4 * present;
+                roll += 18 * pulse(t, 21, 8);
+                plunge += 3.3 * present;
             }
             case ObserverClock.VOLLEY -> {
                 detach = smooth(frame / 26) * smooth((122 - frame) / 25);
                 double lift = smooth((t + 16) / 3) * smooth((-3 - t) / 9);
-                iris += 19 * side * prime;
-                depth += 2.2 * lift;
+                iris += 38 * side * prime;
+                depth += 3.8 * lift;
+                plunge += 4.2 * lift - 2.6 * tail;
+                pitch += 8 * lift;
+                roll += side * 11 * prime;
             }
             case ObserverClock.GAZE -> {
                 double active = smooth(age / 35) * smooth((137 - age) / 39);
-                roll += ObserverPattern.sweep(frame) * .19 * active;
-                shear -= 15 * active;
-                depth -= 3 * active;
+                roll += ObserverPattern.sweep(frame) * .3 * active;
+                shear -= 26 * active;
+                depth -= 5 * active;
+                plunge += (3.3 + 2.6 * Math.cos(toRadians(ObserverPattern.sweep(frame) * 2))) * active;
+                iris += 1.6 * ObserverPattern.sweep(frame) * active;
                 dilate += 11 * active;
                 focus += active;
             }
             case ObserverClock.REVERSE -> {
                 lid = 0;
                 negative = .17 * smooth((age - 22) / 12) + .83 * smooth((age - 34) / 6);
-                shear += 7 * smooth(age / 31);
-                depth -= 1.46 * tail;
-            }
-            case ObserverClock.ECLIPSE -> {
-                lid = 0;
-                detach = smooth((age - 8) / 44) * smooth((166 - age) / 52);
-                iris += 3.5 * age * detach;
-                roll += 4 * detach;
-                depth += 3 * detach;
+                double invert = pulse(t + 3, 22, 11);
+                shear += 24 * invert;
+                roll -= 16 * invert;
+                plunge -= 3.8 * invert;
+                depth -= 3.7 * tail;
             }
             default -> {
                 depth += prime;
@@ -209,10 +217,47 @@ final class ObserverMotion {
         }
     }
 
+    /** Lift the shell, throw the eight shutters, contract the lens, then drive it down with the raised blades. */
+    private void eclipsePose(double tick) {
+        double launch = pulse(tick - 32, 30, 29);
+        double close = ObserverGlass.smooth(tick, 60, 112);
+        double crown = crown(tick), slam = pulse(tick - 134, 6, 19);
+        detach = smooth((tick - 8) / 44) * smooth((162 - tick) / 28);
+        bloom = .92 * launch + .65 * crown + .51 * pulse(tick - 144, 9, 25);
+        fold = close * smooth((145 - tick) / 18);
+        double crank = 180 * smooth(tick / 54) + 145 * close + 35 * smooth((tick - 112) / 22);
+        iris = crank + 52 * crown - 27 * slam;
+        roll = -19 * launch + 13 * detach - 26 * crown + 7 * slam;
+        pitch += -11 * launch + 10 * close * detach + 24 * slam;
+        plunge = 6.7 * launch + 3.8 * detach + 7 * crown - 11 * slam;
+        depth = -5.3 * detach + 5 * crown - 3 * slam;
+        flash = .48 * detach + .9 * pulse(tick - 60, 6, 11) + 1.2 * slam;
+        for (int k = 0; k < page.length; k++) {
+            page[k] = 1.7 * pulse(tick - 22 - 4 * k, 19, 21) + .76 * Math.sin(tick * .16 - k) * detach
+                - 1.9 * pulse(tick - 134 - 2 * k, 8, 17);
+        }
+    }
+
+    static double crown(double tick) {
+        return smooth((tick - 112) / 14) * smooth((134 - tick) / 6);
+    }
+
+    static double bladeHeight(double tick) {
+        return 1.5 + 7.8 * crown(tick);
+    }
+
+    static double bladeRadius(double tick) {
+        return ObserverPattern.outer(tick) - .6 + 4 * smooth((tick - 112) / 16);
+    }
+
     /** Damage has already been resolved when this motion starts. */
     private void release(int skill, double t) {
         double hold = smooth(frame / 32) * (1 - smooth(t / 8));
         double fling = pulse(t - 5, 5, 14);
+        double recoil = pulse(t - 3, 3, 18);
+        plunge += 3.4 * recoil;
+        pitch -= 9 * recoil;
+        depth += 2.7 * recoil;
         if (skill == ObserverClock.BLADE) {
             iris += 26 * hold - 44 * fling;
             shear -= 10 * hold - 18 * fling;
@@ -222,24 +267,24 @@ final class ObserverMotion {
             depth += 1.5 * hold + 2.6 * breath;
             dilate += 13 * breath;
             iris -= 70 * breath;
-            roll -= 5 * breath;
+            roll -= 17 * breath;
             plunge += .91 * breath;
         } else if (skill == ObserverClock.IMPLOSION) {
             double fold = pulse(t - 1, 12, 6);
             dilate -= 8 * fold;
             shear += 12 * fold - 14 * fling;
             depth -= 3 * fling;
-            plunge -= 1.5 * fling;
+            plunge -= 8 * fling;
         } else {
             double beam = smooth(t / 3) * smooth((27 - t) / 11);
-            roll += 4 * hold;
+            roll += 4 * hold + 14 * beam;
             iris += 27 * hold + 80 * beam;
             depth += 3.8 * beam;
             dilate += 11 * beam;
             focus += beam;
         }
         flash += .75 * fling;
-        for (int k = 0; k < page.length; k++) page[k] += pulse(t - 3 - k, 3, 17);
+        for (int k = 0; k < page.length; k++) page[k] += 1.68 * pulse(t - 3 - k, 3, 17);
     }
 
     void apply(RigAsset rig, String name, String clip, double time, Matrix4d parent, Matrix4d out, double hurt) {
@@ -277,7 +322,11 @@ final class ObserverMotion {
                 if (name.length() == 11) {
                     double ring = authored ? 1 : 1.23 - .083 * plate;
                     if (action == ObserverClock.IMPLOSION) ring -= .36 * pulse(frame - 65, 12, 7);
-                    if (action == ObserverClock.ECLIPSE) ring -= .61 * detach;
+                    if (action == ObserverClock.ECLIPSE) {
+                        ring += .33 * bloom - .56 * fold;
+                        out.translate(0, 0, sign * 4.1 * bloom)
+                            .rotateZ(toRadians(sign * (22 * bloom + 28 * fold)));
+                    }
                     out.translate(
                         0,
                         sign * hover * .47,
@@ -312,16 +361,16 @@ final class ObserverMotion {
     }
 
     static Vector3d socket(int index, double tick, Vector3d result) {
-        double i = index - 2, lift = 0;
+        double i = index - ObserverPattern.COLUMNS / 2, lift = 0;
         for (int k = 0; k < 3; k++) {
             double t = tick - ObserverClock.contact(ObserverClock.VOLLEY, k);
             lift += smooth((t + 16) / 3) * smooth((-3 - t) / 9);
         }
-        return result.set(6.1 * i, 16.92 - 1.46 * i * i + .68 * lift, 1.47 + 1.31 * Math.abs(i) - 1.06 * lift);
+        return result.set(5.6 * i, 18.1 - .95 * i * i + 1.4 * lift, 1.47 + 1.31 * Math.abs(i) - 1.84 * lift);
     }
 
     private void port(int index, Matrix4d parent, Matrix4d out) {
-        double i = index - 2;
+        double i = index - ObserverPattern.COLUMNS / 2;
         socket(index, frame, blades.position).mul(-1, 1, -1)
             .add(0, floor, 0)
             .div(modelScale)
@@ -332,16 +381,16 @@ final class ObserverMotion {
 
     private void eclipse(int index, Matrix4d parent, Matrix4d out) {
         double go = smooth((frame - 13 - 1.8 * index) / (41 - 1.8 * index))
-            * smooth((148 + 2 * index - frame) / (36 + 1.1 * index));
+            * smooth((148 + 2 * index - frame) / (14 + 2 * index));
         double a = azimuth + index * Math.PI / 4;
-        double r = ObserverPattern.outer(frame) - .6;
-        double y = 1.5 + 4.7 * smooth((60 - frame) / 31) + 5.15 * Math.sin(Math.PI * go);
+        double r = bladeRadius(frame);
+        double y = bladeHeight(frame) + 4.7 * smooth((60 - frame) / 31) + 5.15 * Math.sin(Math.PI * go);
         blades.position.set(-Math.sin(a) * r, floor + y, -Math.cos(a) * r)
             .div(modelScale);
         blades.turn.rotationY(a)
-            .rotateX(Math.PI / 2 + .087)
+            .rotateX(Math.PI / 2 + .145 + .92 * crown(frame))
             .rotateZ(index * Math.PI / 4);
-        blades.align(parent, out, go, .444 / modelScale);
+        blades.align(parent, out, go, .634 / modelScale);
     }
 
     private static final class Flight {

@@ -115,9 +115,41 @@ def extract(folder):
             events.append({"lock": lock(m, e), **select(e, EVENT)})
         row["events"] = events
         data[key] = row
-    if notes or len(data) != 62 or sum(len(m["events"]) for m in data.values()) != 105:
-        raise ValueError("expected exactly 62 techniques, 105 events and matching notes")
+    if notes:
+        raise ValueError("unmatched formula notes")
     return data
+
+
+def read_book(source):
+    if source.is_dir():
+        return extract(source)
+    raw = source.read_text(encoding="utf-8-sig")
+    prefix = "window.GTSR_INDEX="
+    if not raw.startswith(prefix):
+        return json.loads(raw)
+    # The offline comparison embeds the same combat data with extra playback and navigation keys.
+    skills = json.loads(raw[len(prefix):].rstrip().removesuffix(";"))["skills"]
+    for key, row in skills.items():
+        if row.pop("key") != key:
+            raise ValueError(f"{key}: mismatched replay key")
+        for field in ("k", "role", "tip", "eye"):
+            row.pop(field)
+    return skills
+
+
+def validate(data):
+    """The original design and the revised battle book can have different pulse counts."""
+    if set(data) != set(SLOTS):
+        raise ValueError("expected the 62 named techniques")
+    for key, row in data.items():
+        if row["slot"] != SLOTS[key] or not row["events"]:
+            raise ValueError(f"{key}: wrong slot or missing events")
+        for event in row["events"]:
+            if not 0 <= event["a"] <= event["t"] <= event["b"] < row["len"] or not event["area"]:
+                raise ValueError(f"{key}: invalid window or missing area")
+            if key == "C10" and event["b"] > event["t"]:
+                if event.get("interval", 0) <= 0 or (event["b"] - event["t"]) % event["interval"]:
+                    raise ValueError(f"{key}: last rift pulse is off the clock")
 
 
 def encode(data):
@@ -137,7 +169,8 @@ def write_axis(data, folder):
         for key in SLOTS:
             m = data[key]
             for event in m["events"]:
-                for tick in range(event["t"], event["b"] + 1):
+                step = event.get("interval", 1) if key == "C10" else 1
+                for tick in range(event["t"], event["b"] + 1, step):
                     progress = (tick - event["t"]) / max(1, event["b"] - event["t"])
                     for n, zone in enumerate(event["area"]):
                         live = dict(zone)
@@ -149,13 +182,15 @@ def write_axis(data, folder):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source", type=Path, default=ROOT / "build/armory91/scenery")
+    parser.add_argument("--source", type=Path, default=GOLDEN,
+                        help="JSON, offline replay index, or legacy formula folder. Defaults to the current fixture.")
     parser.add_argument("--check", action="store_true", help="Compare the input to the committed test fixture.")
     parser.add_argument("--axis", type=Path, help="Export reference samples for all 62 casts.")
     args = parser.parse_args()
-    data = extract(args.source)
+    data = read_book(args.source)
+    validate(data)
     text = encode(data)
-    if args.check:
+    if args.check or args.source == GOLDEN:
         if GOLDEN.read_text(encoding="utf-8") != text:
             raise SystemExit(f"{GOLDEN} differs from the formula book")
     else:
@@ -163,7 +198,8 @@ def main():
         GOLDEN.write_bytes(text.encode("utf-8"))
     if args.axis:
         write_axis(data, args.axis)
-    print(f"{len(data)} techniques, 105 events, {len(SLOTS)} active slots")
+    events = sum(len(m["events"]) for m in data.values())
+    print(f"{len(data)} techniques, {events} events, {len(SLOTS)} active slots")
 
 
 if __name__ == "__main__":

@@ -188,6 +188,7 @@ final class BossPose {
             dx * Math.cos(yaw) - dz * Math.sin(yaw),
             dz * Math.cos(yaw) + dx * Math.sin(yaw),
             king.getGravityY() - king.posY);
+        if (skill == EntitySilentKing.SKILL_SEAL) crown.track(king);
     }
 
     void begin(String name, double now, double time, int contact, float yaw) {

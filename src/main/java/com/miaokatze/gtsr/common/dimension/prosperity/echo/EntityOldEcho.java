@@ -204,7 +204,7 @@ public class EntityOldEcho extends EntityEncounterBase
             switch (getSkillId()) {
                 case 4 -> rigWindow(4, 107);
                 case 8 -> rigWindow(0, 148);
-                case 9 -> rigWindow(1, 107);
+                case 9 -> rigWindow(1, 146);
                 case FoundryClock.SUNDER -> rigWindow(6, 163);
             }
         }
@@ -1080,7 +1080,7 @@ public class EntityOldEcho extends EntityEncounterBase
     }
 
     /** Test the whole swept body. An unloaded corner, unsupported sole or projecting shoulder stops this step. */
-    private boolean clearStep(double startX, double startZ, double dx, double dz, double limit) {
+    boolean clearStep(double startX, double startZ, double dx, double dz, double limit) {
         double ox = posX + startX - anchorX, oz = posZ + startZ - anchorZ;
         double x = ox + dx, z = oz + dz;
         if (x * x + z * z > limit * limit && x * x + z * z >= ox * ox + oz * oz) return false;

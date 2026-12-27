@@ -16,6 +16,7 @@ import com.miaokatze.gtsr.client.encounter.RoyalFlight;
 import com.miaokatze.gtsr.client.encounter.RoyalInk;
 import com.miaokatze.gtsr.client.encounter.RoyalSkillVisual;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatEffects;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalTechniques;
 import com.miaokatze.miaokatzecore.client.animation.render.BlockMotionSample;
@@ -24,6 +25,7 @@ import com.miaokatze.miaokatzecore.client.animation.render.BlockMotionSample;
 final class RoyalScene extends BattlefieldScenes.Scene {
 
     private static final double TAU = Math.PI * 2;
+    private static final int STEP = RoyalTechniques.STEP_WIDTH * RoyalTechniques.STEP_DEPTH, CHIPS = 9;
     private final BlockMotionSample[] deck;
     private final double[] px, pz;
     private final Vector3d heart = new Vector3d(), finger = new Vector3d();
@@ -39,13 +41,13 @@ final class RoyalScene extends BattlefieldScenes.Scene {
     RoyalScene(CombatEffects.Signal signal) {
         super(signal);
         int n = switch (skill) {
-            case EntitySilentKing.SKILL_ECHO -> 24;
-            case EntitySilentKing.SKILL_PULSE -> 33;
-            case EntitySilentKing.SKILL_SHOCK -> 28;
-            case EntitySilentKing.SKILL_SWEEP -> 3 * 18 * 4;
-            case EntitySilentKing.SKILL_SEAL -> 7 * 5;
-            case EntitySilentKing.SKILL_ORBIT -> 42;
-            case EntitySilentKing.SKILL_CROWN -> 80;
+            case EntitySilentKing.SKILL_ECHO -> 43;
+            case EntitySilentKing.SKILL_PULSE -> 56;
+            case EntitySilentKing.SKILL_SHOCK -> 38;
+            case EntitySilentKing.SKILL_SWEEP -> 3 * STEP;
+            case EntitySilentKing.SKILL_SEAL -> 7 * CHIPS;
+            case EntitySilentKing.SKILL_ORBIT -> 2 * (2 * RoyalTechniques.PASS + 1);
+            case EntitySilentKing.SKILL_CROWN -> 108;
             case EntitySilentKing.SKILL_WELL -> 20;
             default -> 0;
         };
@@ -57,28 +59,30 @@ final class RoyalScene extends BattlefieldScenes.Scene {
             double u = Math.sin(angle), v = Math.cos(angle);
             switch (skill) {
                 case EntitySilentKing.SKILL_PULSE -> {
-                    px[i] = 2 * (i % 11 - 5);
-                    pz[i] = 2 * (i / 11 - 1);
+                    px[i] = 2 * (i % 14 - 6.5);
+                    pz[i] = 2 * (i / 14 - 1.5);
                 }
                 case EntitySilentKing.SKILL_SWEEP -> {
-                    px[i] = i % 18 - 8.5;
-                    pz[i] = 6 * (i / 72 - 1) + (i / 18 % 4) - 1.5;
+                    int width = RoyalTechniques.STEP_WIDTH, depth = RoyalTechniques.STEP_DEPTH;
+                    px[i] = i % width - (width - 1) * .5;
+                    pz[i] = 6 * (i / STEP - 1) + (i / width % depth) - (depth - 1) * .5;
                 }
                 case EntitySilentKing.SKILL_SEAL -> {
-                    px[i] = RoyalTechniques.toothX(i / 5) + 1.06 * u;
-                    pz[i] = RoyalTechniques.toothZ(i / 5) + 1.06 * v;
+                    double radius = .86 + random(i) * 1.42;
+                    px[i] = radius * u;
+                    pz[i] = radius * v;
                 }
                 case EntitySilentKing.SKILL_ORBIT -> {
-                    px[i] = i / 2 - 10;
-                    pz[i] = (i % 2 == 0 ? 1 : -1) * (.6 + 1.6 * random(i));
+                    px[i] = i / 2 - RoyalTechniques.PASS;
+                    pz[i] = (i % 2 == 0 ? 1 : -1) * (.8 + 2.2 * random(i));
                 }
                 case EntitySilentKing.SKILL_WELL -> {
-                    px[i] = -3 + 5.9 * r * u;
-                    pz[i] = -1 + 5.9 * r * v;
+                    px[i] = -3 + 7.9 * r * u;
+                    pz[i] = -1 + 7.9 * r * v;
                 }
                 default -> {
-                    double radius = skill == EntitySilentKing.SKILL_SHOCK ? 4.3 + 1.9 * r
-                        : skill == EntitySilentKing.SKILL_CROWN ? 7.25 * r : 4.15 * r;
+                    double radius = skill == EntitySilentKing.SKILL_SHOCK ? 5.6 + 2.38 * r
+                        : skill == EntitySilentKing.SKILL_CROWN ? 8.4 * r : 6.15 * r;
                     px[i] = radius * u;
                     pz[i] = radius * v;
                 }
@@ -110,6 +114,20 @@ final class RoyalScene extends BattlefieldScenes.Scene {
     int probe(WorldClient world, int budget) {
         int start = cursor;
         while (cursor < deck.length && cursor - start < budget) {
+            if (skill == EntitySilentKing.SKILL_SEAL) {
+                int i = cursor / CHIPS;
+                if (tick < RoyalTechniques.warning(skill, i)) break;
+                EntitySilentKing king = caster.get();
+                CombatGeometry lock = king == null ? null : king.nail(i);
+                if (lock == null) {
+                    if (tick < RoyalTechniques.impact(skill, i)) break;
+                    cursor++;
+                    continue;
+                }
+                double dx = lock.x - x, dz = lock.z - z;
+                px[cursor] += dx * ux + dz * uz;
+                pz[cursor] += dx * fx + dz * fz;
+            }
             deck[cursor] = sample(world, px[cursor], pz[cursor]);
             cursor++;
         }
@@ -146,17 +164,24 @@ final class RoyalScene extends BattlefieldScenes.Scene {
             double height = stairHeight(row, t);
             double heat = .35 * smooth(t, hit - 15, hit);
             if (height > .005) {
-                for (int i = row * 72; i < (row + 1) * 72; ++i) {
+                for (int i = row * STEP; i < (row + 1) * STEP; ++i) {
                     b.transform.translation(px[i], height - .5, pz[i]);
                     b.box(Skin.HEARTH, deck[i], 1, 1, 1, 1.05, heat);
                 }
                 // The footprint stays put as the stair rises. Increase contrast during the last ten ticks.
                 b.transform.translation(0, .012, 6 * (row - 1));
-                b.box(Skin.HEARTH, null, 18, .008, 4, .84 - .5 * smooth(t, hit - 12, hit), 0);
+                b.box(
+                    Skin.HEARTH,
+                    null,
+                    RoyalTechniques.STEP_WIDTH,
+                    .008,
+                    RoyalTechniques.STEP_DEPTH,
+                    .84 - .5 * smooth(t, hit - 12, hit),
+                    0);
                 // Gilded stringers beneath the two outer edges make the full hanging shadow readable.
                 for (int side = -1; side <= 1; side += 2) {
-                    b.transform.translation(0, height - .89, 6 * (row - 1) + side * 2);
-                    b.box(Skin.OATH, null, 18.02, .21, .13, 1.12, heat);
+                    b.transform.translation(0, height - .89, 6 * (row - 1) + side * RoyalTechniques.STEP_DEPTH * .5);
+                    b.box(Skin.OATH, null, RoyalTechniques.STEP_WIDTH + .02, .21, .13, 1.12, heat);
                 }
             } else if (t >= hit && t < hit + 18) {
                 for (int i = 0; i < 28; ++i) {
@@ -165,9 +190,9 @@ final class RoyalScene extends BattlefieldScenes.Scene {
                     if (w < .01) continue;
                     b.transform
                         .translation(
-                            17.5 * (random(i + 3) - .5),
+                            23.5 * (random(i + 3) - .5),
                             4 * u * (1 - u) * (1 + random(i + 10)),
-                            6 * (row - 1) + (i % 2 == 0 ? -1 : 1) * (1.4 + u))
+                            6 * (row - 1) + (i % 2 == 0 ? -1 : 1) * (1.9 + u))
                         .rotateZ(i + 6 * u);
                     b.box(Skin.OATH, null, w, w * .6, w * .89, 1.08, .23);
                 }
@@ -178,7 +203,7 @@ final class RoyalScene extends BattlefieldScenes.Scene {
     private void scatter(RuinBatch b, double t) {
         for (int i = 0; i < deck.length; i++) {
             double a = px[i], z = pz[i], seed = random(i + 2);
-            double u, y, w, angle = 0, drift = 0;
+            double u, y, w, angle = 0, drift = 0, floor = 0;
             switch (skill) {
                 case EntitySilentKing.SKILL_ECHO -> {
                     double tap = unit(t, 33, 40);
@@ -201,16 +226,23 @@ final class RoyalScene extends BattlefieldScenes.Scene {
                     z *= 1 + .23 * u;
                 }
                 case EntitySilentKing.SKILL_ORBIT -> {
-                    double cut = 58 + (a + 10) * 1.9;
+                    double cut = 77 + a * 19 / RoyalTechniques.PASS;
                     u = arc(t, cut - 6, cut + 11);
                     y = u * (.7 + seed * .59);
                     angle = -.76 * u;
                     drift = .69 * u;
                 }
                 default -> {
-                    double strike = RoyalTechniques.impact(skill, i / 5);
-                    u = arc(t, strike - 1, strike + 13);
-                    y = u * (.43 + .6 * seed);
+                    double strike = RoyalTechniques.impact(skill, i / CHIPS);
+                    if (t < strike || t >= strike + 13) continue;
+                    if (caster != null) {
+                        EntitySilentKing king = caster.get();
+                        CombatGeometry lock = king == null ? null : king.nail(i / CHIPS);
+                        if (i >= cursor || lock == null) continue;
+                        floor = lock.y - this.y;
+                    }
+                    u = arc(t, strike, strike + 13);
+                    y = u * (.67 + 1.61 * seed);
                     angle = u * 1.11;
                 }
             }
@@ -225,7 +257,7 @@ final class RoyalScene extends BattlefieldScenes.Scene {
                 b.card(Skin.EMBER, (.18 + Math.abs(dx) + Math.abs(dz)) * pull, .086 * pull, 0xffdc91);
             }
             w = skill == EntitySilentKing.SKILL_SEAL ? .59 : .95;
-            b.transform.translation(a + drift, y - .45, z)
+            b.transform.translation(a + drift, floor + y - .45, z)
                 .rotateZ(angle);
             b.box(Skin.HEARTH, deck[i], w, .91, w, 1.23, .14);
         }
@@ -248,7 +280,7 @@ final class RoyalScene extends BattlefieldScenes.Scene {
             double wait = 1 - arrival, swell = arc(t, 124, 148 + 8 * seed);
             if (t >= 124) {
                 double u = unit(t, 124, 148 + seed * 8);
-                double distance = (1 - (1 - u) * (1 - u)) * (2 + 3.8 * r);
+                double distance = (1 - (1 - u) * (1 - u)) * (2 + 5.8 * r);
                 double w = (.38 + seed * .4) * (1 - u);
                 if (w < .01) continue;
                 b.transform

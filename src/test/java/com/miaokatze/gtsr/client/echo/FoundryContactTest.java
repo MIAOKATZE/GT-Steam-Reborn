@@ -15,9 +15,9 @@ import com.miaokatze.gtsr.common.dimension.prosperity.echo.FoundryClock;
 
 class FoundryContactTest {
 
-    private static final CombatGeometry DIE = new CombatGeometry(CombatGeometry.CIRCLE, 0, 84, 9, 0, 0, 3.6, 0);
+    private static final CombatGeometry DIE = new CombatGeometry(CombatGeometry.CIRCLE, 0, 84, 9, 0, 0, 6, 0);
     private static final CombatGeometry SKIDS = FoundryClock.shoulder(0, 84, 0, 0, 1, 0);
-    private static final CombatGeometry GIRDER = new CombatGeometry(CombatGeometry.LINE, 0, 84, -3, 0, 27, 4.5, 0);
+    private static final CombatGeometry GIRDER = new CombatGeometry(CombatGeometry.LINE, 0, 84, -3, 0, 33, 7, 0);
 
     @Test
     void onlyTheDieSkidsAndGirderEmitHotScale() {
@@ -82,7 +82,7 @@ class FoundryContactTest {
         m.build(Style.FOUNDRY, GIRDER, FoundryClock.SUNDER, 1, 2, 10, false, 0);
         int count = m.size;
         float[] observer = m.alpha.clone();
-        m.eye(5, 85.62, 11);
+        m.eye(7.5, 85.62, 11);
         m.build(Style.FOUNDRY, GIRDER, FoundryClock.SUNDER, 1, 2, 10, false, 0);
         assertEquals(count, m.size);
         boolean dim = false, far = false;

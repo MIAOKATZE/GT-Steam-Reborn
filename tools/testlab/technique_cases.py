@@ -117,14 +117,16 @@ def check_mechanics(k, row):
     if k[0] == "F":
         e = beats(k)[0]
         start = row["foundry" + str(e["t"])]
-        last = row["foundry" + str(e["b"])]
-        cleared = row["foundry" + str(e["b"] + 1)]
+        if k in ("F2", "F6"):
+            end = e["b"] if k == "F2" else MOVES[k]["exposeAt"] + MOVES[k]["exposure"] - 1
+            last = row["foundry" + str(end)]
+            cleared = row["foundry" + str(end + 1)]
         if k == "F2":
             check(start[3] == last[3] == 1 and cleared[3] == 0, "armour window")
         if k == "F6":
             check(start[5] == 55 and last[5] == 1 and cleared[5] == 0, "core window")
         if k == "F9":
-            check(math.dist(start[:3], last[:3]) > 8, "winch failed to pull the chassis")
+            check(math.dist(row["foundry0"][:3], start[:3]) > 8, "winch failed to pull the chassis")
     if k == "H12-clear":
         check(row["H12at181"]["roster"] == 48 and row["sweep200"] == [48, 48, 0]
               and row["sweep312"] == [0, 0, 0], "missing cohort or unfinished death clocks")
@@ -201,21 +203,18 @@ def check_damage(k, row):
             continue  # exact role-specific observations are checked by the caller
         if k == "C5":
             expected = [(t, t, 10) for t in range(68, 209, 20)]
+        elif k == "C10":
+            expected = [(t, t, e["dmg"]) for e in beats(k)
+                        for t in range(e["t"], e["b"] + 1, e.get("interval", 1))]
         elif k == "M3":
             expected = [(60, 60, 8)] if actor == "pilot" else []
         else:
             expected = [(e["t"], e["b"], e["dmg"]) for e in beats(k) if e["dmg"]]
         if k in ("F5", "F7", "F10"):
-            # Only a direct strike starts with physical damage. A hot trough's first tick is already ember #1.
             if hits:
                 ember = MOVES[k]["fire"]
                 start = hits[0]["age"]
-                if k == "F7":
-                    ignition = start - ember["interval"]
-                    require(beats(k)[0]["t"] <= ignition <= beats(k)[0]["b"],
-                            f"{k}: ember outside trough lifetime")
-                delay = int(k != "F7")
-                for i in range(delay, delay + ember["hits"]):
+                for i in range(1, 1 + ember["hits"]):
                     t = start + i * ember["interval"]
                     expected.append((t, t, ember["damage"]))
         for hit in hits:

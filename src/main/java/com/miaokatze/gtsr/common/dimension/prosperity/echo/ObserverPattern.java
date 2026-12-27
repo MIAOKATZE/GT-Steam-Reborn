@@ -9,27 +9,37 @@ package com.miaokatze.gtsr.common.dimension.prosperity.echo;
  */
 public final class ObserverPattern {
 
-    public static final double APERTURE = 5, HALF_WIDTH = 1, HALF_LENGTH = 3, GAZE_MIN = 10, GAZE_MAX = 25,
-        HALF_GAZE = 8, HALF_LEAF = 12, DEPTH = 5;
+    public static final int COLUMNS = 7;
+    public static final double APERTURE = 8.5, HALF_WIDTH = 1.75, HALF_LENGTH = 5.5, GAZE_MIN = 6, GAZE_MAX = 31,
+        HALF_GAZE = 12, HALF_LEAF = 16, DEPTH = 7;
     private static final double EPS = 1e-7;
 
     private ObserverPattern() {}
 
     public static double column(int beat, int index) {
-        return 6 * (index - 2) + (beat == 1 ? 3 : 0);
+        return 5.5 * (index - COLUMNS / 2) + (beat == 1 ? 2.75 : 0);
+    }
+
+    /** The second shutter has a safe centre. Its floor warning shares the first impact's fixed origin. */
+    public static double ringInner(int skill) {
+        return skill == ObserverClock.EXPOSURE ? 5.5 : 4;
+    }
+
+    public static double ringOuter(int skill) {
+        return skill == ObserverClock.EXPOSURE ? 13 : 16;
     }
 
     private static double progress(int skill, double tick) {
         double start = ObserverClock.contact(skill, 0);
-        return Math.max(0, Math.min(1, (tick - start) / (ObserverClock.last(skill) - start)));
+        return Math.max(0, Math.min(1, (tick - start) / (ObserverClock.through(skill, 0) - start)));
     }
 
     public static double sweep(double tick) {
-        return -60 + 120 * progress(ObserverClock.GAZE, tick);
+        return -75 + 150 * progress(ObserverClock.GAZE, tick);
     }
 
     public static double outer(double tick) {
-        return 24 - 12 * progress(ObserverClock.ECLIPSE, tick);
+        return 31 - 19 * progress(ObserverClock.ECLIPSE, tick);
     }
 
     /** Inclusive boundary at each active tick. In particular, no union with the previous tick's blade or ray. */
@@ -39,11 +49,17 @@ public final class ObserverPattern {
             if (Math.abs(along) > HALF_LENGTH + EPS) return false;
             for (int beat = 0; beat < 3; beat++) {
                 if (tick != ObserverClock.contact(skill, beat)) continue;
-                for (int i = 0; i < 5; i++) if (Math.abs(across - column(beat, i)) <= HALF_WIDTH + EPS) return true;
+                for (int i = 0; i < COLUMNS; i++)
+                    if (Math.abs(across - column(beat, i)) <= HALF_WIDTH + EPS) return true;
             }
             return false;
         }
         double r2 = across * across + along * along;
+        if (tick > ObserverClock.through(skill, 0)) {
+            if (tick != ObserverClock.contact(skill, 1)) return false;
+            double inner = ringInner(skill), outer = ringOuter(skill);
+            return r2 >= inner * inner - EPS && r2 <= outer * outer + EPS;
+        }
         if (skill == ObserverClock.EXPOSURE) return r2 <= APERTURE * APERTURE + EPS;
         double degrees = Math.toDegrees(Math.atan2(across, along));
         if (skill == ObserverClock.GAZE) return r2 >= GAZE_MIN * GAZE_MIN - EPS && r2 <= GAZE_MAX * GAZE_MAX + EPS

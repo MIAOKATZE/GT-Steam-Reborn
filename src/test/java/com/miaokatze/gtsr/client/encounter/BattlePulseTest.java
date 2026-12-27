@@ -169,18 +169,25 @@ class BattlePulseTest {
     void furnaceSupportsAreSilentAndOnlyTheMovingFaceKicks() {
         begin();
         for (int i = 0; i < 40; i++) pulse.tick(scene);
-        for (int slot : new int[] { 3, 6, 7, 9 }) {
+        for (int slot : new int[] { 3, 7 }) {
             pulse.foundry(slot, 0, 1, 3);
             pulse.tick(scene);
             assertEquals(0, pulse.impact(.8F));
         }
         CombatGeometry origin = new CombatGeometry(CombatGeometry.LINE, 10, 32, 0, 11, 0, 0, 0);
+        assertEquals(1, BattlePulse.tooling(6, 32, origin, 18, 32, 0));
+        assertEquals(1, BattlePulse.tooling(6, 56, origin, 18, 32, 0));
+        assertEquals(0, BattlePulse.tooling(6, 57, origin, 18, 32, 0));
+        assertEquals(1, BattlePulse.tooling(6, 80, origin, 35, 32, 0));
+        assertEquals(1, BattlePulse.tooling(9, 72, origin, 16, 32, 0));
+        assertEquals(0, BattlePulse.tooling(9, 73, origin, 16, 32, 0));
+        assertEquals(1, BattlePulse.tooling(9, 103, origin, 16, 32, 0));
         assertEquals(0, BattlePulse.tooling(4, 62, origin, 17.8, 32, 0));
         assertEquals(1, BattlePulse.tooling(4, 63, origin, 17.8, 32, 0));
-        assertEquals(0, BattlePulse.tooling(8, 73, origin, 19.99, 32, 0));
+        assertEquals(0, BattlePulse.tooling(8, 73, origin, 17.99, 32, 0));
         assertEquals(1, BattlePulse.tooling(8, 73, origin, 23, 32, 0));
-        assertEquals(0, BattlePulse.tooling(10, 62, origin, 24.51, 32, 0));
-        assertEquals(1, BattlePulse.tooling(10, 62, origin, 24.5, 32, 0));
+        assertEquals(0, BattlePulse.tooling(10, 62, origin, 28.01, 32, 0));
+        assertEquals(1, BattlePulse.tooling(10, 62, origin, 28, 32, 0));
     }
 
     @Test
@@ -193,9 +200,9 @@ class BattlePulseTest {
         }
         assertEquals(0, BattlePulse.toolBearing(4, axis, 4, 15.8, 0), 1E-8);
         assertEquals(-BattlePulse.toolBearing(4, axis, 5, 15.8, 0), BattlePulse.toolBearing(4, axis, 3, 15.8, 0), 1E-8);
-        assertEquals(1, BattlePulse.tooling(4, 42, axis, 15.51, 32, 15.8));
-        assertEquals(0, BattlePulse.tooling(4, 43, axis, 15.51, 32, 15.8));
-        assertEquals(0, BattlePulse.tooling(4, 42, axis, 15.51, 37.01, 15.8));
+        assertEquals(1, BattlePulse.tooling(4, 42, axis, 17.11, 32, 15.8));
+        assertEquals(0, BattlePulse.tooling(4, 43, axis, 17.11, 32, 15.8));
+        assertEquals(0, BattlePulse.tooling(4, 42, axis, 17.11, 37.01, 15.8));
     }
 
     @Test

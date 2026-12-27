@@ -124,9 +124,17 @@ class TechniqueBaselineTest {
                 if (e.has("hatch")) assertTrue(n(e, "hatch") >= at && n(e, "hatch") < timeline, key);
                 if (e.has("tickDamage")) {
                     int interval = n(e, "interval");
-                    assertEquals(at + interval, n(m, "firstTick"));
-                    assertEquals(end + 1, n(m, "lastTick"));
-                    extra += (end - at + 1) / interval * n(e, "tickDamage");
+                    assertTrue(interval > 0, key);
+                    if ("C5".equals(key)) {
+                        assertEquals(at + interval, n(m, "firstTick"));
+                        assertEquals(end + 1, n(m, "lastTick"));
+                        extra += (end - at + 1) / interval * n(e, "tickDamage");
+                    } else {
+                        assertEquals("C10", key);
+                        assertEquals(0, (end - at) % interval);
+                        assertEquals(n(e, "dmg"), n(e, "tickDamage"));
+                        extra += (end - at) / interval * n(e, "tickDamage");
+                    }
                 }
                 for (JsonElement area : e.getAsJsonArray("area")) {
                     areas++;
@@ -158,9 +166,9 @@ class TechniqueBaselineTest {
             frames += timeline;
         }
         assertEquals(62, keys.size());
-        assertEquals(105, events);
-        assertEquals(263, areas);
-        assertEquals(11784, frames);
+        assertEquals(115, events);
+        assertEquals(285, areas);
+        assertEquals(11821, frames);
     }
 
     @Test
@@ -192,8 +200,8 @@ class TechniqueBaselineTest {
             }
         }
         assertEquals(62, slots.size());
-        assertEquals(105, beats);
-        assertEquals(77 * 72 * 16, samples);
+        assertEquals(115, beats);
+        assertEquals(174 * 72 * 16, samples);
     }
 
     private static void checkClock(String key, JsonObject m, JsonObject e, int id, int beat) {
@@ -205,7 +213,8 @@ class TechniqueBaselineTest {
                 clip = FoundryClock.clip(id);
                 assertTrue(FoundryCombat.unlocked(phase, id), key);
                 assertFalse(FoundryCombat.unlocked(phase - 1, id), key);
-                through = FoundryClock.through(id);
+                through = FoundryClock.through(id, beat);
+                warning = FoundryClock.warning(id, beat);
                 tick = FoundryClock.contact(id, beat);
                 end = FoundryClock.end(id);
                 if (m.has("fire")) {
@@ -222,7 +231,7 @@ class TechniqueBaselineTest {
                 assertFalse(HiveCombat.unlocked(phase - 1, id), key);
                 tick = HiveClock.contact(id, beat);
                 through = switch (id) {
-                    case 5, 6, 9, 11, 13 -> tick + HiveClock.span(id, beat, 1) - 1;
+                    case 2, 3, 4, 5, 6, 9, 11, 13, 14 -> tick + HiveClock.span(id, beat, 1) - 1;
                     // The reference illustrates a 160-tick chorus. Killing the last ally releases the shield.
                     case 10 -> tick + 159;
                     default -> tick;
@@ -268,7 +277,7 @@ class TechniqueBaselineTest {
                 assertEquals(phase, ObserverClock.phase(id), key);
                 tick = ObserverClock.contact(id, beat);
                 end = ObserverClock.end(id);
-                through = id == ObserverClock.VOLLEY ? tick : ObserverClock.last(id);
+                through = ObserverClock.through(id, beat);
                 warning = ObserverClock.lock(id, beat);
                 amount = ObserverClock.amount(id, beat);
                 kind = "间接魔法";
@@ -394,7 +403,7 @@ class TechniqueBaselineTest {
                 yield FoundryClock.shoulder(17 + dx * travel, 80, -23 + dz * travel, dx, dz, 0);
             }
             case "F11" -> FoundryClock.sunder(17, 80, -23, dx, dz);
-            case "H2" -> HiveClock.sac(beat == 0 ? 0 : 2 * zone - 1, 17, 80, -23, dx, dz);
+            case "H2" -> HiveClock.spore(beat == 0 ? 0 : zone + 1, 17, 80, -23, dx, dz);
             case "K3", "K11" -> RoyalGravity.mark(id, beat, 17 + 14 * dx, 80, -23 + 14 * dz, Math.atan2(dz, dx));
             case "C4" -> null; // CourtClock.folded evaluates the two local coordinates directly.
             default -> throw new AssertionError("Unexpected ground zone " + key);

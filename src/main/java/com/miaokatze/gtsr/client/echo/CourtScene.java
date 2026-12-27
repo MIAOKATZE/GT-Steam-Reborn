@@ -45,15 +45,15 @@ final class CourtScene extends BattlefieldScenes.Scene {
         super(s);
         light = new CourtLight(skill);
         int n = switch (skill) {
-            case CourtClock.GATE -> 32;
-            case CourtClock.SPIKES -> 81;
-            case CourtClock.BOLT -> 44;
+            case CourtClock.GATE -> 36;
+            case CourtClock.SPIKES -> 15 * 15;
+            case CourtClock.BOLT -> 62;
             case CourtClock.BOOK -> 22 * 41 * 2;
             case CourtClock.FALL -> 225;
             case CourtClock.CROSS -> 6 * 38;
             case CourtClock.SURGE -> 37 * 37;
             case CourtClock.RIFT -> 37 * 37 + 114;
-            case CourtClock.BOUNCE -> 42;
+            case CourtClock.BOUNCE -> 60;
             default -> 0;
         };
         tiles = new BlockMotionSample[n];
@@ -72,10 +72,14 @@ final class CourtScene extends BattlefieldScenes.Scene {
     private void layout() {
         switch (skill) {
             case CourtClock.GATE -> {
-                for (int j = 0; j < 32; j++) add(2 * (j % 16) - 15, j < 16 ? 11 : 17);
+                Area a = CourtClock.area(skill, 0);
+                for (int j = 0; j < tiles.length; j++) add(2 * (j % 18) - 17, a.z + (j < 18 ? -.5 : .5) * a.depth);
             }
             case CourtClock.SPIKES -> {
-                for (int x = -5; x <= 5; ++x) for (int z = -5; z <= 5; ++z) if (x * x + z * z <= 25) add(x, z + 14);
+                Area a = CourtClock.area(skill, 0);
+                int r = (int) a.radius;
+                for (int x = -r; x <= r; ++x)
+                    for (int z = -r; z <= r; ++z) if (a.contains(x, z + a.z, 0)) add(x, z + a.z);
             }
             case CourtClock.BOOK -> {
                 // Sample each outer edge first, in the same order in which the turn exposes it.
@@ -102,7 +106,7 @@ final class CourtScene extends BattlefieldScenes.Scene {
             }
             case CourtClock.BOLT, CourtClock.BOUNCE -> {
                 for (int k = 0; k < CourtClock.count(skill); ++k) {
-                    int n = skill == CourtClock.BOUNCE ? 14 : k == 0 ? 16 : 28;
+                    int n = skill == CourtClock.BOUNCE ? 20 : k == 0 ? 22 : 40;
                     Area area = CourtClock.area(skill, k);
                     for (int j = 0; j < n; ++j) {
                         double a = j * 2 * PI / n, r = area.radius - .7 - noise(j);
@@ -152,13 +156,13 @@ final class CourtScene extends BattlefieldScenes.Scene {
         for (int i = 0; i < used; i++) {
             double tilt = force * (.41 + .41 * noise(i));
             b.transform.translation(px[i], -.27 + .43 * tilt, pz[i])
-                .rotateX(i < 16 ? tilt : -tilt);
+                .rotateX(i < 18 ? tilt : -tilt);
             b.box(Skin.PAVING, tiles[i], .97, .73, .98, 1, 0);
         }
     }
 
     static double spike(double x, double z, double t) {
-        double r = Math.hypot(x, z) / 5;
+        double r = Math.hypot(x, z) / CourtClock.area(CourtClock.SPIKES, 0).radius;
         double scale = hold(t, 51 + r * 5, 62, 66 + 4 * r, 88 + 5 * r);
         return scale * (3.2 + 7.2 * (1 - r)) * (.64 + .45 * noise((int) (17 * x + z)));
     }
@@ -175,7 +179,7 @@ final class CourtScene extends BattlefieldScenes.Scene {
             int rgb = tile == null ? 0xFFFFFF : tile.color;
             int top = RuinBatch.foldTint(rgb, 1.28, h + 1);
             double skew = .32 * smooth(h, 0, 3);
-            int index = (int) ((x + 5) * 11 + (z - 14) + 5);
+            int index = (int) ((x + 7) * 15 + (z - 14) + 7);
             double tipX = x * .04 + skew * (noise(index + 131) - .5);
             double tipZ = (z - 14) * .04 + skew * (noise(index + 83) - .5);
             for (int i = 0; i < 4; ++i) {
@@ -293,7 +297,7 @@ final class CourtScene extends BattlefieldScenes.Scene {
 
     private void impact(RuinBatch b, double t) {
         for (int i = 0; i < used; ++i) {
-            int beat = skill == CourtClock.BOLT ? i < 16 ? 0 : 1 : skill == CourtClock.BOUNCE ? i / 14 : i / 76;
+            int beat = skill == CourtClock.BOLT ? i < 22 ? 0 : 1 : skill == CourtClock.BOUNCE ? i / 20 : i / 76;
             int at = CourtClock.contact(skill, beat);
             double age = t - at, seed = noise(i);
             if (age < -1 || age > 25) continue;
@@ -366,8 +370,8 @@ final class CourtScene extends BattlefieldScenes.Scene {
         if (t <= 78 || t >= 300) return;
         double open = hold(t, 78, 93, 261, 300);
         double tilt = hold(t, 92, 142, 148, 177);
-        double lift = hold(t, 148, 154, 157, 179);
-        double split = hold(t, 188, 200, 224, 260);
+        double lift = hold(t, 148, 154, CourtClock.through(skill, 1), 191);
+        double split = hold(t, 191, 200, CourtClock.through(skill, 2), 278);
         for (int i = 0; i < used; ++i) {
             double x = px[i], z = pz[i];
             if (radii[i] > 18.1) {
@@ -403,7 +407,7 @@ final class CourtScene extends BattlefieldScenes.Scene {
                 for (int k = 2; k < 5; ++k) {
                     Area a = CourtClock.area(skill, k);
                     double along = (x - a.x) * a.cos - (z - a.z) * a.sin;
-                    if (Math.abs(along) < .5 * a.width) {
+                    if (a.contains(x, z, 0)) {
                         bank = -1;
                         break;
                     }

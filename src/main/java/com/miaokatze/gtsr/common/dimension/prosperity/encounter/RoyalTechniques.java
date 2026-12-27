@@ -12,11 +12,12 @@ public final class RoyalTechniques {
     private static final int[] LENGTH = { 0, 87, 109, 195, 94, 163, 193, 159, RoyalGravity.END + 1, 241,
         RoyalGravity.VERDICT_END + 1, 0, 198 };
     private static final int[] BEATS = { 0, 1, 1, 1, 1, 3, 7, 1, 2, 1, 5, 0, 1 };
-    private static final double[] TEETH = { -7, -4.7, -2.4, 0, 2.4, 4.7, 7 };
-    private static final double[] DEPTH = { 0, 2, -1, 0, 2, -1, 0 };
     public static final int SEATS = 50;
     public static final int WAKE = 40;
-    public static final double REPEL = 7;
+    public static final double ECHO = 6.5, REPEL = 9, NAIL = 2.8, CROWN = 7.75, WELL = 9;
+    public static final int PULSE_WIDTH = 28, PULSE_DEPTH = 8, STEP_WIDTH = 24, STEP_DEPTH = 5;
+    public static final double WHEEL = 4.25;
+    public static final int PASS = 13, LOCK = 16;
     // The centre leaves the raised hand at tick 54. Its origin follows the throne, even for an off-axis target.
     public static final double WELL_RIGHT = 3.871, WELL_HEIGHT = 8.958, WELL_FRONT = 4.492;
 
@@ -64,7 +65,7 @@ public final class RoyalTechniques {
 
     public static int warning(int slot, int beat) {
         return switch (slot) {
-            case EntitySilentKing.SKILL_SEAL -> 16 + 12 * beat;
+            case EntitySilentKing.SKILL_SEAL -> impact(slot, beat) - LOCK;
             case EntitySilentKing.SKILL_THRONE -> beat == 0 ? 0 : RoyalGravity.FIRST;
             case EntitySilentKing.SKILL_VERDICT -> RoyalGravity.warning(beat);
             default -> 0;
@@ -122,38 +123,28 @@ public final class RoyalTechniques {
             || slot == EntitySilentKing.SKILL_VERDICT && beat != 3;
     }
 
-    public static double toothX(int tooth) {
-        return TEETH[tooth];
-    }
-
-    public static double toothZ(int tooth) {
-        return DEPTH[tooth];
-    }
-
     public static double wheelX(double tick) {
-        return Math.max(-10, Math.min(10, (tick - 77) * (20D / 38)));
+        return Math.max(-PASS, Math.min(PASS, (tick - 77) * (2D * PASS / 38)));
     }
 
     /** World +Z from king to mark puts the left aisle at world -X. Heading = atan2(dz,dx). */
     public static CombatGeometry mark(int slot, int beat, double x, double y, double z, double heading, int tick) {
         double dx = Math.cos(heading), dz = Math.sin(heading);
         return switch (slot) {
-            case EntitySilentKing.SKILL_ECHO -> disk(x, y, z, 4.5);
-            case EntitySilentKing.SKILL_PULSE -> RoyalGravity.lane(x, y, z, heading, 0, 3, 11);
-            case EntitySilentKing.SKILL_CROWN -> disk(x, y, z, 5.75);
+            case EntitySilentKing.SKILL_ECHO -> disk(x, y, z, ECHO);
+            case EntitySilentKing.SKILL_PULSE -> RoyalGravity
+                .lane(x, y, z, heading, 0, PULSE_DEPTH * .5, PULSE_WIDTH * .5);
+            case EntitySilentKing.SKILL_CROWN -> disk(x, y, z, CROWN);
             case EntitySilentKing.SKILL_SHOCK -> disk(x, y, z, REPEL);
             case EntitySilentKing.SKILL_SWEEP -> {
                 double shift = (beat - 1) * 6;
-                yield RoyalGravity.lane(x + dx * shift, y, z + dz * shift, heading, 0, 2, 9);
+                yield RoyalGravity
+                    .lane(x + dx * shift, y, z + dz * shift, heading, 0, STEP_DEPTH * .5, STEP_WIDTH * .5);
             }
-            case EntitySilentKing.SKILL_SEAL -> disk(
-                x + dx * DEPTH[beat] + dz * TEETH[beat],
-                y,
-                z + dz * DEPTH[beat] - dx * TEETH[beat],
-                1.8);
-            case EntitySilentKing.SKILL_ORBIT -> disk(x + dz * wheelX(tick), y, z - dx * wheelX(tick), 3.25);
+            case EntitySilentKing.SKILL_SEAL -> disk(x, y, z, NAIL);
+            case EntitySilentKing.SKILL_ORBIT -> disk(x + dz * wheelX(tick), y, z - dx * wheelX(tick), WHEEL);
             case EntitySilentKing.SKILL_EDICT -> disk(x, y, z, 5);
-            case EntitySilentKing.SKILL_WELL -> disk(x - dx - 3 * dz, y, z - dz + 3 * dx, 7);
+            case EntitySilentKing.SKILL_WELL -> disk(x - dx - 3 * dz, y, z - dz + 3 * dx, WELL);
             case EntitySilentKing.SKILL_THRONE, EntitySilentKing.SKILL_VERDICT -> RoyalGravity
                 .mark(slot, beat, x, y, z, heading);
             default -> throw new IllegalArgumentException("Unknown royal slot " + slot);

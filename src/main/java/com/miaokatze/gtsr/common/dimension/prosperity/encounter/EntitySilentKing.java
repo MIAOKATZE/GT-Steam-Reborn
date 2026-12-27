@@ -63,6 +63,8 @@ public class EntitySilentKing extends EntityEncounterBase {
     private final CombatGeometry[] verdictFields = new CombatGeometry[5];
     private final CombatGeometry[] fields = new CombatGeometry[7];
     private int rotation, beat;
+    private EntityPlayer nailTarget;
+    private int nailSerial = -1;
     private boolean landed, close;
     private double heading, echoX, echoY, echoZ;
     private int exposed, pullCycle, singularityWindow;
@@ -760,6 +762,10 @@ public class EntitySilentKing extends EntityEncounterBase {
         beat = 0;
         landed = false;
         attackSerial = (attackSerial + 1) % 1000000;
+        if (id == SKILL_SEAL) {
+            nailTarget = target;
+            return; // No future footprint exists until its own warning.
+        }
         if (id == SKILL_VERDICT) {
             for (int i = 0; i < verdictFields.length; i++)
                 verdictFields[i] = RoyalGravity.mark(id, i, echoX, echoY, echoZ, heading);
@@ -780,6 +786,34 @@ public class EntitySilentKing extends EntityEncounterBase {
 
     public static int impactTick(int id, int beat) {
         return RoyalTechniques.impact(id, beat);
+    }
+
+    private void lockNail(int index, List<EntityPlayer> players) {
+        if (nailTarget == null || !players.contains(nailTarget) || !valid(nailTarget) || !canEntityBeSeen(nailTarget))
+            nailTarget = visibleTarget(players);
+        if (nailTarget == null) return;
+        double x = nailTarget.posX, z = nailTarget.posZ;
+        double y = CombatGeometry.groundY(worldObj, x, nailTarget.posY, z);
+        fields[index] = RoyalTechniques.mark(SKILL_SEAL, index, x, y, z, heading, 0);
+        warn(index);
+    }
+
+    /** Client mirror of the server marks. Replay and live warnings share the same cast-local slots. */
+    public void receiveNail(CombatEffects.Signal signal) {
+        int index = (signal.sequence & 31) / 4;
+        if (!worldObj.isRemote || signal.skill != SKILL_SEAL || index >= fields.length || (signal.sequence & 3) != 0)
+            return;
+        if (nailSerial != signal.sequence / 32) {
+            java.util.Arrays.fill(fields, null);
+            nailSerial = signal.sequence / 32;
+        }
+        fields[index] = signal.stage == 2 ? null : signal.geometry;
+    }
+
+    public CombatGeometry nail(int index) {
+        return getSkillId() == SKILL_SEAL && getSkillTicks() >= RoyalTechniques.warning(SKILL_SEAL, index)
+            ? fields[index]
+            : null;
     }
 
     private void warn(int i) {
@@ -817,10 +851,10 @@ public class EntitySilentKing extends EntityEncounterBase {
             int now = getSkillTicks();
             if (now < RoyalGravity.contact(1) + 5) effects(2, 0, 0);
             if (now >= RoyalGravity.contact(1) && now < RoyalGravity.contact(1) + 12) effects(2, 0, 1);
-        } else if (fields[0] != null) {
+        } else if (fields[0] != null || getSkillId() == SKILL_SEAL) {
             int id = getSkillId(), now = getSkillTicks();
             for (int i = 0; i < RoyalTechniques.count(id); ++i)
-                if (now >= RoyalTechniques.warning(id, i)) effects(2, 0, i);
+                if (fields[i] != null && now >= RoyalTechniques.warning(id, i)) effects(2, 0, i);
         }
         clearSkill();
     }
@@ -831,6 +865,7 @@ public class EntitySilentKing extends EntityEncounterBase {
         audience.clear();
         swept.clear();
         slides.clear();
+        nailTarget = null;
         java.util.Arrays.fill(verdictFields, null);
         java.util.Arrays.fill(fields, null);
         beat = 0;
@@ -902,6 +937,13 @@ public class EntitySilentKing extends EntityEncounterBase {
                 int remaining = RoyalTechniques.impact(id, i) - now;
                 if (remaining > 0 && now >= RoyalTechniques.warning(id, i)) {
                     CombatEffects.gravityWarning(viewer, this, attackSerial * 32 + i * 4, remaining, fields[i], id);
+                } else if (id == SKILL_SEAL && remaining <= 0) {
+                    CombatEffects.gravityField(
+                        viewer,
+                        this,
+                        attackSerial * 32 + i * 4,
+                        RoyalTechniques.length(id) - now,
+                        fields[i]);
                 } else if (remaining <= 0 && (RoyalTechniques.drift(id) || id == SKILL_ORBIT)
                     && now <= RoyalTechniques.end(id, i)) {
                         CombatEffects.gravityField(
@@ -1018,7 +1060,11 @@ public class EntitySilentKing extends EntityEncounterBase {
         }
         int serial = attackSerial;
         for (int i = 0; i < RoyalTechniques.count(id); ++i) {
-            if (t == RoyalTechniques.warning(id, i)) warn(i);
+            if (t == RoyalTechniques.warning(id, i)) {
+                if (id == SKILL_SEAL) lockNail(i, ps);
+                else warn(i);
+            }
+            if (fields[i] == null) continue;
             int impact = RoyalTechniques.impact(id, i), end = RoyalTechniques.end(id, i);
             if (t < impact || t > end) continue;
             if (t == impact) effects(1, Math.max(12, end - impact + 1), i);

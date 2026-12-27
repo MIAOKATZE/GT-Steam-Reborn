@@ -71,8 +71,12 @@ public final class HiveCombatContracts {
         new HiveCombatContracts(2).reload(60, 30);
         for (int id : new int[] { 1, 5, 8 }) new HiveCombatContracts(3).interrupt(id);
         new HiveCombatContracts(3).groups();
+        new HiveCombatContracts(3).aimedLanes();
+        new HiveCombatContracts(3).overlappingMortars();
+        new HiveCombatContracts(3).lateEntry();
         new HiveCombatContracts(3).web();
         new HiveCombatContracts(3).seeker();
+        new HiveCombatContracts(3).seekerBarrage();
         new HiveCombatContracts(3).lots();
         for (boolean saved : new boolean[] { false, true }) new HiveCombatContracts(4).factory(saved);
         new HiveCombatContracts(3).tide();
@@ -240,12 +244,13 @@ public final class HiveCombatContracts {
         prepare(2);
         CombatGeometry[] pair = (CombatGeometry[]) get(combat, "warnings");
         double x = wall ? 5 : 14;
-        check(pair[0].x == x && pair[0].radius == 4 && HiveClock.end(2) == 116, "mother sac");
-        check(pair[1].z == 7 && pair[2].z == -7 && pair[1].radius == 3, "sibling directions");
+        check(pair[0].x == x && pair[0].radius == 5.5 && HiveClock.end(2) == 116, "mother sac");
+        check(pair[1].z == 8 && pair[2].z == -8 && pair[1].radius == 4, "lateral siblings");
+        check(pair[3].x == x - 8 && pair[4].x == x + 8 && pair[4].radius == 4, "longitudinal siblings");
         player.setPosition(x, 40, 0);
         other.setPosition(x, 40, 7);
         advance(32);
-        if (!wall) check((int) get(combat, "visible") == 7, "both landing shadows before the split");
+        if (!wall) check((int) get(combat, "visible") == 31, "four landing shadows before the split");
         advance(8);
         check(damage() == (wall ? 0 : 30) && (float) get(other, "damage") == 0, "mother only");
         player.setPosition(x, 40, -7);
@@ -281,10 +286,10 @@ public final class HiveCombatContracts {
         advance(31);
         check((int) get(combat, "visible") == 1, "no early child marks");
         advance(1);
-        check((int) get(combat, "visible") == 7, "child marks revealed before mother lands");
+        check((int) get(combat, "visible") == 31, "child marks revealed before mother lands");
         set(world, "wall", true);
         advance(8);
-        check((int) get(combat, "visible") == 0 && damage() == 0, "late obstruction withdraws all three marks");
+        check((int) get(combat, "visible") == 0 && damage() == 0, "late obstruction withdraws all five marks");
         set(world, "wall", false);
         player.setPosition(2, 40, 7);
         advance(32);
@@ -301,7 +306,7 @@ public final class HiveCombatContracts {
         combat.damaged(hit, false);
         check(boss.getSkillId() == 2 && !boss.isExposed(), "melee interruption applies only to channels");
         CombatGeometry[] zones = (CombatGeometry[]) get(combat, "warnings");
-        // Normally seven blocks apart from the parent. Force overlap to isolate per-player deduplication.
+        // Normally eight blocks apart from the parent. Force overlap to isolate per-player deduplication.
         zones[2] = zones[1];
         player.setPosition(14, 40, 0);
         other.setPosition(14, 40, 0);
@@ -366,11 +371,12 @@ public final class HiveCombatContracts {
         advance(39);
         List<Double> trace = new ArrayList<>();
         CombatGeometry[] zones = (CombatGeometry[]) get(combat, "warnings");
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 5; i++) {
             CombatGeometry g = zones[i];
-            double side = i == 0 ? 0 : i == 1 ? -7 : 7;
+            double side = i == 1 ? -8 : i == 2 ? 8 : 0;
+            double along = i == 3 ? 6 : i == 4 ? 22 : 14;
             check(
-                Math.abs(g.x - 14 * dx - side * dz) < 1E-6 && Math.abs(g.z - 14 * dz + side * dx) < 1E-6,
+                Math.abs(g.x - along * dx - side * dz) < 1E-6 && Math.abs(g.z - along * dz + side * dx) < 1E-6,
                 "locked H2 axis " + seed + "/" + i);
             trace.add(g.x);
             trace.add(g.z);
@@ -388,16 +394,16 @@ public final class HiveCombatContracts {
 
     private void groups() throws Exception {
         prepare(3);
-        player.setPosition(8, 40, 0);
+        player.setPosition(11.5, 40, 0);
         advance(39);
         check(damage() == 0, "no pre-pulse");
         advance(46);
         check(damage() == 34, "single pulse on edge");
         prepare(4);
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 5; i++) {
             CombatGeometry mark = combat.footprints()[i];
             player.setPosition(mark.x, 40, mark.z);
-            advance(i == 0 ? 49 : 21);
+            advance(i == 0 ? 49 : 15);
             check(damage() == 34 + 32 * i, "fixed mortar approach");
             advance(1);
             check(damage() == 66 + 32 * i, "fixed mortar " + i);
@@ -409,9 +415,9 @@ public final class HiveCombatContracts {
         for (int t = 1; t <= 104; t++) {
             int beat = t < 86 ? 0 : 1;
             double a = HiveClock.wing(beat, t - HiveClock.contact(6, beat));
-            player.setPosition(8 * Math.sin(a), 40, 8 * Math.cos(a));
+            player.setPosition(13.4 * Math.sin(a), 40, 13.4 * Math.cos(a));
             advance(1);
-            check(damage() == 130 + (t >= 40 ? 28 : 0) + (t >= 86 ? 28 : 0), "one wing contact " + t);
+            check(damage() == 194 + (t >= 40 ? 28 : 0) + (t >= 86 ? 28 : 0), "one wing contact " + t);
         }
         check((float) get(middle, "damage") == 0, "raised wing leaves center clear");
         player.setPosition(0, 40, 10);
@@ -435,15 +441,91 @@ public final class HiveCombatContracts {
                     .needleHit(lane, t, HiveClock.needle(lane, slot, false, t), HiveClock.needle(lane, slot, true, t)),
                 "the visible head stays on its swept path");
         }
-        for (int t = 1; t <= 102; t++) {
-            int beat = t < 78 ? 0 : 1;
+        for (int t = 1; t <= 130; t++) {
+            int beat = t < 73 ? 0 : t < 106 ? 1 : 2;
             double u = HiveClock.travel(13, t - HiveClock.contact(13, beat));
             CombatGeometry needle = rows[beat * 5 + 2];
             player.setPosition(needle.x + (needle.tx - needle.x) * u, 40, needle.z + (needle.tz - needle.z) * u);
             advance(1);
-            check(damage() == 186 + (t >= 40 ? 26 : 0) + (t >= 78 ? 26 : 0), "row contact " + t);
+            check(damage() == 250 + (t >= 40 ? 26 : 0) + (t >= 73 ? 26 : 0) + (t >= 106 ? 26 : 0), "row contact " + t);
         }
-        check((float) get(middle, "damage") == 26, "second row leaves previous center open");
+        check((float) get(middle, "damage") == 52, "second row leaves the center open until the final spread");
+    }
+
+    private void overlappingMortars() throws Exception {
+        prepare(4);
+        CombatGeometry[] marks = combat.footprints();
+        player.setPosition((marks[0].x + marks[1].x) / 2, 40, (marks[0].z + marks[1].z) / 2);
+        advance(49);
+        check(damage() == 0, "mortar marks are safe until impact");
+        advance(16);
+        check(damage() == 32, "only the first cloud is live");
+        advance(1);
+        check(damage() == 64, "second discharge can hit during the first cloud");
+        advance(21);
+        check(damage() == 64, "two overlapping clouds never reset each other's contact list");
+    }
+
+    private void aimedLanes() throws Exception {
+        // Sample the far edge and both safe corridors as the boss turns. Cast coordinates use Minecraft yaw.
+        for (int side = 0; side < 12; side++) {
+            double axis = side * Math.PI / 6, dx = Math.sin(axis), dz = Math.cos(axis);
+            player.setPosition(10 * dx, 40, 10 * dz);
+            prepare(6);
+            CombatGeometry[] wings = combat.footprints();
+            for (int beat = 0; beat < 2; beat++) {
+                CombatGeometry wing = wings[beat];
+                for (int tick = 0; tick < HiveClock.span(6, beat, 1); tick++) {
+                    double a = axis + HiveClock.wing(beat, tick);
+                    double x = Math.sin(a), z = Math.cos(a), rim = a + Math.toRadians(20);
+                    check(!HiveClock.wingHit(wing, beat, tick, 2.99 * x, 2.99 * z), "inner refuge");
+                    check(!HiveClock.wingHit(wing, beat, tick, 13.51 * x, 13.51 * z), "outer refuge");
+                    check(HiveClock.wingHit(wing, beat, tick, 13.5 * Math.sin(rim), 13.5 * Math.cos(rim)), "blade");
+                    check(!HiveClock.wingHit(wing, beat, tick, 7 * dx, 7 * dz), "center corridor");
+                }
+            }
+            prepare(13);
+            CombatGeometry[] lanes = combat.footprints();
+            check(lanes.length == 15, "three full fans");
+            for (int i = 0; i < lanes.length; i++) {
+                CombatGeometry lane = lanes[i];
+                double x = HiveClock.needle(lane, i, false, -8), z = HiveClock.needle(lane, i, true, -8);
+                int bank = i % 5 - 2;
+                double radius = Math.abs(bank) == 1 ? 3.74 : 4.9;
+                double forward = bank == 0 ? HiveClock.MOUTH_FORWARD : radius * .5;
+                check(Math.abs(x * dx + z * dz - forward) < 1E-7, "locked port distance");
+                check(Math.abs(x * dz - z * dx - Math.signum(bank) * .8660254 * radius) < 1E-7, "locked bank");
+                check(Math.abs(lane.tx * dx + lane.tz * dz - 29) < 1E-7, "needle reach");
+                check(!HiveClock.needleHit(lane, -1, lane.x, lane.z), "no damage before the gate opens");
+                check(!HiveClock.needleHit(lane, 25, lane.tx, lane.tz), "no damage after the needle leaves");
+            }
+        }
+        check(damage() == 0, "no immediate damage on retarget");
+    }
+
+    private void lateEntry() throws Exception {
+        prepare(2);
+        player.setPosition(0, 40, 20);
+        advance(50);
+        player.setPosition(14, 40, 0);
+        advance(1);
+        check(damage() == 30, "late entry on the mother's final live tick");
+        EntityPlayer late = partner();
+        late.setPosition(14, 40, 0);
+        advance(21);
+        check((float) get(late, "damage") == 0, "no contact after the first cloud closes");
+        player.setPosition(6, 40, 0);
+        advance(1);
+        player.setPosition(22, 40, 0);
+        advance(19);
+        check(damage() == 50, "switching between the two axial children cannot hit twice");
+        late.setPosition(14, 40, -8);
+        advance(1);
+        check((float) get(late, "damage") == 20, "child cloud remains live through tick 93");
+        EntityPlayer missed = partner();
+        missed.setPosition(14, 40, 8);
+        advance(1);
+        check((float) get(missed, "damage") == 0, "tick 94 is safe");
     }
 
     private void web() throws Exception {
@@ -453,12 +535,12 @@ public final class HiveCombatContracts {
         speed.setBaseValue(.1);
         double before = speed.getAttributeValue();
         prepare(9);
-        player.setPosition(-8, 40, 12);
+        player.setPosition(-14.9, 40, 27.9);
         advance(44);
         check(speed.getModifier(HiveSilk.ID) == null, "nine ticks are free");
         player.setPosition(0, 40, 12);
         advance(1);
-        player.setPosition(8, 40, 12);
+        player.setPosition(14.9, 40, 27.9);
         advance(9);
         check(speed.getModifier(HiveSilk.ID) == null, "premature exit resets the knot");
         advance(1);
@@ -478,17 +560,28 @@ public final class HiveCombatContracts {
     private void seeker() throws Exception {
         player.setPosition(0, 40, 14);
         prepare(14);
-        advance(6);
-        player.setPosition(4, 40, 15);
-        advance(24);
-        player.setPosition(7, 40, 11);
-        advance(24);
+        for (int i = 0; i < 5; i++) {
+            player.setPosition(5 * i, 40, 14);
+            advance(i == 0 ? 5 : 17);
+            check(combat.footprints()[i] == null, "no premature tracking lock " + i);
+            advance(1);
+        }
         CombatGeometry[] sites = combat.footprints();
-        check(sites[0].x == 0 && sites[1].x == 4 && sites[2].x == 7, "independent locks");
-        advance(16);
+        for (int i = 0; i < 5; i++) check(sites[i].x == 5 * i && sites[i].radius == 4.25, "independent lock " + i);
+        advance(39);
         check(damage() == 0, "prior marks never pursue");
-        advance(24);
+        advance(16);
         check(damage() == 34, "one last dive");
+    }
+
+    private void seekerBarrage() throws Exception {
+        player.setPosition(0, 40, 14);
+        prepare(14);
+        for (int t = 1; t <= 143; t++) {
+            advance(1);
+            int hits = t < 46 ? 0 : Math.min(5, 1 + (t - 46) / 18);
+            check(damage() == hits * 34, "stationary target takes one hit per spore " + t);
+        }
     }
 
     private void lots() throws Exception {

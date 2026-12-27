@@ -18,7 +18,7 @@ final class FoundrySweep {
     static boolean blocked(World world, CombatGeometry origin, double fx, double fz, int tick) {
         double a = Math.toRadians(FoundryClock.angle(8, tick));
         double dx = fx * Math.cos(a) + fz * Math.sin(a), dz = fz * Math.cos(a) - fx * Math.sin(a);
-        // Tangent planes enclose the full 19° arc. Only query columns intersecting the actual annular sector.
+        // Tangent planes enclose the full arc. Only query columns intersecting the actual annular sector.
         double near = INNER * C, half = OUTER * S;
         double x = origin.x + (near + OUTER) * .5 * dx, z = origin.z + (near + OUTER) * .5 * dz;
         double rx = Math.abs(dx) * (OUTER - near) * .5 + Math.abs(dz) * half;

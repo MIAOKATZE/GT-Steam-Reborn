@@ -28,10 +28,10 @@ final class TechniqueTakes {
         new Mark("F2", "dc-02", 3, 2, 1048, 0, -13, 0, -25, point(-20, 9, -13), point(0, 6, 0)),
         new Mark("F4", "dc-02", 4, 2, 125, 0, -7.8, 0, -24, point(-9, 7.8, -15), point(0, 4, -6.4)),
         new Mark("F5", "dc-02", 5, 3, 162, 0, -13, 0, -19, point(19, 13, -16), point(0, 5, -9)),
-        new Mark("F6", "dc-02", 6, 3, 134, 0, -11.5, 0, -29, point(10, 6, -12), point(0, 6, 0)),
+        new Mark("F6", "dc-02", 6, 3, 134, 0, -8, 0, -29, point(19, 14, -21), point(0, 4, 0)),
         new Mark("F7", "dc-02", 7, 3, 165, 0, -13, 0, -18, point(-14, 13, -17), point(0, 4, -8)),
         new Mark("F8", "dc-02", 8, 4, 166, 0, -13, 0, -18, point(-14, 15, -17), point(-1, 4, -7)),
-        new Mark("F9", "dc-02", 9, 4, 122, 0, -17, 0, -16, point(-11, 12, -17), point(3.8, 5, -4.5)),
+        new Mark("F9", "dc-02", 9, 4, 160, 0, -17, 0, -16, point(-19, 19, -26), point(0, 4, -12)),
         new Mark("F10", "dc-02", 10, 4, 150, 0, -8, 0, -32, point(-16, 7, -12), point(0, 5.8, -6)),
         new Mark("F11", "dc-02", 11, 4, 202, 0, -19, 0, -32, point(19, 13, -16), point(0, 8.4, -9)),
         new Mark("H1", "dc-08", 1, 1, 138, 0, 15, 180, -24, point(-10, 8.5, 16), point(0, 7, 4)),
@@ -68,7 +68,7 @@ final class TechniqueTakes {
         new Mark("M7", "do-02", 7, 3, 120, 5, 14, 180, -25, point(-8, 7, 18), point(5, 5.2, 9)),
         new Mark("M8", "do-02", 8, 4, 158, 5, 16, 180, -24, point(20, 15, 14), point(5, 6, 5)),
         new Mark("M9", "do-02", 9, 4, 376, 5, 14, 180, -30, point(-8, 10, 13), point(5, 7, 3)),
-        new Mark("M10", "do-02", 10, 4, 186, 5, 16, 180, -24, point(-15, 13, 17), point(5, 4.8, 7)),
+        new Mark("M10", "do-02", 10, 4, 186, 5, 12, 180, -27, point(-16, 18, 24), point(5, 8, 5)),
         new Mark("M11", "do-02", 11, 4, 148, 5, 14, 180, -26, point(17, 7, 18), point(5, 6, 9)),
         new Mark("C1", "do-01", 1, 1, 126, 0, 14, 180, -67, point(-17, 11, 21), point(0, 8, 10)),
         new Mark("C2", "do-01", 2, 1, 120, 0, 14, 180, -67, point(14, 9, 21), point(0, 7, 11)),
@@ -83,7 +83,7 @@ final class TechniqueTakes {
         new Mark("C7", "do-01", 7, 3, 156, 0, 14, 180, -67, point(15, 10, 20), point(0, 9, 11)),
         new Mark("C8", "do-01", 8, 4, 182, 0, 14, 180, -67, point(-19, 16, 21), point(0, 6, 11)),
         new Mark("C9", "do-01", 9, 4, 196, 0, 14, 180, -67, point(22, 15, 18), point(0, 7, 8)),
-        new Mark("C10", "do-01", 10, 4, 312, 0, 21, 180, -55, point(-22, 14, 22), point(0, 7, 9)),
+        new Mark("C10", "do-01", 10, 4, 312, 0, 5, 180, -55, point(-22, 14, 22), point(0, 7, 9)),
         new Mark("C11", "do-01", 11, 4, 178, 0, 20, 180, -52, point(9, 4.2, 24), point(0, 2, 19)),
         new Mark("C11-side", "do-01", 11, 4, 178, 0, 20, 180, -52, point(17, 4.8, 14), point(3, 1.65, 23)) };
 
@@ -165,7 +165,8 @@ final class TechniqueTakes {
             case "F1" -> 37 * ease(age, 19, 39) * (1 - ease(age, 51, 79));
             case "F4" -> 46 * ease(age, 19, 52) * (1 - ease(age, 64, 99));
             case "F5", "F7", "F8" -> 17 * ease(age, 17, 46) * (1 - ease(age, 100, 128));
-            case "F9" -> -10 * ease(age, 36, 68);
+            case "F6" -> 27 * ease(age, 11, 33) * (1 - ease(age, 86, 111));
+            case "F9" -> 15 * ease(age, 55, 79) * (1 - ease(age, 109, 138));
             case "F10" -> -28 * ease(age, 8, 39) + 49 * ease(age, 49, 65) - 21 * ease(age, 76, 121);
             case "F11" -> -17 * ease(age, 44, 80) + 41 * ease(age, 96, 110) - 24 * ease(age, 128, 172);
             case "H3" -> 23 * ease(age, 9, 31) * (1 - ease(age, 44, 65));
@@ -175,7 +176,7 @@ final class TechniqueTakes {
             case "H1", "H5", "H10", "H11", "H12" -> 15 * ease(age, 39, 78);
             case "M1", "M8" -> 28 * ease(age, 12, 42) * (1 - ease(age, 93, 136));
             case "M6" -> 8 * ease(age, 12, 38) + 27 * ease(age, 86, 95) - 35 * ease(age, 101, 136);
-            case "M10" -> 43 * ease(age, 9, 39) * (1 - ease(age, 117, 157));
+            case "M10" -> -12 * ease(age, 8, 38) + 48 * ease(age, 55, 85) - 32 * ease(age, 107, 132);
             case "M5", "M7", "M11" -> -6 * ease(age, 19, 43) + 6 * ease(age, 70, 91);
             case "K1", "K2" -> 8 * ease(age, 12, 35) * (1 - ease(age, 54, 80));
             case "K4" -> 12 * ease(age, 15, 33) + 10 * ease(age, 34, 53);
@@ -190,8 +191,7 @@ final class TechniqueTakes {
         switch (shot.key) {
             case "M4", "M5", "M7", "M11" -> pan = -11 * ease(age, 37, 54);
             // The eight iris blades start outside the player's radius. Look over the shoulder, then back in.
-            case "M10" -> pan = -159 * ease(age, 8, 47) + 159 * ease(age, 70, 109);
-            case "F9" -> pan = -39 * ease(age, 30, 76);
+            case "F9" -> pan = -92 * ease(age, 46, 77) - 17 * ease(age, 108, 130);
             case "K6" -> pan = -62 * ease(age, 23, 56) + 114 * ease(age, 69, 97) - 52 * ease(age, 108, 141);
             case "K8" -> pan = -82 * ease(age, 105, 122) + 57 * ease(age, 129, 166);
             case "K9" -> pan = -56 * ease(age, 47, 93) + 105 * ease(age, 129, 193) - 49 * ease(age, 212, 264);
@@ -274,13 +274,16 @@ final class TechniqueTakes {
         row.addProperty("warm", 82);
         row.addProperty("before", 48);
         Strafe[] inputs = switch (shot.key()) {
+            case "F9" -> new Strafe[] { new Strafe("right", 29, 54, 5.1) };
             case "H6" -> new Strafe[] { new Strafe("left", 9, 43, 7.9), new Strafe("forward", 10, 29, 0),
                 new Strafe("right", 49, 119, 0) };
             case "H9" -> new Strafe[] { new Strafe("left", 9, 47, 8), new Strafe("right", 70, 110, 0) };
             case "H14" -> new Strafe[] { new Strafe("right", 18, 56, 6), new Strafe("forward", 44, 59, 0) };
             // Take the hit near the edge. At the centre the lens sits inside a solid crown tooth.
             case "K6" -> new Strafe[] { new Strafe("back", 5, 23, 2.26) };
-            case "K8" -> new Strafe[] { new Strafe("right", 80, 119, 7.3) };
+            case "K7" -> new Strafe[] { new Strafe("right", 47, 96, 7.3) };
+            case "K8" -> new Strafe[] { new Strafe("right", 74, 119, 9.5) };
+            case "M1" -> new Strafe[] { new Strafe("back", 9, 40, 6.1) };
             case "M4", "M5", "M7", "M11" -> new Strafe[] { new Strafe("right", 16, 38, 3.5) };
             default -> null;
         };
