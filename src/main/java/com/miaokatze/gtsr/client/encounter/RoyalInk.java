@@ -289,6 +289,15 @@ public final class RoyalInk {
                 tip(first, EntitySilentKing.SKILL_SEAL, i, t, range);
                 height = Math.max(H, first.p.y);
             }
+            if (dt >= 0 && detail < 2) {
+                double rise = dt / 12;
+                for (int j = 0; j < 9; j++) {
+                    double a = j * 2.4 + i, d = .47 + .94 * rise;
+                    double h = .09 + (1.28 + .34 * (j % 4)) * rise;
+                    double u = x + d * Math.cos(a), v = z + d * Math.sin(a);
+                    light.beam(SPARK, GOLD, 1 - rise, u, h, v, u, h + .32 * (1 - rise), v, .09, .024);
+                }
+            }
             if (dt < -5) {
                 // Preserve the exact floor warning. The faint plumb line yields to the falling tooth.
                 double guide = f(contact - 29, contact - 10) * (1 - f(contact - 9, contact - 5));
@@ -513,7 +522,7 @@ public final class RoyalInk {
 
     /** Use actual living positions. A blocked aisle may have made a soldier kneel further in. */
     private void salute(TechniqueLight light, EntitySilentKing king, double fx, double fz) {
-        if (t < 20) return;
+        if (t < 3) return;
         if (sentries == null) sentries = new int[RoyalTechniques.SEATS];
         if (refresh <= t) {
             java.util.Arrays.fill(sentries, -1);
@@ -532,7 +541,7 @@ public final class RoyalInk {
         }
         double partial = t - Math.floor(t);
         for (int i = 0; i < sentries.length; ++i) {
-            double dt = t - RoyalTechniques.WAKE - RoyalTechniques.salute(i);
+            double dt = t - (RoyalTechniques.WAKE - 18) - .58 * RoyalTechniques.salute(i);
             if (dt < -20 || dt > 24
                 || sentries[i] < 0
                 || !(king.worldObj.getEntityByID(sentries[i]) instanceof EntityResidualOathguard g)

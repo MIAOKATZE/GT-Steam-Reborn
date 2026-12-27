@@ -47,7 +47,7 @@ final class HiveField {
         double age = s.stage == 1 ? clock : clock - duration;
         double progress = smooth(clock / duration);
         switch (id) {
-            case 1, 7, 8, 11 -> nest(id, age, progress, source);
+            case 1, 7, 8, 11 -> nest(id, age, progress, source, s.sequence & 31);
             case 3 -> {
                 if (age < 0) mesh.build(BossFieldMesh.Style.HIVE, g, id, s.stage, clock, duration, low, s.sequence);
                 pollen(age);
@@ -57,10 +57,10 @@ final class HiveField {
                 if (age < 0) mortar(id, age);
                 else rupture(age);
             }
-            case 5, 10, 12 -> chambers(id, beat, age);
+            case 5, 10, 12 -> chambers(id, beat, age, source);
             case 6 -> wing(beat, age);
             case 9 -> silk(age, source);
-            case 13 -> needle(age, source);
+            case 13 -> needle(age, s.sequence & 31);
         }
         mesh.solid = mesh.size;
     }
@@ -102,6 +102,20 @@ final class HiveField {
         }
     }
 
+    /** Crossed, tapering strands stay visible from the side and from the floor. */
+    private void streak(double x, double y, double z, double dx, double dy, double dz, double w, int rgb, double q) {
+        if (mesh.size + 6 > limit || q <= .002) return;
+        double length = Math.hypot(dx, dz);
+        double rx = length < .001 ? w : w * dz / length, rz = length < .001 ? 0 : -w * dx / length;
+        mesh.air(x + rx, y, z + rz, BONE, q);
+        mesh.air(x - rx, y, z - rz, rgb, .84 * q);
+        mesh.air(x + dx, y + dy, z + dz, rgb, .04 * q);
+        double r = length < .001 ? w : 0;
+        mesh.air(x, y + w, z - r, BONE, q);
+        mesh.air(x, y - w, z + r, rgb, .78 * q);
+        mesh.air(x + dx, y + dy, z + dz, rgb, .06 * q);
+    }
+
     /** A folded membrane, shaded to a narrow illuminated seam between petals. */
     private void sac(double x, double y, double z, double r, double cap, double stem, double spin, int tint, double q) {
         if (q <= .002) return;
@@ -138,7 +152,7 @@ final class HiveField {
         return false;
     }
 
-    private void nest(int id, double age, double charge, EntityOldEcho source) {
+    private void nest(int id, double age, double charge, EntityOldEcho source, int slot) {
         double remain = age < 0 ? 1 : 1 - clamp(age / 10);
         if (id == 11) {
             double u = smooth(age / HiveClock.MARCH);
@@ -146,6 +160,13 @@ final class HiveField {
             ribbon(x, z, g.x, g.z, .09, .065, JADE, .61, true);
             ring(g.x, g.z, 1, .13, .074, HONEY, .63, low ? 8 : 16, true);
             ring(x, z, .81, .09, .089, BONE, .68, low ? 8 : 16, true);
+            if (age >= 0) {
+                double foot = age % 8 / 8;
+                double step = smooth((age - age % 8) / HiveClock.MARCH);
+                double px = g.tx + (g.x - g.tx) * step, pz = g.tz + (g.z - g.tz) * step;
+                spray(px, g.y + .12, pz, .68 + .63 * foot, .38 * (1 - foot), .79 * (1 - foot), 0xba8565);
+                if (age > 32) ring(g.x, g.z, 1.2 + .8 * (age - 32) / 8, .16, .14, BONE, .73, 16, true);
+            }
             return;
         }
         if (id == 8 && age < 0 && pressed(source)) {
@@ -160,12 +181,53 @@ final class HiveField {
             double height = .3 + tide * .48 + .055 * Math.sin(age * .29);
             sac(g.x, g.y + height, g.z, .66 + tide * .31, .16 + .71 * tide, height, age * .014, 0x6de2d8, .76 * remain);
             ring(g.x, g.z, .63 + .15 * Math.sin(age * .22), .17, .05, BONE, .88 * remain, low ? 8 : 20, true);
+            if (age >= 0) {
+                spray(g.x, g.y + .22, g.z, .87 + .82 * (1 - remain), 6.2 * remain * (1 - remain), remain, 0x69eaf7);
+            } else {
+                double wave = .5 + .5 * Math.sin(age * .26);
+                ring(g.x, g.z, .79 + .26 * wave, height, .061, 0xbefaff, tide, low ? 8 : 20, false);
+                sac(g.x, g.y + height, g.z, .47 * tide, .49, .18, age * .076, BONE, .82 * tide);
+            }
         } else if (id == 7 && age >= -23 && age < 0) {
             double t = (age + 23) / 23, x = g.tx + (g.x - g.tx) * t, z = g.tz + (g.z - g.tz) * t;
             double y = g.y + .22 + (1 - t) * 4.25 + 12 * t * (1 - t);
-            sac(x, y, z, .34, .32, .27, age * .16, tint, 1);
+            sac(x, y, z, .39, .34, .27, age * .16, tint, 1);
+            streak(
+                x,
+                y,
+                z,
+                (g.tx - g.x) * .1,
+                (24 * t - 7.75) * .1,
+                (g.tz - g.z) * .1,
+                .18,
+                HONEY,
+                .84 * mesh.airVisibility(x, y, z, .81));
+        } else if (id == 1) {
+            double flare = smooth((age + 17) / 16) * remain;
+            double gate = g.y + (slot % 2 == 0 ? 11.65 : 8.35);
+            ring(g.tx, g.tz, .57 + .81 * flare, gate - g.y, .104, BONE, .92 * flare, 12, false);
+            spray(g.tx, gate, g.tz, 1.41 - .93 * flare, .67, flare, HONEY);
         } else if (age >= 0) {
             ring(g.x, g.z, 1.27 - .67 * remain, .13, .05, BONE, remain * .76, low ? 8 : 20, true);
+            spray(g.x, g.y + .11, g.z, .44 + .85 * (1 - remain), .6 * remain, remain, HONEY);
+        }
+    }
+
+    private void spray(double x, double y, double z, double radius, double h, double opacity, int color) {
+        int n = low ? 6 : 13;
+        for (int i = 0; i < n; i++) {
+            double a = i * TAU / n, dx = Math.sin(a), dz = Math.cos(a);
+            double px = x + radius * dx, py = y + h * (.53 + .19 * (i % 4)), pz = z + radius * dz;
+            streak(
+                px,
+                py,
+                pz,
+                -.48 * dx,
+                -.68 * h,
+                -.48 * dz,
+                .104,
+                color,
+                opacity * mesh.airVisibility(px, py, pz, .5));
         }
     }
 
@@ -173,11 +235,36 @@ final class HiveField {
         boolean heavy = id == 14;
         double u = HiveClock.travel(id, age);
         double x = g.tx + u * (g.x - g.tx), z = g.tz + u * (g.z - g.tz);
-        double y = g.y + HiveClock.altitude(id, age), start = smooth((age + (heavy ? 38 : 36)) / 5);
+        double y = g.y + HiveClock.altitude(id, age, 0), start = smooth((age + (heavy ? 38 : 36)) / 5);
         double r = (heavy ? 1.03 : .83) * start;
         sac(x, y, z, r, 1.17 * r, heavy ? 2 * r : 1.07 * r, age * .089, HONEY, start);
+        // Keep the wake on the actual arc, including the pause just before a seeker drops.
+        int n = low ? 4 : 12;
+        for (int i = 0; i < n; i++) {
+            double f = (double) i / n, before = age - 4 * f;
+            double at = HiveClock.travel(id, before), a = age * .42 + i * 2.4;
+            double px = g.tx + at * (g.x - g.tx) + Math.sin(a) * r * .56;
+            double pz = g.tz + at * (g.z - g.tz) + Math.cos(a) * r * .56;
+            double py = g.y + HiveClock.altitude(id, before, 0);
+            double v = at - HiveClock.travel(id, before - 2);
+            streak(
+                px,
+                py,
+                pz,
+                (g.tx - g.x) * v,
+                g.y + HiveClock.altitude(id, before - 2, 0) - py,
+                (g.tz - g.z) * v,
+                .22 * (1 - f),
+                heavy ? JADE : EDGE,
+                start * (1 - f) * mesh.airVisibility(px, py, pz, .74));
+        }
         if (!heavy) return;
         ring(x, z, .65 * r, y - g.y - .48, .077, BONE, .83, low ? 8 : 16, false);
+        if (age >= -14 && age < -4) {
+            double lock = smooth((age + 14) / 7);
+            ring(x, z, 1.34 - .6 * lock, y - g.y - 1, .098, JADE, .92, 12, false);
+            if (!low) spray(x, y - 1, z, 1.23 - .6 * lock, 1, .78, JADE);
+        }
         for (int side = -1; side <= 1; side += 2) {
             double px = g.x + side * .26, pz = g.z + side * .18;
             ribbon(px, pz - .39, px, pz + .39, .13, .18, 0x10594d, .97, true);
@@ -212,6 +299,7 @@ final class HiveField {
         if (age < 0) return;
         billow(axis, age, heat, low ? 3 : 7);
         if (!low && age > 2) billow(axis + .16, age - 2, .68 * heat, 4);
+        ring(g.x, g.z, 7.78, .18, .16, BONE, .98 * smooth((5 - age) / 5), low ? 12 : 36, true);
     }
 
     private void billow(double axis, double age, double heat, int slices) {
@@ -270,7 +358,7 @@ final class HiveField {
         }
     }
 
-    private void chambers(int id, int beat, double age) {
+    private void chambers(int id, int beat, double age, EntityOldEcho source) {
         boolean song = id == 10, swarm = id == 12;
         double time = Math.max(0, age);
         double q = age < 0 ? smooth((age + 40) / 32)
@@ -288,7 +376,7 @@ final class HiveField {
                 g.z + Math.cos(b) * radius,
                 h,
                 .12,
-                song ? JADE : HONEY,
+                song ? BONE : HONEY,
                 .67 * q,
                 false);
             if (!low) {
@@ -300,6 +388,22 @@ final class HiveField {
         }
         if (age >= 0 && !swarm)
             ring(g.x, g.z, 4.64 + smooth(age / 26) * 5, .18, .13, JADE, 1 - clamp(age / 27), count, true);
+        if (swarm && source != null && age >= -18) {
+            double axis = -Math.toRadians(source.rotationYaw);
+            for (int i = 0; i < 12; i++) {
+                int lane = Math.min(i, 11 - i), row = (beat + lane) % 3;
+                double a = axis + Math.PI / 3 * (i < 6 ? -1 : 1) * (lane < 3 ? 2 : 1);
+                double r = 6.06 - 1.16 * row;
+                double x = g.x + Math.sin(a) * r, z = g.z + Math.cos(a) * r;
+                double h = row == 0 ? 11.65 : row == 1 ? 8.35 : 5.44;
+                double flare = smooth((age + 18 - lane) / 11) * q;
+                if (!low) ring(x, z, .38 + flare * .77, h, .09, HONEY, flare, 10, false);
+                streak(x, g.y + h, z, Math.sin(a) * 1.82, .51, Math.cos(a) * 1.82, .36, HONEY, flare);
+            }
+        } else if (!swarm) {
+            double glow = age < 0 ? q : smooth((14 - age) / 14);
+            if (glow > 0) spray(g.x, g.y + 10.3, g.z, 4.77 + .71 * glow, 1.27 + glow, .92 * glow, HONEY);
+        }
     }
 
     private void wing(int beat, double age) {
@@ -331,6 +435,25 @@ final class HiveField {
                 seam ? .86 : .26,
                 true);
         }
+        if (age < 0) return;
+        // Short streamers travel with the lowered wing. Leave the three-block refuge completely open.
+        int feathers = low ? 7 : 15;
+        for (int i = 0; i < feathers; i++) {
+            double u = (i + .5) / feathers, f = a + (beat == 0 ? -1 : 1) * half * u;
+            double r = 10.47 - 1.54 * u, x = g.x + Math.sin(f) * r, z = g.z + Math.cos(f) * r;
+            double trail = f + (beat == 0 ? -1 : 1) * (.13 + .29 * u);
+            double y = g.y + .27 + .83 * u + .131 * Math.cos(age * .62 + i * .7);
+            streak(
+                x,
+                y,
+                z,
+                g.x + r * Math.sin(trail) - x,
+                .33 * u,
+                g.z + r * Math.cos(trail) - z,
+                .12,
+                EDGE,
+                .92 * mesh.airVisibility(x, y, z, .8));
+        }
     }
 
     private void arc(double a, double b, double radius, double w, int color, double opacity) {
@@ -357,10 +480,12 @@ final class HiveField {
                 double t = (double) i / n, x = g.x + t * dx, z = g.z + t * dz;
                 double x1 = x + dx / n, z1 = z + dz / n;
                 double loose = .14 + .13 * Math.cos(i * 1.71 + age * .38);
-                ribbon(x + sx * weave, z + sz * weave, x1 + sx * weave, z1 + sz * weave, .1, .088, JADE, .87, true);
+                double pulse = smooth((age + 31 - i * 1.3) / 14);
+                ribbon(x + sx * weave, z + sz * weave, x1 + sx * weave, z1 + sz * weave, .1, .088, 0xca9aff, .86, true);
                 double u = weave - side * loose;
-                ribbon(x + sx * u, z + sz * u, x1, z1, .2 + .072 * taut, .042 + .025 * taut, BONE, .64 * taut, true);
-                ribbon(x1 + sx * u, z1 + sz * u, x, z, .12, .049, JADE, .83 * taut, true);
+                double h = .28 + .17 * Math.sin(age * .09 + i * 1.84) + .19 * pulse;
+                ribbon(x + sx * u, z + sz * u, x1, z1, h, .043 + .043 * taut, 0xe9d5ff, .84 * taut * pulse, true);
+                ribbon(x1 + sx * u, z1 + sz * u, x, z, .15, .056, 0xb994f9, .9 * taut * pulse, true);
                 if (!low) ribbon(
                     x + sx * u * .63,
                     z + sz * u * .63,
@@ -368,7 +493,7 @@ final class HiveField {
                     z1 + sz * u * .58,
                     .21,
                     .043,
-                    0xd7ffdd,
+                    0xddc9ff,
                     .64 * taut,
                     true);
             }
@@ -397,7 +522,7 @@ final class HiveField {
         }
     }
 
-    private void needle(double age, EntityOldEcho source) {
+    private void needle(double age, int slot) {
         double dx = g.tx - g.x, dz = g.tz - g.z, len = Math.max(.001, Math.hypot(dx, dz));
         double ux = dx / len, uz = dz / len;
         if (age < 0) {
@@ -419,23 +544,59 @@ final class HiveField {
                         true);
                 }
             }
-            if (age < -8) return;
+            if (age < -24) return;
         }
-        double wind = smooth((age + 8) / 4);
-        double x = HiveClock.needle(g.x, g.tx, source == null ? 0 : source.posX, age);
-        double z = HiveClock.needle(g.z, g.tz, source == null ? 0 : source.posZ, age);
-        double y = g.y + HiveClock.altitude(13, age);
+        double wind = smooth((age + 24) / 12);
+        double x = HiveClock.needle(g, slot, false, age), z = HiveClock.needle(g, slot, true, age);
+        double y = g.y + HiveClock.altitude(13, age, slot);
         double q = wind * mesh.airVisibility(x, y, z, .85);
-        if (age >= 0) ring(x, z, .81, .11, .059, BONE, .86, 10, true);
+        if (age >= 0) {
+            ring(x, z, .81, .11, .107, 0xff622c, .96, 12, true);
+            if (!low) ring(x, z, .69, .14, .062, BONE, .93, 12, true);
+        }
+        double pitch = .82 * smooth(-age / 8), cos = Math.cos(pitch), sin = Math.sin(pitch);
+        double reach = wind * 1.31, tail = wind * 1.13;
         for (int i = 0; i < 8; i++) {
-            double a = TAU * i / 8 + age * .15, b = a + TAU / 8;
-            double rx = .29 * Math.cos(a), ry = .29 * Math.sin(a), sx = .29 * Math.cos(b), sy = .29 * Math.sin(b);
-            mesh.air(x + uz * rx, y + ry, z - ux * rx, EDGE, .93 * q);
-            mesh.air(x + uz * sx, y + sy, z - ux * sx, 0x5b3924, .99 * q);
-            mesh.air(x + ux, y, z + uz, BONE, .98 * q);
-            mesh.air(x + uz * rx, y + ry, z - ux * rx, JADE, .83 * q);
-            mesh.air(x + uz * sx, y + sy, z - ux * sx, BONE, .91 * q);
-            mesh.air(x - ux * 2.15, y, z - uz * 2.15, HONEY, .12 * q);
+            double a = TAU * i / 8, b = a + TAU / 8;
+            double rx = .42 * Math.cos(a) * wind, ry = .39 * Math.sin(a) * wind;
+            double sx = .42 * Math.cos(b) * wind, sy = .39 * Math.sin(b) * wind;
+            double ax = x + uz * rx + ux * sin * ry, az = z - ux * rx + uz * sin * ry;
+            double bx = x + uz * sx + ux * sin * sy, bz = z - ux * sx + uz * sin * sy;
+            int tint = i % 4 == 0 ? BONE : i % 2 == 1 ? 0x5b3025 : HONEY;
+            mesh.air(ax, y + cos * ry, az, tint, q);
+            mesh.air(bx, y + cos * sy, bz, 0x613921, .99 * q);
+            mesh.air(x + ux * reach * cos, y - reach * sin, z + uz * reach * cos, BONE, q);
+            mesh.air(ax, y + cos * ry, az, EDGE, .96 * q);
+            mesh.air(bx, y + cos * sy, bz, tint, .99 * q);
+            mesh.air(x - ux * tail * cos, y + tail * sin, z - uz * tail * cos, 0x3e271f, .98 * q);
+            if (i % 4 != 0) continue;
+            mesh.air(ax, y + cos * ry, az, BONE, q);
+            mesh.air(bx, y + cos * sy, bz, EDGE, q);
+            mesh.air(
+                ax + uz * rx * .71 - ux * tail * cos,
+                y + tail * sin,
+                az - ux * rx * .71 - uz * tail * cos,
+                BONE,
+                q);
+        }
+        if (age < 0) return;
+        int n = low ? 3 : 9;
+        for (int i = 0; i < n; i++) {
+            double d = (double) i / n, lenBack = .45 + 3.5 * d;
+            double flex = Math.cos(Math.PI * d + age * .41 + slot);
+            for (int side = -1; side <= 1; side += 2) {
+                double shift = side * (.32 + .13 * flex);
+                streak(
+                    x - ux * lenBack + uz * shift,
+                    y + .21 * flex,
+                    z - uz * lenBack - ux * shift,
+                    -ux * .97,
+                    -.13,
+                    -uz * .97,
+                    .13 * (1 - d),
+                    HONEY,
+                    q * (1 - d));
+            }
         }
     }
 }

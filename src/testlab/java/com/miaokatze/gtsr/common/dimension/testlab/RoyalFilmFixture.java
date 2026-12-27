@@ -129,6 +129,7 @@ public final class RoyalFilmFixture {
     private Method tileScale;
     private final List<RoyalTake> queue = new ArrayList<>();
     private RoyalTake current;
+    private boolean followed;
     private Path folder;
     private int seen, shots, totalFrames, emptySlot, review;
     private volatile int inputs;
@@ -761,7 +762,17 @@ public final class RoyalFilmFixture {
                 scene.arena.code + "Origin",
                 new double[] { x, deck, z, scene.boss.posX, scene.boss.posY, scene.boss.posZ });
         }
-        scene.idle();
+        // Only the starter is directed. Observe the next attack before restoring the idle gate.
+        if (take == 0 || current == null
+            || !current.followUp
+            || elapsed <= 0
+            || followed && elapsed >= current.freeUntil) scene.idle();
+        else if (scene.skill() != 0 && scene.skill() != current.skill && (!followed || scene.clock() == 0)) {
+            boolean active = scene.reinforced(current.key);
+            append("chains", row(take, current.key, elapsed, scene.skill(), scene.clock(), active));
+            require(followed || active, "Reinforcement already gone before attack after " + current.key);
+            followed = true;
+        }
         if (leave) {
             if (!left) {
                 releaseKit();
@@ -859,8 +870,10 @@ public final class RoyalFilmFixture {
         if (current.gun == null && cast >= 0) scene.sample(current, actor, cast, observations);
         if (scene.tribunal()) append("judgment", scene.judgment(cast, actor));
         if (scene.observer()) append("archive", scene.archive(cast, current));
-        if (techniques && current.eye == null && cast >= 0) TechniqueTakes.follow(current, cast, mc.thePlayer);
-        if (techniques && current.eye != null && eye != null) {
+        if (techniques && "F2".equals(current.key) && cast >= 0 && (current.eye == null || eye != null)) {
+            TechniqueTakes.trackFoundry(current.eye == null ? mc.thePlayer : eye, scene.boss);
+        } else if (techniques && current.eye == null && cast >= 0) TechniqueTakes.follow(current, cast, mc.thePlayer);
+        else if (techniques && current.eye != null && eye != null) {
             eye.prevRotationPitch = eye.rotationPitch;
             eye.rotationPitch = TechniqueTakes.spectatorPitch(current, cast);
         }
@@ -904,6 +917,7 @@ public final class RoyalFilmFixture {
                 scene.boss.getHealth(),
                 current.gun != null ? TestLabReflect.field(scene.boss, "singularityWindow") : 0));
         if (++elapsed > current.end) {
+            require(!current.followUp || followed, "Natural follow-up missing for " + current.key);
             require(scene.skill() == 0 && scene.meteor() < 0, "Capture ended during an attack");
             if (current.armed && !stasisTake()) require(RaidRange.serial(actor) == serial, "Unexpected shot");
             else if (current.weapon() != null) require(RaidRange.serial(actor) > serial, "Weapon did not fire");
@@ -997,6 +1011,7 @@ public final class RoyalFilmFixture {
         System.out.println("ROYAL STAGE " + index + " floor=" + y + location());
         previousTick = 0;
         stableTicks = 0;
+        followed = false;
         elapsed = -current.before;
         cast = elapsed - 1;
         take = index;

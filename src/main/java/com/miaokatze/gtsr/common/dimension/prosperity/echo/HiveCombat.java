@@ -218,7 +218,7 @@ final class HiveCombat extends EchoIndustrialCombat {
             case 9 -> mark(CombatGeometry.LINE, 8 * side, 2, 8 * side, 22, 5);
             case 12 -> mark(CombatGeometry.POINT, 0, 0, 0, 1, 3.5);
             case 13 -> {
-                double end = 6 * j - 12 - 2 * beat;
+                double end = HiveClock.needleOffset(i);
                 yield mark(CombatGeometry.LINE, end * .45, 5, end, 24, .9);
             }
             default -> null; // H14 locks each individual footprint when its own warning starts.
@@ -384,7 +384,7 @@ final class HiveCombat extends EchoIndustrialCombat {
         if (age == -span(i, 0)) reveal(skill, i, target);
         if ((visible & 1 << i) == 0 || age >= span(i, 1)) return;
         if ((skill == 13 && age >= -8 || (skill == 2 || skill == 4 || skill == 14) && age <= 0)
-            && !HiveSpores.clear(owner, warnings[i], skill, beats[i], age)) {
+            && !HiveSpores.clear(owner, warnings[i], skill, beats[i], i, age)) {
             drop(i);
             if (skill == 2 && i == 0) {
                 drop(1);

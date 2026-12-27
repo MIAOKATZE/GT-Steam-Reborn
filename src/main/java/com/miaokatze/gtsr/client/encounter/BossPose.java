@@ -93,7 +93,8 @@ final class BossPose {
                 echo.getSkillTicks() + (double) partial,
                 echo.getCombatPhase(),
                 remaining > 0 ? FoundryClock.EXPOSED - remaining + partial : -1);
-            else if (echo.getCombatPhase() == 4) pose.sampleFoundry(0, tick, 4, -1);
+            else if (echo.getCombatPhase() == 4 || echo.foundryArmored())
+                pose.sampleFoundry(0, tick, echo.getCombatPhase(), -1);
             else pose.foundry = null;
             if (pose.foundry != null) pose.foundry.sync(echo, partial);
             if (skill == 9 && pose.foundry != null)

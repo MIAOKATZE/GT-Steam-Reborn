@@ -32,7 +32,8 @@ final class RoyalTake {
     int mode;
     boolean third;
     transient WeaponKind gun;
-    transient boolean armed;
+    transient boolean armed, followUp;
+    transient int freeUntil;
     double bossX;
 
     WeaponKind weapon() {

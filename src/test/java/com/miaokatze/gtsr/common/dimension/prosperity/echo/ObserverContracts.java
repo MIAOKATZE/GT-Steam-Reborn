@@ -45,6 +45,8 @@ public final class ObserverContracts {
         detachedParts();
         shapes();
         for (int phase = 1; phase <= 4; phase++) new ObserverContracts(phase).rotation(phase);
+        new ObserverContracts(1).drift(true);
+        new ObserverContracts(1).drift(false);
         for (int slot : new int[] { 4, 5, 7, 11 }) {
             int at = ObserverClock.contact(slot, 0);
             for (int phase = ObserverClock.phase(slot); phase <= 4; phase++) {
@@ -57,6 +59,9 @@ public final class ObserverContracts {
             new ObserverContracts(4).field(slot, false);
             new ObserverContracts(4).field(slot, true);
         }
+        new ObserverContracts(1).follow(2, ObserverCombat.SKIPPING);
+        new ObserverContracts(2).follow(3, ObserverCombat.WHITE);
+        new ObserverContracts(4).follow(9, ObserverCombat.REVERSED);
         new ObserverContracts(1).skip();
         new ObserverContracts(2).white(false);
         new ObserverContracts(2).white(true);
@@ -71,7 +76,12 @@ public final class ObserverContracts {
         DataWatcher data = body.getDataWatcher();
         data.updateObject(21, ObserverCombat.PREFIX + "arena");
         data.updateObject(25, EchoKind.DO02.ordinal());
-        windows(body, new int[][] { { 4, 60, 94 }, { 6, 0, 122 }, { 10, 13, 162 } });
+        data.updateObject(16, ObserverCombat.WHITE);
+        data.updateObject(26, ObserverClock.CINDER);
+        check(body.ignoreFrustumCheck, "negative may be in view during the next attack");
+        data.updateObject(16, 0);
+        check(!body.ignoreFrustumCheck, "spent negative releases the extra rig");
+        windows(body, new int[][] { { 3, 1, 36 }, { 4, 60, 94 }, { 6, 0, 122 }, { 10, 13, 162 } });
         data.updateObject(21, "");
         check(body.ignoreFrustumCheck, "apparition remains visible");
         data.updateObject(25, EchoKind.DC02.ordinal());
@@ -101,7 +111,7 @@ public final class ObserverContracts {
         check(AuthoredEchoAbilities.profile(EchoKind.DO02) == null, "observer never reads the retired skill table");
         int[] phases = { 1, 1, 2, 1, 2, 3, 3, 4, 4, 4, 4 };
         int[] first = { 44, 32, 36, 48, 60, 48, 52, 50, 40, 60, 80 };
-        int[] end = { 89, 69, 154, 105, 117, 133, 109, 147, 77, 175, 137 };
+        int[] end = { 89, 40, 44, 105, 117, 133, 109, 147, 48, 175, 137 };
         int[] loss = { 48, 0, 0, 64, 88, 52, 112, 88, 0, 128, 160 };
         for (int i = 0; i < first.length; i++) {
             int id = i + 1;
@@ -188,13 +198,20 @@ public final class ObserverContracts {
     private void rotation(int phase) {
         int unlocked = 0;
         for (int slot = 1; slot <= 11; slot++) if (ObserverCombat.unlocked(phase, slot)) unlocked |= 1 << slot;
-        int seen = 0;
+        int seen = 0, previous = 0, end = 0;
         for (int t = 0; t < 3000 && seen != unlocked; t++) {
             eye.tickResistance();
             mirror.tick();
             int slot = eye.getSkillId();
             if (slot > 0 && eye.getSkillTicks() == 0) {
                 check(ObserverCombat.unlocked(phase, slot), "no early ability in phase " + phase);
+                if (previous > 0) {
+                    boolean coating = ObserverClock.amount(previous, 0) == 0 || ObserverClock.amount(slot, 0) == 0;
+                    int drift = coating ? 0 : 24 - phase * 4;
+                    check(t == end + 1 + drift, "full recovery and drift " + previous + " -> " + slot);
+                } else if (phase == 1) check(t == 15 && slot == 1, "opening drift");
+                previous = slot;
+                end = t + ObserverClock.end(slot);
                 seen |= 1 << slot;
             }
             check(!has(ObserverCombat.WHITE) || !has(ObserverCombat.REVERSED), "one film per frame");
@@ -281,6 +298,54 @@ public final class ObserverContracts {
     private boolean has(int mask) {
         return (eye.getDataWatcher()
             .getWatchableObjectInt(16) & mask) != 0;
+    }
+
+    private void awaitCast(int cast) {
+        for (int t = 0; t < 600 && eye.getSkillId() != cast; t++) {
+            eye.tickResistance();
+            mirror.tick();
+        }
+        check(eye.getSkillId() == cast && eye.getSkillTicks() == 0, "rotation reaches " + cast);
+    }
+
+    private void drift(boolean cancel) {
+        if (!cancel) {
+            start(2);
+            advance(ObserverClock.end(2));
+        }
+        awaitCast(4);
+        advance(ObserverClock.end(4) - 1);
+        check(eye.getSkillId() == 4, "blade keeps its entire recovery");
+        if (cancel) mirror.cancel();
+        else tick();
+        // Cancellation leaves M2 queued. A cooling M2 yields to M1 only after the usual drift.
+        for (int t = 0; t <= 20; t++) {
+            eye.tickResistance();
+            mirror.tick();
+            check(eye.getSkillId() == (t < 20 ? 0 : cancel ? 2 : 1), "drift after blade " + t);
+        }
+    }
+
+    private void follow(int cast, int flag) throws Exception {
+        // Enter via the natural rotation, including M3 as phase two's opener.
+        awaitCast(cast);
+        int contact = ObserverClock.contact(cast, 0);
+        advance(contact);
+        check(has(flag), "coating starts on contact " + cast);
+        advance(8);
+        check(eye.getSkillId() == 0 && has(flag), "coating outlives gesture " + cast);
+        eye.tickResistance();
+        mirror.tick();
+        int next = eye.getSkillId();
+        check(next > 0 && ObserverClock.amount(next, 0) > 0 && has(flag), "next attack without idle gap " + cast);
+        if (cast != ObserverClock.NEGATIVE) return;
+        int wound = ObserverClock.contact(next, 0);
+        advance(15);
+        EntityPlayer ally = other();
+        check(shot(ally, 18, false) && loss(ally) == 18, "second exposure returns during follow-up");
+        check(!has(flag) && eye.getSkillId() == next && eye.getSkillTicks() == 15, "return keeps attack clock");
+        advance(wound - 15);
+        check(loss(player) == ObserverClock.amount(next, 0) && loss(ally) == 18, "wound keeps original target");
     }
 
     private void skip() throws Exception {

@@ -247,7 +247,14 @@ public final class CourtHeat implements BattlefieldLayer {
                 0xFF4913,
                 strength,
                 0);
-            if (!compact) light.ray(u, h, v, u, h + .072, v, .018, .004, 0xFFD476, strength, 0);
+            if (!compact) {
+                light.ray(u, h, v, u, h + .072, v, .018, .004, 0xFFD476, strength, 0);
+                if (i % 3 == 0) {
+                    double steam = strength * conduction(age, 3.6);
+                    double drift = .14 * Math.sin(age * .21 + i);
+                    light.ray(u, h + .19, v, u + drift, h + .74, v - drift, .055, .18, 0xFFD8B1, steam * .36, 0);
+                }
+            }
         }
     }
 

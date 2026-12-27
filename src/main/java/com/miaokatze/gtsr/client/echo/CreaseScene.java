@@ -4,6 +4,7 @@
 package com.miaokatze.gtsr.client.echo;
 
 import net.minecraft.client.multiplayer.WorldClient;
+import net.minecraft.util.IIcon;
 
 import com.miaokatze.gtsr.client.echo.RuinBatch.Skin;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatEffects;
@@ -97,6 +98,22 @@ final class CreaseScene extends BattlefieldScenes.Scene {
             b.transform.translation(Math.copySign(Math.min(Math.abs(i), 6.75), i), .014, at);
             lay(b, i, 0, 5, at - half, half);
             lay(b, i, 5, 12, at, half);
+            if (a > .18) {
+                // The same paving catches the light at the two facets of the passing fold.
+                BlockMotionSample cap = tile(i, (int) Math.round(at));
+                IIcon face = cap == null ? b.icon(Skin.PAVING) : cap.icon(1);
+                double width = Math.abs(i) == 7 ? .25 : .5;
+                for (int j = 4; j <= 6; j += 2) {
+                    double q = a * .23;
+                    double z = depth[5] + q * (depth[j] - depth[5]);
+                    double y = top + .024 + q * (rise[j] - top);
+                    b.face(0xF000F0);
+                    b.vertex(face, -width, top + .024, depth[5], 0, .49, 0xD8FFFF);
+                    b.vertex(face, width, top + .024, depth[5], 1, .49, 0xD8FFFF);
+                    b.vertex(face, width, y, z, 1, .49 + q * (j - 5), 0x779CAD);
+                    b.vertex(face, -width, y, z, 0, .49 + q * (j - 5), 0x779CAD);
+                }
+            }
         }
         if (b.detail == 2) return;
         double power = smooth(t, 44, 58) * (1 - smooth(t, 92, 104));

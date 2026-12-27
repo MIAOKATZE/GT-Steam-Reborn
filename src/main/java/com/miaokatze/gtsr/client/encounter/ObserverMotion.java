@@ -115,7 +115,7 @@ final class ObserverMotion {
         iris += 13 * shakeY;
     }
 
-    /** The cue ends long before the two long coatings. Join-in-progress reads the actual, watchable film. */
+    /** The cue ends long before the three coatings. Join-in-progress reads the actual, watchable film. */
     void status(EntityOldEcho eye) {
         if (authored || eye.getHealth() <= 0) return;
         int flags = eye.getDataWatcher()
@@ -165,9 +165,9 @@ final class ObserverMotion {
                 shear += 15 * (step(age - 2) - plate);
             }
             case ObserverClock.NEGATIVE -> {
-                double present = smooth(age / 34) * smooth((146 - age) / 31);
+                double present = smooth(age / 34) * smooth((ObserverClock.end(skill) - age) / 8);
                 shear += 9 * present;
-                iris += 82 * (prime - tail);
+                iris += 82 * (prime - tail * present);
                 depth -= 2 * present;
                 roll += 10 * pulse(t, 21, 9);
             }

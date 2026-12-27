@@ -78,7 +78,7 @@ public final class HiveCombatContracts {
         new HiveCombatContracts(3).tide();
         new HiveCombatContracts(3).eggs();
         new HiveCombatContracts(4).workers();
-        new HiveCombatContracts(4).blessing();
+        for (int phase = 2; phase <= 4; phase++) new HiveCombatContracts(phase).blessing();
         new HiveCombatContracts(4).guards();
         new HiveCombatContracts(4).song();
         for (int path = 0; path < 3; path++) new HiveCombatContracts(4).detachment(path);
@@ -417,14 +417,23 @@ public final class HiveCombatContracts {
         player.setPosition(0, 40, 10);
         prepare(13);
         CombatGeometry[] rows = combat.footprints();
-        for (CombatGeometry lane : rows) {
+        for (int slot = 0; slot < rows.length; slot++) {
+            CombatGeometry lane = rows[slot];
+            int bank = slot % 5 - 2;
+            double gate = Math.abs(bank) == 1 ? 3.74 : 4.9;
+            double forward = bank == 0 ? HiveClock.MOUTH_FORWARD : gate * .5;
+            double height = bank == 0 ? HiveClock.MOUTH_Y : Math.abs(bank) == 1 ? 5.44 : 8.35;
             check(
-                Math.abs(HiveClock.needle(lane.x, lane.tx, boss.posX, -8)) < 1E-8
-                    && Math.abs(HiveClock.needle(lane.z, lane.tz, boss.posZ, -8) - HiveClock.MOUTH_FORWARD) < 1E-8,
-                "all needles leave the same jaw");
+                Math.abs(HiveClock.needle(lane, slot, false, -8) - Math.signum(bank) * gate * .8660254) < 1E-8
+                    && Math.abs(HiveClock.needle(lane, slot, true, -8) - forward) < 1E-8,
+                "two tiers of side gates flank the center jaw");
             check(
-                HiveClock.altitude(13, -8) == HiveClock.MOUTH_Y && HiveClock.altitude(13, 0) == 1.35,
+                Math.abs(HiveClock.altitude(13, -8, slot) - height) < 1E-8 && HiveClock.altitude(13, 0, slot) == 1.35,
                 "needle descends before touching the lane");
+            for (int t = 0; t <= 24; t++) check(
+                HiveClock
+                    .needleHit(lane, t, HiveClock.needle(lane, slot, false, t), HiveClock.needle(lane, slot, true, t)),
+                "the visible head stays on its swept path");
         }
         for (int t = 1; t <= 102; t++) {
             int beat = t < 78 ? 0 : 1;
@@ -625,8 +634,10 @@ public final class HiveCombatContracts {
         List<EntityOldEcho> original = seed(8);
         prepare(5);
         advance(39);
+        check(boss.getSkillId() == 5 && combat.canInterruptBrood(), "the blessing is interruptible until contact");
         kill(original.remove(0));
         advance(1);
+        check(boss.getSkillId() == 0 && combat.cooldown == 0, "the gift belongs to the recipients after tick 40");
         for (EntityOldEcho unit : original) {
             check(
                 unit.getActivePotionEffect(Potion.resistance)
@@ -643,7 +654,11 @@ public final class HiveCombatContracts {
         check(!HiveBrood.blessed(units().get(7)) && damage() == 0, "no late blessing");
         EntityOldEcho saved = original.get(0);
         world.loadedEntityList.remove(saved);
-        advance(79);
+        combat.tickTimers();
+        combat.tick(player);
+        int follow = boss.getCombatPhase() == 4 ? 12 : 13;
+        check(boss.getSkillId() == follow && HiveBrood.blessed(original.get(1)), "continue during the blessing");
+        advance(78);
         EntityOldEcho returning = reload(saved);
         advance(1);
         check(

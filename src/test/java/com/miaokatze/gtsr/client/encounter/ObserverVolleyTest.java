@@ -16,6 +16,42 @@ import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverPattern;
 class ObserverVolleyTest {
 
     @Test
+    void shardsStaySolidAndLandOnTheLongAxisOfEachSlit() {
+        Vector3d shaft = new Vector3d(), wing = new Vector3d(), spine = new Vector3d();
+        for (int forward = -26; forward <= 26; forward += 2) {
+            for (int side = -2; side <= 2; side++) {
+                Vector3d port = ObserverMotion.socket(side + 2, 36, new Vector3d());
+                port.z = forward;
+                for (int q = -28; q <= 0; q++) {
+                    ObserverFields.axes(port, 6 * side, q / 4.0, shaft, wing, spine);
+                    assertEquals(1, shaft.length(), 1e-7);
+                    assertEquals(1, wing.length(), 1e-7);
+                    assertEquals(1, spine.length(), 1e-7);
+                    assertEquals(0, wing.dot(shaft), 1e-7);
+                    assertEquals(0, spine.dot(shaft), 1e-7);
+                    assertEquals(0, spine.dot(wing), 1e-7);
+                }
+                assertEquals(1, Math.abs(shaft.z), 1e-7);
+                assertEquals(1, Math.abs(wing.x), 1e-7);
+            }
+        }
+    }
+
+    @Test
+    void filmDevelopsOnContactAndPressureReboundsBeforeItsCause() {
+        double previous = 0;
+        for (int t = 0; t <= ObserverClock.contact(ObserverClock.NEGATIVE, 0); t++) {
+            double offset = ObserverNegative.separation(t);
+            assertTrue(offset >= previous && offset <= 1);
+            previous = offset;
+        }
+        assertEquals(1, previous);
+        assertEquals(1.47, CausalInjury.pressureRadius(0), 1e-7);
+        assertEquals(.81, CausalInjury.pressureRadius(4), 1e-7);
+        assertEquals(2.51, CausalInjury.pressureRadius(ObserverClock.AFTER), 1e-7);
+    }
+
+    @Test
     void allFifteenTipsLeaveTheirMirrorsAndStopOnTheLockedRow() {
         int skill = ObserverClock.VOLLEY;
         Vector3d port = new Vector3d(), tip = new Vector3d();

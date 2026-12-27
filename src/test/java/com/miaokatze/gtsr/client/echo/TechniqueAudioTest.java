@@ -49,12 +49,21 @@ class TechniqueAudioTest {
         }
 
         void send(int stage, int zone, int remaining, int direction) {
+            sendAt(0, stage, zone, remaining, direction);
+        }
+
+        void sendAt(int now, int stage, int zone, int remaining, int direction) {
             Signal signal = new Signal();
             signal.sequence = 32 + zone;
             signal.stage = stage;
             signal.duration = remaining;
             signal.direction = direction;
-            edge(signal, 0);
+            edge(signal, now);
+        }
+
+        @Override
+        int clock() {
+            return -1;
         }
 
         void send(Cue cue) {
@@ -173,6 +182,61 @@ class TechniqueAudioTest {
                 assertEquals(expected, track.sounds.size() - start, score + " beat " + beat);
             }
         }
+    }
+
+    @Test
+    void giftsKeepTheirOwnClockThroughIdleReloadAndAnyHandoffTick() {
+        for (TechniqueScore score : Arrays.asList(TechniqueScore.H5, TechniqueScore.K9)) {
+            int[] answers = score == TechniqueScore.H5 ? new int[] { 14, 23 } : new int[] { 12, 22, 34 };
+            for (int handoff = 0; handoff <= 36; handoff++) {
+                Track call = new Track(score), active = call;
+                int full = score.elapsed(1, 0, 0);
+                call.sendAt(500, 1, 0, full, 0);
+                int expected = 2;
+                for (int age = 0; age <= 35; age++) {
+                    if (age == handoff) {
+                        active = new Track(score == TechniqueScore.H5 ? TechniqueScore.H13 : TechniqueScore.K1);
+                        active.replace(call);
+                    }
+                    if (age == 7) call.sendAt(507, 1, 0, full, 0);
+                    if (age == 17) active.releaseVoices();
+                    for (int answer : answers) if (age == answer) expected++;
+                    active.advanceClock(500 + age);
+                    active.advanceClock(500 + age);
+                    assertEquals(expected, call.sounds.size(), score + " handoff " + handoff + " at " + age);
+                }
+                assertTrue(call.pending.isEmpty());
+            }
+        }
+    }
+
+    @Test
+    void lateGiftSkipsOldAnswersAndCancellationRetiresTheRest() {
+        Track call = new Track(TechniqueScore.H5);
+        call.sendAt(500, 1, 0, HiveClock.span(5, 0, 1) - 18, 0);
+        call.advanceClock(504);
+        assertTrue(call.sounds.isEmpty());
+        call.advanceClock(505);
+        assertEquals(Arrays.asList("hive.answer"), call.sounds);
+        Track decree = new Track(TechniqueScore.K9);
+        decree.sendAt(200, 1, 0, 12, 0);
+        decree.sendAt(209, 2, 0, 0, 0);
+        decree.advanceClock(234);
+        assertTrue(decree.pending.isEmpty());
+        assertEquals(Arrays.asList("king.chant", "king.knuckle"), decree.sounds);
+    }
+
+    @Test
+    void supportTailUsesTheImpactClockAndCannotOutliveTwoCasts() {
+        Track call = new Track(TechniqueScore.H5), next = new Track(TechniqueScore.H13);
+        call.send(1, 0, call.score.elapsed(1, 0, 0), 0);
+        next.replace(call);
+        next.advanceClock(14);
+        assertEquals(Arrays.asList("hive.shell", "entity.dr-11.healed", "hive.answer"), call.sounds);
+        new Track(TechniqueScore.H2).replace(next);
+        next.advanceClock(23);
+        assertEquals(3, call.sounds.size());
+        assertTrue(call.pending.isEmpty());
     }
 
     @Test
@@ -350,7 +414,7 @@ class TechniqueAudioTest {
             count += track.sounds.size();
         }
         assertEquals(62, TechniqueScore.values().length);
-        assertEquals(551, count);
+        assertEquals(549, count);
     }
 
     @Test

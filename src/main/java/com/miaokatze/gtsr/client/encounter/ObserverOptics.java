@@ -48,6 +48,7 @@ final class ObserverOptics {
 
     static void reset() {
         INGRESS.clear();
+        ObserverNegative.reset();
     }
 
     /** Freeze the incoming direction in the turning iris at contact, including the height of the shooter. */
@@ -60,7 +61,7 @@ final class ObserverOptics {
         return across * across + up * up < .004 ? Math.PI : Math.atan2(across, up);
     }
 
-    static void draw(EntityOldEcho eye, float partial) {
+    static void draw(EntityOldEcho eye, RigAsset rig, float partial) {
         if (!eye.isEntityAlive() || eye.awakening() || SingularityShaderCompat.isRenderingShadowPass()) return;
         BossPose pose = BossPose.recent(eye, partial);
         if (pose == null) return;
@@ -71,7 +72,8 @@ final class ObserverOptics {
         boolean white = (status & ObserverCombat.WHITE) != 0, reverse = (status & ObserverCombat.REVERSED) != 0;
         boolean guard = (status & ObserverCombat.SKIPPING) != 0;
         double now = eye.ticksExisted + (double) partial;
-        double inward = 0, angle = 0;
+        ObserverNegative.draw(eye, rig, white, partial);
+        double inward = 0, angle = 0, age = Double.POSITIVE_INFINITY;
         if (reverse) {
             Ripple r = INGRESS.computeIfAbsent(eye, Ripple::new);
             if (r.code != status >>> 8) {
@@ -79,7 +81,8 @@ final class ObserverOptics {
                 r.last = now;
                 r.angle = bearing(status, pose.facing(), iris);
             }
-            inward = 1 - smooth(now - r.last, 0, 10);
+            age = now - r.last;
+            inward = smooth(age, 18, 4);
             angle = r.angle;
         } else if (!INGRESS.isEmpty()) INGRESS.remove(eye);
         try (GlScope scope = new GlScope()) {
@@ -93,9 +96,21 @@ final class ObserverOptics {
             } finally {
                 GL11.glPopMatrix();
             }
+            if (guard) {
+                GL11.glPushMatrix();
+                try {
+                    GL11.glMultMatrix(pose.matrix(iris));
+                    GL11.glTranslated(0, 20, -20.8);
+                    GL11.glRotated(-90, 1, 0, 0);
+                    guard(now, eye.hurtTime > 0 && !reverse ? eye.maxHurtTime - eye.hurtTime + partial : 20);
+                } finally {
+                    GL11.glPopMatrix();
+                }
+            }
             if (!white && !reverse) return;
             GL11.glMultMatrix(pose.matrix(pupil));
-            GL11.glTranslated(0, 20, reverse ? -11.37 : -14.95);
+            // Local front changes sides when the pupil flips around z = -12.6.
+            GL11.glTranslated(0, 20, reverse ? -7.42 : -17.8);
             GL11.glRotated(-90, 1, 0, 0);
             Tessellator b = Tessellator.instance;
             b.startDrawingQuads();
@@ -115,7 +130,78 @@ final class ObserverOptics {
                     sector(phase - .27, phase + .27, 1.62, 1.76, 0, 5);
                 }
             }
+            if (reverse) {
+                color(0x70ecb0, .62);
+                b.addVertex(-5.7, 0, -.85);
+                b.addVertex(1.27, 0, 3.43);
+                b.addVertex(5.7, 0, .85);
+                b.addVertex(-1.27, 0, -3.43);
+                color(0x0d302d, .95);
+                ObserverGlass.strip(0, -1.72, 0, 1.72, .29, 0);
+                if (inward > 0) {
+                    double span = (.53 + .47 * smooth(age, 0, 3)) * inward;
+                    cracks(angle, span * 6.2, inward);
+                    color(0xc1ffdd, .93 * Math.sin(inward * Math.PI));
+                    sector(0, TAU, 6.3 * inward, 6.3 * inward + .18, 0, 48);
+                    for (int i = 0; i < 13; i++) {
+                        double a = i * 2.39996 + angle + .72 * inward;
+                        double r = (4.7 + 1.22 * Math.sin(i * 3.77)) * inward;
+                        color(JADE, inward);
+                        ObserverGlass.strip(
+                            r * Math.sin(a),
+                            r * Math.cos(a),
+                            (r + .81) * Math.sin(a + .07),
+                            (r + .81) * Math.cos(a + .07),
+                            .18 * inward,
+                            0);
+                    }
+                }
+            }
             b.draw();
+        }
+    }
+
+    /** Hit the guard as one octagonal plate. Its pressure front moves outward, opposite to a repair. */
+    private static void guard(double now, double age) {
+        Tessellator b = Tessellator.instance;
+        b.startDrawingQuads();
+        double rip = smooth(age, 12, 4);
+        for (int i = 0; i < 8; i++) {
+            double a = (i - .5) * TAU / 8, end = a + TAU / 8;
+            double glint = .5 + .5 * Math.cos(2 * a + now * .15);
+            color(HONEY, .024 + .066 * glint);
+            sector(a, end, 0, 13.5, 0, 1);
+            color(0xffba62, .94);
+            sector(a, end, 13.23, 13.5, 0, 1);
+            color(PEARL, .39 + .54 * glint);
+            sector(a, end, 11.9, 12.01, 0, 1);
+            ObserverGlass.strip(6 * Math.sin(a), 6 * Math.cos(a), 13.5 * Math.sin(a), 13.5 * Math.cos(a), .045, 0);
+            if (rip > 0) {
+                double r = 13 * smooth(age, 0, 10);
+                color(PEARL, rip * .61);
+                sector(a, end, r, r + .43, 0, 1);
+            }
+        }
+        if (rip > 0) cracks(.6, 8.6 * (.4 + .6 * smooth(age, 0, 4)), rip);
+        b.draw();
+    }
+
+    private static void cracks(double turn, double radius, double alpha) {
+        for (int i = 0; i < 7; i++) {
+            double a = turn + i * TAU / 7;
+            double length = radius * (.76 + .24 * Math.sin(5 * i + .5));
+            double x = 0, z = 0;
+            for (int k = 1; k <= 6; k++) {
+                double r = length * k / 6;
+                double da = a + .113 * Math.sin(i * 7 + k * 3.76);
+                double u = r * Math.sin(da), v = r * Math.cos(da);
+                color(HONEY, alpha * .42);
+                ObserverGlass.strip(x, z, u, v, .28, 0);
+                color(0xffefac, alpha);
+                ObserverGlass.strip(x, z, u, v, .156 - .018 * k, 0);
+                x = u;
+                z = v;
+            }
         }
     }
 

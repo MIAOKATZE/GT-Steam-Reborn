@@ -52,8 +52,8 @@ final class CourtWave {
                         + .085 * curl;
                     y[offset + k] = .086 + height * Math.max(0, h);
                     z[offset + k] = center + area.depth * Math.max(-.5, Math.min(.5, depth));
-                    double p = Math.min(1, .17 * h + foam * (.79 + 4 * ripple));
-                    color[offset + k] = (int) (18 + 226 * p) << 16 | (int) (89 + 166 * p) << 8 | (int) (133 + 122 * p);
+                    double p = Math.min(1, .14 * h + foam * (.72 + 4 * ripple));
+                    color[offset + k] = (int) (8 + 236 * p) << 16 | (int) (51 + 203 * p) << 8 | (int) (78 + 175 * p);
                 }
                 if (i == 0) continue;
                 double prev = left + area.width * (i - 1) / n;
@@ -75,7 +75,7 @@ final class CourtWave {
     }
 
     private static double crest(Area area, double x, double t) {
-        double edge = smooth(area.width * .5 - Math.abs(x - area.x), 0, .77);
+        double edge = smooth(area.width * .5 - Math.abs(x - area.x), 0, 1.32);
         double wave = .96 + .049 * sin(x * .76 + t * .137)
             + .039 * sin(x * 1.384 - t * .097)
             + .021 * sin(x * 3.44 + t * .156);

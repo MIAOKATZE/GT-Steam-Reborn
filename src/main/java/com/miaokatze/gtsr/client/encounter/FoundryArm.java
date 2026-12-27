@@ -71,6 +71,19 @@ final class FoundryArm {
         active = true;
     }
 
+    /** The hands leave their guard independently as the next wind-up takes over. */
+    void unlock(int side, double weight) {
+        if (weight <= 0) return;
+        if (!active) target(4.94 * side, 3.24, .26, 0, 0, 0);
+        hand.set(
+            hand.x + (-3 * side - hand.x) * weight,
+            hand.y + (7.63 - hand.y) * weight,
+            hand.z + (-5.68 - hand.z) * weight);
+        yaw += (-side * Math.PI * .5 - yaw) * weight;
+        pitch *= 1 - weight;
+        bank *= 1 - weight;
+    }
+
     void detach(double hook) {
         detached = true;
         this.hook = hook;

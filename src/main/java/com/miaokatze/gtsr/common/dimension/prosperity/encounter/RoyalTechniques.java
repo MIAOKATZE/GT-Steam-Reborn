@@ -53,6 +53,11 @@ public final class RoyalTechniques {
         return phase(slot) == 0 ? 0 : LENGTH[slot];
     }
 
+    /** The guards carry the oath after waking. Only the order itself occupies the throne. */
+    public static int recovery(int slot) {
+        return slot == EntitySilentKing.SKILL_EDICT ? WAKE : length(slot) - 1;
+    }
+
     public static int count(int slot) {
         return phase(slot) == 0 ? 0 : BEATS[slot];
     }

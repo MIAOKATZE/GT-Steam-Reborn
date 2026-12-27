@@ -29,11 +29,12 @@ public final class SunderPose {
         recover = ramp(t, 124, 168);
         x = -2.12 + 5.54 * grab - 3.42 * swing;
         y = -4.42 + 5.26 * ramp(t, 24, 34)
+            - .47 * pulse(t, 34, 39)
             + 16.01 * ramp(t, 38, 55)
             - 5.89 * catchQ
             + 4.21 * carry
             - 19.61 * swing
-            + .21 * pulse(t, 108, 114);
+            + .36 * pulse(t, 108, 114);
         z = 4.83 - 5.36 * grab + .53 * swing;
         // Local X runs along the girder. After the strike it points down the lane, local Z points into the floor.
         frame = new Matrix4d().translation(x, y, z)

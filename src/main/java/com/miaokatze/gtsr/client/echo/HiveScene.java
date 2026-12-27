@@ -191,22 +191,37 @@ public final class HiveScene extends BattlefieldScenes.Scene {
                     .085);
             }
         }
-        boolean singing = HiveBrood.enhanced(unit);
-        if (!singing && !HiveBrood.blessed(unit)) return remaining;
+        boolean singing = HiveBrood.enhanced(unit), gift = HiveBrood.blessed(unit);
+        if (!singing && !gift) return remaining;
         EntityOldEcho queen = HiveBrood.source(unit);
         if (queen == null || singing && queen.hiveVoiceMask() == 0) return remaining;
         double pulse = .5 + .5 * Math.cos((queen.ticksExisted + partial) * .26 - .49 * (unit.getEntityId() & 7));
-        gland(l, singing ? MINT : NECTAR, .24 + .34 * pulse, x, y + unit.height * .62, z, .51 + .37 * pulse);
+        gland(l, NECTAR, .39 + .42 * pulse, x, y + unit.height * .62, z, .71 + .46 * pulse);
+        if (gift) {
+            // Regeneration glints stay on the actual recipients as the queen turns to attack.
+            double t = unit.ticksExisted + partial;
+            for (int i = 0; i < (low ? 1 : 3); i++) {
+                double u = (t * .031 + i / 3.) % 1;
+                double size = .32 * Math.sin(Math.PI * u), a = t * .043 + i * 2.4 + unit.getEntityId();
+                double r = Math.max(.72, unit.width * .81);
+                double px = x + r * Math.sin(a), pz = z + r * Math.cos(a);
+                double py = y + .21 + u * (unit.height + .82);
+                double dx = ActiveRenderInfo.rotationX * size, dz = ActiveRenderInfo.rotationZ * size;
+                l.beam(TechniqueLight.EDGE, MINT, 1, px - dx, py, pz - dz, px + dx, py, pz + dz, size, size);
+                l.beam(TechniqueLight.EDGE, MINT, 1, px, py - size, pz, px, py + size, pz, size, size);
+                if (!low) gland(l, MINT, .41, px, py, pz, 2.65 * size);
+            }
+        }
         return remaining;
     }
 
     /** Egg ejection precedes touchdown by 23 ticks. Other summons leave their gates on the contact beat. */
     private static double breath(int id, double time) {
-        if (id != 1 && id != 3 && id != 5 && id != 7 && id != HiveClock.CHORUS && id != 12) return 0;
-        int lead = id == HiveClock.CHORUS || id == 5 ? 34 : id == 3 ? 24 : 12;
+        if (id != 1 && id != 3 && id != 5 && id != 7 && id != HiveClock.CHORUS && id != 12 && id != 13) return 0;
+        int lead = id == HiveClock.CHORUS || id == 5 ? 34 : id == 3 ? 24 : id == 13 ? 21 : 12;
         double strength = 0;
         for (int i = 0; HiveClock.contact(id, i) >= 0; i++) {
-            double age = time - HiveClock.contact(id, i) + (id == 7 ? 23 : 0);
+            double age = time - HiveClock.contact(id, i) + (id == 7 ? 23 : id == 13 ? 8 : 0);
             strength = Math.max(strength, smooth(age, -lead, -1) * (1 - smooth(age, 0, 12)));
         }
         return strength;
@@ -224,7 +239,7 @@ public final class HiveScene extends BattlefieldScenes.Scene {
             // Shared with the actual DR18 launch positions. Only the lower six open for the eggs and pollen.
             boolean sides = id == 1 || id == 12;
             int first = sides ? 0 : id == 3 || id == 7 ? 2 : 1;
-            int last = id == 12 ? 2 : id == 1 ? 1 : first;
+            int last = id == 12 || id == 13 ? 2 : id == 1 ? 1 : first;
             // The lit pair follows the next bank to discharge. The other openings keep their subtler glow.
             int bank = id == 12 ? Math.max(0, (int) ((time - 30) / 20)) % 3 : last;
             double fall = id == 3 ? smooth(time - HiveClock.contact(3, 0), 0, 2.5) : 0;
@@ -233,12 +248,13 @@ public final class HiveScene extends BattlefieldScenes.Scene {
                 double radius = 4.82 - row * 1.16 + 1.24 * glow;
                 double h = y + (row == 0 ? 11.65 : row == 1 ? 8.35 : 5.44);
                 for (int i = 0; i < 6; i++) {
+                    if (id == 13 && i != 1 && i != 5) continue;
                     if (sides && (i % 3 == 0 || id == 1 && (i == 2 || i == 4))) continue;
                     if (id == 1 && time > 48 && (time < 64 ? i == 1 : i == 5)) continue;
                     double a = heading + i * Math.PI / 3;
                     double dx = Math.sin(a), dz = Math.cos(a);
                     double px = x + radius * dx, pz = z + radius * dz;
-                    int color = id == HiveClock.CHORUS ? MINT : NECTAR;
+                    int color = id == HiveClock.CHORUS ? PEARL : NECTAR;
                     if (row == bank && (i == 1 || i == 5 || i == 0)) {
                         double reach = radius + (front - radius) * fall;
                         remaining = focus(
@@ -268,17 +284,26 @@ public final class HiveScene extends BattlefieldScenes.Scene {
             }
         }
         if (voices == 0) return remaining;
-        // A pulse climbs the six live ribs of the protective membrane. Other attacks do not reset it.
+        // Six highlights climb the honeycomb independently of the mother's next cast.
         double t = queen.ticksExisted + partial, strength = .65 + .35 * Math.min(1, voices / 12.);
         for (int i = 0; i < 6; i++) {
             double a = heading + i * Math.PI / 3 + t * .004, dx = Math.sin(a), dz = Math.cos(a);
             double u = (t / 49 + i / 6.) % 1, pulse = Math.sin(Math.PI * u) * strength;
-            double r = u < .48 ? 4.73 + 1.54 * u / .48 : 4.18 + 2.09 * (1 - u) / .52;
-            double h = y + 1.1 + 12.1 * u;
+            double r = 9.14 * Math.sin(.4 + 2.28 * u);
+            double h = y + 8.12 - 9.13 * Math.cos(.4 + 2.28 * u);
             if ((i & 1) == 0) {
-                remaining = focus(l, remaining, MINT, .97 * pulse, x + dx * r, h, z + dz * r, .89 + .59 * pulse, 2.64);
+                remaining = focus(
+                    l,
+                    remaining,
+                    NECTAR,
+                    .97 * pulse,
+                    x + dx * r,
+                    h,
+                    z + dz * r,
+                    .89 + .59 * pulse,
+                    2.64);
             } else {
-                gland(l, MINT, .43 * pulse, x + dx * r, h, z + dz * r, .86 + .75 * pulse);
+                gland(l, PEARL, .43 * pulse, x + dx * r, h, z + dz * r, .86 + .75 * pulse);
                 if (i != 3) remaining = focus(
                     l,
                     remaining,
@@ -292,16 +317,16 @@ public final class HiveScene extends BattlefieldScenes.Scene {
             }
             if (low) continue;
             double v = Math.max(0, u - .17);
-            double back = v < .48 ? 4.73 + 1.54 * v / .48 : 4.18 + 2.09 * (1 - v) / .52;
+            double back = 9.14 * Math.sin(.4 + 2.28 * v);
             l.beam(
                 TechniqueLight.SPARK,
-                0x89fdd6,
+                PEARL,
                 .62 * pulse,
                 x + dx * r,
                 h,
                 z + dz * r,
                 x + dx * back,
-                y + 1.1 + 12.1 * v,
+                y + 8.12 - 9.13 * Math.cos(.4 + 2.28 * v),
                 z + dz * back,
                 .6,
                 .2);

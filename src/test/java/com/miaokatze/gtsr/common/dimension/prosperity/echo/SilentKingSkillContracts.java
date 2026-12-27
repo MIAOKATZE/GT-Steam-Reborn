@@ -390,6 +390,11 @@ final class SilentKingSkillContracts {
         for (int t = 1; t <= 240; ++t) {
             tick();
             check(!king.pullBySingularity() && king.getGuardCount() == 50, "command and shield cannot be interrupted");
+            if (t == 40) check(king.getSkillId() == 0, "wake releases the order immediately");
+            if (t == 41) {
+                int id = king.getSkillId();
+                check(id == 1 || id == 2 || id == 4, "attack while all fifty guards are alive");
+            }
             if (t == 39 || t == 40) {
                 EntityResidualOathguard[] now = row();
                 for (int i = 0; i < now.length; i++)

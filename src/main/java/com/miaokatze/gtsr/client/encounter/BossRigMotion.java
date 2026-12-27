@@ -164,7 +164,7 @@ public final class BossRigMotion {
                     bend = -5 * pulse(114, 141);
                 }
                 case EntitySilentKing.SKILL_EDICT -> {
-                    double tap = hold(10, 32, 34, 40), salute = hold(42, 70, 88, 124);
+                    double tap = hold(2, 10, 12, 16), salute = hold(13, 24, 30, 40);
                     for (int s = -1; s <= 1; s += 2) (s < 0 ? left : right).set(
                         .25 * salute,
                         -s * 45 * salute,
@@ -173,9 +173,9 @@ public final class BossRigMotion {
                         0,
                         28 * tap + 42 * salute,
                         s * 67 * salute);
-                    nod = -9 * pulse(29, 55) + 5 * salute;
+                    nod = -9 * pulse(9, 21) + 5 * salute;
                     seal = 85 * salute;
-                    mantle = pulse(26, 78);
+                    mantle = pulse(10, 40);
                 }
                 case EntitySilentKing.SKILL_WELL -> {
                     double up = hold(0, 25, 134, 160), pass = hold(53, 76, 130, 154);

@@ -200,8 +200,9 @@ final class HiveMotion {
                 case 13 -> {
                     muzzle(t);
                     for (int n = 1; n < 3; n++) {
-                        excite(6 * n + 1, pulse(t + 2, 12, 7));
-                        excite(6 * n + 5, pulse(t + 2, 12, 7));
+                        double open = smooth((t + 21) / 12) * smooth((8 - t) / 8);
+                        excite(6 * n + 1, open);
+                        excite(6 * n + 5, open);
                     }
                     heave += .31 * draw;
                     stroke(0, t, 19, 30);

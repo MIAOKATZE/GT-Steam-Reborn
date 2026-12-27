@@ -286,10 +286,11 @@ final class HiveRetinue {
     private static void thread(EntityOldEcho unit, double chest, float partial, boolean chorus, boolean low,
         double light) {
         EntityOldEcho queen = HiveBrood.source(unit);
-        if (queen == null || (chorus ? queen.hiveVoiceMask() == 0 : queen.getSkillId() != 5)) return;
+        if (queen == null || (chorus ? queen.hiveVoiceMask() == 0 : !HiveBrood.blessed(unit))) return;
         int offset = unit.getEntityId() & 7;
-        double age = chorus ? (queen.ticksExisted + 13 * offset) % 103 : queen.getSkillTicks() - 40;
-        if (age < 0 || age >= (chorus ? 22 : HiveClock.BLESSING)) return;
+        // The tracked GIFT bit follows the recipient, including late joins and simultaneous attacks.
+        double age = chorus ? (queen.ticksExisted + 13 * offset) % 103 : queen.ticksExisted;
+        if (chorus && age >= 22) return;
         double dx = queen.lastTickPosX - unit.lastTickPosX, dz = queen.lastTickPosZ - unit.lastTickPosZ;
         dx += partial * (queen.posX - unit.posX - dx);
         dz += partial * (queen.posZ - unit.posZ - dz);
@@ -297,8 +298,7 @@ final class HiveRetinue {
         double length = Math.max(.1, Math.hypot(dx, dz));
         double sx = dz / length, sz = -dx / length;
         double q = age + partial;
-        double opacity = light * (chorus ? Math.sin(q * Math.PI / 22)
-            : HiveClock.smooth((q + 1) / 4) * HiveClock.smooth((HiveClock.BLESSING - q) / 12));
+        double opacity = light * (chorus ? Math.sin(q * Math.PI / 22) : low ? .58 : .86);
         double head = chorus ? q / 22 : 1 - ((q + offset) % 36) / 36;
         int parts = low ? 6 : 12;
         for (int i = 0; i < parts; i++) {
@@ -307,7 +307,7 @@ final class HiveRetinue {
             if (chorus && glint == 0) continue;
             double y = chest + u * height + 7 * u * (1 - u);
             double y1 = chest + v * height + 7 * v * (1 - v);
-            double w = .043 + .126 * glint;
+            double w = .066 + .17 * glint;
             GL11.glColor4d(chorus ? .27 : 1, .75, chorus ? .79 : .14, (.39 + .51 * glint) * opacity);
             GL11.glVertex3d(dx * u - sx * w, y, dz * u - sz * w);
             GL11.glVertex3d(dx * u + sx * w, y, dz * u + sz * w);
@@ -338,31 +338,13 @@ final class HiveRetinue {
     static void veil(EntityOldEcho queen, float partial) {
         if (!queen.isEntityAlive()) return;
         HiveScene.offer(queen, 0);
-        boolean chorus = queen.hiveVoiceMask() > 0;
+        HiveWard.draw(queen, partial);
         double age = queen.getSkillId() == 3 ? queen.getSkillTicks() + partial - HiveClock.contact(3, 0) : -1;
-        boolean grains = age > 3 && age < 21;
-        if (!chorus && !grains) return;
-        double time = queen.ticksExisted + partial;
+        if (age <= 3 || age >= 21) return;
         try (GlScope scope = new GlScope()) {
             begin();
             try {
-                if (grains) settling(age);
-                if (!chorus) return;
-                for (int i = 0; i < 18; i++) {
-                    double a = i * TAU / 18 + time * .004, b = a + TAU / 18, mid = .5 * (a + b);
-                    double pulse = .5 + .5 * Math.cos(a * 3 - time * .14);
-                    double radius = 6.2 + .17 * pulse, height = 6.5 + .75 * pulse;
-                    // The fine seams still mark the shield when the surface lights pass behind the hive.
-                    for (int sign = -1; sign <= 1; sign += 2) {
-                        double edge = sign == -1 ? a : b;
-                        vertex(edge, radius, height, 0x92eccb, .51);
-                        vertex(edge - .009 * sign, radius, height, 0x67efda, .44);
-                        vertex(mid, 4.73, 1.1, 0x53bb92, .19);
-                        vertex(edge, radius, height, 0x92eccb, .46);
-                        vertex(edge - .009 * sign, radius, height, 0xffebab, .38);
-                        vertex(mid, 4.18, 13.2, 0x53bb92, .22);
-                    }
-                }
+                settling(age);
             } finally {
                 GL11.glEnd();
             }

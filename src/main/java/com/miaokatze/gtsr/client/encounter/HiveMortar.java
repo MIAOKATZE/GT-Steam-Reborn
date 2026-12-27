@@ -55,7 +55,7 @@ final class HiveMortar {
         dist = Math.sqrt(ex * ex + ey * ey + ez * ez);
         if (dist < .55) return 0;
         low = compact || budget < FULL || dist > 42;
-        size = impact ? g.radius * .25 : mother ? .88 : .56;
+        size = impact ? g.radius * .25 : mother ? 1.03 : .68;
         opacity = smooth((dist - size * 1.32) / 1.4) * seated;
         if (impact) opacity *= .45 + .55 * smooth((dist - 2) / 3);
         if (opacity <= 0) return 0;
@@ -118,6 +118,13 @@ final class HiveMortar {
                 rim(i, .55, -1.1, .07, DEW, .88);
                 point(X[i] * .35, Y[i] * .35 - .21 * wake, -1.1 - wake * (1.45 + flex), DEW, 0);
             }
+        }
+        // Twin wakes split along the same seam as the two yolks.
+        if (wake > 0) for (int side = -1; side <= 1; side += 2) {
+            double y = .12 * Math.sin(age * .47);
+            point(side * .61, y, -.73, GOLD, .94);
+            point(side * .41, y + .12, -.82, PEARL, .8);
+            point(side * .84, y - .12, -1.34 - wake * 2.09, WAX, 0);
         }
     }
 

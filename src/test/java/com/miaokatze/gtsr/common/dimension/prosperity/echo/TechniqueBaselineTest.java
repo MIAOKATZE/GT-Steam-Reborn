@@ -160,7 +160,7 @@ class TechniqueBaselineTest {
         assertEquals(62, keys.size());
         assertEquals(105, events);
         assertEquals(263, areas);
-        assertEquals(10832, frames);
+        assertEquals(11784, frames);
     }
 
     @Test
@@ -174,6 +174,15 @@ class TechniqueBaselineTest {
             String key = entry.getKey();
             int id = n(m, "slot");
             assertTrue(slots.add(key.substring(0, 1) + id), key);
+            if (m.has("releaseAt")) {
+                int release = switch (key.charAt(0)) {
+                    case 'F' -> FoundryClock.recovery(id);
+                    case 'H' -> HiveClock.recovery(id);
+                    case 'K' -> RoyalTechniques.recovery(id);
+                    default -> throw new AssertionError(key);
+                };
+                assertEquals(n(m, "releaseAt"), release, key);
+            }
             int beat = 0;
             for (JsonElement value : m.getAsJsonArray("events")) {
                 JsonObject event = value.getAsJsonObject();

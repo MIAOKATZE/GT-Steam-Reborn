@@ -161,11 +161,14 @@ final class ThroneLight {
     private void fragments(Tessellator b, EntityPlayer p) {
         // Undo only the body's inversion. The fragments rise vertically while the limbs turn behind them.
         double fade = Math.max(fall, unit((RoyalGravity.HOLD - age) / 1.5));
-        for (int i = 0; i < (fine ? 9 : 4); i++) {
+        // Lift two interleaved streams of flecks. As gravity reverses, their helix tightens before the drop.
+        double turnOver = unit(age / RoyalGravity.INVERTED);
+        double coil = Math.sin(Math.PI * turnOver);
+        for (int i = 0; i < (fine ? 16 : 6); i++) {
             double phase = age * .027 + i * .381966 + (p.getEntityId() & 15) * .053;
             phase -= Math.floor(phase);
-            double a = i * 2.4 + age * .036;
-            double r = 12 + (i % 3) * 2;
+            double a = i * Math.PI + phase * 4.8 + age * .036 + turnOver * Math.PI;
+            double r = 13 + (i % 3) * 2 + 6 * coil - 2 * fall;
             basis.translation(0, 8.75, 0)
                 .rotateZ(turn)
                 .translate(Math.cos(a) * r, (1 - 2 * phase) * 21, Math.sin(a) * r);

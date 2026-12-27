@@ -21,7 +21,7 @@ class RoyalSceneTest {
 
     private static final class Trace extends RuinBatch {
 
-        int faces, pieces, cards, plates, core;
+        int faces, pieces, cards, plates, core, tilted;
         double high, center, sum;
         final boolean[] steps = new boolean[216];
 
@@ -52,8 +52,12 @@ class RoyalSceneTest {
             assertEquals(1, transform.determinant(), 1e-6);
             double x = transform.m30(), y = transform.m31(), z = transform.m32();
             high = Math.max(high, y + h * .5);
-            sum += x;
-            ++pieces;
+            // Measure the centroid of the orbiting debris independently of the tilted floor.
+            if (h != .92) {
+                sum += x;
+                ++pieces;
+            }
+            if (skin == Skin.HEARTH && Math.abs(y) < .55 && h == .92 && transform.m11() < .99) tilted++;
             if (skin == Skin.AMBER) {
                 ++core;
                 center = y;
@@ -86,6 +90,19 @@ class RoyalSceneTest {
         b.detail = detail;
         scene.draw(b, t);
         return b;
+    }
+
+    @Test
+    void liftedFloorHasAViewDependentWallAndAFixedBed() {
+        assertEquals(1.72, VerdictScene.pitDepth(0, 0, 0, 12, 0));
+        assertEquals(.5, VerdictScene.pitDepth(6, 0, -4, 5, 0), 1E-6);
+        for (int i = -70; i <= 70; i++) {
+            double x = i / 10.;
+            double d = VerdictScene.pitDepth(x, 0, -12, 1.6, 0);
+            assertTrue(d >= 0 && d <= 1.72);
+            assertEquals(d, VerdictScene.pitDepth(0, x, 0, 1.6, -12), 1E-6);
+            if (d < 1.72) assertEquals(7, x + d * (x + 12) / 1.6, 1E-6);
+        }
     }
 
     @Test
@@ -123,6 +140,9 @@ class RoyalSceneTest {
         assertTrue(start.cards > 12 && end.cards > 12 && end.pieces > 24);
         assertTrue(start.sum / start.pieces > 3 && end.sum / end.pieces < -4);
         assertTrue(start.high > 10 && end.high > 7);
+        assertEquals(20, end.tilted);
+        assertEquals(20, draw(well, 90, 2).tilted);
+        assertEquals(0, draw(well, 167, 0).tilted);
         assertTrue(draw(well, 90, 2).cards < end.cards);
         assertEquals(0, draw(well, 194, 0).pieces);
     }

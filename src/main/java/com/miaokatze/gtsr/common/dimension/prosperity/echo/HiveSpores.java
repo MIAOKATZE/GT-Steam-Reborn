@@ -32,17 +32,17 @@ final class HiveSpores {
                 Vec3.createVectorHelper(player.posX, player.posY + player.getEyeHeight(), player.posZ)) == null;
     }
 
-    static boolean clear(EntityOldEcho owner, CombatGeometry g, int skill, int beat, int age) {
+    static boolean clear(EntityOldEcho owner, CombatGeometry g, int skill, int beat, int slot, int age) {
         if (skill == HiveClock.SPORE) return clear(owner, g, beat, age + HiveClock.contact(skill, beat));
         int launch = skill == 4 ? -31 : skill == 14 ? -33 : -8;
         if (age < launch) return true;
         int before = Math.max(launch, age - 1);
         double x0, z0, x, z;
         if (skill == 13) {
-            x0 = HiveClock.needle(g.x, g.tx, owner.posX, before);
-            z0 = HiveClock.needle(g.z, g.tz, owner.posZ, before);
-            x = HiveClock.needle(g.x, g.tx, owner.posX, age);
-            z = HiveClock.needle(g.z, g.tz, owner.posZ, age);
+            x0 = HiveClock.needle(g, slot, false, before);
+            z0 = HiveClock.needle(g, slot, true, before);
+            x = HiveClock.needle(g, slot, false, age);
+            z = HiveClock.needle(g, slot, true, age);
         } else {
             double v = HiveClock.travel(skill, before), u = HiveClock.travel(skill, age);
             double dx = g.x - g.tx, dz = g.z - g.tz;
@@ -53,7 +53,7 @@ final class HiveSpores {
         }
         if (owner.hasBattlefield() && !owner.battlefieldContains(x, owner.battlefieldY(), z)) return false;
         return EchoCombatProjectile.loaded(owner.worldObj, x0, z0, x, z) && owner.worldObj.rayTraceBlocks(
-            Vec3.createVectorHelper(x0, g.y + HiveClock.altitude(skill, before), z0),
-            Vec3.createVectorHelper(x, g.y + HiveClock.altitude(skill, age), z)) == null;
+            Vec3.createVectorHelper(x0, g.y + HiveClock.altitude(skill, before, slot), z0),
+            Vec3.createVectorHelper(x, g.y + HiveClock.altitude(skill, age, slot), z)) == null;
     }
 }

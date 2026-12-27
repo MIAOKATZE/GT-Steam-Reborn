@@ -3,7 +3,9 @@
 
 package com.miaokatze.gtsr.common.dimension.testlab;
 
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.util.MathHelper;
 
 import com.github.bsideup.jabel.Desugar;
 import com.google.gson.Gson;
@@ -23,7 +25,7 @@ final class TechniqueTakes {
     private static final Mark[] ALL = {
         new Mark("F1", "dc-02", 1, 1, 110, -1.5, -11.7, -7, -26, point(-16, 5.7, -8), point(0, 5.2, -5)),
         new Mark("F3", "dc-02", 2, 1, 136, 0, -16, 0, -19, point(-19, 6.5, -9), point(0, 5.9, -10)),
-        new Mark("F2", "dc-02", 3, 2, 127, 0, -13, 0, -25, point(-13, 7, -13), point(0, 6, -1)),
+        new Mark("F2", "dc-02", 3, 2, 1048, 0, -13, 0, -25, point(-20, 9, -13), point(0, 6, 0)),
         new Mark("F4", "dc-02", 4, 2, 125, 0, -7.8, 0, -24, point(-9, 7.8, -15), point(0, 4, -6.4)),
         new Mark("F5", "dc-02", 5, 3, 162, 0, -13, 0, -19, point(19, 13, -16), point(0, 5, -9)),
         new Mark("F6", "dc-02", 6, 3, 134, 0, -11.5, 0, -29, point(10, 6, -12), point(0, 6, 0)),
@@ -129,6 +131,18 @@ final class TechniqueTakes {
         };
     }
 
+    /** The armoured boss circles its target long after the plates close. Only turn the camera. */
+    static void trackFoundry(EntityPlayer camera, Entity boss) {
+        double dx = boss.posX - camera.posX, dz = boss.posZ - camera.posZ;
+        double dy = boss.posY + 6 - (camera.posY + 1.62 - camera.yOffset);
+        float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+        float pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz)));
+        camera.prevRotationYaw = camera.rotationYaw;
+        camera.prevRotationPitch = camera.rotationPitch;
+        camera.rotationYaw += Math.max(-12, Math.min(12, MathHelper.wrapAngleTo180_float(yaw - camera.rotationYaw)));
+        camera.rotationPitch += Math.max(-6, Math.min(6, pitch - camera.rotationPitch));
+    }
+
     /** These turns are ordinary player input. Never rotate a captured or inverted player. */
     static void follow(RoyalTake shot, int age, EntityPlayer player) {
         if ("do-01".equals(shot.arenaCode)) {
@@ -148,7 +162,8 @@ final class TechniqueTakes {
         }
         double pan = 0;
         double pitch = switch (shot.key) {
-            case "F4" -> 20 * ease(age, 19, 41) * (1 - ease(age, 64, 99));
+            case "F1" -> 37 * ease(age, 19, 39) * (1 - ease(age, 51, 79));
+            case "F4" -> 46 * ease(age, 19, 52) * (1 - ease(age, 64, 99));
             case "F5", "F7", "F8" -> 17 * ease(age, 17, 46) * (1 - ease(age, 100, 128));
             case "F9" -> -10 * ease(age, 36, 68);
             case "F10" -> -28 * ease(age, 8, 39) + 49 * ease(age, 49, 65) - 21 * ease(age, 76, 121);
@@ -297,6 +312,14 @@ final class TechniqueTakes {
             }
         }
         RoyalTake take = RoyalTake.parse(shot, new FilmStage(code(index)).arena);
+        take.followUp = setup.has("followUp") && setup.get("followUp")
+            .getAsBoolean();
+        if (setup.has("freeUntil")) {
+            take.freeUntil = setup.get("freeUntil")
+                .getAsInt();
+            if (!take.followUp || take.freeUntil < 1 || take.freeUntil >= take.end)
+                throw new IllegalArgumentException("Invalid free combat window");
+        }
         if (setup.has("armed") && setup.get("armed")
             .getAsBoolean()) {
             if (take.weapon() != null) throw new IllegalArgumentException("Two weapons on one take");

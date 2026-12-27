@@ -101,6 +101,39 @@ final class VerdictScene extends BattlefieldScenes.Scene {
         return (.41 + .15 * variation) * (1 - .84 * smooth(radius, 2.6, 7));
     }
 
+    /** Intersect the sight ray beyond a lifted tile with the shaft wall or its bed, whichever comes first. */
+    static double pitDepth(double x, double z, double eyeX, double eyeY, double eyeZ) {
+        double dx = x - eyeX, dz = z - eyeZ;
+        double a = dx * dx + dz * dz, b = x * dx + z * dz;
+        double inside = 49 - x * x - z * z;
+        if (inside < 0 || eyeY <= 0) return 0;
+        if (a < 1E-8) return 1.72;
+        return Math.min(1.72, eyeY * (Math.sqrt(b * b + a * inside) - b) / a);
+    }
+
+    // Project the two courses of masonry onto the open tile. This also works under an external shader pack.
+    private static void cutaway(RuinBatch b, Brick p, double top, double scar) {
+        int n = b.detail == 0 ? 2 : 1;
+        b.transform.translation(p.x - .5, top, p.z - .5);
+        for (int i = 0; i < n; ++i) for (int j = 0; j < n; ++j) {
+            if (b.full()) return;
+            double x = p.x - .5 + (i + .5) / n, z = p.z - .5 + (j + .5) / n;
+            double depth = pitDepth(x, z, b.eyeX, b.eyeY - top, b.eyeZ);
+            if (depth <= 0) continue;
+            boolean wall = depth < 1.72;
+            Skin skin = wall ? depth < .67 ? Skin.CROWN : Skin.ROOT : Skin.PATINA;
+            double shade = 1 - scar * (p.occlusion * .4 + .21 + .37 * depth);
+            int topColor = RuinBatch.color(wall ? 0xffdda6 : 0x8bcebc, shade, .46 * scar * Math.exp(-depth * 3));
+            int baseColor = RuinBatch.color(wall ? 0x96a798 : 0x73b0a3, shade * .86, 0);
+            b.face(0xB000C0);
+            double u = (double) i / n, v = (double) j / n, du = 1.0 / n;
+            b.vertex(b.icon(skin), u, 0, v, u, v, topColor);
+            b.vertex(b.icon(skin), u + du, 0, v, u + du, v, topColor);
+            b.vertex(b.icon(skin), u + du, 0, v + du, u + du, v + du, baseColor);
+            b.vertex(b.icon(skin), u, 0, v + du, u, v + du, baseColor);
+        }
+    }
+
     /** Integer shell slots leave a continuous, hollow inner wall at eye level. Build and shuffle once. */
     private static Brick[] masonry() {
         List<Brick> shell = new ArrayList<>();
@@ -143,6 +176,9 @@ final class VerdictScene extends BattlefieldScenes.Scene {
         double center = RoyalGravity.verdictHeight(Math.min(t, RoyalGravity.IMPACT), 1.06);
         double aperture = (1 - smooth(t, 167, 195)) * smooth(t, 137, 158);
         double lip = .94 * smooth(t, 164, 189) * (1 - smooth(t, 194.4, 196));
+        double eyeDistance = b.eyeX * b.eyeX + b.eyeZ * b.eyeZ + (b.eyeY - center) * (b.eyeY - center);
+        boolean inside = eyeDistance < 2.5 * 2.5;
+        double glow = inside || b.detail == 2 ? 0 : 1 - smooth(t, 215, 223);
         for (Brick p : BRICKS) {
             if (b.full()) return;
             double x = p.x, y = .54, z = p.z, rx = 0, ry = 0, rz = 0, size = 1, heat = 0;
@@ -176,11 +212,12 @@ final class VerdictScene extends BattlefieldScenes.Scene {
             } else {
                 if (t < p.lift - 3) continue;
                 y = -.51;
-                if (floor != null && t > p.lift && t < 265) {
+                if (floor != null && t > p.lift
+                    && t < 265
+                    && !(inside && t >= RoyalGravity.SEALED && t < RoyalGravity.IMPACT)) {
                     double scar = smooth(t, p.lift, p.lift + 5) * (1 - smooth(t, 222 + f * 18, 251 + g * 14));
                     if (scar > .01) {
-                        b.transform.translation(x, floor.top - this.y + .015, z);
-                        b.box(Skin.ROOT, floor, 1, .012, 1, 1 - p.occlusion * scar, 0);
+                        cutaway(b, p, floor.top - this.y + .019, scar);
                     }
                 }
             }
@@ -259,6 +296,15 @@ final class VerdictScene extends BattlefieldScenes.Scene {
             b.transform.translation(x, y, z)
                 .rotateXYZ(rx, ry, rz);
             b.box(p.skin, floor, size, size, size, 1, p.skin == Skin.AMBER ? Math.max(.94, heat) : heat);
+            // Recessed amber lining behind the outer bricks, never across the captive's sight line.
+            if (glow > .01 && t > p.close - 14 && p.bulk > .88 && (p.index & 1) == 0) {
+                double pulse = glow * smooth(t, p.close - 14, p.close)
+                    * (.75 + .23 * Math.sin(p.azimuth * 4 - .29 * t + p.by));
+                b.transform.translation(x * .93, center + (y - center) * .93, z * .93)
+                    .rotateY(Math.atan2(x, z))
+                    .rotateX(-Math.atan2(y - center, Math.hypot(x, z)));
+                b.card(Skin.EMBER, size * 1.32 * pulse, size * 1.42 * pulse, 0xffac46);
+            }
         }
         if (b.detail == 2) return;
         if (t > 116 && t < 258) storm(b, t, center);

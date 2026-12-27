@@ -190,7 +190,12 @@ public class EntityOldEcho extends EntityEncounterBase
         // Watcher metadata can be applied before a preview body belongs to a world.
         if (ignoreFrustumCheck || worldObj == null || !worldObj.isRemote) return;
         if (kind == EchoKind.DO02) {
+            if ((dataWatcher.getWatchableObjectInt(16) & ObserverCombat.WHITE) != 0) {
+                ignoreFrustumCheck = true;
+                return;
+            }
             switch (getSkillId()) {
+                case ObserverClock.NEGATIVE -> rigWindow(1, ObserverClock.contact(ObserverClock.NEGATIVE, 0));
                 case ObserverClock.BLADE -> rigWindow(ObserverClock.DRAW, ObserverClock.DRAW + 34);
                 case ObserverClock.VOLLEY -> rigWindow(0, 122);
                 case ObserverClock.ECLIPSE -> rigWindow(13, 162);
@@ -333,7 +338,19 @@ public class EntityOldEcho extends EntityEncounterBase
     }
 
     public int foundryFlags() {
-        return dataWatcher.getWatchableObjectInt(12);
+        return Math.max(0, dataWatcher.getWatchableObjectInt(12));
+    }
+
+    /** The cold, sealed furnace cannot vent or use the severed arm. Reuse its inactive flags for the stamp. */
+    public boolean foundryArmored() {
+        return getKind() == EchoKind.DC02 && dataWatcher.getWatchableObjectInt(12) < 0;
+    }
+
+    public int foundryArmorTicks() {
+        if (!foundryArmored()) return 0;
+        if (industrialCombat instanceof FoundryCombat foundry) return foundry.armorTicks();
+        return EchoIndustrialCombat
+            .remaining(dataWatcher.getWatchableObjectInt(12), worldObj.getTotalWorldTime(), FoundryClock.ARMOR_TICKS);
     }
 
     void foundryFlags(int flags) {
@@ -539,7 +556,8 @@ public class EntityOldEcho extends EntityEncounterBase
         if (id == 22 && getVisualPhaseTicks() < 0 && (!worldObj.isRemote || ticksExisted > 0))
             staggerStart = ticksExisted;
         if (id == 25 || id == 21) configureBody(getKind());
-        else if (id == 26 && worldObj != null && worldObj.isRemote) configureFrustum(getKind());
+        else if ((id == 26 || id == 16 && getKind() == EchoKind.DO02) && worldObj != null && worldObj.isRemote)
+            configureFrustum(getKind());
         else if (id == 27 && rigUntil != 0) updateRigFrustum();
     }
 

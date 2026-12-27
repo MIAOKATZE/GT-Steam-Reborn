@@ -76,6 +76,9 @@ final class FoundrySkillContracts {
         new FoundrySkillContracts(4).sunder();
         new FoundrySkillContracts(4).sunderBoundary();
         new FoundrySkillContracts(2).brace();
+        new FoundrySkillContracts(2).chargeInArmor(false);
+        new FoundrySkillContracts(2).chargeInArmor(true);
+        new FoundrySkillContracts(3).sealedFurnace();
         new FoundrySkillContracts(2).pincer(false);
         new FoundrySkillContracts(2).pincer(true);
         new FoundrySkillContracts(3).pour();
@@ -119,7 +122,7 @@ final class FoundrySkillContracts {
                     boss.getPhaseLockTicks() == 0 && FoundryCombat.unlocked(phase, id),
                     "illegal tool " + id + " in phase " + phase);
                 else {
-                    check(age + 1 == FoundryClock.end(before), "unfinished move " + before);
+                    check(age + 1 == FoundryClock.recovery(before), "unfinished move " + before);
                     if (++completed[before] == 2) missing--;
                     if (missing == 0 && !combat.hot()) break;
                     turns++;
@@ -145,7 +148,7 @@ final class FoundrySkillContracts {
 
     private void timeline(int slot, int mode) throws Exception {
         int[] first = { 0, 40, 40, 32, 42, 46, 32, 42, 46, 36, 62, 108 };
-        int[] last = { 0, 40, 70, 79, 63, 102, 86, 115, 100, 72, 62, 108 };
+        int[] last = { 0, 40, 70, 1031, 63, 102, 86, 115, 100, 72, 62, 108 };
         int[] end = { 0, 87, 126, 116, 114, 151, 123, 154, 155, 111, 143, 193 };
         int[] totals = { 0, 51, 48, 0, 46, 58, 0, 12, 54, 0, 76, 82 };
         check(
@@ -157,14 +160,15 @@ final class FoundrySkillContracts {
         if (slot == 4) player.setPosition(7.8, 40, 0);
         if (mode == 1) player.setPosition(54, 40, 48);
         if (mode == 2) player.capabilities.isCreativeMode = true;
-        for (int t = 1; t <= end[slot]; t++) {
+        int recover = slot == 3 ? 32 : end[slot];
+        for (int t = 1; t <= recover; t++) {
             advance(1);
             if (t < first[slot]) check(damage() == 0, "no early impact " + slot);
-            check(boss.getSkillId() == (t < end[slot] ? slot : 0), "recovery " + slot + "/" + t);
-            if (slot == 3) check(combat.brace() == (t >= 32 && t <= 79), "armour " + t);
+            check(boss.getSkillId() == (t < recover ? slot : 0), "recovery " + slot + "/" + t);
+            if (slot == 3) check(combat.brace() == (t == 32), "armour " + t);
             if (slot == 6) check(boss.isExposed() == (t >= 32 && t <= 86), "exposure " + t);
         }
-        for (int age = 0; age < 60; age++) combat.tickTimers();
+        for (int age = 0; age < (slot == 3 ? 1000 : 60); age++) combat.tickTimers();
         check(damage() == (mode == 0 ? totals[slot] : 0), "total " + slot + "/" + mode + " got " + damage());
         check(!boss.isExposed() && !combat.brace(), "no stale state " + slot);
     }
@@ -472,10 +476,55 @@ final class FoundrySkillContracts {
         advance(1);
         check(open > 0 && Math.abs(loss(side) - .65F * open) < .1F, "both sides share the closed plates");
         player.setPosition(0, 40, -7);
-        advance(47);
+        for (int i = 1; i <= 999; i++) {
+            combat.tickTimers();
+            check(boss.foundryArmored() && boss.foundryArmorTicks() == 1000 - i, "independent timer " + i);
+        }
         check(Math.abs(loss(side) - .65F * open) < .1F, "last closed frame");
-        advance(1);
+        combat.tickTimers();
         check(loss(side) == open && damage() == 0, "armour opens without a shockwave");
+        check(!boss.foundryArmored(), "expiry is visible");
+        for (int i = 0; i < 200; i++) {
+            combat.begin(3, player);
+            check(boss.getSkillId() == 0, "cannot refresh during cooldown");
+            combat.tickTimers();
+        }
+        prepare(3);
+    }
+
+    private void chargeInArmor(boolean dodge) throws Exception {
+        prepare(3);
+        advance(32);
+        prepare(2);
+        if (dodge) player.setPosition(10, 40, 7);
+        advance(69);
+        check(boss.foundryArmored() && !boss.isExposed(), "armour follows the charge");
+        advance(1);
+        check(boss.foundryArmored() != dodge && boss.isExposed() == dodge, "clean miss breaks the seal");
+        check(damage() == (dodge ? 0 : 48), "shoulder keeps one contact");
+        boss.setHealth(0);
+        check(!boss.foundryArmored() && !combat.brace() && !boss.isExposed(), "no armour across a phase");
+    }
+
+    private void sealedFurnace() throws Exception {
+        prepare(3);
+        advance(32);
+        for (int id : new int[] { 3, 5, 6, 7 }) {
+            combat.begin(id, player);
+            check(boss.getSkillId() == 0 && combat.brace(), "cannot open a sealed furnace " + id);
+        }
+        advance(1);
+        check(boss.getSkillId() == 1 || boss.getSkillId() == 2, "natural follow-up on the very next tick");
+        NBTTagCompound tag = new NBTTagCompound();
+        combat.write(tag);
+        combat.read(tag);
+        check(boss.foundryArmorTicks() == 999 && boss.getSkillId() == 0, "reload resumes only the timer");
+        prepare(1);
+        player.setPosition(9, 40, 0);
+        advance(40);
+        check(combat.brace() && damage() == 39, "hammer lands under sealed plates");
+        combat.nextRound();
+        check(!boss.foundryArmored(), "no armour in a fresh round");
     }
 
     private float loss(DamageSource hit) {

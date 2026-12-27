@@ -14,10 +14,12 @@ public final class FoundryClock {
     public static final double JAW = 2.12, JAW_START = 9.4, JAW_Z = 7.8, JAW_DEPTH = 1.7;
     public static final double TOW_X = -9, TOW_Z = 6;
     public static final int HOT = 1;
+    public static final int BRACE = 3, ARMOR_TICKS = 50 * 20;
+    public static final int ARMOR_COOLDOWN = ARMOR_TICKS + 10 * 20;
 
     // Slots 2 and 3 are the shoulder (F3) and closing armour (F2) respectively.
     private static final int[] FIRST = { 0, 40, 40, 32, 42, 46, 32, 42, 46, 36, 62, 108 };
-    private static final int[] LAST = { 0, 40, 70, 79, 63, 102, 86, 115, 100, 72, 62, 108 };
+    private static final int[] LAST = { 0, 40, 70, FIRST[BRACE] + ARMOR_TICKS - 1, 63, 102, 86, 115, 100, 72, 62, 108 };
     private static final int[] END = { 0, 87, 126, 116, 114, 151, 123, 154, 155, 111, 143, 193 };
 
     private FoundryClock() {}
@@ -46,6 +48,11 @@ public final class FoundryClock {
 
     public static int end(int skill) {
         return skill > 0 && skill < END.length ? END[skill] : -1;
+    }
+
+    /** The gauntlets are free on engagement. The short effects track can finish under the next attack. */
+    public static int recovery(int skill) {
+        return skill == BRACE ? FIRST[BRACE] : end(skill);
     }
 
     /** The steel edge advances linearly, even when the shoulder or hip winds up nonlinearly. */

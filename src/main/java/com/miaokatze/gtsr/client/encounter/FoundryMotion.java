@@ -10,9 +10,11 @@ import static java.lang.Math.toRadians;
 import org.joml.Matrix4d;
 import org.joml.Quaterniond;
 import org.joml.Vector3d;
+import org.lwjgl.opengl.GL11;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.FoundryClock;
+import com.miaokatze.miaokatzecore.client.render.GlScope;
 
 /** DC-02. The hips carry the weight, the two shoes are rooted independently and the rams ride the wrists. */
 public final class FoundryMotion {
@@ -62,6 +64,7 @@ public final class FoundryMotion {
     private final FoundryCable line = new FoundryCable();
     private int action;
     private double shell, tension, heat, rootPitch, rootRoll, vault, drift;
+    private double frame, sealedAge;
 
     private static double pulse(double t, double rise, double hold, double release) {
         return smooth(1 + t / rise) * (1 - smooth((t - hold) / release));
@@ -100,6 +103,8 @@ public final class FoundryMotion {
 
     void sample(int skill, double t, int phase, double exposure, int stopped) {
         action = skill;
+        frame = t;
+        sealedAge = -1;
         power = skill < 0 ? 1 - smooth((t - 21) / 37) : 1;
         right.reset();
         left.reset();
@@ -147,6 +152,15 @@ public final class FoundryMotion {
         if (stopped > 0 && (action == 8 || action == 9))
             sample(action, echo.getSkillTicks() + (double) partial, 4, -1, stopped);
         if ((flags & FoundryClock.HOT) != 0) heat = Math.max(.67, heat);
+        if (action >= 0 && echo.foundryArmored()) {
+            int left = echo.foundryArmorTicks();
+            sealed(FoundryClock.ARMOR_TICKS - left + partial);
+            if (action == 0) follow(
+                echo.ticksExisted + partial,
+                echo.posX - echo.prevPosX,
+                echo.posZ - echo.prevPosZ,
+                echo.rotationYaw);
+        }
         if (action == 6 && echo.getSkillTicks() >= 32 && !echo.isExposed()) heat = -.58;
         if (action == -1) {
             left.tool.target(-6.82, 3.055, .88, 0, 0, 0);
@@ -178,18 +192,61 @@ public final class FoundryMotion {
         }
     }
 
+    /** Compression at the third latch flows straight into the following attack. Never move a live hit surface. */
+    void sealed(double age) {
+        sealedAge = age;
+        shell = 1;
+        heat = -.78;
+        vent = 0;
+        if (age >= 12) return;
+        double settle = 1 - smooth(age / 12), lock = strike(age, 0);
+        drop += (1.14 + .57 * lock) * settle;
+        lean += (.77 + .37 * lock) * settle;
+        pitch += (-13 + 7 * lock) * settle;
+        nod -= 14 * settle;
+        left.tool.unlock(-1, 1 - smooth(age / 10));
+        right.tool.unlock(1, 1 - smooth((age - 2) / 10));
+        left.lateral += 1.24 * settle;
+        right.lateral -= 1.24 * settle;
+        left.foot -= 3.7 * settle;
+        right.foot += 1.49 * settle;
+        left.plant(drop, lean);
+        right.plant(drop, lean);
+    }
+
     void cable(EntityOldEcho owner, float partial) {
-        if (action == FoundryClock.SUNDER && owner.getSkillTicks() >= 10 && owner.getSkillTicks() <= 180) return; // The
-                                                                                                                  // girder
-                                                                                                                  // pass
-                                                                                                                  // draws
-                                                                                                                  // this
-                                                                                                                  // span
-                                                                                                                  // together
-                                                                                                                  // with
-                                                                                                                  // the
-                                                                                                                  // load.
+        if (shell > 0) seams();
+        // The girder pass draws this span together with the load.
+        if (action == FoundryClock.SUNDER && owner.getSkillTicks() >= 10 && owner.getSkillTicks() <= 180) return;
         line.draw(left.tool, tension, owner.getDeathAlpha(partial));
+    }
+
+    /** The seam rides the breastplate even if the owner turns or charges while the armour is up. */
+    private void seams() {
+        double age = sealedAge < 0 ? frame : 32 + sealedAge;
+        if (age < 20) return;
+        try (GlScope scope = new GlScope()) {
+            GL11.glTranslated(shift, 5.6 - drop, .3225 - lean);
+            GL11.glRotated(roll, 0, 0, 1);
+            GL11.glRotated(yaw, 0, 1, 0);
+            GL11.glRotated(pitch, 1, 0, 0);
+            try (TechniqueLight light = TechniqueLight.begin(age)) {
+                for (int row = 0; row < 3; row++) {
+                    double closed = latch(row);
+                    if (closed < .8) continue;
+                    double y = 2.31 + 1.17 * row, t = age - 22 - row * 5;
+                    double flash = pulse(t, 2, .5, 5);
+                    double ember = (.28 + .04 * Math.cos(.11 * age)) * smooth((closed - .8) * 5);
+                    light.tube(TechniqueLight.HEAT, 0xFF6029, ember, 0, y - .52, -4.16, 0, y + .52, -4.16, .16, .73);
+                    if (flash <= 0) continue;
+                    light.pulse(0xFFF0BD, flash, 0, y, -4.24, .79, 2.41);
+                    for (int side = -1; side <= 1; side += 2) {
+                        double reach = side * 3.9 * smooth((t + 1) / 6);
+                        light.beam(TechniqueLight.SPARK, 0xFFD89A, flash, reach, y, -4.17, 0, y, -4.17, .14, .03);
+                    }
+                }
+            }
+        }
     }
 
     /** The third housing still stows the eight leaves. Deploy them only while its doors open. */
@@ -239,13 +296,17 @@ public final class FoundryMotion {
         double down = swing * (1 - smooth(unit(t, 61, 70)));
         double bend = hold(t, 31, 42, 50, 68), pry = arc(t, 49, 61);
         double kick = t < 40 ? 0 : Math.exp((40 - t) * .19) * Math.sin((t - 40) * .65);
+        // Shoulder settles over the pinned ram after contact. The die stays on the very same tile.
+        double press = arc(t, 42, 50);
         drop = 1.83 * fold + 2.19 * bend + .44 * kick - .99 * pry + .52 * arc(t, 61, 69);
         lean = -.88 * fold + .84 * brace + 1.69 * stride + .5 * bend - .65 * pry;
         shift = -1.23 * wind + 1.18 * bend + .66 * pry;
         yaw = Math.toDegrees(1.07 * wind - 1.14 * bend + .43 * pry - .12 * kick);
         pitch = Math.toDegrees(-.96 * bend + .54 * wind - .52 * fold + .38 * pry);
         roll = Math.toDegrees(-.36 * wind + .42 * bend - .31 * pry);
-        nod = 14 * wind - 11 * bend;
+        nod = 14 * wind - 11 * bend - 7 * press;
+        drop += .39 * press;
+        roll += 5 * press;
         fan = .51 * wind + .72 * down;
         vent = .55 * pulse(t - 42, 2, 3, 12);
         right.pressure = Math.max(wind, .73 * down);
@@ -355,7 +416,7 @@ public final class FoundryMotion {
         // Pitch and twist put the right pauldron in front. Keep the leading shell inside the moving lane.
         shift = .82 * run - .37 * stride + .38 * brake;
         lean = -.31 * brace - 2.76 * run + .61 * brake;
-        pitch = -18 * brace - 34 * run - 21 * brake + 6 * recover;
+        pitch = -18 * brace - 34 * run - 21 * brake + 6 * recover - 4.8 * strike(stop, 0);
         nod = -22 * brace - 5 * run - 8 * brake;
         yaw = -17 * brace - 46 * run + 5 * stride - 13 * brake;
         roll = 5 * brace + 9 * run + 3 * stride - 7 * brake;
@@ -388,7 +449,7 @@ public final class FoundryMotion {
     }
 
     private void brace(double t) {
-        shell = hold(t, 4, 26, 80, 99);
+        shell = smooth(unit(t, 8, 32));
         double fold = hold(t, 10, 32, 81, 109), lock = strike(t, 32);
         drop = 1.14 * fold + .57 * lock + .48 * arc(t, 4, 17);
         lean = .77 * fold + .37 * lock;
@@ -396,6 +457,11 @@ public final class FoundryMotion {
         nod = -14 * shell;
         fan = -.5 * shell;
         heat = -.74 * shell;
+        for (int i = 0; i < 3; i++) {
+            double seat = strike(t, 22 + i * 5) * (1 - smooth(unit(t, 29, 32)));
+            roll += (i == 1 ? -3.8 : 3.8) * seat;
+            nod -= 3 * seat;
+        }
         for (int s = -1; s <= 1; s += 2) {
             Side arm = s < 0 ? left : right;
             double lift = hold(t, s < 0 ? 1 : 10, s < 0 ? 21 : 29, 89, 114);
@@ -421,7 +487,8 @@ public final class FoundryMotion {
         pitch = Math.toDegrees(.47 * wide - 1.07 * grind - .19 * close);
         roll = 11 * arc(t, 4, 23) - 8 * arc(t, 17, 35);
         lean = -.97 * wide + 2.55 * grind;
-        fan = wide - grind;
+        fan = wide - grind + .83 * recoil;
+        nod = -9 * grind + 5 * recoil;
         vent = hold(t, 60, 64, 70, 87);
         for (int s = -1; s <= 1; s += 2) {
             Side arm = s < 0 ? left : right;
@@ -450,7 +517,8 @@ public final class FoundryMotion {
         drop = 1.72 * plant - .66 * fire;
         lean = -1.62 * fire;
         shift = -.71 * side;
-        roll = 13 * side;
+        roll = 16 * side + 4 * kick;
+        nod = -8 * fire + 6 * kick;
         door = hold(t, 7, 35, 104, 132);
         fan = heat = hold(t, 4, 45, 105, 143);
         vent = fire;
@@ -474,6 +542,7 @@ public final class FoundryMotion {
         vent = hold(t, 27, 33, 54, 86);
         double kick = strike(t, 32), shake = Math.sin(t * 1.35) * vent;
         fan = door + .29 * shake;
+        nod = -16 * door + 7 * kick + 2 * shake;
         pitch = -36 * door + 18 * vent - 1.44 * shake;
         roll = 19 * door + 1.36 * shake;
         shift = 1.33 * door;
@@ -490,7 +559,8 @@ public final class FoundryMotion {
         door = pour;
         heat = hold(t, 6, 35, 92, 142);
         vent = .83 * stream;
-        pitch = -55 * pour + 17 * stream;
+        pitch = -55 * pour + 17 * stream + 4 * strike(t, 42);
+        nod = -11 * pour + 12 * stream;
         drop = 2.08 * pour + .37 * strike(t, 42);
         roll = -7.5 * pour;
         shift = -.63 * pour;
@@ -648,6 +718,12 @@ public final class FoundryMotion {
         double power = pose == null ? 1 : pose.power;
         if (bone.equals("head__glow")) return (float) (.78 * power);
         boolean cell = bone.equals("furnace__glow") || bone.equals("core__glow");
+        if (pose != null && bone.startsWith("mantlet_") && pose.shell > 0) {
+            int row = bone.charAt(10) - '0';
+            double t = pose.sealedAge < 0 ? pose.frame : 32 + pose.sealedAge;
+            double flash = pulse(t - 22 - row * 5, 2, 1, 5);
+            return (float) (power * (.16 + .22 * pose.latch(row) + .62 * flash));
+        }
         double open = pose == null ? 0 : pose.door;
         if (cell) {
             double heat = pose == null ? 0 : pose.heat;
@@ -726,8 +802,16 @@ public final class FoundryMotion {
             }
             case "ram_l", "ram_r" -> out.translate(0, 0, -.64 * limb.ram);
             default -> {
-                if (shell > 0 && name.startsWith("mantlet_") && !name.endsWith("__glow")) {
+                if (shell > 0 && name.startsWith("plate_") && name.length() == 9) {
+                    double seal = latch(name.charAt(8) - '0');
+                    out.translate(0, 0, -.58 * seal);
+                } else if (shell > 0 && name.startsWith("mantlet_") && !name.endsWith("__glow")) {
                     lockPanel(parent, out, s, name.charAt(10) - '0');
+                } else if (action == 6 && name.startsWith("mantlet_") && !name.endsWith("__glow")) {
+                    int row = name.charAt(10) - '0';
+                    double flare = hold(frame, 3 + row * 6, 17 + row * 6, 72 + row * 4, 96 + row * 3);
+                    out.rotateZ(s * 1.15 * flare)
+                        .rotateX(-.51 * flare);
                 } else if (name.startsWith("mantlet_") && !name.endsWith("__glow"))
                     out.rotateZ(toRadians(s * (7 + 3 * (name.charAt(10) - '0')) * fan));
                 else if (door > 0 && name.startsWith("arc_") && name.length() == 5) {
@@ -760,8 +844,15 @@ public final class FoundryMotion {
         if (low < 0) out.translate(-shoe.m01() * low, -shoe.m11() * low, -shoe.m21() * low);
     }
 
+    /** Opposite pairs close from below on beats 22, 27 and 32. The upper pair peels away first. */
+    double latch(int row) {
+        if (sealedAge < 0) return smooth(unit(frame, 8 + row * 5, 22 + row * 5));
+        return smooth((FoundryClock.ARMOR_TICKS - sealedAge - row * 2) / 9);
+    }
+
     /** Fold each of the six existing shoulder plates onto its own horizontal chest latch. */
     private void lockPanel(Matrix4d parent, Matrix4d out, int side, int row) {
+        double closed = latch(row);
         shoe.set(parent)
             .invertAffine()
             .translate(shift, 5.6 - drop, .3225 - lean)
@@ -769,10 +860,10 @@ public final class FoundryMotion {
             .translate(side * (5.55 - .57 * row), 2.31 + 1.17 * row, -3.72)
             .rotateZ(-side * Math.PI * .5);
         shoe.getNormalizedRotation(level);
-        out.translation(shoe.m30() * shell, shoe.m31() * shell, shoe.m32() * shell)
+        out.translation(shoe.m30() * closed, shoe.m31() * closed, shoe.m32() * closed)
             .rotate(
                 rotation.identity()
-                    .slerp(level, shell));
+                    .slerp(level, closed));
     }
 
     private double floor(RigAsset rig, double form, int side) {

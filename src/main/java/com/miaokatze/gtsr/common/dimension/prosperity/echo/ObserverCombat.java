@@ -41,7 +41,7 @@ public final class ObserverCombat {
     private int serial, cursor, lastPhase, delay = 15;
     private int skip, white, reverse, skipCooldown, reverseCooldown;
     private EntityPlayer focus, shooter;
-    private boolean noReflection, returning;
+    private boolean noReflection, returning, rotationCast;
     private float refund;
 
     ObserverCombat(EntityOldEcho owner) {
@@ -310,6 +310,7 @@ public final class ObserverCombat {
             || owner.getSkillId() != 0
             || owner.getPhaseLockTicks() > 0
             || !attacker(owner, actor)) return false;
+        rotationCast = false;
         focus = actor;
         noReflection = ObserverClock.causal(slot) && phase < 4 && !skipping() && owner.isConvulsing();
         marks[0] = plane(slot);
@@ -331,9 +332,20 @@ public final class ObserverCombat {
         for (int i = 0; i < order.length; i++) {
             int next = order[cursor % order.length];
             cursor = (cursor % order.length + 1) % order.length;
-            if (begin(next, focus)) return;
+            if (begin(next, focus)) {
+                rotationCast = true;
+                return;
+            }
         }
         delay = 10;
+    }
+
+    private boolean coatingFollows() {
+        if (!rotationCast || lastPhase != owner.getCombatPhase()) return false;
+        // Peek once at recovery. Only choose() may advance past an unavailable coating.
+        int[] order = ROTATIONS[lastPhase - 1];
+        int next = order[cursor % order.length];
+        return ObserverClock.amount(next, 0) == 0 && ready(next);
     }
 
     private void look(int skill, int age) {
@@ -420,7 +432,11 @@ public final class ObserverCombat {
             if (id != ObserverClock.VOLLEY) strike(id, 0, age);
             else for (int i = 0; i < 3; i++) if (age == ObserverClock.contact(id, i)) strike(id, i, age);
         }
-        if (owner.getSkillId() == id && age >= ObserverClock.end(id)) finish();
+        if (owner.getSkillId() == id && age >= ObserverClock.end(id)) {
+            finish();
+            // Keep the full cast, omitting only the drift immediately before or after a coating.
+            if (ObserverClock.amount(id, 0) == 0 || coatingFollows()) delay = 0;
+        }
     }
 
     private void finish() {

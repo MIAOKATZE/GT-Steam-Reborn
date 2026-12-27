@@ -124,7 +124,7 @@ public final class EchoEntityRenderer extends Render {
                 pose);
             if (pose != null && pose.foundry != null) pose.foundry.cable(echo, partial);
             if (echo.getKind() == EchoKind.DC08) HiveRetinue.veil(echo, partial);
-            if (observer) ObserverOptics.draw(echo, partial);
+            if (observer) ObserverOptics.draw(echo, asset, partial);
         }
         Minecraft mc = Minecraft.getMinecraft();
         if (!echo.isApparition() && (echo.isCourtBattle() || !echo.getKind()

@@ -10,7 +10,7 @@ public final class ObserverClock {
         GAZE = 8, REVERSE = 9, ECLIPSE = 10, LANCE = 11;
     public static final int WOUND = 48, AFTER = 12, DRAW = WOUND + AFTER, BLADE_DAMAGE = 64;
     private static final int[] FIRST = { 0, 44, 32, 36, WOUND, 60, 48, 52, 50, 40, 60, 80 };
-    private static final int[] END = { 0, 89, 69, 154, 105, 117, 133, 109, 147, 77, 175, 137 };
+    private static final int[] END = { 0, 89, 40, 44, 105, 117, 133, 109, 147, 48, 175, 137 };
     private static final int[] DAMAGE = { 0, 48, 0, 0, BLADE_DAMAGE, 88, 52, 112, 88, 0, 128, 160 };
     private static final String[] CLIPS = { "idle", "cognitive_erasure", "phase_excision", "mirror_echo",
         "unremembered_bolt", "projection", "projection", "phase_excision", "witness_gaze", "gravity_inversion",

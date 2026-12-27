@@ -58,7 +58,7 @@ public class CourtSceneTest {
     private static final class Light extends CourtLight {
 
         final int skill;
-        int vertices, wash;
+        int vertices, wash, anchors;
         double highest, left, right, center, highMark, nearestRibbon, lip, curtain, crest, leading;
 
         Light(int slot) {
@@ -72,7 +72,10 @@ public class CourtSceneTest {
             vertices++;
             if (v == 2 && alpha > .001 && Math.abs(z - 14) < .45 && Math.abs(x) < .15)
                 nearestRibbon = Math.max(nearestRibbon, alpha);
-            if (v == 5) crest = Math.max(crest, y);
+            if (v == 5) {
+                crest = Math.max(crest, y);
+                if (skill == CourtClock.CROSS && y > 5) anchors |= x < -5 ? 1 : x > 5 ? 2 : 4;
+            }
             if (v == 4) {
                 curtain = Math.max(curtain, alpha);
                 if (Math.abs(Math.hypot(x, z) - 16) < .001) lip = Math.max(lip, alpha);
@@ -195,9 +198,65 @@ public class CourtSceneTest {
                 far.emit(cuts, at, low);
                 assertTrue(near.curtain > .1 && near.curtain < .25);
                 assertTrue(far.curtain > .7);
-                // The wall is fixed. Camera-facing edge ribbons may extend a fraction above its tip.
+                // Two straight blades originate on opposite sides of the crown.
+                assertEquals(3, far.anchors);
+                assertEquals(3, near.anchors);
                 assertEquals(33, far.crest, .001);
                 assertEquals(far.crest, near.crest, .001);
+            }
+        }
+    }
+
+    @Test
+    public void crossingSweepsFromEndToEndAndReachesTheIntersectionOnContact() {
+        for (int zone = 0; zone < CourtClock.zones(CourtClock.CROSS); zone++) {
+            CourtClock.Area cut = CourtClock.area(CourtClock.CROSS, zone);
+            double previous = -.5;
+            for (int frame = -24; frame <= 24; ++frame) {
+                double front = CourtLight.front(frame / 4.);
+                assertTrue(front >= previous);
+                assertTrue(cut.contains(cut.x + cut.sin * front * cut.depth, cut.z + cut.cos * front * cut.depth, 0));
+                if (frame % 12 == 0) assertEquals(Math.signum(frame) * .5, front, 1e-9);
+                previous = front;
+            }
+        }
+    }
+
+    @Test
+    public void firstShockTravelsOutFromTheCenterAndOnlyTheLastShockReverses() {
+        for (double field : new double[] { 26, 36 }) {
+            assertEquals(0, CourtScene.wavefront(0, 0, field));
+            assertEquals(16, CourtScene.wavefront(1, 0, field));
+            assertEquals(16, CourtScene.wavefront(2, 0, field));
+            assertEquals(field, CourtScene.wavefront(1, 11, field));
+            for (double age = 0; age <= 20; age += .25) {
+                double first = CourtScene.wavefront(0, age, field);
+                double second = CourtScene.wavefront(1, age, field);
+                double third = CourtScene.wavefront(2, age, field);
+                assertTrue(first >= 0 && first <= 16);
+                assertTrue(second >= 16 && second <= field);
+                assertEquals(16, first + third, 1e-9);
+                assertTrue(CourtScene.wavefront(0, age + .25, field) >= first);
+                assertTrue(CourtScene.wavefront(1, age + .25, field) >= second);
+            }
+        }
+    }
+
+    @Test
+    public void fractureClimbsAboveTheRingWithoutShadersAndClosesAsTheCourtRecovers() {
+        CourtScene scene = scene(CourtClock.RIFT);
+        int impact = CourtClock.contact(CourtClock.RIFT, 2);
+        for (boolean low : new boolean[] { true, false }) {
+            for (int tick = 0; tick <= CourtClock.end(CourtClock.RIFT); ++tick) {
+                double force = CourtLight.fracture(tick);
+                assertTrue(force >= 0 && force <= 1);
+                if (tick <= 166 || tick >= 231) assertEquals(0, force);
+                if (tick == impact) assertEquals(1, force);
+                Light fallback = new Light(CourtClock.RIFT);
+                fallback.viewpoint(0, 1.62, 17);
+                fallback.emit(scene, tick, low);
+                if (tick == impact) assertTrue(fallback.highest > 35 && fallback.wash >= 12);
+                if (tick >= 231) assertTrue(fallback.highest < 16);
             }
         }
     }

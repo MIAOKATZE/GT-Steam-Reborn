@@ -1059,7 +1059,7 @@ public class EntitySilentKing extends EntityEncounterBase {
                 dataWatcher.updateObject(16, -1);
             }
         }
-        if (t + 1 >= RoyalTechniques.length(id)) {
+        if (t >= RoyalTechniques.recovery(id)) {
             clearSkill();
             nextSkill = 1;
         }

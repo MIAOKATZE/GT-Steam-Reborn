@@ -30,6 +30,7 @@ final class FoundryCombat extends EchoIndustrialCombat {
     private final EntityOldEcho owner;
     int cooldown = 50;
     private int serial, cursor, lastSkill, bonesCooldown, bonesTicks, stopped;
+    private int armorTicks, armorCooldown;
     private boolean hot;
     private double forwardX, forwardZ, chargeTravel;
     private float bearing;
@@ -66,8 +67,17 @@ final class FoundryCombat extends EchoIndustrialCombat {
 
     @Override
     boolean brace() {
-        int tick = owner.getSkillTicks();
-        return owner.getSkillId() == 3 && tick >= FoundryClock.contact(3, 0) && tick <= FoundryClock.through(3);
+        return armorTicks > 0;
+    }
+
+    int armorTicks() {
+        return armorTicks;
+    }
+
+    private boolean available(int slot) {
+        if (slot == FoundryClock.BRACE) return !hot && !brace() && armorCooldown == 0 && exposed == 0;
+        if (slot == 5 || slot == 7) return !hot && !brace();
+        return slot != 6 || !brace();
     }
 
     boolean hot() {
@@ -75,12 +85,25 @@ final class FoundryCombat extends EchoIndustrialCombat {
     }
 
     private void sync() {
+        if (brace()) return;
         owner.foundryFlags((hot ? FoundryClock.HOT : 0) | stopped << 1);
+    }
+
+    private void seal(int ticks) {
+        armorTicks = ticks;
+        owner.foundryFlags(stamp(owner.worldObj.getTotalWorldTime() - (FoundryClock.ARMOR_TICKS - ticks)));
+    }
+
+    private void releaseArmor() {
+        armorTicks = 0;
+        sync();
     }
 
     @Override
     void tickTimers() {
         if (cooldown > 0) cooldown--;
+        if (armorCooldown > 0) armorCooldown--;
+        if (armorTicks > 0 && --armorTicks == 0) sync();
         if (bonesCooldown > 0) bonesCooldown--;
         if (bonesTicks > 0 && --bonesTicks == 0) owner.getDataWatcher()
             .updateObject(16, 0);
@@ -130,6 +153,7 @@ final class FoundryCombat extends EchoIndustrialCombat {
     }
 
     private void openCore() {
+        if (brace()) releaseArmor();
         bonesTicks = 0;
         startExposure(owner, FoundryClock.EXPOSED);
         cooldown = Math.max(cooldown, exposed);
@@ -156,6 +180,8 @@ final class FoundryCombat extends EchoIndustrialCombat {
 
     @Override
     void enteredPhase() {
+        armorCooldown = 0;
+        releaseArmor();
         lastSkill = cursor = 0;
         cooldown = 60;
         bonesTicks = 0;
@@ -237,7 +263,7 @@ final class FoundryCombat extends EchoIndustrialCombat {
         for (int i = 0; i < route.length; i++) {
             int index = (cursor + i) % route.length;
             int slot = route[index];
-            if (!reaches(slot, target, d)) continue;
+            if (!available(slot) || !reaches(slot, target, d)) continue;
             cursor = (index + 1) % route.length;
             return slot;
         }
@@ -258,10 +284,10 @@ final class FoundryCombat extends EchoIndustrialCombat {
 
     @Override
     void begin(int slot, EntityPlayer target) {
-        if (!unlocked(owner.getCombatPhase(), slot) || hot && (slot == 5 || slot == 7)) return;
+        if (!unlocked(owner.getCombatPhase(), slot) || !available(slot)) return;
         if (mark != null || exposed > 0) cancel();
         lastSkill = slot;
-        cooldown = FoundryClock.end(slot);
+        cooldown = FoundryClock.recovery(slot);
         owner.skill(slot, 0);
         owner.announceSkill(slot);
         serial = (serial + 1) % 1000000;
@@ -339,7 +365,10 @@ final class FoundryCombat extends EchoIndustrialCombat {
         int elapsed = tick - FoundryClock.contact(slot, 0);
         if (elapsed == 0) {
             signal(1, impactSpan(slot));
-            if (slot == 5 || slot == 7) {
+            if (slot == FoundryClock.BRACE) {
+                seal(FoundryClock.ARMOR_TICKS);
+                armorCooldown = FoundryClock.ARMOR_COOLDOWN;
+            } else if (slot == 5 || slot == 7) {
                 hot = true;
                 sync();
             } else if (slot == 6) {
@@ -364,7 +393,7 @@ final class FoundryCombat extends EchoIndustrialCombat {
                 case 1, 4, 5, 7, 10, 11 -> hit(mark, slot, tick);
             }
         }
-        if (tick >= FoundryClock.end(slot)) finish();
+        if (tick >= FoundryClock.recovery(slot)) finish();
     }
 
     private void tow(int tick) {
@@ -473,6 +502,8 @@ final class FoundryCombat extends EchoIndustrialCombat {
         n.setInteger("industrialBonesTicks", bonesTicks);
         n.setInteger("foundryRoute", cursor);
         n.setBoolean("foundryHot", hot);
+        n.setInteger("foundryArmor", armorTicks);
+        n.setInteger("foundryArmorCooldown", armorCooldown);
     }
 
     @Override
@@ -485,6 +516,13 @@ final class FoundryCombat extends EchoIndustrialCombat {
         bonesTicks = Math.max(0, Math.min(160, n.getInteger("industrialBonesTicks")));
         cursor = Math.max(0, Math.min(ROUTES[owner.getCombatPhase() - 1].length - 1, n.getInteger("foundryRoute")));
         hot = n.getBoolean("foundryHot") && owner.getCombatPhase() >= 3;
+        int saved = Math.max(0, Math.min(FoundryClock.ARMOR_TICKS, n.getInteger("foundryArmor")));
+        armorTicks = armorCooldown = 0;
+        if (unlocked(owner.getCombatPhase(), FoundryClock.BRACE)) {
+            if (!hot && saved > 0) seal(saved);
+            armorCooldown = Math
+                .max(armorTicks, Math.min(FoundryClock.ARMOR_COOLDOWN, n.getInteger("foundryArmorCooldown")));
+        }
         exposed = 0;
         embers = null;
         owner.getDataWatcher()

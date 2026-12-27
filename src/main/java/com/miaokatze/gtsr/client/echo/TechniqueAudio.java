@@ -99,9 +99,17 @@ public final class TechniqueAudio implements BattlefieldLayer {
         if (score == TechniqueScore.F11 && signal.stage == 1 && signal.duration == 0) return;
         int serial = signal.sequence >>> 5;
         Cast cast = casts.get(source);
+        if (score == TechniqueScore.M3 && signal.direction == 2
+            && signal.stage == 1
+            && cast != null
+            && cast.score != score) {
+            // The returning shot belongs to the film, not the attack currently telegraphed by the eye.
+            cast.reflection(source, signal, serial);
+            return;
+        }
         if (cast == null || cast.serial != serial || cast.score != score) {
             if (signal.stage == 2) {
-                if (cast != null && score == TechniqueScore.H10) cast.withdrawChorus(serial);
+                if (cast != null && cast.chorus != null && cast.chorus.score == score) cast.withdrawChorus(serial);
                 return;
             }
             Cast next = new Cast(this, source, score, serial);
@@ -128,7 +136,7 @@ public final class TechniqueAudio implements BattlefieldLayer {
                 || body.ticksExisted > cast.until && (cast.pending.isEmpty() || cast.clock() < 0)) {
                 cast.stop();
                 it.remove();
-            } else if (!cast.pending.isEmpty()) cast.advance(cast.clock());
+            } else cast.advanceClock(body.ticksExisted);
         }
     }
 
@@ -145,6 +153,7 @@ public final class TechniqueAudio implements BattlefieldLayer {
         final List<Voice> voices = new ArrayList<>();
         final int[] live;
         private Cast chorus;
+        private int impactAt, reflected = -1;
         private Subject frozen;
         int warned, landed, cancelled, until;
 
@@ -156,14 +165,34 @@ public final class TechniqueAudio implements BattlefieldLayer {
             live = score.boss == SceneBossSignal.HIVE && score != TechniqueScore.H2 ? new int[6] : null;
         }
 
+        void reflection(Entity source, Signal signal, int sequence) {
+            if (reflected == sequence) return;
+            reflected = sequence;
+            Cast reply = new Cast(audio, source, TechniqueScore.M3, sequence);
+            reply.edge(signal, source.ticksExisted);
+            voices.addAll(reply.voices);
+        }
+
+        private boolean supportLanded() {
+            if ((landed & ~cancelled & 1) == 0) return false;
+            return switch (score) {
+                case F2, H5, H10, K9, M2, M3, M9 -> true;
+                default -> false;
+            };
+        }
+
+        // Acknowledged gifts can release the body immediately. Keep one clock across idle and the next attack.
+        void advanceClock(int now) {
+            if (!pending.isEmpty()) advance(supportLanded() ? score.edge(1, 0) + now - impactAt : clock());
+            if (chorus != null && !chorus.pending.isEmpty()) chorus.advanceClock(now);
+        }
+
         void replace(Cast previous) {
-            // H10 releases the body on the very tick the choir answers. Its two finite voices can overlap the
-            // next warning, but cannot queue more work or keep a chain of earlier casts alive.
-            if (score.boss == SceneBossSignal.HIVE && score != TechniqueScore.H10
-                && previous.score == TechniqueScore.H10
-                && (previous.landed & ~previous.cancelled & 1) != 0) {
+            // Only one completed support cue may follow its actor into the next cast.
+            if (score.boss == previous.score.boss && score != previous.score && previous.supportLanded()) {
+                if (previous.chorus != null) previous.withdrawChorus(previous.chorus.serial);
                 chorus = previous;
-                previous.pending.clear();
+                previous.pending.removeIf(n -> n.cue.stage() == 0);
                 for (Voice voice : previous.voices) voice.soften();
             } else previous.stop();
         }
@@ -203,13 +232,14 @@ public final class TechniqueAudio implements BattlefieldLayer {
             // however many spawn locations or needles were announced on this beat.
             if (live != null) live[zone] |= rawBit;
             if ((landed & bit) != 0 || s.stage == 0 && (warned & bit) != 0) return;
+            int elapsed = score.elapsed(s.stage, zone, s.duration);
             if (s.stage == 0) warned |= bit;
             else {
                 landed |= bit;
+                if (zone == 0) impactAt = now - elapsed;
                 pending.removeIf(n -> n.cue.zone() == zone && n.cue.stage() == 0);
             }
             until = now + Math.max(s.duration, 100);
-            int elapsed = score.elapsed(s.stage, zone, s.duration);
             for (Cue cue : score.cues) {
                 if (cue.stage() != s.stage || cue.zone() != zone) continue;
                 // A convulsion leaves the eye's later draw intact, but there is no wound to hear.
@@ -324,6 +354,7 @@ public final class TechniqueAudio implements BattlefieldLayer {
         }
 
         void stop() {
+            if (chorus != null) withdrawChorus(chorus.serial);
             releaseVoices();
             frozen = null;
             cancelled = -1;
@@ -331,7 +362,7 @@ public final class TechniqueAudio implements BattlefieldLayer {
         }
 
         void releaseVoices() {
-            if (chorus != null) withdrawChorus(chorus.serial);
+            if (chorus != null) chorus.releaseVoices();
             for (Voice voice : voices) voice.stop();
             voices.clear();
         }

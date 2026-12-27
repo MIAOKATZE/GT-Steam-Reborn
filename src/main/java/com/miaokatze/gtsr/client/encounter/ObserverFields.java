@@ -36,6 +36,8 @@ final class ObserverFields {
     private static final double FLOOR = .065, TIP = .13;
     private final Vector3d optic = new Vector3d(), nozzle = new Vector3d(), head = new Vector3d();
 
+    private final Vector3d shaft = new Vector3d(), wing = new Vector3d(), spine = new Vector3d();
+
     void draw(EntityOldEcho eye, CombatGeometry g, double t, double ox, double oy, double oz, float partial) {
         int id = eye.getSkillId();
         if (!ObserverClock.terrain(id) && id != ObserverClock.GAZE) return;
@@ -45,7 +47,7 @@ final class ObserverFields {
         GL11.glTranslated(g.x - ox, g.y - oy, g.z - oz);
         GL11.glRotated(Math.toDegrees(angle), 0, 1, 0);
         double flash = id == ObserverClock.EXPOSURE ? smooth(t, 37, 44) * smooth(t, 46, 44) : 0;
-        if (flash > 0 || id == ObserverClock.GAZE) {
+        if (id == ObserverClock.EXPOSURE || id == ObserverClock.GAZE) {
             if (!BossPose.optic(eye, partial, optic)) optic.set(eye.posX, eye.posY + eye.height * .5, eye.posZ);
             optic.sub(g.x, g.y, g.z)
                 .rotateY(-angle);
@@ -63,6 +65,11 @@ final class ObserverFields {
             b.draw();
         } finally {
             if (shader) ShaderProgram.unbind();
+        }
+        if (id == ObserverClock.VOLLEY) {
+            b.startDrawingQuads();
+            volley(null, eye, g, t, angle);
+            b.draw();
         }
         try (TechniqueLight light = TechniqueLight.begin(t)) {
             if (id == ObserverClock.EXPOSURE) shutter(light, t, flash);
@@ -108,9 +115,26 @@ final class ObserverFields {
         if (t >= 44 && t < 51) light.pulse(PEARL, .93 * smooth(t, 51, 44), 0, .29, 0, 1.36, 2.85);
         arc(light, PEARL, .81 * open, 0, TAU, r - .04, .21, FLOOR, 72);
         if (t < 45) arc(light, CRIMSON, .92, 0, TAU * Math.min(1, t / 44), r - .28, .29, FLOOR, 72);
+        double reach = smooth(t, 0, 41) * smooth(t, 53, 44);
         double q = r * (1 - smooth(t, 11, 44));
         for (int i = 0; i < 8; i++) {
             double a = i * TAU / 8 - .048 * t, x = r * Math.sin(a), z = r * Math.cos(a);
+            // The cone narrows before exposure, but its projected circle never changes size.
+            if (reach > 0) {
+                double f = (1 - .56 * flash) * reach;
+                light.beam(
+                    RAY,
+                    ICE,
+                    (.42 + .51 * flash) * reach,
+                    optic.x,
+                    optic.y,
+                    optic.z,
+                    x * f + optic.x * (1 - reach),
+                    .16 + optic.y * (1 - reach),
+                    z * f + optic.z * (1 - reach),
+                    .079,
+                    .14 + .32 * flash);
+            }
             mark(light, EDGE, PEARL, .7 * open, x, z, Math.sin(a + .6) * q, Math.cos(a + .6) * q, .19);
             arc(light, ICE, .7 * open, a - .087, a + .087, r + .26, .29, FLOOR, 4);
         }
@@ -146,17 +170,70 @@ final class ObserverFields {
                 double x = Math.sin(axis + sign * half), z = Math.cos(axis + sign * half);
                 mark(light, EDGE, PEARL, .72, x * inner, z * inner, x * outer, z * outer, .18);
             }
-            if (sweep) gaze(light, axis, inner, outer, wake);
+            if (sweep) gaze(light, axis, inner, outer, wake, t);
+            else if (wake > 0) {
+                // Each blade lifts its own set of narrow glints. Keep the angular gap out of the light batch.
+                for (int j = 0; j < 18; j++) {
+                    double phi = axis + half * .93 * Math.sin(j * 7.33);
+                    double u = (j * .618 + t * .056) % 1;
+                    double r = inner + .38 + (outer - inner - 1.43) * u;
+                    double x = Math.sin(phi), z = Math.cos(phi), y = .14 + 2.67 * u * u;
+                    light.beam(
+                        SPARK,
+                        j % 3 == 0 ? PEARL : 0xff5598,
+                        .85 * wake,
+                        r * x,
+                        y,
+                        r * z,
+                        (r + .89) * x,
+                        y + 1.16,
+                        (r + .89) * z,
+                        .18,
+                        .033);
+                }
+            }
         }
     }
 
-    private void gaze(TechniqueLight light, double axis, double inner, double outer, double wake) {
+    private void gaze(TechniqueLight light, double axis, double inner, double outer, double wake, double t) {
         double x = Math.sin(axis), z = Math.cos(axis), r = (inner + outer) * .5;
         // The eye focuses halfway down the real sweep. The second light grazes the paving along that bearing.
         double power = .3 + .57 * wake;
         light.tube(RAY, 0xff8059, power, x * r, .18, z * r, optic.x, optic.y, optic.z, .64, 2);
         light.tube(RAY, CRIMSON, power, x * inner, .14, z * inner, x * outer, .14, z * outer, .49, 1.35);
         light.pulse(0xffba74, power, x * r, .28, z * r, .84, 2.2);
+        for (int j = -4; j <= 4; j++) {
+            double a = axis + toRadians(ObserverPattern.HALF_GAZE) * j / 4;
+            double dx = Math.sin(a), dz = Math.cos(a);
+            if (j % 2 == 0) light.beam(
+                RAY,
+                j == 0 ? PEARL : CRIMSON,
+                power,
+                optic.x,
+                optic.y,
+                optic.z,
+                dx * outer,
+                .19,
+                dz * outer,
+                .11,
+                j == 0 ? .79 : .29);
+            if (wake > 0) for (int k = 0; k < 7; k++) {
+                double d = inner + .33 + k * 2.18;
+                double h = 1.35 + .96 * Math.sin(j * 5.26 + k * 8.4 + t * .42);
+                light.beam(
+                    SPARK,
+                    k % 2 == 0 ? PEARL : 0xff683e,
+                    .67 * wake,
+                    dx * d,
+                    .14,
+                    dz * d,
+                    dx * d,
+                    h,
+                    dz * d,
+                    .137,
+                    .028);
+            }
+        }
     }
 
     private static void arrow(TechniqueLight light, double angle, double radius, boolean across, double alpha) {
@@ -228,19 +305,55 @@ final class ObserverFields {
             double flash = smooth(age, -16, -12) * smooth(age, -5, -12);
             for (int i = 0; i < 5; i++) {
                 double x = ObserverPattern.column(k, i);
-                if (flash > 0) {
+                if (light != null && flash > 0) {
                     // The flash rides the recoiling mirror. The projectile keeps the original launch position.
                     ObserverMotion.socket(i, t, nozzle)
                         .add(across, 0, along);
                     light.pulse(ICE, 1.11 * flash, nozzle.x, nozzle.y, nozzle.z, .86, 2.3);
                 }
-                if (travel > 0 && age < 4) {
-                    ObserverMotion.socket(i, at - 12, nozzle)
+                if (age < 6) {
+                    ObserverMotion.socket(i, Math.min(t, at - 12), nozzle)
                         .add(across, 0, along);
                     tip(nozzle, x, travel, head);
-                    needle(light, x, travel, lag, age);
+                    if (light == null) shard(x, age, k);
+                    else if (travel > 0 && age < 4) needle(light, x, travel, lag, age);
                 }
-                if (age >= 0) fracture(light, x, age, i + 5 * k);
+                if (light != null && age >= 0) fracture(light, x, age, i + 5 * k);
+            }
+        }
+    }
+
+    /** Keep a finite cross-section even when a player stands directly below the launching mirror. */
+    static void axes(Vector3d port, double x, double age, Vector3d shaft, Vector3d wing, Vector3d spine) {
+        double turn = smooth(age, -7, 0);
+        shaft.set(x - port.x, TIP - port.y, -port.z)
+            .normalize(1 - turn);
+        shaft.z += Math.copySign(turn, -port.z);
+        shaft.normalize();
+        spine.set(0, shaft.z, -shaft.y)
+            .normalize();
+        spine.cross(shaft, wing);
+    }
+
+    /** A real eight-faced shard slews from its flight direction onto the 2 x 6 slit. */
+    private void shard(double x, double age, int row) {
+        double load = smooth(age, -16, -12) * smooth(age, 6, 1);
+        if (load <= 0) return;
+        axes(nozzle, x, age, shaft, wing, spine);
+        double y = head.y + .41 * smooth(age, -7, 0);
+        Tessellator b = Tessellator.instance;
+        for (int end = -1; end <= 1; end += 2) {
+            double s = 2.91 * load * end;
+            double a = head.x + shaft.x * s, h = y + shaft.y * s, z = head.z + shaft.z * s;
+            for (int i = 0; i < 4; i++) {
+                color(i == 0 ? PEARL : i == 2 ? 0x4a467d : row == 1 ? ICE : 0xff92c1, .91 * load);
+                b.addVertex(a, h, z);
+                for (int j = i; j <= i + 1; j++) {
+                    Vector3d axis = (j & 1) == 0 ? wing : spine;
+                    double d = (axis == wing ? .76 : .36) * load * ((j & 2) == 0 ? 1 : -1);
+                    b.addVertex(head.x + d * axis.x, y + d * axis.y, head.z + d * axis.z);
+                }
+                b.addVertex(a, h, z);
             }
         }
     }

@@ -74,14 +74,24 @@ final class CausalInjury {
             GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
             Tessellator ash = Tessellator.instance;
             ash.startDrawingQuads();
-            for (int i = 0; i < 18; i++) {
-                double q = (t - i % 7) / 19;
+            for (int i = 0; i < 74; i++) {
+                double q = (t - i % 6) / 17;
                 if (q < 0 || q >= 1) continue;
-                double a = 2.39996 * i + q, radius = .55 + .81 * q;
-                color(0x412839, .86 * (1 - q));
-                facet(radius * Math.cos(a), .96 - (i % 8) * .19 - q * q, radius * Math.sin(a), .086, .14, a);
+                double a = 2.39996 * i + q, radius = (.36 + .094 * (i % 7)) * (1 + .88 * q);
+                color(i % 4 == 0 ? 0xdc5429 : 0x291b30, .91 * (1 - q * q));
+                double h = .93 - (i % 11) * .18 + 1.56 * q * q;
+                facet(radius * Math.cos(a), h, radius * Math.sin(a), .12 * (1 - q), .15, a + t * .19);
             }
             ash.draw();
+        } else if (skill == ObserverClock.IMPLOSION) {
+            double radius = pressureRadius(t);
+            double fade = smooth(t, 15, 7);
+            if (fade > 0) {
+                Tessellator b = Tessellator.instance;
+                b.startDrawingQuads();
+                membrane(b, radius, radius * .95, 0, t, fade);
+                b.draw();
+            }
         } else if (skill == ObserverClock.LANCE) {
             GL11.glRotated(-90, 1, 0, 0);
             GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
@@ -89,8 +99,20 @@ final class CausalInjury {
             b.startDrawingQuads();
             color(INK, .91 * life);
             sector(0, TAU, 0, r, 0, 40);
-            color(CRIMSON, .67 * life);
+            color(0xff4483, .72 * life);
             sector(0, TAU, r, r + .12, 0, 40);
+            for (int i = 0; i < 14; i++) {
+                double a = i * TAU / 14;
+                double x = r * Math.sin(a), z = r * Math.cos(a);
+                for (int k = 1; k <= 4; k++) {
+                    double d = r + .21 * k * life, angle = a + .16 * Math.sin(i + k * 2.11);
+                    double u = d * Math.sin(angle), v = d * Math.cos(angle);
+                    color(i % 2 == 0 ? PEARL : 0xff426d, .84 * life);
+                    ObserverGlass.strip(x, z, u, v, .066 - k * .011, 0);
+                    x = u;
+                    z = v;
+                }
+            }
             b.draw();
         }
         try (TechniqueLight light = TechniqueLight.begin(t)) {
@@ -129,6 +151,33 @@ final class CausalInjury {
         }
     }
 
+    static double pressureRadius(double age) {
+        return 1.47 - .66 * smooth(age, 0, 4) + 1.7 * smooth(age, 5, 12);
+    }
+
+    /** Translucent pressure shell. Z is the original eye-to-wound axis before the ray rotation. */
+    private static void membrane(Tessellator b, double radius, double depth, double z, double t, double fade) {
+        for (int row = 0; row < 12; row++) {
+            double a = (row - 6) * Math.PI / 12, h = a + Math.PI / 12;
+            double r0 = radius * Math.cos(a), r1 = radius * Math.cos(h);
+            double y0 = z + depth * Math.sin(a), y1 = z + depth * Math.sin(h);
+            double u = 0, v = 1;
+            for (int j = 1; j <= 24; j++) {
+                double phi = TAU * j / 24;
+                double x = Math.sin(phi), y = Math.cos(phi);
+                double wave = .5 + .5 * Math.sin(3 * phi + row * 1.27 - t);
+                double rim = Math.max(0, 1 - Math.abs(row - 5.5) * .44);
+                color(wave > .83 ? 0xffcf77 : 0x86f6df, (.032 + wave * wave * .126 + rim * rim * .27) * fade);
+                b.addVertex(u * r0, v * r0, y0);
+                b.addVertex(x * r0, y * r0, y0);
+                b.addVertex(x * r1, y * r1, y1);
+                b.addVertex(u * r1, v * r1, y1);
+                u = x;
+                v = y;
+            }
+        }
+    }
+
     private static void collapse(TechniqueLight light, double t) {
         // The pressure first points inward. The head of each streak reverses as the shell gives way.
         double close = smooth(t, 0, 4), burst = smooth(t, 4, 18), fade = smooth(t, 23, 5);
@@ -158,6 +207,17 @@ final class CausalInjury {
     static void release(int skill, Vector3d from, CombatGeometry to, double t, boolean empty) {
         double length = pointAt(from, to);
         if (length < .01 || t >= 30) return;
+        if (skill == ObserverClock.IMPLOSION && t < 22) {
+            Tessellator b = Tessellator.instance;
+            b.startDrawingQuads();
+            for (int i = 0; i < 3; i++) {
+                double u = (t - 2 * i) / 17;
+                if (u < 0 || u > 1) continue;
+                double radius = .84 + 3.36 * u;
+                membrane(b, radius, .41 * radius, length * 1.23 * u, t - 2 * i, smooth(u, 1, .72) * .66);
+            }
+            b.draw();
+        }
         if (skill != ObserverClock.CINDER) GL11.glRotated(-90, 1, 0, 0);
         try (TechniqueLight light = TechniqueLight.begin(t)) {
             if (skill == ObserverClock.CINDER) burn(light, length, t);
@@ -194,12 +254,12 @@ final class CausalInjury {
     }
 
     private static void pressure(TechniqueLight light, double length, double t) {
-        for (int n = 0; n < 4; n++) {
+        for (int n = 0; n < 3; n++) {
             double u = (t - n * 2) / 17;
             if (u < 0 || u >= 1) continue;
             double r = .84 + 3.36 * u, z = -length * (1.23 * u);
             double strength = smooth(u, 1, .73) * (1 - .12 * n);
-            ObserverFields.arc(light, n == 0 ? PEARL : ICE, .79 * strength, 0, TAU, r, .24 + .11 * u, z, 48);
+            ObserverFields.arc(light, n == 1 ? 0xffcf77 : 0x86f6df, .79 * strength, 0, TAU, r, .24 + .11 * u, z, 48);
             for (int k = 0; k < 12; k++) {
                 double a = k * TAU / 12 + u;
                 double x = Math.sin(a) * r, y = Math.cos(a) * r;
@@ -213,15 +273,20 @@ final class CausalInjury {
         if (charge <= 0) return;
         double end = -(length + 5.3) * smooth(t, -1, 3);
         double width = (.84 + .053 * Math.cos(t * 1.77)) * charge;
-        int colour = empty ? 0x90a3af : CRIMSON;
+        int colour = empty ? 0x90a3af : 0xff4089;
+        for (int i = 0; i < 6; i++) {
+            double u = (i / 6.0 + t * .077) % 1;
+            double r = width * (.8 + 1.14 * u);
+            ObserverFields.arc(light, colour, .59 * charge, 0, TAU, r, .16, u * end, 24);
+        }
         // The broad halo lights only what the shaft passes. The fine core is not a second surface light.
         light.tube(RAY, colour, .94 * charge, 0, end, 0, 0, 0, 0, width * 1.98, 2.94);
         light.tube(RAY, empty ? ICE : 0xffc579, .86 * charge, 0, end, 0, 0, 0, 0, width * .72, 0);
         light.pulse(colour, 1.08 * charge, 0, -.23, 0, 1.26, 2.2);
-        for (int i = 0; i < 3; i++) {
-            double a = i * TAU / 3 + t * .05;
+        for (int i = 0; i < 17; i++) {
+            double a = i * TAU / 17 + t * .05;
             double x = width * Math.sin(a), z = width * Math.cos(a);
-            double q = (t * .16 + i / 3.0) % 1;
+            double q = (t * .16 + i / 17.0) % 1;
             double fade = smooth(q, 0, .12) * smooth(q, 1, .76);
             double v = Math.max(0, q - .36);
             light.beam(

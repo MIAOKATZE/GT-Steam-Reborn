@@ -67,7 +67,8 @@ public final class CausalBlade implements BattlefieldLayer {
         }
         if (s.stage != 2 && (ObserverClock.terrain(s.skill) || ObserverClock.causal(s.skill))) WOUNDS.put(echo, s);
         else WOUNDS.remove(echo);
-        reflections.remove(echo);
+        // Reflection is a separate sequence. A concurrent wound or new warning cannot retire its return path.
+        if (s.stage == 2) reflections.remove(echo);
     }
 
     @Override
@@ -150,16 +151,31 @@ public final class CausalBlade implements BattlefieldLayer {
                 z = player.lastTickPosZ + (player.posZ - player.lastTickPosZ) * partial;
             }
             double angle = Math.atan2(x - eye.posX, z - eye.posZ);
+            Minecraft mc = Minecraft.getMinecraft();
+            boolean firstPerson = player != null && player == mc.renderViewEntity
+                && mc.gameSettings.thirdPersonView == 0;
+            // The first wound belongs to the viewer even when facing away. The late cause still belongs to the
+            // original world position. Never bring the late blade back to a player who has already moved.
+            double age = t - first;
+            if (firstPerson && s.stage == 1 && age >= 0 && age < ObserverClock.AFTER) {
+                GL11.glLoadIdentity();
+                GL11.glTranslated(0, -.16, -.94);
+                double fade = ObserverGlass.smooth(age, ObserverClock.AFTER, ObserverClock.AFTER - 4);
+                GL11.glScaled(fade, fade, fade);
+                if (s.skill == ObserverClock.BLADE) cuts(age, 1);
+                else CausalInjury.wound(s.skill, age, 1);
+                return;
+            }
             double dist = Math.hypot(x - ox, z - oz);
-            double inEye = player == Minecraft.getMinecraft().renderViewEntity && dist < 1.3 ? 1 - dist / 1.3 : 0;
+            double inEye = firstPerson && dist < 1.3 ? 1 - dist / 1.3 : 0;
             GL11.glTranslated(
                 x - ox - .64 * Math.sin(angle) * inEye,
                 y + 1.15 + .4 * inEye - oy,
                 z - oz - .64 * Math.cos(angle) * inEye);
             GL11.glRotated(Math.toDegrees(angle), 0, 1, 0);
             if (s.stage == 0) brackets(t, first, inEye, false);
-            else if (s.skill == ObserverClock.BLADE) cuts(t - first, inEye);
-            else CausalInjury.wound(s.skill, t - first, inEye);
+            else if (s.skill == ObserverClock.BLADE) cuts(age, inEye);
+            else if (!firstPerson || dist > 1.3) CausalInjury.wound(s.skill, age, inEye);
         }
     }
 
@@ -241,6 +257,25 @@ public final class CausalBlade implements BattlefieldLayer {
                 double width = (.12 + .31 * weight) * (1 - .76 * close);
                 light.beam(TechniqueLight.EDGE, 0xff5548, .82 * weight, -x, -y, 0, x, y, 0, width, width);
                 light.beam(TechniqueLight.FLARE, 0xffdfb4, .71 * weight, -x, -y, 0, x, y, 0, width, width);
+                if (t < ObserverClock.AFTER) {
+                    for (int i = 0; i < 19; i++) {
+                        double k = i * .1 - .9;
+                        double s = sign * (.027 + .16 * Math.sin(i * 13.3 + t * .044));
+                        double q = k + (.1 + .013 * t) * sign;
+                        light.beam(
+                            TechniqueLight.SPARK,
+                            i % 3 == 0 ? 0xff6457 : 0xffecd3,
+                            weight,
+                            x * k,
+                            y * k + x * s,
+                            0,
+                            x * q,
+                            y * q + x * s,
+                            0,
+                            width * .19,
+                            0);
+                    }
+                }
             }
         }
     }

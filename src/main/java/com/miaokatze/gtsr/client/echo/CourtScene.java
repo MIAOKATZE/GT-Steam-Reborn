@@ -35,6 +35,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 final class CourtScene extends BattlefieldScenes.Scene {
 
     final Vector3d mouth = new Vector3d(0, 34, 0);
+    double crown = 33;
     private final CourtLight light;
     private final BlockMotionSample[] tiles;
     private final double[] px, pz, radii;
@@ -125,6 +126,7 @@ final class CourtScene extends BattlefieldScenes.Scene {
     void lights(Minecraft mc, double ox, double oy, double oz, float partial) {
         Entity echo = mc.theWorld.getEntityByID(id);
         if (echo == null) return;
+        crown = echo.posY - y + 5;
         if (!CourtMotion.socket(echo, partial, skill, mouth)) mouth.set(echo.posX, echo.posY + 6, echo.posZ);
         double dx = mouth.x - x, dz = mouth.z - z;
         mouth.set(dx * ux + dz * uz, mouth.y - y, dx * fx + dz * fz);
@@ -172,6 +174,10 @@ final class CourtScene extends BattlefieldScenes.Scene {
             b.transform.translation(x, 0, z);
             int rgb = tile == null ? 0xFFFFFF : tile.color;
             int top = RuinBatch.foldTint(rgb, 1.28, h + 1);
+            double skew = .32 * smooth(h, 0, 3);
+            int index = (int) ((x + 5) * 11 + (z - 14) + 5);
+            double tipX = x * .04 + skew * (noise(index + 131) - .5);
+            double tipZ = (z - 14) * .04 + skew * (noise(index + 83) - .5);
             for (int i = 0; i < 4; ++i) {
                 IIcon tex = tile == null ? b.icon(Skin.PAVING) : tile.icon(i + 2);
                 int base = RuinBatch.color(rgb, .47 + .12 * i, 0);
@@ -179,8 +185,8 @@ final class CourtScene extends BattlefieldScenes.Scene {
                 b.face(tile == null ? 0xE000CF : tile.packedLight | 0xC0);
                 b.vertex(tex, SX[i] * .49, 0, SZ[i] * .49, 0, 1, base);
                 b.vertex(tex, SX[next] * .49, 0, SZ[next] * .49, 1, 1, base);
-                b.vertex(tex, x * .04 + SX[next] * .019, h, (z - 14) * .04 + SZ[next] * .019, .56, 0, top);
-                b.vertex(tex, x * .04 + SX[i] * .019, h, (z - 14) * .04 + SZ[i] * .019, .44, 0, top);
+                b.vertex(tex, tipX + SX[next] * .019, h, tipZ + SZ[next] * .019, .56, 0, top);
+                b.vertex(tex, tipX + SX[i] * .019, h, tipZ + SZ[i] * .019, .44, 0, top);
             }
             if (k % 7 == 0) {
                 double q = hold(t, 52, 62, 64, 82);
@@ -218,12 +224,25 @@ final class CourtScene extends BattlefieldScenes.Scene {
                             .translate(0, -.407, 0);
                         b.box(Skin.PAVING, tiles[first + k], width - .001, .81, edge ? .5 : 1, 1, 0);
                     }
-                    // Four continuous underside ribs. Worst case 2 × 22 × (41 + 4) × 3 = 5940 faces.
-                    for (int k = -15; k <= 15; k += 10) {
+                    // One continuous gilded edge per end. Even with the hinge bars the
+                    // whole two-page spread stays below the shared 6144-face budget.
+                    for (int edge = -1; edge <= 1; edge += 2) {
+                        b.transform.translation(side * (x + dx * .5), y + dy * .5, edge * 20.045)
+                            .rotateZ(side * angle)
+                            .translate(0, -.49, 0);
+                        b.box(Skin.TRIM, null, width, .98, .085, 1.14, .36 * a);
+                    }
+                    for (int k = -12; k <= 12; k += 12) {
                         b.transform.translation(side * (x + dx * .5), y + dy * .5, k)
                             .rotateZ(side * angle)
                             .translate(0, -.94, 0);
                         b.box(j % 5 == 0 ? Skin.TRIM : Skin.GRAPHITE, null, width, .254, .56, .91, .09);
+                    }
+                    if (j == 25 || j == 4) {
+                        b.transform.translation(side * (x + dx * .5), y + dy * .5, 0)
+                            .rotateZ(side * angle)
+                            .translate(0, .046, 0);
+                        b.box(Skin.TRIM, null, width * .48, .109, 40, 1.28, .42 * a);
                     }
                 }
                 x += dx;
@@ -249,7 +268,10 @@ final class CourtScene extends BattlefieldScenes.Scene {
             double v = Math.copySign(Math.min(6.75, Math.abs(z)), z);
             double drift = 1 - Math.pow(1 - q, 3), h = ceiling(t) + 4 * q * (1 - q) * (2.4 + 7 * noise(i + 4));
             b.transform.translation(u * (1 + .78 * drift), h + size * .46, 14 + v * (1 + .78 * drift))
-                .rotateXYZ((seed - .5) * 5.8 * drift, 3.5 * drift, (noise(i + 12) - .5) * 6 * drift);
+                .rotateXYZ((seed - .5) * 5.8 * drift, 3.5 * drift, (noise(i + 12) - .5) * 6 * drift)
+                // Mirror only the vertical axis. The viewer below sees the original top
+                // face with the same compass orientation as the tile under their feet.
+                .scale(1, -1, 1);
             b.box(
                 Skin.PAVING,
                 tiles[i],
@@ -258,9 +280,9 @@ final class CourtScene extends BattlefieldScenes.Scene {
                 (Math.abs(z) == 7 ? .5 : 1) * size,
                 1,
                 0);
-            // The underside is the reflected court. Frame the back along the same joints, then scatter both together.
+            // Frame the back along the same joints, then scatter both together.
             if (b.detail == 0 && Math.max(Math.abs(x), Math.abs(z)) <= 6 && (Math.abs(x) == 5 || Math.abs(z) == 5)) {
-                b.transform.translate(0, .73 * size, 0);
+                b.transform.translate(0, -.73 * size, 0);
                 boolean corner = Math.abs(x) == Math.abs(z);
                 double width = (Math.abs(z) == 5 ? .992 : .59) * size;
                 double depth = (Math.abs(x) == 5 ? .992 : .59) * size;
@@ -291,24 +313,46 @@ final class CourtScene extends BattlefieldScenes.Scene {
         }
     }
 
+    static double wavefront(int beat, double age, double field) {
+        double q = smooth(age, 0, 11);
+        return switch (beat) {
+            case 0 -> 16 * q;
+            case 1 -> 16 + (field - 16) * q;
+            default -> 16 * (1 - q);
+        };
+    }
+
     private void surge(RuinBatch b, double t) {
         for (int beat = 0; beat < 3; beat++) {
-            double q = unit(t, CourtClock.contact(skill, beat) - 1, CourtClock.contact(skill, beat) + 26);
-            if (q <= 0 || q >= 1) continue;
-            double wave = beat == 1 ? 16 + 20 * q : 16 * (1 - q);
-            double power = sin(PI * q);
+            double age = t - CourtClock.contact(skill, beat);
+            if (age < 0 || age >= 20) continue;
+            double wave = wavefront(beat, age, Math.min(36, geometry.radius));
+            double power = 1 - smooth(age, 12, 20);
             for (int k = 0; k < used; ++k) {
-                double r = radii[k];
-                if (r > geometry.radius || (beat == 1 ? r < 16 : r > 16)) continue;
+                double r = radii[k], seed = noise(k);
+                if (r > geometry.radius + .71 || (beat == 1 ? r < 15.29 : r > 16.71)) continue;
                 double dist = Math.abs(r - wave);
-                double lift = (.67 + .67 * noise(k)) * power * (1 - smooth(dist, 0, 3.8));
+                // Keep the grouping fixed for the entire wave. Split both circular edges
+                // into individual tiles and leave room to see past the crest at eye level.
+                boolean fine = beat != 1 || r < 16.72 || r > geometry.radius - .72 || k % 4 == 0;
+                double near = smooth(Math.hypot(px[k] - b.eyeX, pz[k] - b.eyeZ), 1.75, 5);
+                double clear = Math.max(near, smooth(b.eyeY, 2.1, 5));
+                double lift = power * (.31 + .48 * seed + 2.58 * clear * Math.exp(-.122 * dist * dist));
                 if (lift < .002) continue;
-                for (int m = 0; m < 4; ++m) {
-                    double x = px[k] + ((m & 1) == 0 ? .5 : -.5), z = pz[k] + ((m & 2) == 0 ? .5 : -.5);
-                    if (beat == 1 ? x * x + z * z < 256 : x * x + z * z > 256) continue;
+                int count = fine ? 4 : 1;
+                for (int m = 0; m < count; ++m) {
+                    double x = px[k], z = pz[k];
+                    if (fine) {
+                        x += (m & 1) == 0 ? .5 : -.5;
+                        z += (m & 2) == 0 ? .5 : -.5;
+                        double square = x * x + z * z;
+                        if (square > geometry.radius * geometry.radius || (beat == 1 ? square < 256 : square > 256))
+                            continue;
+                    }
+                    double size = fine ? .994 : 1.994;
                     b.transform.translation(x, lift - .36, z)
-                        .rotateX(.32 * lift * z / (1 + r));
-                    b.box(Skin.PAVING, tiles[k], .994, .78, .994, 1 + .21 * power, 0);
+                        .rotateZ(.24 * lift * sin(seed * 61.4));
+                    b.box(Skin.PAVING, tiles[k], size, .78, size, 1 + .21 * power, 0);
                 }
             }
         }
@@ -328,7 +372,7 @@ final class CourtScene extends BattlefieldScenes.Scene {
             double x = px[i], z = pz[i];
             if (radii[i] > 18.1) {
                 double angle = Math.atan2(x, z);
-                b.transform.translation(x, -.69 + open * (.91 + .99 * noise(i)), z)
+                b.transform.translation(x, -.69 + open * (.26 + .52 * noise(i)), z)
                     .rotateY(angle)
                     .rotateX(open * (.26 + .54 * noise(i)));
                 b.box(Skin.GRAPHITE, tiles[i], .97, 1.35, .96, .7, 0);

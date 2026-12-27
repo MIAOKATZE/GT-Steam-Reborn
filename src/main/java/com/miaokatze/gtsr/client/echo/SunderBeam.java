@@ -112,6 +112,8 @@ final class SunderBeam {
             double hot = charge * ((.16 + .31 * p.rim)
                 * (.61 * BattlefieldScenes.Scene.smooth(pass, -1, 2) + .9 * Math.exp(-Math.abs(pass) * .55))
                 + p.tip * .83);
+            double front = t - 108 - (p.center + 3) / 1.5;
+            if (front >= 0 && front < 7) hot += .87 * p.rim * (1 - front / 7);
             double shade = (.76 + .22 * up) * (1 + .13 * charge);
             IIcon tex = b.icon(p.skin);
             b.face(0xD00000 | Math.min(240, 164 + (int) (hot * 165)));

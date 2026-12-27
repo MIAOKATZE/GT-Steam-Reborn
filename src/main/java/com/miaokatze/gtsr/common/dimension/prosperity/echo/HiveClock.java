@@ -33,8 +33,9 @@ public final class HiveClock {
         return skill > 0 && skill < END.length ? END[skill] : -1;
     }
 
+    /** The roster owns both gifts after the first beat. Their display timelines never block the next attack. */
     public static int recovery(int skill) {
-        return skill == CHORUS ? contact(skill, 0) : end(skill);
+        return skill == 5 || skill == CHORUS ? contact(skill, 0) : end(skill);
     }
 
     public static int slot(int skill, int beat) {
@@ -143,19 +144,38 @@ public final class HiveClock {
         };
     }
 
-    public static double altitude(int skill, double age) {
+    public static double altitude(int skill, double age, int slot) {
         double u = travel(skill, age);
         if (skill == 4) return 12.8 * (1 - u) + .42 * u + 19 * u * (1 - u);
-        if (skill == 13) return 1.35 + (MOUTH_Y - 1.35) * smooth(-age / 8);
+        if (skill == 13) {
+            double port = switch (Math.abs(slot % 5 - 2)) {
+                case 0 -> MOUTH_Y;
+                case 1 -> 5.44;
+                default -> 8.35;
+            };
+            return 1.35 + (port - 1.35) * smooth(-age / 8);
+        }
         double fall = clamp((age + 7) / 7);
         double y = 14.4 + (-5.28 + .24 * Math.sin(age * .21)) * u + Math.sin(u * Math.PI) * 4.48;
         return y + (.58 - y) * fall * fall;
     }
 
-    /** Each lane starts at 45% of its final lateral offset. Eliminate that term to recover the locked jaw. */
-    public static double needle(double start, double end, double center, double age) {
+    /** Recover the locked facing from the two ends of the lane, including when the queen is out of view. */
+    public static double needle(CombatGeometry g, int slot, boolean alongZ, double age) {
+        double start = alongZ ? g.z : g.x, end = alongZ ? g.tz : g.tx;
         if (age >= 0) return start + (end - start) * travel(13, age);
-        double axis = (.45 * (end - center) - (start - center)) / (.45 * 24 - 5);
-        return start + (center + axis * MOUTH_FORWARD - start) * smooth(-age / 8);
+        int bank = slot % 5 - 2;
+        double offset = needleOffset(slot), spread = .55 * offset;
+        double dx = g.tx - g.x, dz = g.tz - g.z, divisor = 19 * 19 + spread * spread;
+        double fx = (19 * dx - spread * dz) / divisor, fz = (19 * dz + spread * dx) / divisor;
+        double radius = Math.abs(bank) == 1 ? 3.74 : 4.9;
+        double gate = Math.signum(bank) * radius * .8660254;
+        double forward = bank == 0 ? MOUTH_FORWARD : .5 * radius;
+        double delta = (alongZ ? fz : fx) * (forward - 5) + (alongZ ? -fx : fz) * (gate - .45 * offset);
+        return start + delta * smooth(-age / 8);
+    }
+
+    static double needleOffset(int slot) {
+        return 6 * (slot % 5 - 2) - 2 * (slot / 5);
     }
 }

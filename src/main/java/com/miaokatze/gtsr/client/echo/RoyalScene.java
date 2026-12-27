@@ -150,6 +150,9 @@ final class RoyalScene extends BattlefieldScenes.Scene {
                     b.transform.translation(px[i], height - .5, pz[i]);
                     b.box(Skin.HEARTH, deck[i], 1, 1, 1, 1.05, heat);
                 }
+                // The footprint stays put as the stair rises. Increase contrast during the last ten ticks.
+                b.transform.translation(0, .012, 6 * (row - 1));
+                b.box(Skin.HEARTH, null, 18, .008, 4, .84 - .5 * smooth(t, hit - 12, hit), 0);
                 // Gilded stringers beneath the two outer edges make the full hanging shadow readable.
                 for (int side = -1; side <= 1; side += 2) {
                     b.transform.translation(0, height - .89, 6 * (row - 1) + side * 2);
@@ -212,6 +215,15 @@ final class RoyalScene extends BattlefieldScenes.Scene {
                 }
             }
             if (y < .006) continue;
+            if (b.detail < 2 && skill != EntitySilentKing.SKILL_SEAL) {
+                double pull = Math.min(1, y * 1.51);
+                double dx = skill == EntitySilentKing.SKILL_SHOCK ? a * .22 : drift;
+                double dz = skill == EntitySilentKing.SKILL_SHOCK ? z * .22 : 0;
+                b.transform.translation(a + dx * 1.36, y + .19 + .41 * seed, z + dz * 1.36)
+                    .rotateY(Math.atan2(-dz, dx))
+                    .rotateZ(angle);
+                b.card(Skin.EMBER, (.18 + Math.abs(dx) + Math.abs(dz)) * pull, .086 * pull, 0xffdc91);
+            }
             w = skill == EntitySilentKing.SKILL_SEAL ? .59 : .95;
             b.transform.translation(a + drift, y - .45, z)
                 .rotateZ(angle);
@@ -272,6 +284,26 @@ final class RoyalScene extends BattlefieldScenes.Scene {
             finger.z * (1 - turn) - turn);
         double build = smooth(t, 0, 15) * (1 - smooth(t, 174, 194));
         if (build < .005) return;
+        // Only splinters and branches orbit. The floor strains towards the moving hand, then settles.
+        for (int i = 0; i < deck.length; i++) {
+            double seed = random(i + 81);
+            double pull = smooth(t, 35 + 14 * seed, 65 + 9 * seed) * (1 - smooth(t, 136, 154 + 12 * seed));
+            if (pull < .005) continue;
+            double dx = heart.x - px[i], dz = heart.z - pz[i];
+            double angle = Math.atan2(-dz, dx), strain = pull * (.44 + .32 * seed);
+            b.transform.translation(px[i], strain * (.92 + .09 * Math.sin(t * .26 + i)) - .46, pz[i])
+                .rotateY(angle)
+                .rotateZ(strain)
+                .rotateY(-angle);
+            b.box(Skin.HEARTH, deck[i], .98, .92, .98, 1.21, .28 * pull);
+            if (b.detail != 0) continue;
+            double q = (t * .056 + seed) % 1;
+            b.transform.translation(px[i] + q * dx, .26 + q * q * heart.y, pz[i] + q * dz)
+                .rotateY(angle)
+                .rotateZ(.6 + q);
+            double width = .067 * pull * Math.sin(q * Math.PI);
+            b.card(Skin.EMBER, width * 5, width, 0xffd589);
+        }
         double w = Math.max(0, Math.min(t, 138) - 30);
         double spin = (w < 20 ? w * w / 40 : w - 10) * .086;
         double tilt = .63 + .37 * smooth(t, 55, 84);
@@ -305,10 +337,10 @@ final class RoyalScene extends BattlefieldScenes.Scene {
                     .rotateXYZ(1.57 - lift * (1.2 + .58 * Math.sin(a)), .74 * a, 1.34 * a);
                 b.card(Skin.FERN, size, size, 0xDFFFC6);
             } else if (lift > .001) {
-                double size = build * (.63 + .32 * lead);
+                double size = build * lift * (.26 + .22 * lead);
                 b.transform.translation(dx, y, dz)
                     .rotateXYZ(.5 * lift * Math.sin(a), lift * a * .22, lift * a * .69);
-                b.box(Skin.OATH, deck[i - 6], size, size * .82, size, 1.22, .11);
+                b.box(Skin.OATH, null, size, size * .64, size * 1.55, 1.37, .58);
             }
         }
     }

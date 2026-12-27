@@ -56,6 +56,17 @@ final class FoundryContact {
             m.strip(a, b, r - .052, r, .012, .02, ARC, power, .82 * power);
             if (!low) m.strip(a, b, r, Math.min(1, r + .16), .02, -.03, GOLD, .79 * power, 0);
         }
+        // The heavier debris follows the instantaneous contact by one beat and rolls outside the stamped face.
+        if (age > .6 && age < 8) {
+            double q = (age - .6) / 7.4;
+            int pieces = low ? 6 : 22;
+            for (int i = 0; i < pieces; i++) {
+                double a = (double) i / pieces, b = a + .91 / pieces;
+                double rim = .61 + .92 * q * (2 - q) + .11 * noise(i);
+                double h = (.42 + .76 * noise(i + 57)) * 4 * q * (1 - q);
+                m.strip(a, b, rim - .35, rim, -.02, h, 0xBF8E65, .38 * (1 - q), 0);
+            }
+        }
         for (int i = 0; i < (low ? 4 : 9); i++) {
             double a = i * 2.4 + .22, b = a + .21 * (noise(i + 5) - .5);
             double ax = Math.cos(a), az = Math.sin(a), bx = Math.cos(b), bz = Math.sin(b);
@@ -93,6 +104,20 @@ final class FoundryContact {
 
     // Each skid strikes, spits a short fan, then leaves a stream of hot filings behind the moving 7x3 shoulder.
     private void skids(double age, double radius, double length) {
+        // A compressed bow of hot air rides the leading face, never the entire warned lane.
+        int slices = low ? 6 : 16;
+        for (int i = 0; i < slices; i++) {
+            double u = (double) i / slices, v = (i + 1D) / slices;
+            double rise = Math.sin(Math.PI * (u + v) * .5);
+            double lift = rise * (1.35 + .26 * Math.cos(age * 1.57));
+            m.strip(.97, 1, u, v, .1, .28, FIRE, .17, .41);
+            m.point(1, u, .11, GOLD, .49 * rise);
+            m.point(1, v, .11, GOLD, .49 * rise);
+            m.point(.84, v, lift, GOLD, 0);
+            m.point(1, u, .11, GOLD, .49 * rise);
+            m.point(.84, v, lift, GOLD, 0);
+            m.point(.84, u, lift, GOLD, 0);
+        }
         for (int sign = -1; sign <= 1; sign += 2) {
             double rail = sign * radius * .52;
             double speed = Math.min(1, .26 + age * .18);
@@ -112,7 +137,7 @@ final class FoundryContact {
                 double side = .54 + 2.53 * noise(seed + 17), tail = (2.7 + n * 4.74) * speed;
                 double along = length * (.21 + .42 * noise(seed + 9)) - tail * v;
                 double across = rail + sign * (.13 + .94 * f + v * side);
-                double lift = .22 + 1.14 * f * f;
+                double lift = .22 + 1.14 * f * f + .43 * Math.pow(Math.cos(age * .785), 4);
                 spark(
                     along,
                     across,

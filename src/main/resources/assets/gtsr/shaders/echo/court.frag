@@ -35,13 +35,18 @@ vec4 tide(float t) {
     n = normalize(n*inversesqrt(max(.0000001,dot(n,n))) + vec3((broad-.5)*.54,.49*(wash-.53),.29*(spray-.6)));
     vec3 view = normalize(-cameraSpace);
     float rim = pow(1.-clamp(abs(dot(n,view)),0.,1.),3.);
-    float spec = pow(max(0.,dot(reflect(-normalize(vec3(-.33,.84,.38)),n),view)),19.);
-    float foam = smoothstep(.49,.91,sheet.x + .52*(wash-.35) + .34*(spray-.5));
-    foam = clamp(foam + .44*lace*smoothstep(.03,.64,sheet.x),0.,1.);
-    vec3 base = mix(vec3(.026,.20,.31), vec3(.08,.77,.82), clamp(.13*local.y+.42*broad,0.,1.));
-    base += vec3(.14,.25,.3) * (rim+lace*.38) + spec*.66;
-    vec3 water = mix(base,vec3(.88,1.,.98),foam);
-    return vec4(water,ink.a * (.77 + .21*foam));
+    vec3 light = normalize(vec3(-.33,.84,.38));
+    float sheen = pow(max(0.,dot(n,normalize(light+view))),24.);
+    float through = clamp(.079 + .057*local.y + .55*(broad-.47) + .18*(wash-.35),0.,1.);
+    vec3 water = mix(vec3(.001,.023,.052),vec3(.018,.38,.45),through);
+    water *= .7+.36*max(0.,dot(light,n));
+    water += vec3(.12,.39,.44)*(sheen*.66+rim*.47+.19*lace*through);
+    water += vec3(.1,.31,.31)*max(0.,.3-vein)*2.1*(.37+.56*through);
+    float brine = sheet.x+.67*(wash-.49)+.74*(broad-.49)+.28*(spray-.46)+.34*lace;
+    float foam = smoothstep(.60,1.07,brine)*(.60+.40*spray);
+    vec3 milk = mix(vec3(.33,.63,.66),vec3(.88,1.,.993),clamp(wash+.41*lace+.23*sheet.x,0.,1.));
+    float opacity = clamp(.86-.29*through+.17*rim+.19*foam,0.,1.);
+    return vec4(sqrt(max(vec3(0.),mix(water,milk,foam))),ink.a*opacity);
 }
 
 // The bright centre, never the outside of its halo, is the server's boundary.
@@ -76,7 +81,23 @@ void main() {
             float wave = fract(.065*t+grain(floor(p*.97)));
             tone += .81*exp(-45.*abs(length(cell)-.55*wave))*(1.-wave);
         }
-        gl_FragColor = vec4(ink.rgb*tone,ink.a*tone*(.25+.75*smoothstep(0.,.064,nearEdge)));
+        if (abs(clock.y-7.) < .25) {
+            // The shadow hardens at the square boundary as the reflected court descends.
+            float z = 1.-abs(2.*(sheet.y+1.5));
+            float shade = smoothstep(0.,mix(.22,.012,smoothstep(48.,80.,t)),min(2.*nearEdge,z));
+            tone *= 1.-.78*shade;
+        }
+        if (abs(clock.y-1.) < .25) {
+            float gap = max(.07,3.-2.98*smoothstep(18.,64.,t));
+            float across = abs(local.z-14.);
+            float grainLine = abs(fract(across*10./gap)-.5);
+            tone += (1.-smoothstep(.1,.24,grainLine))*.72*(1.-smoothstep(gap,gap+.12,across));
+        }
+        if (abs(clock.y-12.) < .25) {
+            float gather = smoothstep(24.,58.,t)*(1.-smoothstep(75.,87.,t));
+            tone += gather*(.33+.16*sin(5.*local.x+.49*t+1.4*sin(3.*local.z)));
+        }
+        gl_FragColor = vec4(ink.rgb*tone,ink.a*max(.46,tone)*(.25+.75*smoothstep(0.,.064,nearEdge)));
     } else if (sheet.y < 1.4) {
         gl_FragColor = tide(t);
     } else if (sheet.y < 2.5) {

@@ -79,7 +79,7 @@ final class SunderScene extends BattlefieldScenes.Scene {
 
     private static void sparks(RuinBatch b, SunderPose pose, double t) {
         double force = arc(t, 23, 111);
-        for (int i = 0; i < (8 >> b.detail); i++) {
+        for (int i = 0; i < (18 >> b.detail); i++) {
             double along = (i * .618033989 % 1) * 29 - 2.7, rim = (i & 1) == 0 ? 3.39 : -3.39;
             double u = (t * .039 + i * .41421356) % 1;
             double x = pose.frame.m00() * along + pose.frame.m10() * rim + pose.x + u * .53;
@@ -89,7 +89,7 @@ final class SunderScene extends BattlefieldScenes.Scene {
             b.transform.translation(x, y, z)
                 .rotateY(i * 2.4 + .08 * t)
                 .rotateZ(.13);
-            b.card(Skin.IRON, .082 * force, force * (.11 + .32 * u), i % 3 == 0 ? 0xD36E3C : 0x834736);
+            b.card(Skin.IRON, .105 * force, force * (.16 + .51 * u), i % 3 == 0 ? 0xFFC469 : 0xA94624);
         }
     }
 
@@ -98,7 +98,8 @@ final class SunderScene extends BattlefieldScenes.Scene {
         double dx = elbow.x - stump.x, dy = elbow.y - stump.y, dz = elbow.z - stump.z;
         double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (len < .2) return;
-        double sag = Math.min(1.65, .19 * len) * (1 - pose.catchQ * .79);
+        double shock = arc(t, 24, 31) + arc(t, 108, 115);
+        double sag = Math.min(1.65, .19 * len) * (1 - pose.catchQ * .79 - shock * .58);
         int links = Math.min(48, Math.max(4, (int) Math.ceil(len / .44)));
         double x = stump.x, y = stump.y, z = stump.z;
         for (int i = 1; i <= links; i++) {
@@ -109,7 +110,14 @@ final class SunderScene extends BattlefieldScenes.Scene {
                 .rotateY(Math.atan2(a - x, c - z))
                 .rotateX(Math.atan2(y - h, base))
                 .rotateZ(i * Math.PI * .5);
-            b.box(i % 3 == 0 ? Skin.TRIM : Skin.CHAIN, null, .32, .145, Math.hypot(base, h - y) + .08, .94, .18);
+            b.box(
+                i % 3 == 0 ? Skin.TRIM : Skin.CHAIN,
+                null,
+                .38,
+                .17,
+                Math.hypot(base, h - y) + .08,
+                .94,
+                .18 + .46 * shock);
             x = a;
             y = h;
             z = c;
@@ -132,9 +140,9 @@ final class SunderScene extends BattlefieldScenes.Scene {
                     .rotateY(dig ? Math.PI * .5 + .17 : 0)
                     .translate(split + side * half * .5, 0, along - 14.75);
                 b.box(Skin.GRAPHITE, null, half, .012, .5, .33, .17 * open);
-                if (detail >= 2) {
+                if (detail >= 2 || glow[i] > .18) {
                     b.transform.translate(side * half * .48, .016, 0);
-                    b.box(Skin.EMBER, null, .12 * open, .026, .5, .83, 1);
+                    b.box(Skin.EMBER, null, .19 * open, .038, .5, .68, glow[i]);
                 }
             }
         }
@@ -184,6 +192,7 @@ final class SunderScene extends BattlefieldScenes.Scene {
         double pass = unit(t, 46, 86) * 34 - 3;
         double power = smooth(t, 33, 55) * (1 - smooth(t, 106, 108));
         if (power < .003) return;
+        SunderPose previous = t > 96 && t < IMPACT ? SunderPose.at(t - 1.7) : null;
         for (int side = -1; side <= 1; side += 2) {
             double a = Math.min(27, Math.max(-1.63, pass)), b = Math.max(-3, a - 2.34);
             double x = beam.x + beam.frame.m10() * 4.06 + side * 1.5 * beam.frame.m20();
@@ -202,6 +211,27 @@ final class SunderScene extends BattlefieldScenes.Scene {
                 z + b * dz,
                 .67,
                 2.21);
+            // A wake hangs from the actual moving tip, behind both flanges, until the edge lands.
+            if (previous != null) {
+                double u = previous.x + previous.frame.m10() * 4.06 + side * 1.5 * previous.frame.m20();
+                double v = previous.y + previous.frame.m11() * 4.06 + side * 1.5 * previous.frame.m21();
+                double w = previous.z + previous.frame.m12() * 4.06 + side * 1.5 * previous.frame.m22();
+                for (int i = 0; i < 6; i++) {
+                    double along = 26.7 - 2.9 * i;
+                    l.beam(
+                        TechniqueLight.SPARK,
+                        0xFFAF58,
+                        .74 * (1 - .12 * i) * smooth(t, 96, 104),
+                        x + dx * along,
+                        y + dy * along,
+                        z + dz * along,
+                        u + previous.frame.m00() * along,
+                        v + previous.frame.m01() * along,
+                        w + previous.frame.m02() * along,
+                        .23,
+                        .94);
+                }
+            }
             if (t < 35 || t > 103) continue;
             for (int i = 0; i < (6 >> detail); i++) {
                 double u = (t * .054 + i * .61803 + side * .1) % 1;

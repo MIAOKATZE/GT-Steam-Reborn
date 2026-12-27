@@ -107,6 +107,32 @@ class FoundryMotionTest {
     }
 
     @Test
+    void threePairsLatchIndependentlyAndRemainSeatedThroughTheFollowup() throws IOException {
+        FoundryMotion motion = new FoundryMotion();
+        for (int row = 0; row < 3; row++) {
+            motion.sample(3, 21 + 5 * row, 2, -1);
+            assertTrue(motion.latch(row) < 1);
+            motion.sample(3, 22 + 5 * row, 2, -1);
+            assertEquals(1, motion.latch(row));
+            if (row < 2) assertTrue(motion.latch(row + 1) < 1);
+        }
+        RigAsset rig = rig();
+        for (int slot : new int[] { 1, 2, 4 }) {
+            int tick = FoundryClock.contact(slot, 0);
+            BossPose closed = at(slot, tick, 2);
+            closed.foundry.sealed(tick + 1);
+            for (int row = 0; row < 3; row++) assertEquals(1, closed.foundry.latch(row));
+            assertTrue(FoundryMotion.light(closed.foundry, "core__glow") < .15);
+            BossPose open = at(slot, tick, 2);
+            Vector3d hit = point(closed, rig, tick, 2, "breaker_r", -5.03, .60, -1.75);
+            assertEquals(0, hit.distance(point(open, rig, tick, 2, "breaker_r", -5.03, .60, -1.75)), 1E-6);
+        }
+        motion.sample(1, 12, 3, -1);
+        motion.sealed(FoundryClock.ARMOR_TICKS - 6);
+        assertTrue(motion.latch(0) > motion.latch(1) && motion.latch(1) > motion.latch(2));
+    }
+
+    @Test
     void sixPlatesSealTheCellAndTwoOriginalDiesMeetAtFloorHeight() throws IOException {
         RigAsset rig = rig();
         for (int phase : new int[] { 2, 3 }) {

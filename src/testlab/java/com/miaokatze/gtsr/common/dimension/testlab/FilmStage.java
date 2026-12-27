@@ -17,6 +17,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CourtTrial;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoTrial;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.HiveBrood;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.HiveTrial;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverCombat;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverTrial;
@@ -256,6 +257,28 @@ final class FilmStage {
                 echo.setDead();
             }
         }
+    }
+
+    /** Sample the live server state, not the starter's advertised lifetime. */
+    boolean reinforced(String key) {
+        if ("K9".equals(key)) return king.getGuardCount() > 0 && king.isEntityInvulnerable();
+        if ("F2".equals(key)) return echo.foundryArmored();
+        if ("H5".equals(key)) {
+            for (Object entity : echo.worldObj.loadedEntityList) {
+                if (entity instanceof EntityOldEcho child && child.isEntityAlive()
+                    && HiveBrood.blessed(child)
+                    && child.battleOwner() == echo) return true;
+            }
+            return false;
+        }
+        int mask = switch (key) {
+            case "M2" -> ObserverCombat.SKIPPING;
+            case "M3" -> ObserverCombat.WHITE;
+            case "M9" -> ObserverCombat.REVERSED;
+            default -> 0;
+        };
+        return (echo.getDataWatcher()
+            .getWatchableObjectInt(16) & mask) != 0;
     }
 
     int skill() {
