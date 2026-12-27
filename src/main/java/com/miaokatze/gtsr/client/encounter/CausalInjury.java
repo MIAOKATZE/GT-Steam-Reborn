@@ -116,8 +116,10 @@ final class CausalInjury {
             b.draw();
         }
         try (TechniqueLight light = TechniqueLight.begin(t)) {
-            if (skill == ObserverClock.CINDER) embers(light, t);
-            else if (skill == ObserverClock.IMPLOSION) collapse(light, t);
+            if (skill == ObserverClock.CINDER) {
+                kindle(light, t, inEye);
+                embers(light, t);
+            } else if (skill == ObserverClock.IMPLOSION) collapse(light, t);
             else {
                 ObserverFields.arc(light, 0xffb999, .86 * life, 0, TAU, r + .03, .21, 0, 40);
                 for (int i = 0; i < 18; i++) {
@@ -126,6 +128,41 @@ final class CausalInjury {
                 }
             }
         }
+    }
+
+    static double ignition(double age) {
+        // The wound flares before the three late trails ever leave the iris.
+        return smooth(age, -1, 2.5) * smooth(age, ObserverClock.AFTER, 5);
+    }
+
+    private static void kindle(TechniqueLight light, double t, double inEye) {
+        double heat = ignition(t);
+        if (heat <= 0) return;
+        if (inEye > 0) {
+            // View space is scaled by wound(). Keep the reticle and the incoming cause clear.
+            for (int side = -1; side <= 1; side += 2) {
+                for (int i = 0; i < 5; i++) {
+                    double x = side * (1.16 + i * .37);
+                    double tip = -.9 + heat * (.97 + .49 * Math.sin(i * 7.43 + t * .84));
+                    light.beam(HEAT, 0xff6419, .75 * heat, x, -1.96, 0, x + side * .28, tip, 0, .46, .04);
+                }
+            }
+            return;
+        }
+        // Each tongue has a yellow root and a cooler, twisting tip. Anchor to the original wound, even after knockback.
+        for (int i = 0; i < 16; i++) {
+            double phase = i * 2.39996, a = phase + t * .14;
+            double radius = .49 + .23 * Math.sin(t * .52 + phase);
+            double x = Math.cos(a) * radius, z = Math.sin(a) * radius;
+            double curl = .53 * Math.sin(phase + .81 * t);
+            double mx = x + curl * z, mz = z - curl * x;
+            double height = heat * (2.68 + .87 * Math.cos(phase * 3 - .66 * t));
+            double h = -.93 + height * .51;
+            light.beam(HEAT, 0xff5412, .84 * heat, x, -1.04, z, mx, h, mz, .51, .31);
+            light.beam(SPARK, 0xffbe40, .84 * heat, x, -1.04, z, mx, h, mz, .25, .06);
+            light.beam(HEAT, 0xff7015, .89 * heat, mx, h, mz, x * .49, height - .93, z * .49, .32, .018);
+        }
+        light.pulse(0xff8124, .84 * heat, 0, -.72, 0, .66, 2.1);
     }
 
     private static void embers(TechniqueLight light, double t) {

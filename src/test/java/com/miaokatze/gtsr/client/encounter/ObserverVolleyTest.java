@@ -52,6 +52,21 @@ class ObserverVolleyTest {
     }
 
     @Test
+    void fireRisesFromTheWoundAndVanishesBeforeTheCauseArrives() {
+        double previous = 0;
+        for (int i = 0; i <= 2 * (ObserverClock.AFTER + 4); i++) {
+            double t = i * .5;
+            double heat = CausalInjury.ignition(t);
+            assertTrue(heat >= 0 && heat <= 1);
+            if (t <= 2.5) assertTrue(heat >= previous);
+            if (t >= 2.5 && t <= 5) assertEquals(1, heat);
+            if (t >= 5) assertTrue(heat <= previous);
+            if (t >= ObserverClock.AFTER) assertEquals(0, heat);
+            previous = heat;
+        }
+    }
+
+    @Test
     void allFifteenTipsLeaveTheirMirrorsAndStopOnTheLockedRow() {
         int skill = ObserverClock.VOLLEY;
         Vector3d port = new Vector3d(), tip = new Vector3d();
