@@ -427,7 +427,7 @@ class TechniqueAudioTest {
             count += track.sounds.size();
         }
         assertEquals(62, TechniqueScore.values().length);
-        assertEquals(587, count);
+        assertEquals(615, count);
     }
 
     @Test

@@ -83,6 +83,16 @@ class TechniqueBaselineTest {
                     assertEquals(edge.skill, read.skill, key);
                     assertEquals(duration, read.duration, key);
                 }
+                // Hive and Observer share the short palette. Only slot 4 needs a seventh volley.
+                edge.duration = 40;
+                for (int direction : new int[] { 6, 7 }) {
+                    edge.direction = direction;
+                    edge.toBytes(buffer.clear());
+                    CombatEffects.Signal read = new CombatEffects.Signal();
+                    read.fromBytes(buffer);
+                    assertEquals((key.equals("H4") || key.equals("M4")) && direction == 6, read.valid, key);
+                }
+                edge.direction = 0;
             }
         } finally {
             buffer.release();
@@ -166,8 +176,8 @@ class TechniqueBaselineTest {
             frames += timeline;
         }
         assertEquals(62, keys.size());
-        assertEquals(115, events);
-        assertEquals(285, areas);
+        assertEquals(131, events);
+        assertEquals(327, areas);
         assertEquals(11821, frames);
     }
 
@@ -200,8 +210,8 @@ class TechniqueBaselineTest {
             }
         }
         assertEquals(62, slots.size());
-        assertEquals(115, beats);
-        assertEquals(174 * 72 * 16, samples);
+        assertEquals(131, beats);
+        assertEquals(220 * 72 * 16, samples);
     }
 
     private static void checkClock(String key, JsonObject m, JsonObject e, int id, int beat) {
@@ -338,7 +348,7 @@ class TechniqueBaselineTest {
                 double x = interpolate(g, "x", progress), z = interpolate(g, "z", progress);
                 boolean lane = label(g, "q").equals("b");
                 if (lane) assertEquals(0, n(g, "a"));
-                else assertEquals("d", label(g, "q"));
+                else assertEquals(key.equals("F1") && beat == 1 ? "o" : "d", label(g, "q"));
                 double halfWidth = lane ? n(g, "w") / 2D
                     : g.get("r")
                         .getAsDouble();
@@ -375,6 +385,15 @@ class TechniqueBaselineTest {
                                     + along
                                     + " hit="
                                     + hit);
+                            if ("o".equals(label(g, "q"))) {
+                                double inner = g.get("i")
+                                    .getAsDouble() + side * EDGE;
+                                double r = x + right * inner, h = z + ahead * inner;
+                                assertEquals(
+                                    side > 0,
+                                    server.contains(17 + dx * h + dz * r, 80, -23 + dz * h - dx * r),
+                                    key);
+                            }
                             samples++;
                         }
                     }
@@ -397,12 +416,14 @@ class TechniqueBaselineTest {
 
     private static CombatGeometry footprint(String key, int id, int beat, int zone, int tick, double dx, double dz) {
         return switch (key) {
-            case "F1" -> FoundryClock.hammer(17, 80, -23, dx, dz);
+            case "F1" -> beat == 1 ? FoundryClock.hammerWave(17, 80, -23, dx, dz)
+                : FoundryClock.hammer(17, 80, -23, dx, dz);
             case "F3" -> {
                 double travel = FoundryClock.CHARGE_STEP * (tick - FoundryClock.contact(id, 0));
                 yield FoundryClock.shoulder(17 + dx * travel, 80, -23 + dz * travel, dx, dz, 0);
             }
-            case "F11" -> FoundryClock.sunder(17, 80, -23, dx, dz);
+            case "F11" -> beat == 1 ? FoundryClock.sunderWave(17, 80, -23, dx, dz)
+                : FoundryClock.sunder(17, 80, -23, dx, dz);
             case "H2" -> HiveClock.spore(beat == 0 ? 0 : zone + 1, 17, 80, -23, dx, dz);
             case "K3", "K11" -> RoyalGravity.mark(id, beat, 17 + 14 * dx, 80, -23 + 14 * dz, Math.atan2(dz, dx));
             case "C4" -> null; // CourtClock.folded evaluates the two local coordinates directly.

@@ -62,14 +62,14 @@ class FoundryMotionTest {
     void onlyTheToolAtTheActualCameraFadesIncludingItsLamps() throws IOException {
         RigAsset rig = actualRig();
         // Eye offsets after knockback in the two-player recording. The pilot moves through different assemblies.
-        BossPose seam = eye(rig, 4, 63, 180, 0, 1.62, -7.8);
+        BossPose seam = eye(rig, 4, 63, 180, 0, 1.62, -9);
         assertEquals(0, seam.opacity("breaker_l"));
         assertEquals(0, seam.opacity("breaker_r"));
-        BossPose sleeve = eye(rig, 4, 70, 180, -4.708, 2.406, -8.307);
+        BossPose sleeve = eye(rig, 4, 70, 180, -4.708, 2.406, -9.507);
         assertEquals(0, sleeve.opacity("forearm_r__glow"));
         assertEquals(1, sleeve.opacity("forearm_l"));
         double angle = Math.toRadians(FoundryClock.angle(8, 75));
-        BossPose swing = eye(rig, 8, 75, 180, -16.8 * Math.sin(angle), 2.585, -16.8 * Math.cos(angle));
+        BossPose swing = eye(rig, 8, 75, 180, -19.8 * Math.sin(angle), 2.585, -19.8 * Math.cos(angle));
         assertEquals(0, swing.opacity("ram_l__glow"));
         assertEquals(1, swing.opacity("arm_l"));
         assertEquals(1, swing.opacity("hand_r"));
@@ -90,7 +90,7 @@ class FoundryMotionTest {
         RigAsset rig = actualRig();
         float previous = 0;
         for (int i = 0; i <= 40; i++) {
-            BossPose p = eye(rig, 8, 73, 90, -16, 1.62, -3 - i * .08);
+            BossPose p = eye(rig, 8, 73, 90, -19, 1.62, -3 - i * .08);
             float coverage = p.opacity("ram_l");
             assertTrue(coverage >= previous && coverage - previous < .1);
             assertEquals(coverage, p.opacity("ram_l__glow"));
@@ -157,7 +157,7 @@ class FoundryMotionTest {
                         -3.13);
                     assertEquals(side * (FoundryClock.jaw(t) - FoundryClock.JAW), face.x, .01);
                     assertEquals(.025, face.y, 1E-7);
-                    assertEquals(7.8, face.z, .01);
+                    assertEquals(9, face.z, .01);
                 }
             }
         }
@@ -200,12 +200,12 @@ class FoundryMotionTest {
         RigAsset rig = rig();
         for (int t = 46; t <= 100; t++) {
             Vector3d p = point(at(8, t, 4), rig, t, 4, "ram_l", 4.91, 2.82, -5.32);
-            assertEquals(19, Math.hypot(p.x, p.z), .01);
+            assertEquals(22, Math.hypot(p.x, p.z), .01);
             assertEquals(FoundryClock.angle(8, t), Math.toDegrees(Math.atan2(p.x, p.z)), .02);
         }
         for (int t = 88; t <= 118; t++) {
             Vector3d p = point(at(9, t, 4), rig, t, 4, "ram_l", 4.91, 2.82, -5.32);
-            assertEquals(17, Math.hypot(p.x, p.z), .01);
+            assertEquals(20, Math.hypot(p.x, p.z), .01);
             assertEquals(FoundryClock.angle(9, t), Math.toDegrees(Math.atan2(p.x, p.z)), .02);
         }
         for (int t = 36; t <= 72; t++) {
@@ -231,7 +231,7 @@ class FoundryMotionTest {
         Vector3d support = point(impact, rig, 62, 4, "breaker_r", -5.03, .60, -1.75);
         assertEquals(.025, support.y, 1E-6);
         assertTrue(FoundryClock.covers(10, 62, support.x, support.z));
-        assertFalse(FoundryClock.covers(10, 62, 8.01, support.z));
+        assertFalse(FoundryClock.covers(10, 62, 10.01, support.z));
     }
 
     @Test

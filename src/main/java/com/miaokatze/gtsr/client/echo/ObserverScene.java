@@ -11,7 +11,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverPattern;
 import com.miaokatze.miaokatzecore.api.animation.MiaoBlockMotion;
 import com.miaokatze.miaokatzecore.client.animation.render.BlockMotionSample;
 
-/** Lift the sampled paving at a blade or mirror strike, and again at the second shutter's rim. */
+/** Lift the sampled paving at a blade or mirror strike, and at each returning ring. */
 final class ObserverScene extends BattlefieldScenes.Scene {
 
     private static final int DISK = 28, SWEEP = 8 * 18, RING = 32, ROW = ObserverPattern.COLUMNS * 4;
@@ -21,8 +21,9 @@ final class ObserverScene extends BattlefieldScenes.Scene {
 
     ObserverScene(CombatEffects.Signal signal) {
         super(signal);
-        int count = skill == ObserverClock.EXPOSURE ? DISK + RING
-            : skill == ObserverClock.VOLLEY ? 3 * ROW : SWEEP + RING;
+        int beats = ObserverClock.count(skill, 4);
+        int first = skill == ObserverClock.EXPOSURE ? DISK : SWEEP;
+        int count = skill == ObserverClock.VOLLEY ? beats * ROW : first + (beats - 1) * RING;
         tiles = new BlockMotionSample[count];
         across = new double[count];
         along = new double[count];
@@ -39,12 +40,13 @@ final class ObserverScene extends BattlefieldScenes.Scene {
                 edge[i] = ObserverClock.contact(skill, row);
             } else {
                 double radius, angle;
-                if (i >= count - RING) {
-                    int j = i - count + RING;
-                    radius = j % 4 == 0 ? ObserverPattern.ringInner(skill) + .36
-                        : ObserverPattern.ringOuter(skill) - .36;
+                if (i >= first) {
+                    int j = (i - first) % RING;
+                    int beat = 1 + (i - first) / RING;
+                    radius = j % 4 == 0 ? ObserverPattern.ringInner(skill, beat) + .36
+                        : ObserverPattern.ringOuter(skill, beat) - .36;
                     angle = j * Math.PI * 2 / RING;
-                    edge[i] = ObserverClock.last(skill);
+                    edge[i] = ObserverClock.contact(skill, beat);
                 } else if (skill == ObserverClock.ECLIPSE) {
                     edge[i] = at + (i / 8) * (ObserverClock.through(skill, 0) - at) / (SWEEP / 8 - 1D);
                     radius = ObserverPattern.outer(edge[i]) - ObserverPattern.DEPTH + .74;
@@ -63,6 +65,8 @@ final class ObserverScene extends BattlefieldScenes.Scene {
 
     @Override
     int probe(WorldClient world, int budget) {
+        // Late trackers spend their first tile budget on the current sweep instead of discarded impacts.
+        while (cursor < tiles.length && edge[cursor] + 12 <= tick) cursor++;
         int before = cursor;
         while (cursor < tiles.length && cursor - before < budget) {
             tiles[cursor] = sample(world, across[cursor], along[cursor]);
@@ -80,7 +84,7 @@ final class ObserverScene extends BattlefieldScenes.Scene {
             double t = (time - edge[i]) / 12;
             if (t >= 1) continue;
             double force = MiaoBlockMotion.pulse(t) * (.78 + .19 * Math.cos(i * 5.13));
-            boolean slam = closing && i >= tiles.length - RING;
+            boolean slam = closing && i >= SWEEP;
             double height = slam ? 1.63 : closing ? .94 : .65;
             b.transform.translation(across[i], -.24 + height * force, along[i])
                 .rotateY(bearing[i])

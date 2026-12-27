@@ -23,7 +23,7 @@ class HiveFieldTest {
         for (int id : new int[] { 4, 14 }) {
             signal.skill = id;
             signal.duration = HiveClock.span(id, 0, 1);
-            double radius = id == 4 ? 4.75 : 4.25;
+            double radius = 6.5;
             signal.geometry = new CombatGeometry(CombatGeometry.POINT, 0, 84, 14, 0, -1.7, radius, 0);
             for (boolean low : new boolean[] { true, false }) {
                 for (int tick = 0; tick < signal.duration; tick++) {

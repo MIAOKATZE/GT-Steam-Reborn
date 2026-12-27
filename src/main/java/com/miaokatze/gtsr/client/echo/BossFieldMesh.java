@@ -383,7 +383,7 @@ final class BossFieldMesh {
         for (int i = 0; i < segments; i++) {
             double a = i / (double) segments, b = (i + 1D) / segments;
             strip(a, b, 1 - shoe, 1, 0, 0, style.base, .2, .88);
-            if (lane) strip(a, b, 0, shoe, 0, 0, style.base, .88, .2);
+            if (lane || g.inner > 0) strip(a, b, 0, shoe, 0, 0, style.base, .88, .2);
         }
         fill = size;
         int span = segments / 4;
@@ -392,13 +392,13 @@ final class BossFieldMesh {
             int metal = hot == 0 ? 0x4B4742 : !warning || i % span + 1 <= t * span ? style.light : style.edge;
             double glow = .35 + .57 * hot;
             band(a, b, 1 - lip, 1, metal, glow);
-            if (lane) band(a, b, 0, lip, metal, glow);
+            if (lane || g.inner > 0) band(a, b, 0, lip, metal, glow);
         }
         if (lane) {
             double end = Math.min(.06, .18 / Math.max(.01, length));
             band(0, end, 0, 1, style.edge, .82 * hot);
             band(1 - end, 1, 0, 1, style.light, .88 * hot);
-        } else if (!compact) {
+        } else if (!compact && g.inner == 0) {
             strikeSeal();
             // A bevelled hammer face fills the space between the converging jaw marks.
             double die = (.11 + .29 * (warning ? 1 - t * t : 1 - fade * fade * fade)) * Math.min(1, 4 / g.radius);

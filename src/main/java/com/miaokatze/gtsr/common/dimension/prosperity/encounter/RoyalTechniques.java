@@ -14,10 +14,10 @@ public final class RoyalTechniques {
     private static final int[] BEATS = { 0, 1, 1, 1, 1, 3, 7, 1, 2, 1, 5, 0, 1 };
     public static final int SEATS = 50;
     public static final int WAKE = 40;
-    public static final double ECHO = 6.5, REPEL = 9, NAIL = 2.8, CROWN = 7.75, WELL = 9;
-    public static final int PULSE_WIDTH = 28, PULSE_DEPTH = 8, STEP_WIDTH = 24, STEP_DEPTH = 5;
-    public static final double WHEEL = 4.25;
-    public static final int PASS = 13, LOCK = 16;
+    public static final double ECHO = 8, REPEL = 11, NAIL = 3.5, CROWN = 9, WELL = 11;
+    public static final int PULSE_WIDTH = 32, PULSE_DEPTH = 10, STEP_WIDTH = 28, STEP_DEPTH = 6;
+    public static final double WHEEL = 5;
+    public static final int PASS = 15, LOCK = 16;
     // The centre leaves the raised hand at tick 54. Its origin follows the throne, even for an off-axis target.
     public static final double WELL_RIGHT = 3.871, WELL_HEIGHT = 8.958, WELL_FRONT = 4.492;
 
@@ -78,8 +78,8 @@ public final class RoyalTechniques {
             case EntitySilentKing.SKILL_PULSE -> 42;
             case EntitySilentKing.SKILL_CROWN -> 124;
             case EntitySilentKing.SKILL_SHOCK -> 32;
-            case EntitySilentKing.SKILL_SWEEP -> 64 + 22 * beat;
-            case EntitySilentKing.SKILL_SEAL -> 60 + 12 * beat;
+            case EntitySilentKing.SKILL_SWEEP -> 64 + 16 * beat;
+            case EntitySilentKing.SKILL_SEAL -> 60 + 10 * beat;
             case EntitySilentKing.SKILL_ORBIT -> 58;
             case EntitySilentKing.SKILL_THRONE -> RoyalGravity.contact(beat);
             case EntitySilentKing.SKILL_EDICT -> WAKE;

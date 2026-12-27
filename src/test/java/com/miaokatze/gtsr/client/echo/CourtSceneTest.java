@@ -114,10 +114,31 @@ public class CourtSceneTest {
                             assertTrue(mesh.wash >= 4, "Missing warning for C" + slot + " at " + t);
                     }
                     if (slot == 15 && t >= 64 && t <= 108) assertTrue(mesh.left > 8 && mesh.right > 8);
-                    if (slot == 12 && t == 73) assertTrue(mesh.highest > 24);
+                    if (slot == CourtClock.RAIN) {
+                        if (t >= 58 && t <= 69 || t >= 80 && t <= 91) assertEquals(20, mesh.wash);
+                        if (t == 73 || t == 95) assertTrue(mesh.highest > 24);
+                    }
+                    if (slot == CourtClock.BOLT && t == 120) assertTrue(mesh.highest > 16);
                     if (slot == 10 && t == 147) assertTrue(mesh.highMark > 5.25);
                 }
             }
+        }
+    }
+
+    @Test
+    public void everyBounceTouchesItsPublishedCentreBeforeTakingOffAgain() {
+        int skill = CourtClock.BOUNCE;
+        CourtScene c = scene(skill);
+        int[] impacts = { 60, 82, 104, 126 };
+        assertEquals(impacts.length, CourtClock.count(skill));
+        for (int i = 0; i < impacts.length; ++i) {
+            int t = impacts[i];
+            assertEquals(t, CourtClock.contact(skill, i));
+            CourtClock.Area a = CourtClock.area(skill, i);
+            assertEquals(a.x, CourtLight.jumpX(c, t), 1e-8);
+            assertEquals(.32, CourtLight.jumpY(c, t), 1e-8);
+            assertEquals(a.z, CourtLight.jumpZ(c, t), 1e-8);
+            if (i > 0) assertTrue(CourtLight.jumpY(c, t - 11) > 5);
         }
     }
 

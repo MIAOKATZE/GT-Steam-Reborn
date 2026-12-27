@@ -23,8 +23,9 @@ import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossVitality;
 final class ObserverMotion {
 
     private final double[] page = new double[5];
-    static final String[] PORTS = { "cognition_0_mass_3", "cognition_3_mass_2", "cognition_4_mass_1",
-        "cognition_0_mass_0", "cognition_1_mass_3", "cognition_2_mass_1", "cognition_0_mass_1" };
+    static final String[] PORTS = { "cognition_4_mass_3", "cognition_0_mass_3", "cognition_3_mass_2",
+        "cognition_4_mass_1", "cognition_0_mass_0", "cognition_1_mass_3", "cognition_2_mass_1", "cognition_0_mass_1",
+        "cognition_2_mass_2" };
     private final Flight blades = new Flight();
     private int action;
     private double frame, plate, negative, mirror, detach, floor, azimuth, modelScale, bloom, fold;
@@ -179,7 +180,7 @@ final class ObserverMotion {
                 plunge += 3.3 * present;
             }
             case ObserverClock.VOLLEY -> {
-                detach = smooth(frame / 26) * smooth((122 - frame) / 25);
+                detach = smooth(frame / 26) * smooth((122 - frame) / 16);
                 double lift = smooth((t + 16) / 3) * smooth((-3 - t) / 9);
                 iris += 38 * side * prime;
                 depth += 3.8 * lift;
@@ -188,14 +189,19 @@ final class ObserverMotion {
                 roll += side * 11 * prime;
             }
             case ObserverClock.GAZE -> {
-                double active = smooth(age / 35) * smooth((137 - age) / 39);
-                roll += ObserverPattern.sweep(frame) * .3 * active;
-                shear -= 26 * active;
-                depth -= 5 * active;
-                plunge += (3.3 + 2.6 * Math.cos(toRadians(ObserverPattern.sweep(frame) * 2))) * active;
-                iris += 1.6 * ObserverPattern.sweep(frame) * active;
-                dilate += 11 * active;
-                focus += active;
+                if (i == 0) {
+                    // Hold at the far edge and wind the iris backwards before the returning sweep.
+                    double active = smooth(age / 35) * smooth((144 - age) / 18);
+                    double angle = ObserverPattern.sweep(frame);
+                    double wind = pulse(frame - 89, 9, 7);
+                    roll += (angle * .3 - 17 * wind) * active;
+                    shear -= 26 * active;
+                    depth += 6 * wind - 5 * active;
+                    plunge += (3.3 + 2.6 * Math.cos(toRadians(angle * 2))) * active + 3.2 * wind;
+                    iris += 1.6 * angle * active + 58 * wind;
+                    dilate += 11 * active;
+                    focus += active;
+                }
             }
             case ObserverClock.REVERSE -> {
                 lid = 0;
@@ -217,15 +223,17 @@ final class ObserverMotion {
         }
     }
 
-    /** Lift the shell, throw the eight shutters, contract the lens, then drive it down with the raised blades. */
+    /** The first slam hits close to the eye. The second throws the same petals back out to the farther ring. */
     private void eclipsePose(double tick) {
         double launch = pulse(tick - 32, 30, 29);
         double close = ObserverGlass.smooth(tick, 60, 112);
-        double crown = crown(tick), slam = pulse(tick - 134, 6, 19);
-        detach = smooth((tick - 8) / 44) * smooth((162 - tick) / 28);
+        double crown = crown(tick), slam = pulse(tick - 134, 6, 12) + pulse(tick - 154, 6, 18);
+        detach = smooth((tick - 8) / 44) * smooth((172 - tick) / 18);
         bloom = .92 * launch + .65 * crown + .51 * pulse(tick - 144, 9, 25);
         fold = close * smooth((145 - tick) / 18);
-        double crank = 180 * smooth(tick / 54) + 145 * close + 35 * smooth((tick - 112) / 22);
+        double crank = 180 * smooth(tick / 54) + 145 * close
+            + 35 * smooth((tick - 112) / 22)
+            - 90 * pulse(tick - 147, 13, 22);
         iris = crank + 52 * crown - 27 * slam;
         roll = -19 * launch + 13 * detach - 26 * crown + 7 * slam;
         pitch += -11 * launch + 10 * close * detach + 24 * slam;
@@ -234,12 +242,14 @@ final class ObserverMotion {
         flash = .48 * detach + .9 * pulse(tick - 60, 6, 11) + 1.2 * slam;
         for (int k = 0; k < page.length; k++) {
             page[k] = 1.7 * pulse(tick - 22 - 4 * k, 19, 21) + .76 * Math.sin(tick * .16 - k) * detach
-                - 1.9 * pulse(tick - 134 - 2 * k, 8, 17);
+                - 1.9 * pulse(tick - 134 - 2 * k, 8, 14)
+                + 1.9 * pulse(tick - 154 - 2 * (4 - k), 8, 12);
         }
     }
 
     static double crown(double tick) {
-        return smooth((tick - 112) / 14) * smooth((134 - tick) / 6);
+        return smooth((tick - 112) / 14) * smooth((134 - tick) / 6)
+            + smooth((tick - 134) / 12) * smooth((154 - tick) / 6);
     }
 
     static double bladeHeight(double tick) {
@@ -247,7 +257,7 @@ final class ObserverMotion {
     }
 
     static double bladeRadius(double tick) {
-        return ObserverPattern.outer(tick) - .6 + 4 * smooth((tick - 112) / 16);
+        return ObserverPattern.outer(tick) - .6 + 5 * smooth((tick - 112) / 16) + 12 * smooth((tick - 134) / 15);
     }
 
     /** Damage has already been resolved when this motion starts. */
@@ -362,11 +372,11 @@ final class ObserverMotion {
 
     static Vector3d socket(int index, double tick, Vector3d result) {
         double i = index - ObserverPattern.COLUMNS / 2, lift = 0;
-        for (int k = 0; k < 3; k++) {
+        for (int k = 0; k < ObserverClock.count(ObserverClock.VOLLEY, 4); k++) {
             double t = tick - ObserverClock.contact(ObserverClock.VOLLEY, k);
             lift += smooth((t + 16) / 3) * smooth((-3 - t) / 9);
         }
-        return result.set(5.6 * i, 18.1 - .95 * i * i + 1.4 * lift, 1.47 + 1.31 * Math.abs(i) - 1.84 * lift);
+        return result.set(5.6 * i, 18.1 - .58 * i * i + 1.4 * lift, 1.47 + 1.31 * Math.abs(i) - 1.84 * lift);
     }
 
     private void port(int index, Matrix4d parent, Matrix4d out) {
@@ -381,7 +391,7 @@ final class ObserverMotion {
 
     private void eclipse(int index, Matrix4d parent, Matrix4d out) {
         double go = smooth((frame - 13 - 1.8 * index) / (41 - 1.8 * index))
-            * smooth((148 + 2 * index - frame) / (14 + 2 * index));
+            * smooth((165 + index - frame) / (11 + index));
         double a = azimuth + index * Math.PI / 4;
         double r = bladeRadius(frame);
         double y = bladeHeight(frame) + 4.7 * smooth((60 - frame) / 31) + 5.15 * Math.sin(Math.PI * go);
@@ -390,7 +400,7 @@ final class ObserverMotion {
         blades.turn.rotationY(a)
             .rotateX(Math.PI / 2 + .145 + .92 * crown(frame))
             .rotateZ(index * Math.PI / 4);
-        blades.align(parent, out, go, .634 / modelScale);
+        blades.align(parent, out, go, .832 / modelScale);
     }
 
     private static final class Flight {

@@ -81,6 +81,32 @@ public class CourtDefinitionTest {
         }
     }
 
+    @Test
+    public void twoRainWavesKeepFourWalkableGapsEvenAtTheOuterEdges() {
+        int skill = CourtClock.RAIN;
+        assertEquals(2, CourtClock.count(skill));
+        assertEquals(10, CourtClock.zones(skill));
+        assertEquals(10, CourtClock.contact(skill, 1) - CourtClock.through(skill, 0) - 1);
+        for (int beat = 0; beat < 2; beat++) {
+            int first = CourtClock.firstZone(skill, beat);
+            assertEquals(5 * beat, first);
+            assertEquals(11, CourtClock.through(skill, beat) - CourtClock.contact(skill, beat));
+            for (int lane = 0; lane < 5; lane++) {
+                Area a = CourtClock.area(skill, first + lane);
+                assertEquals(8 * (lane - 2), a.x);
+                assertEquals(5.5, a.width);
+                assertEquals(30, a.depth);
+                if (lane == 0) continue;
+                Area prev = CourtClock.area(skill, first + lane - 1);
+                assertEquals(2.5, a.x - prev.x - (prev.width + a.width) * .5);
+                for (double z : new double[] { -1, 14, 29 }) {
+                    assertFalse(a.contains(a.x - 4, z, 0));
+                    assertFalse(prev.contains(a.x - 4, z, 0));
+                }
+            }
+        }
+    }
+
     private static void edges(Area a, double progress) {
         double u = a.x, v = a.at(progress);
         if (a.radius > 0) {

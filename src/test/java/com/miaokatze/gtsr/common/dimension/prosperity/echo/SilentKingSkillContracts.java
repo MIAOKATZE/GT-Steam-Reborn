@@ -200,7 +200,7 @@ final class SilentKingSkillContracts {
             case 2 -> 42;
             case 3 -> 124;
             case 4 -> 32;
-            case 5 -> 86;
+            case 5 -> 80;
             case 6 -> 60;
             case 7 -> 71;
             default -> 54;
@@ -221,7 +221,7 @@ final class SilentKingSkillContracts {
             }
             tick();
             // Moving before any warning moves all seven. Stepping away after two locks dodges exactly those two.
-            int nails = Math.min(7, Math.max(0, (t - 48) / 12));
+            int nails = Math.min(7, Math.max(0, (t - 50) / 10));
             int expected = slot == 6 ? Math.max(0, nails - (mode == 2 ? 2 : 0)) * damage
                 : t >= touch && mode == 0 ? damage : 0;
             check(damage() == expected, "one unscaled impact " + slot + "/" + t);
@@ -257,14 +257,14 @@ final class SilentKingSkillContracts {
         for (int i = 0; i < 3; i++) {
             CombatGeometry step = RoyalTechniques.mark(5, i, 5, 44, 8, angle, 0);
             double x = 5 + dx * 6 * (i - 1), z = 8 + dz * 6 * (i - 1);
-            check(step.contains(x + 11.999 * dz + 2.49 * dx, 44, z - 11.999 * dx + 2.49 * dz), "full stair");
-            check(!step.contains(x + 12.001 * dz, 44, z - 12.001 * dx), "stair outside");
+            check(step.contains(x + 13.999 * dz + 2.99 * dx, 44, z - 13.999 * dx + 2.99 * dz), "full stair");
+            check(!step.contains(x + 14.001 * dz, 44, z - 14.001 * dx), "stair outside");
         }
         for (int i = 0; i < 7; ++i) {
             CombatGeometry nail = RoyalTechniques.mark(6, i, 5, 44, 8, angle, 0);
-            check(nail.x == 5 && nail.z == 8 && nail.radius == 2.8, "each nail centres on the actual lock");
+            check(nail.x == 5 && nail.z == 8 && nail.radius == 3.5, "each nail centres on the actual lock");
             check(
-                nail.contains(5 + 2.799 * dx, 44, 8 + 2.799 * dz) && !nail.contains(5 + 2.801 * dx, 44, 8 + 2.801 * dz),
+                nail.contains(5 + 3.499 * dx, 44, 8 + 3.499 * dz) && !nail.contains(5 + 3.501 * dx, 44, 8 + 3.501 * dz),
                 "circular landing footprint");
         }
     }
@@ -317,8 +317,8 @@ final class SilentKingSkillContracts {
 
     private void movingWheel() throws Exception {
         EntityPlayer left = join(), right = join();
-        left.setPosition(10, 40, 13);
-        right.setPosition(10, 40, -13);
+        left.setPosition(10, 40, 15);
+        right.setPosition(10, 40, -15);
         cast(7);
         for (int t = 1; t < 159; t++) {
             tick();
@@ -332,10 +332,10 @@ final class SilentKingSkillContracts {
     private void gatheredStairs() throws Exception {
         cast(5);
         for (int t = 1; t < 163; t++) {
-            player.setPosition(t <= 64 ? 4 : t <= 86 ? 10 : 16, 40, 0);
+            player.setPosition(t <= 64 ? 4 : t <= 80 ? 10 : 16, 40, 0);
             tick();
             check(
-                damage() == 28 * ((t >= 64 ? 1 : 0) + (t >= 86 ? 1 : 0) + (t >= 108 ? 1 : 0)),
+                damage() == 28 * ((t >= 64 ? 1 : 0) + (t >= 80 ? 1 : 0) + (t >= 96 ? 1 : 0)),
                 "three separate landings");
         }
     }
@@ -344,21 +344,21 @@ final class SilentKingSkillContracts {
         cast(6);
         EntityPlayer late = null;
         for (int t = 1; t < 193; ++t) {
-            int i = Math.min(6, Math.max(0, (t - 44) / 12));
+            int i = Math.min(6, Math.max(0, (t - 44) / 10));
             // Cross each lock with a moving target. The previous lock remains under the observing teammate.
             player.setPosition(10 + .125 * i, 40, (i - 3) * 2);
             if (t == 45) late = join();
-            int landing = Math.min(6, Math.max(0, (t - 49) / 12));
+            int landing = Math.min(6, Math.max(0, (t - 51) / 10));
             if (late != null) late.setPosition(10 + .125 * landing, 40, (landing - 3) * 2);
             tick();
             if (t < 192) for (int j = 0; j < 7; j++) {
                 CombatGeometry nail = field(j);
-                if (t < 44 + j * 12) check(nail == null, "never assign a future nail early");
+                if (t < 44 + j * 10) check(nail == null, "never assign a future nail early");
                 else check(
                     nail != null && nail.x == 10 + .125 * j && nail.z == (j - 3) * 2,
                     "locks retain their separate fractional positions at tick " + t);
             }
-            check(damage() == Math.min(7, Math.max(0, (t - 48) / 12)) * 22, "one hit per tooth");
+            check(damage() == Math.min(7, Math.max(0, (t - 50) / 10)) * 22, "one hit per tooth");
         }
         check((float) get(late, "damage") == 6 * 22, "only forewarned nails can hit");
     }

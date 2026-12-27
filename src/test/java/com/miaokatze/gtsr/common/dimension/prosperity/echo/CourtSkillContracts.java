@@ -56,7 +56,7 @@ public final class CourtSkillContracts {
         }
         new CourtSkillContracts().run(1, 0, 14, 64, 108);
         new CourtSkillContracts().run(2, 0, 14, 62, 112);
-        new CourtSkillContracts().run(3, 0, 14, 60, 116, 96, 128);
+        new CourtSkillContracts().run(3, 0, 14, 60, 116, 96, 128, 120, 92);
         new CourtSkillContracts().run(6, 12, 13, 90, 164);
         new CourtSkillContracts().run(6, 0, 13);
         new CourtSkillContracts().run(7, 0, 14, 80, 176);
@@ -88,8 +88,8 @@ public final class CourtSkillContracts {
             260,
             200);
         new CourtSkillContracts().riftExit();
-        new CourtSkillContracts().run(12, 0, 14, 58, 104);
-        new CourtSkillContracts().run(14, 0, 14, 60, 80, 92, 92, 124, 112);
+        new CourtSkillContracts().run(12, 0, 14, 58, 104, 80, 68);
+        new CourtSkillContracts().run(14, 0, 14, 60, 80, 82, 92, 104, 100, 126, 112);
         new CourtSkillContracts().run(15, 0, 14, 83, 144);
         new CourtSkillContracts().rainAndTide();
         new CourtSkillContracts().boil();
@@ -146,10 +146,12 @@ public final class CourtSkillContracts {
         float yaw = boss.rotationYawHead;
         int amount = 0, cursor = 0;
         for (int t = 1; t <= CourtClock.end(slot); t++) {
-            if (slot == 3 && t == 61) player.setPosition(8, 40, 14);
+            if (slot == 3 && t == 61) player.setPosition(12, 40, 14);
+            if (slot == 3 && t == 118) player.setPosition(7, 40, 14);
             if (slot == 12 && t == 70) player.setPosition(9, 40, 14);
-            if (slot == 14 && t == 90) player.setPosition(-6, 40, 14);
-            if (slot == 14 && t == 120) player.setPosition(5, 40, 14);
+            if (slot == 14 && t == 80) player.setPosition(-6, 40, 14);
+            if (slot == 14 && t == 102) player.setPosition(5, 40, 14);
+            if (slot == 14 && t == 123) player.setPosition(0, 40, 14);
             combat.tick();
             if (cursor < events.length && t == events[cursor]) {
                 amount += events[cursor + 1];
@@ -189,16 +191,31 @@ public final class CourtSkillContracts {
 
     private void rainAndTide() throws Exception {
         player.setPosition(0, 40, 14);
-        EntityPlayer gap = partner(), last = partner();
+        EntityPlayer gap = partner(), first = partner(), last = partner();
         gap.setPosition(4, 40, 14);
-        last.setPosition(0, 40, 28);
+        last.setPosition(-4, 40, 14);
+        first.setPosition(12, 40, 14);
         combat.begin(12, player);
-        for (int t = 1; t < 91; ++t) {
-            if (t == 87) last.setPosition(-12.5, 40, 27);
-            if (t == 88) gap.setPosition(0, 40, 14);
+        for (int t = 1; t < 94; ++t) {
+            if (t == 59 || t == 81) player.setPosition(-8, 40, 14);
+            if (t == 69) first.setPosition(18.75, 40, 14);
+            if (t == 70) {
+                gap.setPosition(0, 40, 14);
+                player.setPosition(16, 40, 14);
+            }
+            if (t == 80) {
+                first.setPosition(18.751, 40, 14);
+                gap.setPosition(4, 40, 14);
+            }
+            if (t == 91) last.setPosition(-10.75, 40, 14);
+            if (t == 92) gap.setPosition(0, 40, 14);
             combat.tick();
+            check(damage() == (t < 58 ? 0 : t < 80 ? 104 : 172), "one hit per wave across all five lanes");
+            check((float) get(first, "damage") == (t < 69 ? 0 : 104), "last tick of first wave at outer edge");
+            check((float) get(last, "damage") == (t < 91 ? 0 : 68), "last tick of second wave at inner edge");
+            check((float) get(gap, "damage") == 0, "safe to cross between waves");
         }
-        check((float) get(gap, "damage") == 0 && (float) get(last, "damage") == 104, "last eligible rain tick");
+        player.setPosition(0, 40, 14);
         combat.cancel();
         combat.begin(15, player);
         gap.setPosition(6, 40, 14);
@@ -206,7 +223,7 @@ public final class CourtSkillContracts {
             if (t == 94) player.setPosition(14, 40, 18);
             combat.tick();
         }
-        check((float) get(gap, "damage") == 0 && damage() == 248, "one tide hit across both fronts");
+        check((float) get(gap, "damage") == 0 && damage() == 316, "one tide hit across both fronts");
         combat.cancel(true);
     }
 

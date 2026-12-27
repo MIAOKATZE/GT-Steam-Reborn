@@ -25,7 +25,8 @@ enum TechniqueScore {
 
     F1(FOUNDRY, cue(0, 0, 0, At.BODY, "colossus.attack", .88, .98), cue(0, 0, 30, At.BODY, "colossus.lock", .76, .93),
         cue(0, 0, 34, At.MARK, "king.plunge", .42, 1.21), cue(1, 0, 0, At.MARK, "colossus.slam", .84, .96),
-        cue(1, 0, 0, At.MARK, "colossus.bedrock", .84, 1.07), cue(1, 0, 5, At.MARK, "colossus.jet", .37, 1.08)),
+        cue(1, 0, 0, At.MARK, "colossus.bedrock", .84, 1.07), cue(1, 0, 5, At.MARK, "colossus.jet", .37, 1.08),
+        cue(1, 1, 0, At.MARK, "colossus.shear", .68, .84)),
     F2(FOUNDRY, cue(0, 0, 0, At.BODY, "colossus.vice", .76, .91), cue(0, 0, 22, At.LEFT, "colossus.press", .53, 1.17),
         cue(0, 0, 27, At.RIGHT, "colossus.press", .61, .94), cue(1, 0, 0, At.BODY, "colossus.lock", .76, .84),
         cue(1, 0, 0, At.BODY, "colossus.buckle", .61, 1.17)),
@@ -48,13 +49,14 @@ enum TechniqueScore {
     F6(FOUNDRY, cue(0, 0, 0, At.BODY, "colossus.press", .63, .74), cue(0, 0, 10, At.BODY, "colossus.rail", .57, 1.04),
         cue(0, 0, 23, At.BODY, "colossus.shear", .42, 1.13), cue(1, 0, 0, At.LEFT, "colossus.pressure", .73, 1.01),
         cue(1, 0, 1, At.RIGHT, "colossus.vent", .81, .91), cue(1, 0, 10, At.BODY, "colossus.pressure", .45, .77),
-        cue(1, 0, 29, At.RIGHT, "colossus.jet", .4, .82), cue(1, 0, 55, At.BODY, "colossus.lock", .66, .92),
-        cue(1, 0, 24, At.LEFT, "colossus.pressure", .76, .91), cue(1, 0, 48, At.RIGHT, "colossus.jet", .83, .72)),
+        cue(1, 0, 29, At.RIGHT, "colossus.jet", .4, .82), cue(1, 0, 45, At.BODY, "colossus.lock", .66, .92),
+        cue(1, 0, 18, At.LEFT, "colossus.pressure", .76, .91), cue(1, 0, 36, At.RIGHT, "colossus.jet", .83, .72)),
     F7(FOUNDRY, cue(0, 0, 0, At.BODY, "colossus.pressure", .58, .82),
         cue(0, 0, 19, At.BODY, "colossus.buckle", .54, 1.16), cue(0, 0, 34, At.BODY, "colossus.lock", .72, .99),
         cue(1, 0, 0, At.MARK, "colossus.jet", .72, .79), cue(1, 0, 0, At.MARK, "colossus.overload", .71, .98),
         cue(1, 0, 17, At.MID, "colossus.overload", .54, .86), cue(1, 0, 34, At.END, "colossus.overload", .49, 1.08),
-        cue(1, 0, 50, At.END, "colossus.jet", .49, 1.08), cue(1, 0, 67, At.END, "colossus.shear", .39, .85)),
+        cue(1, 0, 50, At.END, "colossus.jet", .49, 1.08), cue(1, 0, 67, At.END, "colossus.shear", .39, .85),
+        cue(1, 0, 28, At.MID, "colossus.jet", .68, .96), cue(1, 0, 56, At.END, "colossus.jet", .73, .81)),
     F8(FOUNDRY, cue(0, 0, 0, At.LEFT, "colossus.shear", .74, .87), cue(0, 0, 12, At.BODY, "colossus.stomp", .67, .84),
         cue(0, 0, 21, At.LEFT, "colossus.rail", .72, .8), cue(0, 0, 37, At.LEFT, "colossus.lock", .77, .9),
         cue(1, 0, 0, At.LEFT, "king.plunge", .83, .85), cue(1, 0, 3, At.LEFT, "colossus.buckle", .59, 1.07),
@@ -73,13 +75,15 @@ enum TechniqueScore {
         cue(0, 0, 49, At.BODY, "colossus.buckle", .54, 1.18), cue(0, 0, 54, At.MID, "king.plunge", .71, .85),
         cue(1, 0, 0, At.MID, "colossus.bedrock", .57, .78), cue(1, 0, 0, At.BODY, "colossus.slam", .56, .8),
         cue(1, 0, 3, At.MID, "colossus.pressure", .48, .75), cue(1, 0, 6, At.END, "entity.do-01.shale", .53, .81),
-        cue(1, 0, 28, At.BODY, "colossus.vent", .47, .78), cue(1, 0, 46, At.BODY, "colossus.press", .52, .84)),
+        cue(1, 0, 28, At.BODY, "colossus.vent", .47, .78), cue(1, 0, 46, At.BODY, "colossus.press", .52, .84),
+        cue(1, 0, 22, At.MARK, "colossus.slam", .65, .79)),
     F11(FOUNDRY, cue(0, 0, 0, At.BODY, "colossus.upheaval", .91, .89),
         cue(0, 0, 28, At.BODY, "colossus.press", .69, .84), cue(0, 0, 36, At.BODY, "colossus.buckle", .83, .78),
         cue(0, 0, 56, At.BODY, "colossus.shear", .60, .94), cue(0, 0, 65, At.BODY, "colossus.stomp", .56, .86),
         cue(0, 0, 84, At.BODY, "colossus.lock", .96, .82), cue(0, 0, 97, At.MID, "king.plunge", .77, .74),
         cue(1, 0, 0, At.MID, "colossus.bedrock", .78, .82), cue(1, 0, 0, At.MARK, "colossus.shear", .55, .83),
-        cue(1, 0, 1, At.END, "colossus.slam", .50, .90), cue(1, 0, 6, At.END, "entity.do-01.shale", .54, .87)),
+        cue(1, 0, 1, At.END, "colossus.slam", .50, .90), cue(1, 0, 6, At.END, "entity.do-01.shale", .54, .87),
+        cue(1, 1, 0, At.END, "colossus.bedrock", .73, .81)),
 
     H1(HIVE, cue(0, 0, 0, At.BODY, "hive.summon", .74, 1.11), cue(0, 0, 29, At.BODY, "hive.tension", .53, 1.19),
         cue(1, 0, 0, At.BODY, "hive.wings", .75, 1.1), cue(1, 0, 0, At.MARK, "hive.hatch", .62, 1.1),
@@ -88,7 +92,8 @@ enum TechniqueScore {
     H2(HIVE, cue(0, 0, 0, At.BODY, "hive.tension", .67, .91), cue(0, 0, 16, At.BODY, "hive.release", .91, .87),
         cue(1, 0, 0, At.MARK, "hive.vesicle", .78, .85), cue(1, 0, 0, At.MARK, "hive.impact", .46, .87),
         cue(1, 1, 0, At.MARK, "hive.vesicle", .70, 1.05), cue(1, 2, 0, At.MARK, "hive.vesicle", .67, 1.22),
-        cue(1, 3, 0, At.MARK, "hive.vesicle", .58, .97), cue(1, 4, 0, At.MARK, "hive.vesicle", .56, 1.14)),
+        cue(1, 3, 0, At.MARK, "hive.vesicle", .58, .97), cue(1, 4, 0, At.MARK, "hive.vesicle", .56, 1.14),
+        cue(1, 5, 0, At.MARK, "hive.vesicle", .48, .85), cue(1, 6, 0, At.MARK, "hive.vesicle", .48, 1.21)),
     H3(HIVE, cue(0, 0, 0, At.BODY, "hive.snare", .64, 1.08), cue(0, 0, 27, At.BODY, "hive.tension", .77, 1.08),
         cue(1, 0, 0, At.BODY, "hive.shell", .78, .92), cue(1, 0, 0, At.BODY, "hive.backwash", .69, .79),
         cue(1, 0, 4, At.BODY, "hive.vesicle", .59, 1.17)),
@@ -97,7 +102,9 @@ enum TechniqueScore {
         cue(0, 2, 19, At.RIGHT, "hive.release", .78, 1.1), cue(1, 1, 0, At.MARK, "hive.impact", .79, .93),
         cue(1, 2, 0, At.MARK, "hive.impact", .78, 1.03), cue(1, 2, 0, At.MARK, "hive.shell", .62, .78),
         cue(0, 3, 19, At.LEFT, "hive.release", .69, .89), cue(1, 3, 0, At.MARK, "hive.impact", .69, .89),
-        cue(0, 4, 19, At.RIGHT, "hive.release", .69, 1.13), cue(1, 4, 0, At.MARK, "hive.impact", .69, 1.13)),
+        cue(0, 4, 19, At.RIGHT, "hive.release", .69, 1.13), cue(1, 4, 0, At.MARK, "hive.impact", .69, 1.13),
+        cue(0, 5, 19, At.BODY, "hive.release", .58, .92), cue(1, 5, 0, At.MARK, "hive.impact", .67, .91),
+        cue(0, 6, 19, At.BODY, "hive.release", .61, 1.15), cue(1, 6, 0, At.MARK, "hive.impact", .72, .79)),
     H5(HIVE, cue(0, 0, 0, At.BODY, "hive.chorus", .65, 1.07), cue(0, 0, 23, At.HIGH, "entity.dr-11.mend", .47, 1.31),
         cue(1, 0, 0, At.BODY, "hive.shell", .58, .78), cue(1, 0, 0, At.MID, "entity.dr-11.healed", .72, .89),
         cue(1, 0, 14, At.LEFT, "hive.answer", .39, 1.18), cue(1, 0, 23, At.RIGHT, "hive.answer", .4, .96)),
@@ -133,13 +140,15 @@ enum TechniqueScore {
         cue(1, 1, 0, At.MARK, "hive.shell", .45, 1.24), cue(1, 2, 0, At.LEFT, "hive.wings", .66, .89),
         cue(1, 2, 0, At.MARK, "hive.hatch", .6, .86), cue(1, 3, 0, At.RIGHT, "hive.wings", .7, 1.04),
         cue(1, 3, 0, At.BODY, "hive.chorus", .68, .94)),
-    H13(HIVE, cue(0, 0, 0, At.BODY, "hive.attack", .72, .99), cue(0, 0, 27, At.BODY, "hive.tension", .66, 1.02),
+    H13(HIVE, cue(0, 0, 0, At.BODY, "hive.attack", .72, .99), cue(0, 0, 32, At.BODY, "hive.tension", .66, 1.02),
         cue(1, 0, 0, At.BODY, "hive.snap", .59, 1.18), cue(1, 0, 0, At.MID, "hive.shear", .51, .94),
-        cue(1, 0, 8, At.END, "hive.spore", .62, 1.16), cue(0, 1, 26, At.BODY, "hive.tension", .55, .94),
+        cue(1, 0, 8, At.END, "hive.spore", .62, 1.16), cue(0, 1, 32, At.BODY, "hive.tension", .55, .94),
         cue(1, 1, 0, At.BODY, "hive.snap", .62, 1.03), cue(1, 1, 0, At.MID, "hive.shear", .54, 1.25),
-        cue(1, 1, 11, At.END, "hive.spore", .59, .85), cue(0, 2, 26, At.BODY, "hive.tension", .56, 1.16),
+        cue(1, 1, 11, At.END, "hive.spore", .59, .85), cue(0, 2, 32, At.BODY, "hive.tension", .56, 1.16),
         cue(1, 2, 0, At.BODY, "hive.snap", .64, .94), cue(1, 2, 0, At.MID, "hive.shear", .56, 1.19),
-        cue(1, 2, 11, At.END, "hive.spore", .54, .91)),
+        cue(1, 2, 11, At.END, "hive.spore", .54, .91), cue(0, 3, 32, At.BODY, "hive.release", .57, 1.24),
+        cue(1, 3, 0, At.END, "hive.snap", .67, .85), cue(1, 3, 0, At.MID, "hive.shear", .51, 1.12),
+        cue(1, 3, 11, At.END, "hive.spore", .54, .87)),
     H14(HIVE, cue(0, 0, 7, At.BODY, "hive.release", .71, .85), cue(0, 0, 21, At.HIGH, "hive.spore", .63, 1.17),
         cue(0, 1, 7, At.BODY, "hive.release", .64, .95), cue(0, 0, 31, At.HIGH, "king.plunge", .71, .93),
         cue(1, 0, 0, At.MARK, "hive.vesicle", .76, .89), cue(0, 1, 21, At.HIGH, "hive.spore", .56, 1.05),
@@ -149,7 +158,8 @@ enum TechniqueScore {
         cue(1, 2, 0, At.MARK, "hive.impact", .48, .78), cue(0, 3, 7, At.LEFT, "hive.release", .69, .89),
         cue(0, 3, 21, At.HIGH, "hive.spore", .69, .89), cue(1, 3, 0, At.MARK, "hive.vesicle", .69, .89),
         cue(0, 4, 7, At.RIGHT, "hive.release", .69, 1.13), cue(0, 4, 21, At.HIGH, "hive.spore", .69, 1.13),
-        cue(1, 4, 0, At.MARK, "hive.vesicle", .69, 1.13)),
+        cue(1, 4, 0, At.MARK, "hive.vesicle", .69, 1.13), cue(0, 5, 7, At.BODY, "hive.release", .65, 1.16),
+        cue(0, 5, 21, At.MARK, "hive.spore", .47, 1.17), cue(1, 5, 0, At.MARK, "hive.vesicle", .74, .86)),
 
     K1(KING, cue(0, 0, 0, At.BODY, "king.crush", .88, 1.03), cue(0, 0, 16, At.BODY, "king.crush.load", .91, .91),
         cue(0, 0, 32, At.MARK, "king.silence.listen", .74, 1.17), cue(1, 0, 0, At.BODY, "king.knuckle", .76, .95),
@@ -168,8 +178,8 @@ enum TechniqueScore {
     K5(KING, cue(0, 0, 0, At.BODY, "king.crush", .82, .94), cue(0, 0, 15, At.BODY, "king.weight", .62, 1.19),
         cue(0, 0, 39, At.MARK, "king.meteor.lock", .67, 1.12), cue(0, 0, 55, At.HIGH, "king.plunge", .61, .96),
         cue(1, 0, 0, At.MARK, "king.throne.hit_2", .72, 1.13), cue(1, 0, 0, At.MARK, "entity.do-01.shale", .59, 1.05),
-        cue(0, 4, 77, At.HIGH, "king.plunge", .67, .87), cue(1, 4, 0, At.MARK, "king.crush.break", .84, .9),
-        cue(1, 4, 0, At.MARK, "entity.do-01.shale", .61, .96), cue(0, 8, 99, At.HIGH, "king.plunge", .73, .79),
+        cue(0, 4, 71, At.HIGH, "king.plunge", .67, .87), cue(1, 4, 0, At.MARK, "king.crush.break", .84, .9),
+        cue(1, 4, 0, At.MARK, "entity.do-01.shale", .61, .96), cue(0, 8, 87, At.HIGH, "king.plunge", .73, .79),
         cue(1, 8, 0, At.MARK, "king.throne.hit_4", .63, .9), cue(1, 8, 0, At.MARK, "colossus.bedrock", .48, .92)),
     K6(KING, cue(0, 0, 0, At.HIGH, "king.knuckle", .65, 1.26), cue(0, 0, 26, At.BODY, "king.edict", .91, 1.08),
         cue(0, 0, 43, At.HIGH, "king.orbit.cast", .94, .98), cue(1, 0, 0, At.LEFT, "king.orbit.pass", .97, 1.16),
@@ -212,7 +222,8 @@ enum TechniqueScore {
         cue(0, 0, 23, At.BODY, "entity.do-02.key", .54, .78), cue(0, 0, 34, At.MID, "entity.do-02.shutter", .58, 1.17),
         cue(1, 0, 0, At.MARK, "entity.do-02.erase", .66, .96), cue(1, 0, 0, At.BODY, "entity.do-02.impact", .59, .86),
         cue(1, 0, 4, At.BODY, "entity.do-02.shutter", .39, 1.08),
-        cue(1, 0, 22, At.BODY, "entity.do-02.erase", .59, 1.12)),
+        cue(1, 0, 16, At.BODY, "entity.do-02.erase", .59, 1.12),
+        cue(1, 0, 32, At.BODY, "entity.do-02.erase", .62, 1.21)),
     M2(CAUSAL_OBSERVER, cue(0, 0, 0, At.BODY, "entity.do-02.rewind", .71, 1.16),
         cue(0, 0, 17, At.BODY, "entity.do-02.shutter", .56, 1.09),
         cue(0, 0, 24, At.BODY, "entity.do-02.key", .55, 1.23), cue(1, 0, 0, At.BODY, "entity.do-02.shutter", .76, .71),
@@ -230,9 +241,11 @@ enum TechniqueScore {
     M6(CAUSAL_OBSERVER, cue(0, 0, 0, At.BODY, "entity.do-02.mirror", .72, .99),
         cue(0, 0, 35, At.LEFT, "entity.do-02.shutter", .58, 1.12), cue(1, 0, 0, At.MID, "entity.do-02.blade", .73, .94),
         cue(1, 0, 0, At.BODY, "entity.do-02.key", .54, .79), cue(1, 0, 12, At.RIGHT, "entity.do-02.shutter", .54, 1.17),
-        cue(1, 0, 22, At.MID, "entity.do-02.blade", .66, 1.14), cue(1, 0, 22, At.BODY, "entity.do-02.key", .47, 1.09),
-        cue(1, 0, 34, At.LEFT, "entity.do-02.shutter", .6, .92), cue(1, 0, 44, At.MID, "entity.do-02.blade", .72, .83),
-        cue(1, 0, 44, At.BODY, "entity.di-10.shatter", .53, .92)),
+        cue(1, 0, 18, At.MID, "entity.do-02.blade", .66, 1.14), cue(1, 0, 18, At.BODY, "entity.do-02.key", .47, 1.09),
+        cue(1, 0, 30, At.LEFT, "entity.do-02.shutter", .6, .92), cue(1, 0, 36, At.MID, "entity.do-02.blade", .72, .83),
+        cue(1, 0, 36, At.BODY, "entity.di-10.shatter", .53, .92),
+        cue(1, 0, 48, At.BODY, "entity.do-02.shutter", .56, 1.15),
+        cue(1, 0, 54, At.BODY, "entity.do-02.blade", .61, .87)),
     M7(CAUSAL_OBSERVER, cue(0, 0, 0, At.BODY, "entity.do-02.paradox", .67, .87),
         cue(0, 0, 26, At.BODY, "entity.do-02.key", .54, .91), cue(0, 0, 34, At.MARK, "entity.do-01.hush", .6, 1.14),
         cue(1, 0, 0, At.MARK, "entity.do-02.erase", .61, .78), cue(1, 0, 0, At.MARK, "king.knuckle", .56, .71),
@@ -242,7 +255,8 @@ enum TechniqueScore {
         cue(0, 0, 43, At.BODY, "entity.do-02.shutter", .51, 1.21),
         cue(1, 0, 0, At.LEFT, "entity.do-02.mirror", .59, 1.03), cue(1, 0, 9, At.LEFT, "entity.do-02.key", .42, .92),
         cue(1, 0, 24, At.MID, "entity.do-02.key", .5, 1.19), cue(1, 0, 39, At.RIGHT, "entity.do-02.key", .48, .78),
-        cue(1, 0, 48, At.RIGHT, "entity.do-02.shutter", .72, .94)),
+        cue(1, 0, 48, At.RIGHT, "entity.do-02.shutter", .72, .94),
+        cue(1, 0, 46, At.RIGHT, "entity.do-02.mirror", .72, .91)),
     M9(CAUSAL_OBSERVER, cue(0, 0, 0, At.BODY, "entity.do-02.inversion", .71, 1.17),
         cue(0, 0, 28, At.HIGH, "entity.do-02.key", .59, .95), cue(1, 0, 0, At.BODY, "entity.do-02.exposed", .66, .97),
         cue(1, 0, 0, At.BODY, "entity.do-02.shutter", .53, .83), cue(1, 0, 7, At.BODY, "entity.do-02.key", .35, .73)),
@@ -256,7 +270,9 @@ enum TechniqueScore {
         cue(1, 0, 52, At.BODY, "entity.do-02.erase", .71, .75),
         cue(1, 0, 52, At.BODY, "entity.di-10.shatter", .61, .86),
         cue(1, 0, 66, At.HIGH, "entity.do-02.shutter", .51, 1.21),
-        cue(1, 0, 74, At.BODY, "entity.do-02.impact", .83, .78)),
+        cue(1, 0, 74, At.BODY, "entity.do-02.impact", .83, .78),
+        cue(1, 0, 86, At.HIGH, "entity.do-02.shutter", .65, 1.19),
+        cue(1, 0, 94, At.BODY, "entity.do-02.impact", .79, .93)),
     M11(CAUSAL_OBSERVER, cue(0, 0, 0, At.BODY, "entity.do-02.gaze", .73, .93),
         cue(0, 0, 26, At.HIGH, "entity.do-02.shutter", .52, .83), cue(0, 0, 38, At.LEFT, "entity.do-02.key", .56, .73),
         cue(0, 0, 50, At.RIGHT, "entity.do-02.key", .54, 1.15), cue(0, 0, 62, At.BODY, "entity.do-01.hush", .67, 1.17),
@@ -277,8 +293,8 @@ enum TechniqueScore {
         cue(0, 0, 34, At.HIGH, "entity.do-02.key", .58, .79), cue(0, 0, 46, At.MID, "entity.do-01.hush", .62, 1.37),
         cue(1, 0, 0, At.MID, "entity.do-01.rend", .83, 1.08), cue(1, 0, 0, At.HIGH, "entity.do-01.impact", .6, 1.11),
         cue(1, 0, 6, At.HIGH, "entity.do-01.shale", .46, 1.13), cue(1, 0, 25, At.LEFT, "entity.do-01.lock", .67, .86),
-        cue(1, 1, 0, At.RIGHT, "entity.do-01.rend", .74, .78),
-        cue(1, 1, 0, At.MID, "entity.do-01.sentence", .55, 1.14)),
+        cue(1, 1, 0, At.RIGHT, "entity.do-01.rend", .74, .78), cue(1, 1, 0, At.MID, "entity.do-01.sentence", .55, 1.14),
+        cue(1, 2, 0, At.MID, "entity.do-01.rend", .69, 1.11)),
     C4(COURT, cue(0, 0, 0, At.BODY, "entity.do-01.rift_storm", .82, .87),
         cue(0, 0, 50, At.MARK, "entity.do-01.lock", .93, .89), cue(1, 0, 0, At.MARK, "colossus.buckle", .64, .84),
         cue(1, 0, 0, At.MARK, "entity.do-01.shale", .77, .76), cue(1, 0, 13, At.MID, "entity.do-01.shale", .84, .95),
@@ -343,17 +359,19 @@ enum TechniqueScore {
         cue(0, 0, 38, At.RIGHT, "entity.dr-14.splash", .58, .9), cue(0, 0, 50, At.MID, "entity.do-01.lock", .53, 1.19),
         cue(1, 0, 0, At.LEFT, "entity.dr-14.splash", .67, .84), cue(1, 0, 0, At.RIGHT, "hive.backwash", .56, .93),
         cue(1, 0, 5, At.MID, "entity.dr-14.splash", .72, 1.22), cue(1, 0, 12, At.HIGH, "entity.dr-14.splash", .66, .93),
-        cue(1, 0, 18, At.RIGHT, "entity.dr-14.splash", .54, 1.09), cue(1, 0, 27, At.HIGH, "hive.gust", .55, .87)),
+        cue(1, 0, 18, At.RIGHT, "entity.dr-14.splash", .54, 1.09), cue(1, 0, 27, At.HIGH, "hive.gust", .55, .87),
+        cue(1, 1, 0, At.MID, "hive.backwash", .79, .87)),
     C13(COURT, cue(0, 0, 0, At.BODY, "entity.do-01.gravity_fold", .62, 1.19),
         cue(0, 0, 27, At.HIGH, "entity.do-01.lock", .61, .72), cue(1, 0, 0, At.BODY, "king.weight", .69, .91),
         cue(1, 0, 0, At.BODY, "entity.do-01.impact", .61, .83), cue(1, 0, 6, At.MID, "entity.do-01.shale", .42, .83)),
     C14(COURT, cue(0, 0, 0, At.BODY, "entity.do-01.orbital_shear", .67, .93),
         cue(0, 0, 35, At.HIGH, "king.orbit.cast", .61, .83), cue(0, 0, 50, At.MID, "king.plunge", .59, .99),
         cue(1, 0, 0, At.MID, "entity.do-01.impact", .74, 1.08), cue(1, 0, 0, At.HIGH, "entity.do-02.shutter", .51, 1.1),
-        cue(1, 0, 21, At.LEFT, "king.plunge", .67, .92), cue(1, 1, 0, At.LEFT, "entity.do-01.impact", .74, .97),
-        cue(1, 1, 0, At.HIGH, "entity.do-02.shutter", .49, .92), cue(1, 1, 20, At.RIGHT, "king.plunge", .71, .79),
+        cue(1, 0, 18, At.LEFT, "king.plunge", .67, .92), cue(1, 1, 0, At.LEFT, "entity.do-01.impact", .74, .97),
+        cue(1, 1, 0, At.HIGH, "entity.do-02.shutter", .49, .92), cue(1, 1, 18, At.RIGHT, "king.plunge", .71, .79),
         cue(1, 2, 0, At.RIGHT, "entity.do-01.impact", .69, .76), cue(1, 2, 0, At.RIGHT, "entity.do-01.rend", .66, .87),
-        cue(1, 2, 4, At.RIGHT, "entity.do-01.shale", .49, 1.17)),
+        cue(1, 2, 4, At.RIGHT, "entity.do-01.shale", .49, 1.17), cue(1, 2, 18, At.RIGHT, "king.plunge", .62, 1.15),
+        cue(1, 3, 0, At.MID, "entity.do-01.impact", .78, .86)),
     C15(COURT, cue(0, 0, 0, At.BODY, "entity.do-01.tidal_lock", .67, .85),
         cue(0, 0, 35, At.HIGH, "hive.gust", .48, .72), cue(0, 0, 53, At.BODY, "entity.do-01.lock", .62, .82),
         cue(1, 0, 0, At.LEFT, "hive.backwash", .73, .74), cue(1, 0, 0, At.RIGHT, "entity.do-01.shale", .55, .78),
@@ -396,7 +414,7 @@ enum TechniqueScore {
         return new Cue(stage, zone, delay, at, key, (float) gain, (float) pitch);
     }
 
-    /** All workers on one beat share a voice. The four secondary pods of H2 have separate landings. */
+    /** All workers on one beat share a voice. The six secondary pods of H2 have separate landings. */
     int zone(int wire, int direction) {
         if (boss == HIVE && this != H2) return direction;
         if (boss == COURT) return CourtClock.beat(skill, wire);
@@ -407,7 +425,7 @@ enum TechniqueScore {
         boolean warning = stage == 0;
         int beat = this == H2 && zone > 0 ? 1 : zone;
         return switch (boss) {
-            case FOUNDRY -> warning ? 0 : FoundryClock.contact(skill, 0);
+            case FOUNDRY -> warning ? FoundryClock.warning(skill, zone) : FoundryClock.contact(skill, zone);
             case HIVE -> HiveClock.contact(skill, beat) - (warning ? HiveClock.span(skill, beat, 0) : 0);
             case KING -> warning ? RoyalTechniques.warning(skill, zone / 4) : RoyalTechniques.impact(skill, zone / 4);
             case CAUSAL_OBSERVER -> warning ? 0 : ObserverClock.contact(skill, 0);
@@ -424,7 +442,7 @@ enum TechniqueScore {
     int elapsed(int stage, int zone, int duration) {
         boolean warning = stage == 0;
         int full = switch (boss) {
-            case FOUNDRY -> warning ? FoundryClock.contact(skill, 0)
+            case FOUNDRY -> warning ? edge(1, zone) - edge(0, zone)
                 : this == F1 || this == F11 ? 10
                     : this == F3 ? FoundryClock.CHARGE_STEPS + 1
                         : FoundryClock.end(skill) - FoundryClock.contact(skill, 0);

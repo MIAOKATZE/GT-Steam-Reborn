@@ -41,7 +41,7 @@ public final class HiveScene extends BattlefieldScenes.Scene {
     private static WeakReference<WorldClient> lightWorld = new WeakReference<>(null);
     private static long stamp;
 
-    private final BlockMotionSample[] floor = new BlockMotionSample[15 * 7];
+    private final BlockMotionSample[] floor = new BlockMotionSample[HiveClock.MAX_MARKS * 7];
     private final double[] start = new double[floor.length];
     private final double[] px = new double[floor.length], pz = new double[floor.length];
     private final int[] index = new int[floor.length], cancelledAt = new int[32];

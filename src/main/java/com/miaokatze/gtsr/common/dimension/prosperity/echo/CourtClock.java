@@ -48,14 +48,27 @@ public final class CourtClock {
         return new Area(x, z, 0, 0, 0, inner, radius, 0);
     }
 
+    /** Independent hit groups share five lanes. Crossing from one to the next never doubles a pulse. */
+    private static Beat rain(int at, int damage) {
+        Area[] lanes = new Area[5];
+        for (int i = 0; i < lanes.length; ++i) lanes[i] = box((i - 2) * 8, 14, 5.5, 30);
+        return hold(at, at + 11, damage, lanes);
+    }
+
     private static Beat cross(int t, int damage, int a, int b) {
         return hit(t, damage, cut(0, 14, 3.6, 38, a), cut(0, 14, 3.6, 38, b));
     }
 
     // Each row is one cast. Multiple marks on a beat form a union, never independent packets or hits.
-    private static final Cast[] BOOKLET = { null, new Cast(ERASE, 1, 115, hit(64, 108, box(0, 14, 36, 9))),
-        new Cast(PROJECT, 1, 109, hit(62, 112, ring(0, 14, 0, 7))),
-        new Cast(STORM, 2, 145, hit(60, 116, ring(0, 14, 0, 7)), hit(96, 128, ring(0, 14, 7, 15))),
+    private static final Cast[] BOOKLET = { null, new Cast(ERASE, 1, 115, hit(64, 108, box(0, 14, 40, 12))),
+        new Cast(PROJECT, 1, 109, hit(62, 112, ring(0, 14, 0, 8.5))),
+        new Cast(
+            STORM,
+            2,
+            145,
+            hit(60, 116, ring(0, 14, 0, 8)),
+            hit(96, 128, ring(0, 14, 8, 17)),
+            hit(120, 92, ring(0, 14, 0, 8))),
         new Cast(STORM, 2, 141, hold(FOLD_START, FOLD_LAST, FOLD_DAMAGE, travel(0, 2, 14, 8, 24))),
         new Cast(PROJECT, 3, 85, hold(BOIL_START, BOIL_START + INTERVAL * PULSES - 1, 0, ring(0, 0, 0, 36))),
         new Cast(GRAVITY, 3, 159, hit(90, 164, box(-14.5, 0, 21, 40), box(14.5, 0, 21, 40))),
@@ -76,15 +89,16 @@ public final class CourtClock {
             hold(148, 184, 144, box(0, 9, 8, 18)),
             hold(200, 260, 200, cut(-4, 0, 3.4, 35, 27), cut(5, 0, 3, 34, -36), cut(0, 4, 2.8, 34, 83))),
         new Cast(ERASE, 4, 168, hit(RESUME, STASIS_DAMAGE, ring(0, 14, 0, 1))),
-        new Cast(STORM, 1, 138, hold(58, 87, 104, box(-10, 14, 5, 26), box(0, 14, 5, 26), box(10, 14, 5, 26))),
+        new Cast(STORM, 1, 138, rain(58, 104), rain(80, 68)),
         new Cast(GRAVITY, 1, 77, hold(40, 40 + WEIGHT_TICKS - 1, 0, ring(0, 0, 0, 36))),
         new Cast(
             STORM,
             2,
             173,
-            hit(60, 80, ring(0, 14, 0, 6)),
-            hit(92, 92, ring(-6, 14, 0, 6)),
-            hit(124, 112, ring(5, 14, 0, 6))),
+            hit(60, 80, ring(0, 14, 0, 7)),
+            hit(82, 92, ring(-6, 14, 0, 7)),
+            hit(104, 100, ring(5, 14, 0, 7)),
+            hit(126, 112, ring(0, 14, 0, 7))),
         new Cast(GRAVITY, 2, 157, hold(64, 108, 144, travel(-9, 0, 22, 5, 27), travel(15, 0, 10, 5, 27))) };
 
     private CourtClock() {}

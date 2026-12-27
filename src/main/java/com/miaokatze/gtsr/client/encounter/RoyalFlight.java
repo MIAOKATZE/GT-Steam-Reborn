@@ -147,9 +147,9 @@ public final class RoyalFlight {
             case EntitySilentKing.SKILL_ORBIT -> {
                 roll = spin(t) + TAU * i / 7;
                 pitch = tilt(t);
-                x = wheelX(t) + 1.49 * Math.sin(roll);
-                y = floor + wheelY(t) + 1.49 * Math.cos(roll) * Math.cos(pitch);
-                z = distance + wheelZ(t, distance) - 1.49 * Math.cos(roll) * Math.sin(pitch);
+                x = wheelX(t) + 1.98 * Math.sin(roll);
+                y = floor + wheelY(t) + 1.98 * Math.cos(roll) * Math.cos(pitch);
+                z = distance + wheelZ(t, distance) - 1.98 * Math.cos(roll) * Math.sin(pitch);
                 width = 1.09 + .085 * Math.pow(Math.sin(t * .19), 2);
                 ready = 42;
             }
@@ -157,7 +157,8 @@ public final class RoyalFlight {
                 double contact = RoyalTechniques.impact(slot, i);
                 double land = Math.max(0, Math.min(1, (t - contact + 9) / 9));
                 double aim = locked(i) ? blend(t, RoyalTechniques.warning(slot, i), contact - 9) : 0;
-                double release = blend(t, 141 + i, 154 + i);
+                double pull = RoyalTechniques.impact(slot, 6) + 11 + i;
+                double release = blend(t, pull, pull + 15);
                 double high = 11.9 - .16 * v * v + .5 * Math.sin(t * .06 + i) + 2.4 * Math.sin(Math.PI * aim);
                 // Unfired teeth hang above the throne. A released tooth fans out only after leaving the ground.
                 double locked = aim * (1 - release);

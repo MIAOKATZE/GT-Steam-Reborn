@@ -356,7 +356,7 @@ public final class CombatEffects {
                 && spanX * spanX + spanZ * spanZ > 128 * 128) return;
             valid = entity >= 0 && sequence >= 0
                 && TechniqueSlots.fits(palette, skill, duration)
-                && direction <= 5
+                && (direction <= 5 || direction == 6 && palette == 3 && skill == 4)
                 && stage <= 2
                 && shape <= 5
                 && geometry.radius >= 0

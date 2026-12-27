@@ -162,7 +162,7 @@ public final class TechniqueAudio implements BattlefieldLayer {
             this.body = body;
             this.score = score;
             this.serial = serial;
-            live = score.boss == SceneBossSignal.HIVE && score != TechniqueScore.H2 ? new int[6] : null;
+            live = score.boss == SceneBossSignal.HIVE && score != TechniqueScore.H2 ? new int[7] : null;
         }
 
         void reflection(Entity source, Signal signal, int sequence) {

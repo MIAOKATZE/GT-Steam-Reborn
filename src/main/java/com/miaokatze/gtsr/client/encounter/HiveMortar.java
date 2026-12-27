@@ -91,11 +91,11 @@ final class HiveMortar {
         width = 1 - .13 * launch + .21 * compress - pulse * .55;
         if (mother) size *= .55 + .45 * smooth((age + 3) / 3);
         else size *= .52 + .48 * smooth(age / 3);
-        // Four embryos share the mother's translucent skin until the ricochet, even on the compact pass.
+        // Each luminous kernel becomes one of the six flying sacs on impact.
         skin(false, mother);
         if (mother) {
-            double split = .35 + .14 * compress;
-            for (int i = 0; i < 24; i += 6) yolk(split * X[i], split * Y[i], .28, low ? 8 : 6);
+            double split = .43 + .13 * compress;
+            for (int i = 0; i < 24; i += 4) embryo(split * X[i], split * Y[i]);
         } else yolk(0, 0, .535, low ? 6 : 4);
         skin(true, mother);
         double wake = smooth(Math.max(0, age) / 3);
@@ -126,6 +126,22 @@ final class HiveMortar {
             point(side * .61, y, -.73, GOLD, .94);
             point(side * .41, y + .12, -.82, PEARL, .8);
             point(side * .84, y - .12, -1.34 - wake * 2.09, WAX, 0);
+        }
+    }
+
+    /** Double pyramids keep all six individual cores visible within the original vertex limit. */
+    private void embryo(double center, double h) {
+        int step = low ? 8 : 6;
+        for (int i = 0; i < 24; i += step) {
+            int j = (i + step) % 24;
+            double ax = center + .24 * X[i], ay = h + .24 * Y[i];
+            double bx = center + .24 * X[j], by = h + .24 * Y[j];
+            point(center, h, -.62 * length, WAX, .98);
+            point(ax, ay, .05, GOLD, .9);
+            point(bx, by, .05, ROOT, .94);
+            point(bx, by, .05, WAX, .92);
+            point(ax, ay, .05, GOLD, .97);
+            point(center, h, .67 * length, PEARL, 1);
         }
     }
 

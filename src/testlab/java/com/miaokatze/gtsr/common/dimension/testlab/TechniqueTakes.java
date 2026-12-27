@@ -23,7 +23,7 @@ final class TechniqueTakes {
 
     private static final Gson GSON = new Gson();
     private static final Mark[] ALL = {
-        new Mark("F1", "dc-02", 1, 1, 110, -1.5, -11.7, -7, -26, point(-16, 5.7, -8), point(0, 5.2, -5)),
+        new Mark("F1", "dc-02", 1, 1, 110, -1.5, -15, -7, -26, point(-16, 5.7, -8), point(0, 5.2, -5)),
         new Mark("F3", "dc-02", 2, 1, 136, 0, -16, 0, -19, point(-19, 6.5, -9), point(0, 5.9, -10)),
         new Mark("F2", "dc-02", 3, 2, 1048, 0, -13, 0, -25, point(-20, 9, -13), point(0, 6, 0)),
         new Mark("F4", "dc-02", 4, 2, 125, 0, -7.8, 0, -24, point(-9, 7.8, -15), point(0, 4, -6.4)),

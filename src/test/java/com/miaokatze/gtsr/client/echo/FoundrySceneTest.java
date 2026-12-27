@@ -117,16 +117,16 @@ class FoundrySceneTest {
         for (int detail : new int[] { 0, 2 }) {
             FoundryScene vent = scene(6), tow = scene(9);
             for (int i = 0; i < 3; i++) {
-                Trace ring = draw(vent, 31.5 + 24 * i, detail);
-                assertEquals(9 + 8 * i, ring.far, .12);
+                Trace ring = draw(vent, 31.5 + 18 * i, detail);
+                assertEquals(12 + 9 * i, ring.far, .12);
                 if (i > 0) assertEquals(8 * i - 1, ring.near, .12);
-                assertTrue(draw(vent, 34 + 24 * i, detail).crest >= 96);
-                assertEquals(0, draw(vent, 46 + 24 * i, detail).crest);
+                assertTrue(draw(vent, 34 + 18 * i, detail).crest >= 96);
+                assertEquals(0, draw(vent, 46 + 18 * i, detail).crest);
             }
-            assertEquals(7.5, draw(tow, 71.5, detail).far, .12);
+            assertEquals(9, draw(tow, 71.5, detail).far, .12);
             Trace arc = draw(tow, 87.5, detail);
-            assertEquals(4, arc.near, .12);
-            assertEquals(17, arc.far, .12);
+            assertEquals(3, arc.near, .12);
+            assertEquals(20, arc.far, .12);
         }
     }
 
@@ -139,6 +139,11 @@ class FoundrySceneTest {
             assertEquals(0, draw(scene, last + 1, detail).molten);
             for (double t = first; t < last + 1; t += .5) {
                 Trace trace = draw(scene, t, detail);
+                if (slot == 7 && (t >= 60 && t < 70 || t >= 88 && t < 98)) {
+                    assertEquals(0, trace.molten, "no molten sheet during breathing space");
+                    assertTrue(trace.faces > 0, "the next pulse stays marked");
+                    continue;
+                }
                 assertTrue(
                     trace.molten > 200 && trace.span < 2.3,
                     "F" + slot
@@ -152,13 +157,13 @@ class FoundrySceneTest {
                         + trace.span);
                 if (slot == 5) {
                     double angle = FoundryClock.angle(slot, t);
-                    assertEquals(angle - 10, trace.minAngle, 1E-6);
-                    assertEquals(angle + 10, trace.maxAngle, 1E-6);
-                    assertEquals(6, trace.minRadius, 1E-6);
-                    assertEquals(27, trace.maxRadius, 1E-6);
+                    assertEquals(angle - 15, trace.minAngle, 1E-6);
+                    assertEquals(angle + 15, trace.maxAngle, 1E-6);
+                    assertEquals(5, trace.minRadius, 1E-6);
+                    assertEquals(31, trace.maxRadius, 1E-6);
                 } else {
-                    assertEquals(-4, trace.left, 1E-6);
-                    assertEquals(4, trace.right, 1E-6);
+                    assertEquals(-6, trace.left, 1E-6);
+                    assertEquals(6, trace.right, 1E-6);
                 }
             }
         }

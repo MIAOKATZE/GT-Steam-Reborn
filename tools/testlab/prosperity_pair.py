@@ -166,10 +166,10 @@ if SCRIPT.parent.parent.name != "runs":
 
 # Exact role-specific pilot hits and signature cues for the original nine casts.
 TECHNIQUES = (
-    ("F1", "dc-02", 1, 1, ((40, 40, 39), (60, 60, 4), (80, 80, 4), (100, 100, 4)),
+    ("F1", "dc-02", 1, 1, ((40, 40, 39), (58, 58, 20), (60, 60, 4), (80, 80, 4), (100, 100, 4)),
      ("colossus.lock", "colossus.bedrock")),
     ("F3", "dc-02", 2, 1, ((40, 70, 48),), ("colossus.charge", "colossus.jet")),
-    ("F11", "dc-02", 11, 4, ((108, 108, 82),), ("colossus.upheaval", "colossus.bedrock")),
+    ("F11", "dc-02", 11, 4, ((108, 108, 82), (130, 130, 32)), ("colossus.upheaval", "colossus.bedrock")),
     ("H2", "dc-08", 2, 1, ((40, 40, 30),), ("hive.release", "hive.vesicle")),
     ("K3", "dc-10", 8, 2, ((40, 40, 24), (88, 88, 20)), ("king.weight", "king.throne.hit_4")),
     ("K11", "dc-10", 10, 4, ((104, 104, 24), (216, 216, 62)), ("king.verdict.stamp", "king.verdict.final")),

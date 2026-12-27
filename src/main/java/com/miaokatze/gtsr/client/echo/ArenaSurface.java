@@ -163,7 +163,7 @@ final class ArenaSurface {
                 tile.start = 1 + 2 * front;
                 tile.end = tile.start + 5;
                 double loft = lane ? .19
-                    : skill == HiveClock.SPORE ? (g.radius > 4 ? .72 : .48) * (1.21 - .66 * v) : .28;
+                    : skill == HiveClock.SPORE ? (g.radius > 5 ? .72 : .48) * (1.21 - .66 * v) : .28;
                 tile.height = loft * (.67 + .33 * noise);
                 tile.angle = tile.height * 26;
             } else if (forge) {

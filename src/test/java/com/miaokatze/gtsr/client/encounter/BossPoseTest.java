@@ -138,7 +138,7 @@ class BossPoseTest {
     void observerUsesActualPortsAndEightActualLeaves() throws IOException {
         RigAsset rig = rig("do-02");
         double form = BossRigMotion.formTick(4, 0, 0);
-        for (int t : new int[] { 36, 58, 80 }) {
+        for (int t : new int[] { 36, 54, 72, 90 }) {
             BossPose pose = new BossPose();
             pose.begin("projection", t, t, 48, 0);
             pose.sampleObserver(6, t, 4, 0, 31, false);
@@ -160,7 +160,8 @@ class BossPoseTest {
                 assertEquals(0, p.distance(ObserverMotion.socket(i, t, new Vector3d())), 1e-6);
             }
         }
-        for (int t = 60; t <= 112; t++) {
+        for (int t = 60; t <= 154; t++) {
+            if (t > 112 && t != 134 && t != 154) continue;
             BossPose pose = new BossPose();
             pose.begin("final_erasure", t, t, 60, 0);
             pose.sampleObserver(10, t, 4, 0, 31, false);
@@ -175,10 +176,10 @@ class BossPoseTest {
                 blade.transformPosition(tip)
                     .mul(-.3, .3, -.3)
                     .add(0, 6.25, 0);
-                double outer = 31 - (t - 60) * 19 / 52D;
+                double outer = t == 154 ? 30 : t == 134 ? 18 : 35 - (t - 60) * 22 / 52D;
                 assertEquals(1.5, base.y, 1e-6);
                 assertEquals(outer - .6, base.x * Math.sin(angle) + base.z * Math.cos(angle), 1e-6);
-                assertEquals(outer - 7, Math.hypot(tip.x, tip.z), .15);
+                assertEquals(outer - 9, Math.hypot(tip.x, tip.z), .15);
             }
         }
         BossPose flip = new BossPose();
@@ -563,7 +564,7 @@ class BossPoseTest {
                 Vector3d center = new Vector3d(-RoyalTechniques.wheelX(t), 1.92, -14);
                 for (int i = 0; i < 7; i++) {
                     Vector3d p = tooth(pose, rig, i, phase, t).sub(center);
-                    assertEquals(1.49, p.length(), 1e-6);
+                    assertEquals(1.98, p.length(), 1e-6);
                     assertEquals(0, p.y * Math.sin(RoyalFlight.tilt(t)) - p.z * Math.cos(RoyalFlight.tilt(t)), 1e-6);
                 }
             }

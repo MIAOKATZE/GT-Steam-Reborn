@@ -204,7 +204,7 @@ public final class RoyalInk {
         double down = f(33, 40), fade = 1 - f(40, 52);
         if (fade <= 0) return;
         if (t > 33) light.pulse(GOLD, down * fade, 0, .23, 0, .31, 1.34 + 1.45 * down);
-        int count = detail > 1 ? 18 : 42;
+        int count = detail > 1 ? 26 : 63;
         for (int i = 0; i < count; i++) {
             double a = i * 2.4, r = (RoyalTechniques.ECHO - .27) * Math.sqrt((i + .5) / count);
             double x = r * Math.sin(a), z = r * Math.cos(a);
@@ -213,34 +213,46 @@ public final class RoyalInk {
         }
         for (int i = 0; i < 7; i++) {
             double a = i * TAU / 7, dx = Math.sin(a), dz = Math.cos(a);
-            double r = (RoyalTechniques.ECHO - .15) * (1 - f(7, 40));
-            light.beam(ARC, PEARL, fade, dx * r, .1, dz * r, 6.44 * dx, .1, 6.44 * dz, .19, .08);
+            double outer = RoyalTechniques.ECHO - .06;
+            double r = (outer - .09) * (1 - f(7, 40));
+            light.beam(ARC, PEARL, fade, dx * r, .1, dz * r, outer * dx, .1, outer * dz, .19, .08);
         }
     }
 
     private void wind(TechniqueLight light) {
         if (t > 79) return;
         double strength = f(0, 24) * (1 - f(66, 79));
-        int n = detail > 1 ? 19 : 60;
+        int n = detail > 1 ? 27 : 84;
         for (int i = 0; i < n; ++i) {
             double q = i * .417 + t * (.008 + .002 * (i % 7));
-            double x = 14 - 28 * (q - Math.floor(q));
-            double z = 3.7 * Math.sin(i * 3.72), y = .24 + 2.9 * Math.pow(Math.cos(1.3 * i), 2);
+            double x = RoyalTechniques.PULSE_WIDTH * (.5 - (q - Math.floor(q)));
+            double z = (RoyalTechniques.PULSE_DEPTH * .5 - .3) * Math.sin(i * 3.72),
+                y = .24 + 2.9 * Math.pow(Math.cos(1.3 * i), 2);
             if ((i & 7) == 0) light.tube(ARC, VIOLET, strength * .6, x, y, z, x + .94, y, z, .12, 1.18);
             else light.beam(ARC, i % 3 == 1 ? GOLD : PEARL, strength * .72, x, y, z, x + .94, y, z, .12, .015);
         }
         for (int i = 0; i < 5; i++) {
-            double q = t * .014 + i * .2, x = 12 - 24 * (q - Math.floor(q));
-            for (int sign = -1; sign <= 1; sign += 2)
-                light.beam(ARC, VIOLET, strength, x, .11, 0, x + 1, .11, 3.45 * sign, .28, .15);
+            double q = t * .014 + i * .2, x = (RoyalTechniques.PULSE_WIDTH - 4) * (.5 - (q - Math.floor(q)));
+            for (int sign = -1; sign <= 1; sign += 2) light.beam(
+                ARC,
+                VIOLET,
+                strength,
+                x,
+                .11,
+                0,
+                x + 1,
+                .11,
+                (RoyalTechniques.PULSE_DEPTH * .5 - .55) * sign,
+                .28,
+                .15);
         }
     }
 
     private void hem(TechniqueLight light) {
         if (t > 61) return;
         double strength = f(7, 25) * (1 - f(45, 61));
-        for (int i = 0; i < 28; i++) {
-            double a = TAU * i / 28 + .009 * t, r = 3.5 + (RoyalTechniques.REPEL - 3.62) * f(12, 41);
+        for (int i = 0; i < 40; i++) {
+            double a = TAU * i / 40 + .009 * t, r = 3.5 + (RoyalTechniques.REPEL - 3.62) * f(12, 41);
             double dx = Math.sin(a), dz = Math.cos(a);
             if (i % 4 == 0) {
                 light.tube(
@@ -284,9 +296,10 @@ public final class RoyalInk {
                 light.pulse(AMBER, .9 * flash, 0, .24, z, .29, 2.17);
             }
             for (int side = -1; side <= 1; side += 2) {
-                double edge = z + side * 2.42, inner = z + side * (1 - countdown) * 2.27;
-                light.beam(EDGE, PEARL, alpha, -12, .114, edge, -12 + countdown * 24, .114, edge, .21, .21);
-                light.beam(EDGE, GOLD, alpha * .82, -12, .12, inner, 12, .12, inner, .14, .14);
+                double w = RoyalTechniques.STEP_WIDTH * .5, d = RoyalTechniques.STEP_DEPTH * .5;
+                double edge = z + side * (d - .08), inner = z + side * (1 - countdown) * (d - .23);
+                light.beam(EDGE, PEARL, alpha, -w, .114, edge, -w + countdown * 2 * w, .114, edge, .21, .21);
+                light.beam(EDGE, GOLD, alpha * .82, -w, .12, inner, w, .12, inner, .14, .14);
             }
             for (int n = 0; n <= row; n++) {
                 double x = (n - row * .5) * .77;
@@ -303,7 +316,8 @@ public final class RoyalInk {
     }
 
     private void nails(TechniqueLight light) {
-        double chain = 1 - f(140, 149);
+        double last = RoyalTechniques.impact(EntitySilentKing.SKILL_SEAL, 6);
+        double chain = 1 - f(last + 10, last + 19);
         if (chain <= 0) return;
         int slot = EntitySilentKing.SKILL_SEAL;
         for (int i = 0; i < 7; i++) {
@@ -383,10 +397,10 @@ public final class RoyalInk {
             double p = dt / 13, alpha = (1 - p) * ground, spread = f(contact, contact + 8);
             light.pulse(AMBER, 1.21 * alpha * (1 - p), x, y + .22, z, .23 + .19 * spread, 1.12 + 1.63 * spread);
             arc(light, PEARL, alpha, x, z, .32 + (RoyalTechniques.NAIL - .32) * spread, 0, TAU, y + .12);
-            int sparks = detail == 2 ? 7 : 19;
+            int sparks = detail == 2 ? 10 : 25;
             for (int j = 0; j < sparks; ++j) {
                 double a = 2.4 * j + i, u = Math.sin(a), v = Math.cos(a);
-                double r = .32 + (2.46 + (j % 4) * .31) * p;
+                double r = .32 + (RoyalTechniques.NAIL - .35 + (j % 4) * .31) * p;
                 double h = y + (4 + j % 7) * p * (1 - p);
                 light.beam(
                     SPARK,

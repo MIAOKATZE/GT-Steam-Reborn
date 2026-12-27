@@ -9,9 +9,11 @@ public final class ObserverClock {
     public static final int EXPOSURE = 1, SKIP = 2, NEGATIVE = 3, BLADE = 4, CINDER = 5, VOLLEY = 6, IMPLOSION = 7,
         GAZE = 8, REVERSE = 9, ECLIPSE = 10, LANCE = 11;
     public static final int WOUND = 48, AFTER = 12, DRAW = WOUND + AFTER, BLADE_DAMAGE = 64;
-    private static final int[] FIRST = { 0, 44, 32, 36, WOUND, 60, 48, 52, 50, 40, 60, 80 };
+    private static final int[][] CONTACTS = { {}, { 44, 60, 76 }, { 32 }, { 36 }, { WOUND }, { 60 },
+        { 48, 66, 84, 102 }, { 52 }, { 50, 96 }, { 40 }, { 60, 134, 154 }, { 80 } };
     private static final int[] END = { 0, 89, 40, 44, 105, 117, 133, 109, 147, 48, 175, 137 };
-    private static final int[] DAMAGE = { 0, 48, 0, 0, BLADE_DAMAGE, 88, 52, 112, 88, 0, 128, 160 };
+    private static final int[][] DAMAGE = { {}, { 48, 24, 20 }, { 0 }, { 0 }, { BLADE_DAMAGE }, { 88 },
+        { 52, 56, 64, 52 }, { 112 }, { 88, 48 }, { 0 }, { 128, 36, 32 }, { 160 } };
     private static final String[] CLIPS = { "idle", "cognitive_erasure", "phase_excision", "mirror_echo",
         "unremembered_bolt", "projection", "projection", "phase_excision", "witness_gaze", "gravity_inversion",
         "final_erasure", "unremembered_bolt" };
@@ -39,25 +41,21 @@ public final class ObserverClock {
 
     public static int count(int skill, int phase) {
         if (end(skill) < 0 || phase < 1 || phase > 4) return -1;
-        return skill == VOLLEY ? 3 : skill == EXPOSURE || skill == ECLIPSE ? 2 : 1;
+        return CONTACTS[skill].length;
     }
 
     public static int contact(int skill, int beat) {
-        if (beat < 0 || beat >= count(skill, 4)) return -1;
-        return skill == ECLIPSE && beat == 1 ? 134 : FIRST[skill] + 22 * beat;
+        return beat < 0 || beat >= count(skill, 4) ? -1 : CONTACTS[skill][beat];
     }
 
     public static int lock(int skill, int beat) {
         int at = contact(skill, beat);
-        return at < 0 ? -1 : beat == 0 ? 0 : at - (skill == VOLLEY ? 32 : 22);
+        if (at < 0 || beat == 0) return at < 0 ? -1 : 0;
+        return skill == VOLLEY ? at - 32 : through(skill, beat - 1);
     }
 
     public static int amount(int skill, int beat) {
-        if (contact(skill, beat) < 0) return -1;
-        if (beat == 0) return DAMAGE[skill];
-        if (skill == EXPOSURE) return 24;
-        if (skill == ECLIPSE) return 36;
-        return beat == 1 ? 56 : 64;
+        return contact(skill, beat) < 0 ? -1 : DAMAGE[skill][beat];
     }
 
     public static int last(int skill) {
@@ -65,14 +63,15 @@ public final class ObserverClock {
     }
 
     public static int through(int skill, int beat) {
-        if (beat != 0) return contact(skill, beat);
+        int at = contact(skill, beat);
+        if (at < 0) return -1;
         return switch (skill) {
             case SKIP -> 631;
             case NEGATIVE -> 115;
-            case GAZE -> 98;
+            case GAZE -> at + 30;
             case REVERSE -> 339;
-            case ECLIPSE -> 112;
-            default -> contact(skill, 0);
+            case ECLIPSE -> beat == 0 ? 112 : at;
+            default -> at;
         };
     }
 

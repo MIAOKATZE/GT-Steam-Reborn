@@ -15,9 +15,10 @@ import com.miaokatze.gtsr.common.dimension.prosperity.echo.FoundryClock;
 
 class FoundryContactTest {
 
-    private static final CombatGeometry DIE = new CombatGeometry(CombatGeometry.CIRCLE, 0, 84, 9, 0, 0, 6, 0);
+    private static final CombatGeometry DIE = new CombatGeometry(CombatGeometry.CIRCLE, 0, 84, 9, 0, 0, 8, 0);
+    private static final CombatGeometry WAVE = new CombatGeometry(CombatGeometry.RING, 0, 84, 9, 0, 0, 14, 5.5);
     private static final CombatGeometry SKIDS = FoundryClock.shoulder(0, 84, 0, 0, 1, 0);
-    private static final CombatGeometry GIRDER = new CombatGeometry(CombatGeometry.LINE, 0, 84, -3, 0, 33, 7, 0);
+    private static final CombatGeometry GIRDER = new CombatGeometry(CombatGeometry.LINE, 0, 84, -3, 0, 35, 9, 0);
 
     @Test
     void onlyTheDieSkidsAndGirderEmitHotScale() {
@@ -25,7 +26,8 @@ class FoundryContactTest {
             assertEquals(skill == 1, FoundryContact.accepts(skill, DIE));
             assertEquals(skill == 2 || skill == FoundryClock.SUNDER, FoundryContact.accepts(skill, SKIDS));
         }
-        assertFalse(FoundryContact.accepts(1, new CombatGeometry(CombatGeometry.RING, 0, 84, 9, 0, 0, 6, 3)));
+        assertTrue(FoundryContact.accepts(1, WAVE));
+        assertFalse(FoundryContact.accepts(2, WAVE));
     }
 
     @Test
@@ -52,6 +54,24 @@ class FoundryContactTest {
             }
             m.build(Style.FOUNDRY, g, skill, 1, span, span, low, 0);
             assertEquals(0, m.size);
+        }
+    }
+
+    @Test
+    void theAnnularImpactLeavesTheBoreFreeAndRetainsBothEdges() {
+        BossFieldMesh m = new BossFieldMesh((x, y, z) -> y);
+        m.eye(-23, 89, -8);
+        for (boolean low : new boolean[] { true, false }) for (int stage = 0; stage <= 1; stage++) {
+            m.build(Style.FOUNDRY, WAVE, 1, stage, 3, stage == 0 ? 18 : 10, low, 1);
+            assertTrue(m.size <= (low ? BossFieldMesh.COMPACT_LIMIT : BossFieldMesh.LIMIT));
+            double near = Double.MAX_VALUE, far = 0;
+            for (int i = 0; i < m.size; i++) {
+                double r = Math.hypot(m.x[i], m.z[i] - WAVE.z);
+                near = Math.min(near, r);
+                far = Math.max(far, r);
+            }
+            assertEquals(WAVE.inner, near, 1E-6);
+            assertEquals(WAVE.radius, far, 1E-6);
         }
     }
 

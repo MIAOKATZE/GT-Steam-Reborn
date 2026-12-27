@@ -143,7 +143,17 @@ public final class EchoBossOverlay extends Gui {
         if ("do-02".equals(code)) {
             if (id == ObserverClock.ECLIPSE) {
                 if (tick <= ObserverClock.through(id, 0)) return "blades";
-                return tick < ObserverClock.contact(id, 1) ? "slam" : "";
+                if (tick < ObserverClock.contact(id, 1)) return "slam";
+                return tick < ObserverClock.last(id) ? "rim" : "";
+            }
+            if (id == ObserverClock.VOLLEY) return tick < ObserverClock.last(id) ? "shards" : "";
+            if (id == ObserverClock.EXPOSURE) {
+                if (tick < ObserverClock.contact(id, 0)) return "aperture";
+                return tick < ObserverClock.last(id) ? "rim" : "";
+            }
+            if (id == ObserverClock.GAZE) {
+                if (tick > ObserverClock.last(id)) return "";
+                if (tick >= ObserverClock.lock(id, 1) && tick < ObserverClock.contact(id, 1)) return "gaze_turn";
             }
             if (ObserverClock.causal(id)) {
                 if (tick >= ObserverClock.contact(id, 0)) return "";

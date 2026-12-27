@@ -78,15 +78,15 @@ final class FoundryScene extends BattlefieldScenes.Scene {
             double s = (n & 1) == 0 ? -1 : 1, a, z;
             if (skill == 4) {
                 a = (n / 3 - 6) * 2;
-                z = FoundryClock.JAW_Z + (n % 3 - 1) * 2.6;
+                z = FoundryClock.JAW_Z + (n % 3 - 1) * (FoundryClock.JAW_DEPTH - .5);
                 start[n] = first + Math.min(21, 2.36 * (12 - Math.abs(a))) + .35 * (n % 3);
             } else if (skill == 7) {
                 a = (FoundryClock.SLAG_HALF + .3) * s;
-                z = 2.5 + n * 1.35;
+                z = FoundryClock.SLAG_MIN + .5 + n * 1.58;
                 start[n] = first + n * .09;
             } else if (skill == 10) {
-                a = n < 22 ? 8.17 * s : (n - 25) * 2.33;
-                z = n < 22 ? 1 + n / 2 * 1.6 : 18.14;
+                a = n < 22 ? (FoundryClock.FALL_HALF + .17) * s : (n - 25) * 3.16;
+                z = n < 22 ? 1 + n / 2 * 2 : FoundryClock.FALL_MAX + .14;
                 start[n] = first + .25 * (n % 6);
             } else {
                 double u = (n + .5) / paving.length;
@@ -115,7 +115,19 @@ final class FoundryScene extends BattlefieldScenes.Scene {
             if (t < first) boundary(b, w, lo, hi, t);
             if (skill == 4) press(b, t);
             else if (skill == 7) channel(b, t);
-            else if (t >= first && t < first + 15) spall(b, t - first);
+            else if (t >= first) {
+                if (t < last) boundary(b, FoundryClock.SHOCK_HALF, 0, FoundryClock.SHOCK_MAX, t);
+                boolean shock = t >= last;
+                double age = t - (shock ? last : first);
+                if (age < 14) {
+                    spall(b, age);
+                    buckle(
+                        b,
+                        age,
+                        shock ? FoundryClock.SHOCK_HALF : FoundryClock.FALL_HALF,
+                        shock ? FoundryClock.SHOCK_MAX : FoundryClock.FALL_MAX);
+                }
+            }
         } else if (skill == 5 || skill == 8) {
             sweep(b, t, stop);
         } else if (skill == FoundryClock.VENT) {
@@ -133,7 +145,12 @@ final class FoundryScene extends BattlefieldScenes.Scene {
         }
         for (int i = 0; i < cursor; i++) {
             if (paving[i] == null || t <= start[i] || stop > 0 && start[i] >= stop) continue;
-            double age = (t - start[i]) / (skill == 5 || skill == 7 ? 6.5 : 7.5);
+            double elapsed = t - start[i];
+            if (skill == FoundryClock.SLAG && t <= last)
+                elapsed -= FoundryClock.slagBeat((int) t) * FoundryClock.SLAG_STEP;
+            if (skill == FoundryClock.FALL && t >= last) elapsed -= last - first;
+            if (elapsed <= 0) continue;
+            double age = elapsed / (skill == 5 || skill == 7 ? 6.5 : 7.5);
             if (age < 1) lift(b, paving[i], MiaoBlockMotion.pulse(age));
         }
     }
@@ -171,7 +188,7 @@ final class FoundryScene extends BattlefieldScenes.Scene {
     }
 
     private void boundary(RuinBatch b, double half, double lo, double hi, double t) {
-        double width = .082 + .066 * smooth(t, first - 12, first);
+        double width = .14 + .13 * smooth(t, first - 12, first);
         for (int side = -1; side <= 1; side += 2) {
             stroke(b, side * half, lo, side * half, hi, width, .046, RIM);
             stroke(b, -half, side < 0 ? lo : hi, half, side < 0 ? lo : hi, width, .049, RIM);
@@ -179,8 +196,8 @@ final class FoundryScene extends BattlefieldScenes.Scene {
                 double u = (t * .033 + i / 3D) % 1;
                 if (skill == 4) {
                     double x = side * (half - .9 - (half - 1.15) * u);
-                    stroke(b, x + side * .74, lo + .81, x, 7.8, width, .055, EDGE);
-                    stroke(b, x + side * .74, hi - .81, x, 7.8, width, .055, EDGE);
+                    stroke(b, x + side * .74, lo + .81, x, FoundryClock.JAW_Z, width, .055, EDGE);
+                    stroke(b, x + side * .74, hi - .81, x, FoundryClock.JAW_Z, width, .055, EDGE);
                 } else {
                     double z = lo + .86 + (hi - lo - 2) * u;
                     stroke(b, side * (half - .34), z - .58, side * (half - .34), z + .58, width, .059, EDGE);
@@ -195,13 +212,13 @@ final class FoundryScene extends BattlefieldScenes.Scene {
         double cool = 1 - smooth(t, 63, 75);
         for (int side = -1; side <= 1; side += 2) {
             if (t < 64) stroke(b, side * x, FoundryClock.JAW_MIN, side * x, FoundryClock.JAW_MAX, .19, .124, EDGE);
-            for (int j = 0; j < 4; j++) {
-                double z = FoundryClock.JAW_MIN + 2.12 * j;
+            for (int j = 0; j <= 5; j++) {
+                double z = FoundryClock.JAW_MIN + 2 * j;
                 double tail = side
                     * Math.min(FoundryClock.JAW_START + FoundryClock.JAW, x + 3.65 + .68 * Math.sin(j * 8));
                 stroke(b, side * x, z, tail, z, .18 * cool, .055, t < 64 ? RIM : OXIDE);
             }
-            if (t < 64) scrape(b, side * x, 7.8, side * Math.PI * .5, t - 42, 1.47);
+            if (t < 64) scrape(b, side * x, FoundryClock.JAW_Z, side * Math.PI * .5, t - 42, 1.47);
         }
         if (t >= 63)
             stroke(b, 0, FoundryClock.JAW_MIN, 0, FoundryClock.JAW_MAX, .45 * (1 - smooth(t, 63, 68)), .17, 0xFFFFCF);
@@ -335,7 +352,7 @@ final class FoundryScene extends BattlefieldScenes.Scene {
             radial(b, limit, inner, outer, .112, RIM);
             if (t < first) radial(b, left, inner, outer, .15, EDGE);
         }
-        if (jet && t >= first - 10 && t < last + 1) stream(b, t);
+        if (jet && t >= first - 10 && t < last + 1) stream(b, t, first);
         if (t < first) return;
         if (jet) {
             // The spent side sheds disconnected scales. Only fresh metal has an unbroken, luminous perimeter.
@@ -359,27 +376,39 @@ final class FoundryScene extends BattlefieldScenes.Scene {
             double r = outer - 2.6;
             scrape(b, r * Math.sin(a), r * Math.cos(a), a - Math.PI * .5, t - first, 2.65);
             if (skill == FoundryClock.TOW) radial(b, angle, inner, outer, .29, 0xFFF4AC);
+            // Hot teeth span the moving head without marking its spent wake.
+            for (int i = -4; i <= 4; i++) {
+                double edge = angle + half * i * .25;
+                radial(b, edge, outer - 2.6, outer, .29, i % 2 == 0 ? 0xFFF4AC : RIM);
+                radial(b, edge, inner, inner + .84, .18, EDGE);
+            }
         }
     }
 
     private void channel(RuinBatch b, double t) {
         if (t < 28 || t >= 141) return;
-        if (t < 78) stream(b, t);
-        if (t >= first && t < last + 1) {
-            melt(b, t, 0, FoundryClock.SLAG_MIN, FoundryClock.SLAG_MAX);
-            return;
+        if (t < last + 1) {
+            int beat = FoundryClock.slagBeat((int) t + FoundryClock.SLAG_STEP - FoundryClock.SLAG_HOT);
+            int at = FoundryClock.contact(skill, Math.max(0, beat));
+            stream(b, t, at);
+            if (t >= at) {
+                melt(b, t, 0, FoundryClock.SLAG_MIN, FoundryClock.SLAG_MAX);
+                return;
+            }
+            if (beat > 0) boundary(b, FoundryClock.SLAG_HALF, FoundryClock.SLAG_MIN, FoundryClock.SLAG_MAX, t);
         }
         b.transform.identity();
-        for (int i = 0; i < 24; i++) {
-            if (t < 29 + i * .54) break;
-            double cool = smooth(t, last + 1, 136 + (23 - i) * .21);
-            double width = (3.21 + .15 * Math.sin(i * 5)) * (1 - cool);
+        int rows = FoundryClock.SLAG_MAX - FoundryClock.SLAG_MIN;
+        for (int i = 0; i < rows; i++) {
+            if (t < 29 + i * .45) break;
+            double cool = smooth(t, last + 1, 135 + (rows - i) * .21);
+            double width = (FoundryClock.SLAG_HALF - .8 + .15 * Math.sin(i * 5)) * (1 - cool);
             if (width < .015) continue;
             for (int j = -1; j <= 1; j++)
                 scale(b, j * .78 * width, 2.5 + i, .57, (t < first ? .42 : .91) * (1 - cool), i * 7 + j);
             if (t <= last) continue;
             // Two banks of cold clinker creep into the middle after the last hot tick.
-            double crust = 3.97 * smooth(t, last + 1, 126 + (23 - i) * .23);
+            double crust = (FoundryClock.SLAG_HALF - .03) * smooth(t, last + 1, 126 + (rows - i) * .23);
             if (crust <= .01) continue;
             for (int side = -1; side <= 1; side += 2) {
                 b.transform.translation(side * (FoundryClock.SLAG_HALF - .5 * crust), .052 - .14 * cool, 2.5 + i);
@@ -419,11 +448,16 @@ final class FoundryScene extends BattlefieldScenes.Scene {
                 boolean rim = j == 1 || j == 7, core = j == 4;
                 IIcon icon = b.icon(rim || core ? Skin.EMBER : Skin.MELT);
                 int rgb = rim ? 0xFFBB6A : core ? 0xFFF5BE : j == 0 || j == 8 ? 0x672F24 : 0xFFAB54;
-                b.face(0xF000F0);
-                a.emit(b, icon, j, 0, 0, rgb);
-                a.emit(b, icon, j + 1, 1, 0, rgb);
-                c.emit(b, icon, j + 1, 1, 1, rgb);
-                c.emit(b, icon, j, 0, 1, rgb);
+                // Keep atlas texels at block scale even at the widest, most distant end of the pour.
+                int strips = Math.max(1, (int) Math.ceil(Math.max(a.x[j + 1] - a.x[j], c.x[j + 1] - c.x[j]) / 1.3));
+                for (int k = 0; k < strips; k++) {
+                    double lo = (double) k / strips, hi = (k + 1D) / strips;
+                    b.face(0xF000F0);
+                    a.emit(b, icon, j, lo, 0, 0, rgb);
+                    a.emit(b, icon, j, hi, 1, 0, rgb);
+                    c.emit(b, icon, j, hi, 1, 1, rgb);
+                    c.emit(b, icon, j, lo, 0, 1, rgb);
+                }
             }
             MoltenCut swap = a;
             a = c;
@@ -436,19 +470,22 @@ final class FoundryScene extends BattlefieldScenes.Scene {
         static final double WAVE = 2.23, SPEED = .78, PITCH = 2 * Math.PI / WAVE;
         final double[] x = new double[10];
         final double[] z = new double[10];
-        double surge;
+        double surge, radius;
+        boolean arc;
 
         void sample(double t, double r, double spread, boolean end) {
-            double w = spread == 0 ? FoundryClock.SLAG_HALF : r * spread;
+            radius = r;
+            arc = spread != 0;
+            double w = arc ? r * spread : FoundryClock.SLAG_HALF;
             double drift = Math.sin(1.84 * r - .42 * t), roll = Math.sin(4.31 * r - .29 * t);
             surge = .5 + .5 * Math.sin(WAVE * r - SPEED * t);
-            double line = w * (.076 * drift + .029 * roll), vein = w * (.101 + .104 * surge);
+            double line = w * (.04 * drift + .015 * roll), vein = w * (.101 + .075 * surge);
             x[4] = line - vein;
             x[5] = line + vein;
             for (int side = -1; side <= 1; side += 2) {
                 int p = side == -1 ? 0 : 9;
                 double cut = .5 + .5 * Math.sin(5.47 * r + side * 2.18 - .23 * t);
-                double bank = .858 - .118 * cut + side * .035 * roll;
+                double bank = .858 - .08 * cut + side * .02 * roll;
                 x[p] = side * w;
                 x[p - side] = side * w * bank;
                 x[p - 2 * side] = side * w * (bank - .063 - .042 * surge);
@@ -456,25 +493,31 @@ final class FoundryScene extends BattlefieldScenes.Scene {
             }
             for (int i = 0; i < x.length; i++) {
                 double v = x[i] / w;
-                if (end) x[i] *= 1 - .31 * v * v;
+                if (end) x[i] *= 1 - .048 * v * v;
                 z[i] = spread == 0 ? r : Math.sqrt(r * r - x[i] * x[i]);
             }
         }
 
-        void emit(RuinBatch b, IIcon icon, int i, double u, double v, int rgb) {
-            double h = i == 0 || i == 9 ? .032 : i == 4 || i == 5 ? .174 + .129 * surge : .086;
-            b.vertex(icon, x[i], h, z[i], u, v, rgb);
+        private double height(int i) {
+            return i == 0 || i == 9 ? .032 : i == 4 || i == 5 ? .174 + .129 * surge : .086;
+        }
+
+        void emit(RuinBatch b, IIcon icon, int i, double fraction, double u, double v, int rgb) {
+            double at = x[i] + fraction * (x[i + 1] - x[i]);
+            double h = height(i) + fraction * (height(i + 1) - height(i));
+            b.vertex(icon, at, h, arc ? Math.sqrt(radius * radius - at * at) : radius, u, v, rgb);
         }
     }
 
     /** Record the two ends of the same arc submitted to the block batch. */
-    private void stream(RuinBatch b, double t) {
+    private void stream(RuinBatch b, double t, int at) {
         double angle = skill == 5 ? FoundryClock.angle(5, t) : 0;
-        double radius = skill == 5 ? FoundryClock.inner(5) : 2.8 + 23.1 * smooth(t, 29, first);
+        double radius = skill == 5 ? FoundryClock.inner(5)
+            : 2.8 + (FoundryClock.SLAG_MAX - 2.9) * smooth(t, at - 10, at);
         motion.nozzle(skill, t, owner == null ? 3 : owner.getCombatPhase(), tip);
         pouredAt = t;
-        double u = smooth(t, first - (skill == 5 ? 10 : 14), first);
-        double end = skill == 7 ? 1 - smooth(t, 57, 78) : 1;
+        double u = smooth(t, at - (at == first && skill == 7 ? 14 : 10), at);
+        double end = skill == 7 ? 1 - smooth(t, at + 8, at + FoundryClock.SLAG_HOT) : 1;
         if (u * end <= .001) return;
         double a = Math.toRadians(angle), dx = radius * Math.sin(a) - tip.x;
         double dz = radius * Math.cos(a) - tip.z;
@@ -493,6 +536,22 @@ final class FoundryScene extends BattlefieldScenes.Scene {
                 .rotateX(Math.atan2(-vy, Math.hypot(vx, vz)));
             b.box(Skin.HULL, null, width * 1.12, width * .42, span + .05, .41, .68);
             b.box(Skin.EMBER, null, width * .68, width * .51, span + .063, .93, .36);
+        }
+    }
+
+    /** Both impacts buckle the floor from the chest plate to their own rim. */
+    private static void buckle(RuinBatch b, double age, double half, double reach) {
+        double d = .27 + .72 * (1 - Math.pow(1 - unit(age, 0, 10), 2));
+        double heat = 1 - smooth(age, 2, 13);
+        double lift = .18 + 2.4 * heat * (1 - heat);
+        for (int side = -1; side <= 1; side += 2) {
+            double edge = side * d * half;
+            stroke(b, edge, 0, edge, reach, .41 * heat, lift, EDGE);
+            stroke(b, 0, d * reach, edge, d * reach, .41 * heat, lift, EDGE);
+            for (int i = 0; i < 11; i++) {
+                double z = (i + .4) * reach / 11;
+                stroke(b, 0, z, edge, z + .68 * Math.sin(i * 4.7), .19 * heat, .11, i % 2 == 0 ? RIM : EDGE);
+            }
         }
     }
 
@@ -537,7 +596,7 @@ final class FoundryScene extends BattlefieldScenes.Scene {
             l.pulse(0xFF863B, .75 * flow, tip.x, tip.y + .12, tip.z, .82, 2.04);
             l.pulse(0xFFBA58, .92 * flow, head.x, head.y, head.z, .93, 2.42);
         }
-        if (t < first) return;
+        if (FoundryClock.liveBeat(skill, (int) t) < 0) return;
         boolean jet = skill == 5;
         double angle = jet ? Math.toRadians(FoundryClock.angle(5, t)) : 0;
         double sin = Math.sin(angle), cos = Math.cos(angle);
@@ -634,7 +693,18 @@ final class FoundryScene extends BattlefieldScenes.Scene {
                 // Move with the inner face. Lower the heat as both sources converge on the seam.
                 double x = side * (FoundryClock.jaw(t) - FoundryClock.JAW);
                 double power = (.52 + .3 * smooth(Math.abs(x), 0, 1.5)) * smooth(t, first, first + 2);
-                l.tube(TechniqueLight.HEAT, RIM, power, x, .22, 4.81, x, .22, 10.79, .54, 1.86);
+                l.tube(
+                    TechniqueLight.HEAT,
+                    RIM,
+                    power,
+                    x,
+                    .22,
+                    FoundryClock.JAW_MIN + .19,
+                    x,
+                    .22,
+                    FoundryClock.JAW_MAX - .19,
+                    .54,
+                    1.86);
             } else {
                 double z = FoundryClock.JAW_Z + side * FoundryClock.JAW_DEPTH;
                 if (age < 8) l.pulse(0xFFBC64, 1.05 * (1 - smooth(age, 0, 8)), 0, .63, z, .93, 2.43);
@@ -648,7 +718,8 @@ final class FoundryScene extends BattlefieldScenes.Scene {
         double end = stop > 0 ? stop - 1 : last;
         double head = Math.min(t, end);
         double angle = Math.toRadians(FoundryClock.angle(8, head) + FoundryClock.halfArc(8));
-        double x = 18.67 * Math.sin(angle), z = 18.67 * Math.cos(angle);
+        double edge = FoundryClock.outer(8) - .33;
+        double x = edge * Math.sin(angle), z = edge * Math.cos(angle);
         if (t >= end) filings(l, t - end, x, z, angle + Math.PI * .5, 4.36);
         if (t >= end + 8) return;
         double power = smooth(t, first, first + 2) * (1 - smooth(t, end, end + 8));
@@ -660,23 +731,25 @@ final class FoundryScene extends BattlefieldScenes.Scene {
             x,
             .26,
             z,
-            18.67 * Math.sin(tail),
+            edge * Math.sin(tail),
             .13,
-            18.67 * Math.cos(tail),
+            edge * Math.cos(tail),
             .63,
             2.18);
         if (detail == 0) l.pulse(RIM, .61 * power, 11.42 * Math.sin(tail), .27, 11.42 * Math.cos(tail), .46, 1.56);
     }
 
-    private void crush(TechniqueLight l, double age) {
+    private void crush(TechniqueLight l, double age, boolean second) {
         if (age >= 13) return;
+        double w = second ? FoundryClock.SHOCK_HALF : FoundryClock.FALL_HALF;
+        double length = second ? FoundryClock.SHOCK_MAX : FoundryClock.FALL_MAX;
         for (int side = -1; side <= 1; side += 2) {
-            filings(l, age, side * 7.7, 17.97, side * .73, 5.25);
-            if (age < 7) l.pulse(0xFFBE70, 1 - smooth(age, 0, 7), side * 7.7, .36, 17.97, 1.02, 2.88);
+            filings(l, age, side * (w - .3), length - .03, side * .73, 5.25);
+            if (age < 7) l.pulse(0xFFBE70, 1 - smooth(age, 0, 7), side * (w - .3), .36, length - .03, 1.02, 2.88);
             // The front of the chassis bites first. The two shoulders heat up as its weight settles.
             double z = 10.9 - 7.4 * smooth(age, 0, 8);
             double power = smooth(age, 0, 2.2) * (1 - smooth(age, 5, 13));
-            l.tube(TechniqueLight.HEAT, RIM, .81 * power, side * 8.02, .21, z, side * 8.15, .12, z + 2.42, .66, 2.23);
+            l.tube(TechniqueLight.HEAT, RIM, .81 * power, side * w, .21, z, side * w, .12, z + 2.42, .66, 2.23);
         }
     }
 
@@ -690,11 +763,11 @@ final class FoundryScene extends BattlefieldScenes.Scene {
             case 6 -> 32;
             case 8 -> stop > 0 ? stop : 100;
             case 9 -> t < (stop > 0 ? stop : 72) ? 32 : stop > 0 ? stop : 72;
-            case 10 -> 62;
+            case 10 -> t >= last ? last : first;
             default -> -1;
         };
         double age = t - strike;
-        int beat = skill != FoundryClock.VENT || t < first ? -1 : Math.min(2, (int) (t - first) / 24);
+        int beat = skill != FoundryClock.VENT || t < first ? -1 : FoundryClock.ventBeat((int) t);
         double pulse = beat < 0 ? -1 : t - FoundryClock.contact(skill, beat);
         boolean wave = pulse >= 0 && pulse < 13;
         boolean dust = skill == FoundryClock.VENT ? wave : strike >= 0 && age > 0 && age <= (skill == 10 ? 31 : 16);
@@ -741,27 +814,35 @@ final class FoundryScene extends BattlefieldScenes.Scene {
                             if (t < 39) light.pulse(RIM, .91 * (1 - smooth(t, 32, 39)), x, .28, z, .77, 2.27);
                             filings(light, t - 32, x, z, -.82, 3.61);
                         } else if (t < FoundryClock.LASH) {
-                            light.pulse(EDGE, 1 - smooth(t, first, FoundryClock.LASH), 0, .23, 0, 2.21, 7.5);
+                            light.pulse(
+                                EDGE,
+                                1 - smooth(t, first, FoundryClock.LASH),
+                                0,
+                                .23,
+                                0,
+                                2.21,
+                                FoundryClock.LAND_RADIUS);
                         } else {
                             double a = Math.toRadians(FoundryClock.angle(skill, t));
                             double x = Math.sin(a), z = Math.cos(a);
                             double power = 1 - smooth(t, last, last + 8);
+                            double inner = FoundryClock.inner(skill), outer = FoundryClock.outer(skill);
                             light.tube(
                                 TechniqueLight.HEAT,
                                 EDGE,
                                 power,
-                                4 * x,
+                                inner * x,
                                 .21,
-                                4 * z,
-                                17 * x,
+                                inner * z,
+                                outer * x,
                                 .21,
-                                17 * z,
+                                outer * z,
                                 .86,
                                 2.4);
-                            if (t >= last) filings(light, t - last, 17 * x, 17 * z, a + 1.57, 5.42);
+                            if (t >= last) filings(light, t - last, outer * x, outer * z, a + 1.57, 5.42);
                         }
                     }
-                    case 10 -> crush(light, age);
+                    case 10 -> crush(light, age, t >= last);
                 }
             }
             if (!dust) return;
@@ -791,7 +872,8 @@ final class FoundryScene extends BattlefieldScenes.Scene {
             } else {
                 for (int s = -1; s <= 1; s += 2) {
                     double x = skill == 4 && strike == 42 ? FoundryClock.JAW_START : 2.2;
-                    ash(v, x * s, skill == 4 ? 7.8 : .2, age / 16, 1.34, 2.7, skill == 4 ? 1.42 : .73);
+                    double z = skill == 4 ? FoundryClock.JAW_Z : .2;
+                    ash(v, x * s, z, age / 16, 1.34, 2.7, skill == 4 ? 1.42 : .73);
                 }
             }
             v.draw();

@@ -266,7 +266,7 @@ public final class ObserverCombat {
         double y = owner.hasBattlefield() && !local ? owner.battlefieldY()
             : CombatGeometry.groundY(owner.worldObj, x, focus.posY, z);
         double radius = switch (skill) {
-            case ObserverClock.EXPOSURE -> ObserverPattern.ringOuter(skill);
+            case ObserverClock.EXPOSURE -> ObserverPattern.ringOuter(skill, 2);
             case ObserverClock.VOLLEY -> Math.hypot(
                 ObserverPattern.column(1, ObserverPattern.COLUMNS - 1) + ObserverPattern.HALF_WIDTH,
                 ObserverPattern.HALF_LENGTH);
@@ -375,6 +375,8 @@ public final class ObserverCombat {
     private void strike(int skill, int beat, int age) {
         CombatGeometry mark = marks[0];
         boolean continuous = ObserverClock.through(skill, beat) > ObserverClock.contact(skill, beat);
+        // A returning gaze can catch the same player again. One continuous pass still hits at most once.
+        if (continuous && age == ObserverClock.contact(skill, beat)) swept.clear();
         for (Object raw : owner.worldObj.playerEntities) {
             EntityPlayer player = (EntityPlayer) raw;
             if (continuous && swept.contains(player.getUniqueID())

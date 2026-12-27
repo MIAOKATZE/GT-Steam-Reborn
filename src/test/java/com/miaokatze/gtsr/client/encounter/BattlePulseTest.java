@@ -125,7 +125,8 @@ class BattlePulseTest {
         assertEquals(-1, BattlePulse.courtZone(15, 0, 64, axis, 24, 32, -14));
         assertEquals(-1, BattlePulse.courtZone(15, 0, 82, axis, 21, 32, -14));
         assertEquals(-1, BattlePulse.courtZone(12, 0, 58, axis, 24, 32, -4));
-        assertEquals(2, BattlePulse.courtZone(12, 0, 58, axis, 24, 32, -9));
+        assertEquals(3, BattlePulse.courtZone(12, 0, 58, axis, 24, 32, -9));
+        assertEquals(8, BattlePulse.courtZone(12, 5, 80, axis, 24, 32, -9));
         assertEquals(-1, BattlePulse.courtZone(4, 0, 58, axis, 31, 32, 0));
         assertEquals(0, BattlePulse.courtZone(4, 0, 58, axis, 12, 32, 0));
         assertEquals(4, BattlePulse.courtZone(8, 4, 118, axis, 24, 32, 0));
@@ -169,25 +170,38 @@ class BattlePulseTest {
     void furnaceSupportsAreSilentAndOnlyTheMovingFaceKicks() {
         begin();
         for (int i = 0; i < 40; i++) pulse.tick(scene);
-        for (int slot : new int[] { 3, 7 }) {
-            pulse.foundry(slot, 0, 1, 3);
-            pulse.tick(scene);
-            assertEquals(0, pulse.impact(.8F));
+        pulse.foundry(3, 0, 1, 3);
+        pulse.tick(scene);
+        assertEquals(0, pulse.impact(.8F));
+        for (int slot : new int[] { 1, 6, 7, 9, 10, 11 }) {
+            int beats = slot == 6 || slot == 7 ? 3 : 2;
+            for (int i = 0; i <= beats; i++) {
+                pulse.foundry(slot, i, 1, 3);
+                pulse.tick(scene);
+                assertEquals(i < beats, Math.abs(pulse.widen(.8F)) > .01, slot + "/" + i);
+                for (int t = 0; t < 10; t++) pulse.tick(scene);
+            }
         }
         CombatGeometry origin = new CombatGeometry(CombatGeometry.LINE, 10, 32, 0, 11, 0, 0, 0);
         assertEquals(1, BattlePulse.tooling(6, 32, origin, 18, 32, 0));
-        assertEquals(1, BattlePulse.tooling(6, 56, origin, 18, 32, 0));
-        assertEquals(0, BattlePulse.tooling(6, 57, origin, 18, 32, 0));
-        assertEquals(1, BattlePulse.tooling(6, 80, origin, 35, 32, 0));
+        assertEquals(1, BattlePulse.tooling(6, 50, origin, 18, 32, 0));
+        assertEquals(0, BattlePulse.tooling(6, 51, origin, 18, 32, 0));
+        assertEquals(1, BattlePulse.tooling(6, 68, origin, 40, 32, 0));
         assertEquals(1, BattlePulse.tooling(9, 72, origin, 16, 32, 0));
         assertEquals(0, BattlePulse.tooling(9, 73, origin, 16, 32, 0));
         assertEquals(1, BattlePulse.tooling(9, 103, origin, 16, 32, 0));
         assertEquals(0, BattlePulse.tooling(4, 62, origin, 17.8, 32, 0));
         assertEquals(1, BattlePulse.tooling(4, 63, origin, 17.8, 32, 0));
-        assertEquals(0, BattlePulse.tooling(8, 73, origin, 17.99, 32, 0));
+        assertEquals(0, BattlePulse.tooling(8, 73, origin, 15.99, 32, 0));
         assertEquals(1, BattlePulse.tooling(8, 73, origin, 23, 32, 0));
-        assertEquals(0, BattlePulse.tooling(10, 62, origin, 28.01, 32, 0));
-        assertEquals(1, BattlePulse.tooling(10, 62, origin, 28, 32, 0));
+        assertEquals(0, BattlePulse.tooling(10, 62, origin, 32.01, 32, 0));
+        assertEquals(1, BattlePulse.tooling(10, 62, origin, 32, 32, 0));
+        assertEquals(0, BattlePulse.tooling(10, 83, origin, 32, 32, 0));
+        assertEquals(1, BattlePulse.tooling(10, 84, origin, 36, 32, 13));
+        for (int t = 42; t < 116; t++) {
+            boolean hot = t <= 59 || t >= 70 && t <= 87 || t >= 98;
+            assertEquals(hot ? 1 : 0, BattlePulse.tooling(7, t, origin, 40, 32, 6));
+        }
     }
 
     @Test

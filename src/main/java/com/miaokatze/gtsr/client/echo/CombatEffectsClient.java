@@ -101,7 +101,8 @@ public final class CombatEffectsClient
         if (boss == Style.FOUNDRY && skill >= 3 && skill <= 10) return s.stage == 0 ? FoundryClock.contact(skill, 0)
             : FoundryClock.end(skill) - FoundryClock.contact(skill, 0);
         if (boss == Style.FOUNDRY && (skill == 1 || skill == 2 || skill == FoundryClock.SUNDER)) {
-            if (s.stage == 0) return FoundryClock.contact(skill, 0);
+            if (s.stage == 0)
+                return FoundryClock.contact(skill, s.direction) - FoundryClock.warning(skill, s.direction);
             return skill == 2 ? FoundryClock.CHARGE_STEPS + 1 : 10;
         }
         if (s.stage == 0) {

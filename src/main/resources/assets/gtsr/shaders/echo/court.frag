@@ -88,13 +88,14 @@ void main() {
             tone *= 1.-.78*shade;
         }
         if (abs(clock.y-1.) < .25) {
-            float gap = max(.07,4.5-4.48*smoothstep(18.,64.,t));
+            float gap = max(.07,6.-5.98*smoothstep(18.,64.,t));
             float across = abs(local.z-14.);
             float grainLine = abs(fract(across*10./gap)-.5);
             tone += (1.-smoothstep(.1,.24,grainLine))*.72*(1.-smoothstep(gap,gap+.12,across));
         }
         if (abs(clock.y-12.) < .25) {
-            float gather = smoothstep(24.,58.,t)*(1.-smoothstep(75.,87.,t));
+            float rise = smoothstep(24.,58.,t)*(1.-smoothstep(64.,73.,t));
+            float gather = max(rise,smoothstep(70.,80.,t)*(1.-smoothstep(87.,93.,t)));
             tone += gather*(.33+.16*sin(5.*local.x+.49*t+1.4*sin(3.*local.z)));
         }
         gl_FragColor = vec4(ink.rgb*tone,ink.a*max(.46,tone)*(.25+.75*smoothstep(0.,.064,nearEdge)));

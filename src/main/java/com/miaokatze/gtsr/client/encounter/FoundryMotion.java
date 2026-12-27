@@ -302,7 +302,8 @@ public final class FoundryMotion {
         double bend = hold(t, 31, 42, 50, 68), pry = arc(t, 49, 61);
         double kick = t < 40 ? 0 : Math.exp((40 - t) * .19) * Math.sin((t - 40) * .65);
         // Shoulder settles over the pinned ram after contact. The die stays on the very same tile.
-        double press = arc(t, 42, 50);
+        double echo = contact(1, 1);
+        double press = arc(t, 42, 50) + 1.84 * pulse(t - echo, 4, 1, 6);
         drop = 1.83 * fold + 2.19 * bend + .44 * kick - .99 * pry + .52 * arc(t, 61, 69);
         lean = -.88 * fold + .84 * brace + 1.69 * stride + .5 * bend - .65 * pry;
         shift = -1.23 * wind + 1.18 * bend + .66 * pry;
@@ -313,7 +314,7 @@ public final class FoundryMotion {
         drop += .39 * press;
         roll += 5 * press;
         fan = .51 * wind + .72 * down;
-        vent = .55 * pulse(t - 42, 2, 3, 12);
+        vent = .55 * pulse(t - 42, 2, 3, 12) + .71 * pulse(t - echo, 2, 1, 8);
         right.pressure = Math.max(wind, .73 * down);
         // The breaker face is 1.75 blocks in front of the wrist. Pin its centre over (0,9) through the rebound.
         right.tool.target(
@@ -354,6 +355,11 @@ public final class FoundryMotion {
         double lean = -3.6 * bay.raised + 1.09 * hit - .64 * launch;
         double kick = t < 108 ? 0 : Math.exp((108 - t) * .19) * Math.sin((t - 108) * .65);
         double drop = 2.13 * draw + 2.49 * bay.catchQ + 2.39 * hit + .42 * kick - 2.25 * launch;
+        // Recoil reaches the cable socket when the split lane buckles, including the detached tether pass.
+        double rebound = t - contact(FoundryClock.SUNDER, 1);
+        double buckle = pulse(rebound, 3, 1, 8);
+        drop += .68 * buckle;
+        pitch -= .16 * buckle;
         double lx = mix(-6.82, bay.seamX - .53, hook) + .87 * launch;
         double ly = mix(2.654, Math.max(2.654, bay.seamY + .74), hook) + 4.78 * arc(t, 0, 25) + 5.51 * launch;
         double lz = mix(.88 - 3.6 * bay.raised, bay.seamZ + .33, hook) - 3.63 * launch;
@@ -425,6 +431,8 @@ public final class FoundryMotion {
         nod = -22 * brace - 5 * run - 8 * brake;
         yaw = -17 * brace - 46 * run + 5 * stride - 13 * brake;
         roll = 5 * brace + 9 * run + 3 * stride - 7 * brake;
+        right.spread += 11 * run;
+        left.spread += 13 * run;
         right.arm += 43 * press;
         left.arm += 25 * press;
         right.elbow += 42 * press;
@@ -505,7 +513,7 @@ public final class FoundryMotion {
             arm.tool.target(
                 s * (x + 1.48 * arc(t, 26, 41) + .56 * Math.max(0, recoil)),
                 3.24 + 10.71 * wind - .588 * reach + 2.85 * tug,
-                mix(.26, 7.68, sweep) - 4.68 * hold(t, 7, 23, 24, 36),
+                mix(.26, FoundryClock.JAW_Z - .12, sweep) - 4.68 * hold(t, 7, 23, 24, 36),
                 -s * Math.PI * .5 * wide,
                 0,
                 s * .93 * wind);
@@ -566,7 +574,7 @@ public final class FoundryMotion {
         pitch = -34 * door + 36 * surge - 13 * intake + 9 * recoil;
         roll = 8 * door + 6 * recoil - 17 * twist;
         shift = .66 * door - 1.24 * twist;
-        drop = 1.66 * door + .92 * intake + .83 * recoil - 1.35 * pulse(t - 81, 2, 2, 9);
+        drop = 1.66 * door + .92 * intake + .83 * recoil - 1.35 * pulse(t - contact(FoundryClock.VENT, 2) - 1, 2, 2, 9);
         lean = 1.14 * intake - 1.87 * surge;
         yaw = -6 * door + 24 * twist;
         double root = hold(t, 7, 22, 85, 108);
@@ -587,27 +595,34 @@ public final class FoundryMotion {
             .44 * port);
         if (phase == 4) left.tool.swing(.84 * root);
         step(right, t, 6, 20, .96, 1.93, 1.11);
-        step(left, t, 36, 47, -1.39, -1.69, 1.41);
-        step(right, t, 59, 70, 1.63, -.88, 1.84);
+        step(left, t, 34, 44, -1.39, -1.69, 1.41);
+        step(right, t, 52, 62, 1.63, -.88, 1.84);
         step(left, t, 88, 101, 0, 0, 1.43);
         step(right, t, 102, 116, 0, 0, 1.26);
     }
 
     private void slag(double t) {
-        double pour = hold(t, 1, 24, 104, 135), stream = hold(t, 22, 41, 93, 118);
+        double pour = hold(t, 1, 24, 110, 135);
+        double stream = 0, kick = 0, draw = 0;
+        for (int i = 0; i < 3; i++) {
+            int hit = contact(FoundryClock.SLAG, i);
+            stream += hold(t, hit - 10, hit, hit + 7, hit + 17);
+            draw += arc(t, hit - 10, hit);
+            kick += strike(t, hit);
+        }
         door = pour;
         heat = hold(t, 6, 35, 92, 142);
         vent = .83 * stream;
-        pitch = -55 * pour + 17 * stream + 4 * strike(t, 42);
+        pitch = -45 * pour + 17 * stream + 9 * kick - 11 * draw;
         nod = -11 * pour + 12 * stream;
-        drop = 2.08 * pour + .37 * strike(t, 42);
+        drop = 1.83 * pour + .62 * kick + .86 * draw;
         roll = -7.5 * pour;
         shift = -.63 * pour;
         for (int s = -1; s <= 1; s += 2) {
             Side arm = s < 0 ? left : right;
             arm.tool.target(
                 4.94 * s,
-                3.24 - .58 * pour + 2.81 * arc(t, 2, 20),
+                3.24 - .58 * pour + 2.81 * arc(t, 2, 20) + 3.15 * draw,
                 .26 + (s < 0 ? 3.71 : 1.33) * pour,
                 -s * .39 * pour,
                 0,
@@ -751,6 +766,9 @@ public final class FoundryMotion {
         vent = .59 * hold(t, 60, 65, 74, 107);
         // Rotate back over the toe and the extending furnace lip; neither may travel through the deck.
         vault = (3.595 + .67 * vent) * Math.sin(1.52 * fall) + 9.13 * jump + .31 * shock;
+        // Steam catches the tilted front plate, then drops it a second time against the wider deck.
+        double second = contact(FoundryClock.FALL, 1);
+        vault += 1.59 * arc(t, second - 13, second) + .36 * arc(t, second, second + 5);
         drift = 1.1 * fall;
         drop = 2.56 * prep + .81 * arc(t, 104, 133);
         pitch = -35 * prep + 11 * rise;

@@ -59,7 +59,7 @@ final class RoyalInkTest {
         int slot = EntitySilentKing.SKILL_SEAL;
         BossRigMotion.Command pose = new BossRigMotion.Command();
         RoyalFlight flight = new RoyalFlight();
-        flight.sample(slot, 141, 0, -14, 0);
+        flight.sample(slot, 130, 0, -14, 0);
         Vector3d[] points = new Vector3d[7];
         for (int i = 0; i < 7; ++i) {
             int at = RoyalTechniques.impact(slot, i);

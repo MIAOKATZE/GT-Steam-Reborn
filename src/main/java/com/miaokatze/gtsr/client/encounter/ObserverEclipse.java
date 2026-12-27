@@ -30,15 +30,15 @@ final class ObserverEclipse {
 
     static double radius(double t) {
         double close = smooth(t, 60, 112);
-        return 10 + (22 - 13 * close + 6 * ObserverMotion.crown(t)) * smooth(t, 6, 44) * smooth(t, 153, 134);
+        return 10 + (22 - 13 * close + 6 * ObserverMotion.crown(t)) * smooth(t, 6, 44) * smooth(t, 172, 154);
     }
 
     /** Model space, behind the moving pupil. A raised rim and a dark centre make the changing aperture legible. */
     static void lens(double t) {
-        double weight = smooth(t, 6, 41) * smooth(t, 153, 134);
+        double weight = smooth(t, 6, 41) * smooth(t, 172, 154);
         if (weight < .002) return;
         double r = radius(t), aperture = 6.9 + 2.6 * smooth(t, 60, 112);
-        double flash = smooth(t, 129, 134) * smooth(t, 145, 134);
+        double flash = slam(t);
         Tessellator b = Tessellator.instance;
         b.startDrawingQuads();
         for (int i = 0; i < 8; i++) {
@@ -113,10 +113,15 @@ final class ObserverEclipse {
         return .53 + 2.54 * (1 - step * step / 64.);
     }
 
-    /** Bevel, spine and the film pulled back up by the real blades before the last strike. */
+    private static double slam(double t) {
+        int at = ObserverClock.contact(ObserverClock.ECLIPSE, t < 146 ? 1 : 2);
+        return smooth(t, at - 5, at) * smooth(t, at + 11, at);
+    }
+
+    /** Bevel, spine and the film pulled back up by the real blades before each strike. */
     static void cut(TechniqueLight light, Vector3d eye, double t) {
         double live = smooth(t, 46, 60) * smooth(t, 118, 112);
-        double crown = ObserverMotion.crown(t), recoil = smooth(t, 130, 134) * smooth(t, 145, 134);
+        double crown = ObserverMotion.crown(t), recoil = slam(t);
         if (live + crown + recoil <= 0) return;
         double outer = ObserverPattern.outer(t), inner = outer - ObserverPattern.DEPTH;
         for (int blade = 0; blade < 8; blade++) {
@@ -146,7 +151,7 @@ final class ObserverEclipse {
             light.beam(RAY, ROSE, tension, eye.x, eye.y, eye.z, x * r, y, z * r, .17, .4);
             if (crown + recoil <= 0) continue;
             light.tube(PRISM, RIM, crown + recoil, x * r, y, z * r, x * r, .15, z * r, .58, 2.4);
-            double start = ObserverPattern.ringInner(ObserverClock.ECLIPSE);
+            double start = ObserverPattern.ringInner(ObserverClock.ECLIPSE, t < 146 ? 1 : 2);
             light.beam(RAY, PEARL, recoil, x * start, .18, z * start, x * r, y, z * r, .15, 1.1);
         }
     }

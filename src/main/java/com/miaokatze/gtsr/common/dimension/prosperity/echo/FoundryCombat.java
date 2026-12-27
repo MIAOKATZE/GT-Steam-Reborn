@@ -22,7 +22,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EncounterDamage;
 /** DC-02. The trigger locks one bearing. The body, both hands and every live surface use that bearing. */
 final class FoundryCombat extends EchoIndustrialCombat {
 
-    private static final int[] DAMAGE = { 0, 39, 48, 0, 46, 46, 0, 28, 54, 38, 64, 82 };
+    private static final int[] DAMAGE = { 0, 39, 48, 0, 46, 46, 0, 20, 54, 38, 64, 82 };
     private static final double HAMMER_REACH = 9 + FoundryClock.HAMMER;
     // Sealing the core disables both pours. Put the channel after the armour-compatible tools so it gets
     // first refusal when the seal expires, even if the wider jet now also reaches the same player.
@@ -37,8 +37,8 @@ final class FoundryCombat extends EchoIndustrialCombat {
     private boolean hot;
     private double forwardX, forwardZ, chargeTravel;
     private float bearing;
-    private CombatGeometry mark;
-    private Set<UUID> groupContacts;
+    private CombatGeometry mark, wave;
+    private Set<UUID> groupContacts, ignited;
     private List<Ember> embers;
 
     FoundryCombat(EntityOldEcho owner) {
@@ -66,7 +66,14 @@ final class FoundryCombat extends EchoIndustrialCombat {
 
     static int amount(int slot, int beat, int phase) {
         if (slot == FoundryClock.VENT) return FoundryClock.pressure(beat);
-        if (slot == FoundryClock.TOW && beat == 1) return 48;
+        if (slot == FoundryClock.SLAG && beat >= 0 && beat < 3) return DAMAGE[slot];
+        if (beat == 1) return switch (slot) {
+            case 1 -> 20;
+            case FoundryClock.TOW -> 48;
+            case FoundryClock.FALL -> 26;
+            case FoundryClock.SUNDER -> 32;
+            default -> 0;
+        };
         return beat == 0 && slot > 0 && slot < DAMAGE.length ? DAMAGE[slot] : 0;
     }
 
@@ -197,6 +204,7 @@ final class FoundryCombat extends EchoIndustrialCombat {
     @Override
     void cancel() {
         if (mark != null) signal(2, 0);
+        if (wave != null && owner.getSkillTicks() >= FoundryClock.contact(owner.getSkillId(), 0)) waveSignal(2, 0);
         if (exposed > 0) owner.getDataWatcher()
             .updateObject(16, 0);
         exposed = 0;
@@ -206,8 +214,8 @@ final class FoundryCombat extends EchoIndustrialCombat {
 
     private void finish() {
         owner.skill(0, 0);
-        mark = null;
-        groupContacts = null;
+        mark = wave = null;
+        groupContacts = ignited = null;
         stopped = 0;
         sync();
     }
@@ -248,7 +256,7 @@ final class FoundryCombat extends EchoIndustrialCombat {
             case 8 -> d >= FoundryClock.inner(8) && d <= FoundryClock.outer(8);
             case 9 -> lastSkill == 8 || lastSkill != 9 && d > 16 && d <= 32;
             case 10 -> d <= FoundryClock.FALL_MAX;
-            case 11 -> d <= 33;
+            case 11 -> d <= 35;
             default -> false;
         };
     }
@@ -306,6 +314,12 @@ final class FoundryCombat extends EchoIndustrialCombat {
         forwardZ = distance < .01 ? Math.cos(Math.toRadians(owner.rotationYaw)) : dz / distance;
         bearing = (float) Math.toDegrees(Math.atan2(-forwardX, forwardZ));
         groupContacts = new HashSet<>();
+        ignited = slot == FoundryClock.SLAG ? new HashSet<>() : null;
+        wave = switch (slot) {
+            case 1 -> FoundryClock.hammerWave(x, y, z, forwardX, forwardZ);
+            case FoundryClock.SUNDER -> FoundryClock.sunderWave(x, y, z, forwardX, forwardZ);
+            default -> null;
+        };
         mark = switch (slot) {
             case 1 -> FoundryClock.hammer(x, y, z, forwardX, forwardZ);
             case 2 -> {
@@ -350,6 +364,10 @@ final class FoundryCombat extends EchoIndustrialCombat {
         CombatEffects.send(owner, serial * 32, stage, duration, 0, mark, owner.getSkillId(), 0);
     }
 
+    private void waveSignal(int stage, int duration) {
+        CombatEffects.send(owner, serial * 32 + 1, stage, duration, 0, wave, owner.getSkillId(), 1);
+    }
+
     private static int impactSpan(int slot) {
         return switch (slot) {
             case 1, 11 -> 10;
@@ -364,8 +382,13 @@ final class FoundryCombat extends EchoIndustrialCombat {
         int slot = owner.getSkillId();
         int elapsed = owner.getSkillTicks() - FoundryClock.contact(slot, 0);
         int left = elapsed < 0 ? -elapsed : impactSpan(slot) - elapsed;
-        if (left <= 0 && (slot != FoundryClock.SUNDER || elapsed >= 55)) return;
-        CombatEffects.sendTo(viewer, owner, serial * 32, elapsed < 0 ? 0 : 1, Math.max(0, left), 0, mark, slot, 0);
+        if (left > 0 || slot == FoundryClock.SUNDER && elapsed < 55)
+            CombatEffects.sendTo(viewer, owner, serial * 32, elapsed < 0 ? 0 : 1, Math.max(0, left), 0, mark, slot, 0);
+        if (wave == null || elapsed < 0) return;
+        int age = owner.getSkillTicks() - FoundryClock.contact(slot, 1);
+        int remaining = age < 0 ? -age : impactSpan(slot) - age;
+        if (remaining > 0)
+            CombatEffects.sendTo(viewer, owner, serial * 32 + 1, age < 0 ? 0 : 1, remaining, 0, wave, slot, 1);
     }
 
     @Override
@@ -397,6 +420,7 @@ final class FoundryCombat extends EchoIndustrialCombat {
         int elapsed = tick - FoundryClock.contact(slot, 0);
         if (elapsed == 0 && stopped == 0) {
             signal(1, impactSpan(slot));
+            if (wave != null) waveSignal(0, FoundryClock.contact(slot, 1) - tick);
             if (slot == FoundryClock.BRACE) {
                 seal(FoundryClock.ARMOR_TICKS);
                 armorCooldown = FoundryClock.ARMOR_COOLDOWN;
@@ -417,19 +441,17 @@ final class FoundryCombat extends EchoIndustrialCombat {
                         stopped = tick;
                         cursor = 6; // Follow the shortened arc with a tow, then the right-hand route.
                         sync();
-                    } else hit(mark, slot, tick);
+                    } else hit(mark, slot, tick, 0);
                 }
-                case FoundryClock.VENT -> {
-                    if (elapsed % 24 == 0) {
+                case 1, 4, 5, FoundryClock.VENT, FoundryClock.SLAG, FoundryClock.TOW, FoundryClock.FALL, FoundryClock.SUNDER -> {
+                    int beat = FoundryClock.liveBeat(slot, tick);
+                    if (beat < 0) break;
+                    if (beat > 0 && tick == FoundryClock.contact(slot, beat)) {
                         groupContacts.clear();
-                        hit(mark, slot, tick);
+                        if (wave != null) waveSignal(1, impactSpan(slot));
                     }
+                    hit(beat > 0 && wave != null ? wave : mark, slot, tick, beat);
                 }
-                case FoundryClock.TOW -> {
-                    if (tick == FoundryClock.LASH) groupContacts.clear();
-                    if (elapsed == 0 || tick >= FoundryClock.LASH) hit(mark, slot, tick);
-                }
-                case 1, 4, 5, 7, 10, 11 -> hit(mark, slot, tick);
             }
         }
         if (tick >= FoundryClock.recovery(slot)) finish();
@@ -458,7 +480,7 @@ final class FoundryCombat extends EchoIndustrialCombat {
             return;
         }
         CombatGeometry front = FoundryClock.shoulder(owner.posX, mark.y, owner.posZ, forwardX, forwardZ, 0);
-        hit(front, 2, elapsed + FoundryClock.contact(2, 0));
+        hit(front, 2, elapsed + FoundryClock.contact(2, 0), 0);
         if (owner.getSkillId() != 2 || !owner.isEntityAlive()) return;
         if (elapsed == FoundryClock.CHARGE_STEPS && groupContacts.isEmpty()) openCore();
     }
@@ -470,7 +492,7 @@ final class FoundryCombat extends EchoIndustrialCombat {
             && FoundryClock.covers(slot, tick, x * forwardZ - z * forwardX, x * forwardX + z * forwardZ);
     }
 
-    private void hit(CombatGeometry zone, int slot, int tick) {
+    private void hit(CombatGeometry zone, int slot, int tick, int beat) {
         for (Object raw : owner.worldObj.playerEntities) {
             EntityPlayer p = (EntityPlayer) raw;
             if (!valid(p) || groupContacts.contains(p.getUniqueID())
@@ -478,13 +500,13 @@ final class FoundryCombat extends EchoIndustrialCombat {
                 || !canSee(p)
                 || !zone.sharesFloor(owner.worldObj, p.posX, p.posY, p.posZ)) continue;
             groupContacts.add(p.getUniqueID());
-            int beat = slot == FoundryClock.VENT ? (tick - FoundryClock.contact(slot, 0)) / 24
-                : slot == FoundryClock.TOW && tick >= FoundryClock.LASH ? 1 : 0;
             boolean accepted = BossCombatEffects
                 .hitFinal(owner, p, BossCombatEffects.physical(owner), amount(slot, beat, owner.getCombatPhase()));
             if (owner.getSkillId() != slot || !owner.isEntityAlive()) return;
             if (!accepted || !p.isEntityAlive() || p.worldObj != owner.worldObj) continue;
-            if (slot == 1 || slot == 5 || slot == 7 || slot == 10) ignite(p);
+            // Slag has three independent contacts, but only the first successful one can leave embers.
+            if (ignited != null ? ignited.add(p.getUniqueID()) : beat == 0 && (slot == 1 || slot == 5 || slot == 10))
+                ignite(p);
             FoundryImpact.apply(p, zone, slot, beat, forwardX, forwardZ);
         }
     }
@@ -495,12 +517,15 @@ final class FoundryCombat extends EchoIndustrialCombat {
         if (mark == null || stopped != 0) return EMPTY;
         int slot = owner.getSkillId(), tick = owner.getSkillTicks();
         return switch (slot) {
-            case 1, 2, 11 -> new CombatGeometry[] { mark };
+            case 1, 2, 11 -> new CombatGeometry[] {
+                wave != null && tick > FoundryClock.contact(slot, 0) ? wave : mark };
             case 4 -> new CombatGeometry[] {
                 line(-FoundryClock.jaw(tick), FoundryClock.JAW_MIN, FoundryClock.JAW_MAX, FoundryClock.JAW),
                 line(FoundryClock.jaw(tick), FoundryClock.JAW_MIN, FoundryClock.JAW_MAX, FoundryClock.JAW) };
             case FoundryClock.VENT -> {
-                int beat = Math.max(0, (tick - FoundryClock.contact(slot, 0) + 23) / 24);
+                int beat = Math.max(
+                    0,
+                    (tick - FoundryClock.contact(slot, 0) + FoundryClock.VENT_STEP - 1) / FoundryClock.VENT_STEP);
                 if (beat > 2) yield EMPTY;
                 yield new CombatGeometry[] { new CombatGeometry(
                     beat == 0 ? CombatGeometry.CIRCLE : CombatGeometry.RING,
@@ -540,7 +565,9 @@ final class FoundryCombat extends EchoIndustrialCombat {
             }
             case 7 -> new CombatGeometry[] {
                 line(0, FoundryClock.SLAG_MIN, FoundryClock.SLAG_MAX, FoundryClock.SLAG_HALF) };
-            case 10 -> new CombatGeometry[] { line(0, 0, FoundryClock.FALL_MAX, FoundryClock.FALL_HALF) };
+            case 10 -> new CombatGeometry[] {
+                tick <= FoundryClock.contact(slot, 0) ? line(0, 0, FoundryClock.FALL_MAX, FoundryClock.FALL_HALF)
+                    : line(0, 0, FoundryClock.SHOCK_MAX, FoundryClock.SHOCK_HALF) };
             default -> EMPTY;
         };
     }

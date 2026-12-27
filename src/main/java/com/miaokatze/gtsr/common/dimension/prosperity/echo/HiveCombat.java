@@ -29,7 +29,7 @@ final class HiveCombat extends EchoIndustrialCombat {
     int cooldown = 50;
     private int serial, lastSkill, interruptions, sealed, warningCount, visible;
     private final int[] skillCooldown = new int[PHASE.length];
-    private final CombatGeometry[] warnings = new CombatGeometry[15];
+    private final CombatGeometry[] warnings = new CombatGeometry[HiveClock.MAX_MARKS];
     private final int[] strikes = new int[warnings.length], beats = new int[warnings.length];
     private CombatGeometry[] sites;
     // Each bit belongs to one volley. Two mortar fields can persist at the same time.
@@ -215,18 +215,18 @@ final class HiveCombat extends EchoIndustrialCombat {
             case 3 -> mark(CombatGeometry.CIRCLE, 0, 0, 0, 1, HiveClock.PULSE_RADIUS);
             case 4 -> mark(
                 CombatGeometry.POINT,
-                5 * (beat - 2),
-                beat == 2 ? 14 : (beat & 1) == 0 ? 13 : 18,
-                .68 * (beat - 2),
+                4.5 * (beat - 3),
+                beat == 3 ? 17 : (beat & 1) == 0 ? 13 : 19,
+                .51 * (beat - 3),
                 -1.7,
-                4.75);
+                6.5);
             case 5, 10 -> choir.center();
             case 6 -> mark(CombatGeometry.CONE, 0, 0, 0, 1, HiveClock.WING_REACH);
-            case 9 -> mark(CombatGeometry.LINE, 9 * side, 2, 9 * side, 28, 6);
+            case 9 -> mark(CombatGeometry.LINE, 10 * side, 2, 10 * side, 29, 7.25);
             case 12 -> mark(CombatGeometry.POINT, 0, 0, 0, 1, 3.5);
             case 13 -> {
                 double end = HiveClock.needleOffset(i);
-                yield mark(CombatGeometry.LINE, end * .45, 5, end, HiveClock.NEEDLE_END, 1.2);
+                yield mark(CombatGeometry.LINE, end * .45, 5, end, HiveClock.NEEDLE_END, 1.6);
             }
             default -> null; // H14 locks each individual footprint when its own warning starts.
         };
@@ -283,21 +283,19 @@ final class HiveCombat extends EchoIndustrialCombat {
     void onStartTracking(EntityPlayerMP viewer) {
         int age = owner.getSkillTicks();
         for (int i = 0; i < warningCount; i++) {
-            if ((visible & 1 << i) == 0) continue;
-            int elapsed = age - strikes[i];
-            int left = elapsed < 0 ? -elapsed : span(i, 1) - elapsed;
-            if (left <= 0) continue;
-            CombatEffects.sendTo(
-                viewer,
-                owner,
-                serial * 32 + i,
-                elapsed < 0 ? 0 : 1,
-                left,
-                3,
-                warnings[i],
-                owner.getSkillId(),
-                beats[i]);
+            int left = remaining(i, age);
+            if (left == 0) continue;
+            int stage = age < strikes[i] ? 0 : 1;
+            CombatEffects
+                .sendTo(viewer, owner, serial * 32 + i, stage, left, 3, warnings[i], owner.getSkillId(), beats[i]);
         }
+    }
+
+    /** A joining viewer sees only the unspent portion of this mark, including overlapping waves. */
+    int remaining(int i, int tick) {
+        if ((visible & 1 << i) == 0) return 0;
+        int age = tick - strikes[i];
+        return age < 0 ? -age : Math.max(0, span(i, 1) - age);
     }
 
     private void drop(int i) {
@@ -324,7 +322,7 @@ final class HiveCombat extends EchoIndustrialCombat {
                 target.posZ,
                 x + side * fz - 1.8 * fx,
                 z - side * fx - 1.8 * fz,
-                4.25,
+                6.5,
                 0);
         }
         signal(i, 0);

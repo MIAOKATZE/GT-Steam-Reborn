@@ -51,14 +51,15 @@ final class FoundrySkillContracts {
             new FoundrySkillContracts(phase).reload(id, FoundryClock.contact(id, 0) - 1, 0);
         }
         new FoundrySkillContracts(3).reload(5, 77, 46);
-        new FoundrySkillContracts(3).reload(6, 48, 0);
-        new FoundrySkillContracts(3).reload(7, 90, 36);
+        new FoundrySkillContracts(3).reload(6, 48, 22);
+        new FoundrySkillContracts(3).reload(7, 90, 48);
         new FoundrySkillContracts(4).reload(8, 78, 54);
         new FoundrySkillContracts(4).reload(9, 55, 0);
         new FoundrySkillContracts(4).reload(9, 80, 38);
-        new FoundrySkillContracts(3).reload(6, 60, 26);
-        new FoundrySkillContracts(4).reload(10, 101, 68);
+        new FoundrySkillContracts(3).reload(6, 60, 48);
+        new FoundrySkillContracts(4).reload(10, 101, 94);
         new FoundrySkillContracts(4).reload(11, 109, 82);
+        new FoundrySkillContracts(4).reload(11, 130, 114);
         new FoundrySkillContracts(2).reload(1, 59, 39);
         new FoundrySkillContracts(2).reload(2, 52, 48);
         new FoundrySkillContracts(2).reflected(false);
@@ -70,9 +71,10 @@ final class FoundrySkillContracts {
         new FoundrySkillContracts(1).clippedCharge("missingNeighbor");
         new FoundrySkillContracts(4).shoulderGroup();
         new FoundrySkillContracts(1).chargeShift();
-        for (double side : new double[] { 0, -4.99, 4.99, 5.01 }) new FoundrySkillContracts(1).shoulder(side);
+        for (double side : new double[] { 0, -5.99, 5.99, 6.01 }) new FoundrySkillContracts(1).shoulder(side);
         new FoundrySkillContracts(4).hammer(false);
         new FoundrySkillContracts(1).hammer(true);
+        new FoundrySkillContracts(1).hammerWave();
         new FoundrySkillContracts(2).leaveEmbers();
         for (int id : new int[] { 1, 11 }) new FoundrySkillContracts(4).missingStrike(id);
         new FoundrySkillContracts(4).sunder();
@@ -80,7 +82,7 @@ final class FoundrySkillContracts {
         new FoundrySkillContracts(2).brace();
         new FoundrySkillContracts(2).chargeInArmor(false);
         new FoundrySkillContracts(2).chargeInArmor(true);
-        for (double gap : new double[] { 1.76, 4, 5.4, 7, 9.5, 12.6, 14, 15, 16 })
+        for (double gap : new double[] { 1.76, 4, 5.4, 7, 9.5, 12.6, 14, 15, 16, 17, 18 })
             new FoundrySkillContracts(2).afterArmoredCharge(gap);
         new FoundrySkillContracts(3).sealedFurnace();
         new FoundrySkillContracts(2).pincer(false);
@@ -155,13 +157,13 @@ final class FoundrySkillContracts {
 
     private void timeline(int slot, int mode) throws Exception {
         int[] first = { 0, 40, 40, 32, 42, 46, 32, 42, 46, 72, 62, 108 };
-        int[] last = { 0, 40, 70, 1031, 63, 102, 80, 115, 100, 118, 62, 108 };
+        int[] last = { 0, 58, 70, 1031, 63, 102, 68, 115, 100, 118, 84, 130 };
         int[] end = { 0, 87, 126, 116, 114, 151, 123, 154, 155, 148, 143, 193 };
-        int[] totals = { 0, 51, 48, 0, 46, 58, 26, 40, 54, 38, 76, 82 };
+        int[] totals = { 0, 51, 48, 0, 46, 58, 48, 72, 54, 38, 102, 114 };
         check(
             first[slot] == FoundryClock.contact(slot, 0) && last[slot] == FoundryClock.through(slot)
                 && end[slot] == FoundryClock.end(slot)
-                && FoundryClock.contact(slot, slot == 6 ? 3 : slot == 9 ? 2 : 1) < 0,
+                && FoundryClock.contact(slot, slot == 6 || slot == 7 ? 3 : slot == 1 || slot >= 9 ? 2 : 1) < 0,
             "contact window " + slot);
         prepare(slot);
         if (slot == 4) player.setPosition(7.8, 40, 0);
@@ -254,8 +256,8 @@ final class FoundrySkillContracts {
         player.setPosition(39, 40, 0);
         prepare(1);
         CombatGeometry[] area = combat.footprints();
-        check(area.length == 1 && !area[0].contains(39, 40, 0), "no distant aftershock");
-        player.setPosition(39, 40, 8);
+        check(area.length == 1 && area[0].contains(39, 40, 0) && !area[0].contains(39.01, 40, 0), "outer hammer rim");
+        player.setPosition(39, 40, 12);
         for (int i = 0; i < 84; i++) combat.tick(player);
         check(damage() == 0 && !boss.isExposed(), "sidestep the marked blast without a free opening");
     }
@@ -274,7 +276,7 @@ final class FoundrySkillContracts {
         advance(10);
         check(Math.abs(boss.posX - 5.4) < .001 && damage() == 0, "no hit ahead of the advancing front");
         advance(1);
-        boolean hit = Math.abs(side) <= 5;
+        boolean hit = Math.abs(side) <= 6;
         float expected = hit ? 48 : 0;
         check(damage() == expected, "first shoulder contact " + side);
         if (hit) {
@@ -357,8 +359,8 @@ final class FoundrySkillContracts {
         EntityPlayer other = partner();
         prepare(1);
         CombatGeometry g = combat.footprints()[0];
-        check(g.x == 9 && g.z == 0 && g.radius == 6 && FoundryClock.end(1) == 87, "hammer face");
-        other.setPosition(9, 40, 6.01);
+        check(g.x == 9 && g.z == 0 && g.radius == 8 && FoundryClock.end(1) == 87, "hammer face");
+        other.setPosition(9, 40, 8.01);
         advance(39);
         check(damage() == 0, "hammer has no leading hit");
         advance(1);
@@ -371,6 +373,25 @@ final class FoundrySkillContracts {
             check(damage() == 39 + (interrupt ? 0 : 4 * (age / 20)), "three ember ticks only " + age);
         }
         check((float) get(other, "damage") == 0 && get(combat, "embers") == null, "cold withdrawal");
+    }
+
+    private void hammerWave() throws Exception {
+        EntityPlayer outside = partner(), bore = partner(), edge = partner();
+        prepare(1);
+        player.setPosition(9, 40, 8);
+        edge.setPosition(9, 40, 14);
+        outside.setPosition(9, 40, -14.01);
+        bore.setPosition(9, 40, -5.49);
+        advance(57);
+        CombatGeometry zone = combat.footprints()[0];
+        check(zone.inner == 5.5 && zone.radius == 14 && zone.x == 9 && zone.z == 0, "locked quake band");
+        check(damage() == 39 && (float) get(edge, "damage") == 0, "wave has its own warning");
+        player.setPosition(9, 40, 5.5);
+        advance(1);
+        check(damage() == 59 && (float) get(edge, "damage") == 20, "both annular edges");
+        for (int i = 0; i < 61; i++) combat.tickTimers();
+        check(damage() == 71 && (float) get(edge, "damage") == 20, "no new fire on the wave");
+        check((float) get(outside, "damage") == 0 && (float) get(bore, "damage") == 51, "safe bore and exterior");
     }
 
     private void leaveEmbers() throws Exception {
@@ -422,16 +443,23 @@ final class FoundrySkillContracts {
         EntityPlayer other = partner();
         prepare(11);
         CombatGeometry g = combat.footprints()[0];
-        check(g.x == -3 && g.tx == 33 && g.radius == 7 && FoundryClock.end(11) == 193, "14 by 36");
-        player.setPosition(31, 40, 7);
-        other.setPosition(12, 40, -7.01);
+        check(g.x == -3 && g.tx == 35 && g.radius == 9 && FoundryClock.end(11) == 193, "18 by 38");
+        player.setPosition(31, 40, 9);
+        other.setPosition(12, 40, -9.01);
         advance(107);
         check(damage() == 0, "no blow while lifting");
         advance(1);
         check(damage() == 82 && (float) get(other, "damage") == 0, "girder contact");
-        other.setPosition(12, 40, 0);
-        advance(85);
-        check(boss.getSkillId() == 0 && damage() == 82 && (float) get(other, "damage") == 0, "cold fault");
+        other.setPosition(12, 40, -12);
+        EntityPlayer safe = partner();
+        safe.setPosition(12, 40, -12.01);
+        advance(21);
+        check(damage() == 82 && (float) get(other, "damage") == 0, "second fracture warning");
+        check(combat.footprints()[0].radius == 12, "wider second fracture");
+        advance(1);
+        check(damage() == 114 && (float) get(other, "damage") == 32 && (float) get(safe, "damage") == 0, "fault");
+        advance(63);
+        check(boss.getSkillId() == 0 && damage() == 114 && (float) get(other, "damage") == 32, "cold fault");
     }
 
     private void reload(int id, int tick, float taken) throws Exception {
@@ -522,7 +550,7 @@ final class FoundrySkillContracts {
         player.setPosition(boss.posX - gap, 40, boss.posZ);
         for (int tick = 0; tick < 31 && boss.getSkillId() == 0; tick++) advance(1);
         int next = boss.getSkillId();
-        check(combat.brace() && (gap > 15 ? next == 2 : next == 1 || next == 4), "follow-up at " + gap);
+        check(combat.brace() && (gap > 17 ? next == 2 : next == 1 || next == 4), "follow-up at " + gap);
     }
 
     private void sealedFurnace() throws Exception {
@@ -581,26 +609,29 @@ final class FoundrySkillContracts {
 
     private void pour() throws Exception {
         EntityPlayer last = partner();
-        last.setPosition(13, 40, 4.01);
+        last.setPosition(13, 40, 6.01);
         prepare(7);
         advance(42);
-        check(damage() == 28 && combat.hot(), "first step in molten slag burns immediately");
+        check(damage() == 20 && combat.hot(), "first step in molten slag burns immediately");
+        EntityPlayer late = partner();
         for (int age = 1; age <= 73; age++) {
-            player.setPosition(13, 40, age % 2 == 0 ? 0 : 5);
-            if (age == 73) last.setPosition(26, 40, 4);
+            player.setPosition(13, 40, age % 2 == 0 ? 0 : 7);
+            late.setPosition(13, 40, age == 18 || age == 46 || age == 73 || age == 1 ? 6 : 7);
+            if (age == 73) last.setPosition(30, 40, 6);
             advance(1);
             check(
-                damage() == 28 + 4 * (age / 20) && (float) get(last, "damage") == (age == 73 ? 28 : 0),
-                "no refresh " + age);
+                damage() == 20 * (1 + age / 28) + 4 * (age / 20) && (float) get(last, "damage") == (age == 73 ? 20 : 0),
+                "one contact per hot window " + age);
         }
         EntityPlayer cold = partner();
         cold.setPosition(13, 40, 0);
         for (int age = 1; age <= 60; age++) {
             combat.tickTimers();
             if (boss.getSkillId() != 0) combat.tick(player);
-            check((float) get(last, "damage") == 28 + 4 * (age / 20), "last entrant's clock " + age);
+            check((float) get(last, "damage") == 20 + 4 * (age / 20), "last entrant's clock " + age);
+            check((float) get(late, "damage") == 52, "cold intervals and no rekindle after expiry");
         }
-        check((float) get(cold, "damage") == 0 && damage() == 40, "hardened slag is safe");
+        check((float) get(cold, "damage") == 0 && damage() == 72, "hardened slag is safe");
         combat.begin(5, player);
         combat.begin(7, player);
         check(boss.getSkillId() == 0, "no second pour until venting");
@@ -715,44 +746,46 @@ final class FoundrySkillContracts {
     }
 
     private void lash() throws Exception {
-        EntityPlayer rim = partner(), far = partner(), safe = partner();
+        EntityPlayer rim = partner(), far = partner(), safe = partner(), rear = partner();
         player.setPosition(0, 40, 14);
         prepare(9);
         check(Math.abs(FoundryClock.towLength(boss.foundryFlags()) - 14) < .01, "locked travel");
         player.setPosition(0, 40, 20);
-        rim.setPosition(0, 40, 31);
-        far.setPosition(0, 40, 31.01);
-        safe.setPosition(0, 40, 6);
+        rim.setPosition(0, 40, 34);
+        far.setPosition(0, 40, 34.01);
+        safe.setPosition(0, 40, 4.99);
+        rear.setPosition(0, 40, 5);
         advance(71);
         check(damage() == 0, "no contact while reeling in");
         advance(1);
         check(damage() == 38 && Math.abs(boss.posZ - 14) < 1E-6, "land at lock even after target moves");
-        advance(29);
+        advance(28);
         check(damage() == 38 && (float) get(rim, "damage") == 0, "whip not yet across centre");
         advance(1);
         check(damage() == 86 && (float) get(rim, "damage") == 48, "one hit from each independent contact");
-        advance(46);
+        advance(47);
         check(damage() == 86 && (float) get(rim, "damage") == 48, "whip does not tick or repeat on return");
+        check((float) get(rear, "damage") == 38, "rear landing rim, outside the sweep");
         check((float) get(safe, "damage") == 0 && (float) get(far, "damage") == 0, "rear seam and far rim");
     }
 
     private void threeWaves() throws Exception {
         EntityPlayer close = partner(), outer = partner();
-        player.setPosition(9, 40, 0);
+        player.setPosition(12, 40, 0);
         close.setPosition(6.99, 40, 0);
-        outer.setPosition(25.01, 40, 0);
+        outer.setPosition(30.01, 40, 0);
         prepare(6);
         advance(31);
         check(damage() == 0 && !boss.isExposed(), "full vent warning");
         advance(1);
         check(damage() == 22 && (float) get(close, "damage") == 22, "first pressure disk");
-        player.setPosition(0, 40, 17);
-        advance(23);
+        player.setPosition(0, 40, 21);
+        advance(17);
         check(damage() == 22, "no damage between beats");
         advance(1);
         check(damage() == 48 && (float) get(close, "damage") == 22, "hollow second wave");
-        player.setPosition(-25, 40, 0);
-        advance(24);
+        player.setPosition(-30, 40, 0);
+        advance(18);
         check(damage() == 78 && (float) get(outer, "damage") == 0, "outer edge in all directions");
         check((float) get(close, "damage") == 22 && boss.isExposed(), "inner counter window remains");
     }
@@ -760,15 +793,21 @@ final class FoundrySkillContracts {
     private void collapse() throws Exception {
         EntityPlayer rim = partner(), after = partner();
         prepare(10);
-        rim.setPosition(18, 40, 8);
-        after.setPosition(18.001, 40, 0);
+        rim.setPosition(22, 40, 10);
+        after.setPosition(22.001, 40, 0);
         advance(61);
         check(damage() == 0 && (float) get(rim, "damage") == 0, "no tip damage");
         advance(1);
         check(damage() == 64 && (float) get(rim, "damage") == 64, "one breastplate impact");
-        after.setPosition(10, 40, 0);
-        advance(80);
-        check(damage() == 76 && (float) get(after, "damage") == 0 && boss.getSkillId() == 10, "safe recovery");
+        after.setPosition(26, 40, 13);
+        rim.setPosition(26, 40, 13.01);
+        advance(21);
+        check(damage() == 68 && (float) get(after, "damage") == 0, "full rebound warning");
+        advance(1);
+        check(damage() == 94 && (float) get(after, "damage") == 26, "rebound has a wider footprint");
+        advance(58);
+        check(damage() == 102 && (float) get(after, "damage") == 26 && boss.getSkillId() == 10, "safe recovery");
+        check((float) get(rim, "damage") == 76, "step across the new rim");
     }
 
     private void noElbow() {
@@ -788,6 +827,6 @@ final class FoundrySkillContracts {
         next.begin(5, player);
         check((int) get(next, "serial") == serial + 1 && boss.getSkillId() == 5, "ordered round restart");
         for (int i = 0; i < 60; i++) next.tickTimers();
-        check(damage() == 28, "no old fire");
+        check(damage() == 20, "no old fire");
     }
 }

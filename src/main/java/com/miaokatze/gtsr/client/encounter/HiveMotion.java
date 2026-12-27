@@ -90,6 +90,7 @@ public final class HiveMotion {
                 excite(i * 6 + 1, .6 * pressure + .73 * split);
                 excite(i * 6 + 5, .6 * pressure + .73 * split);
             }
+            for (int i = 0; i < 6; i++) excite(12 + i, .87 * split + .63 * close);
             muzzle(t);
             return;
         }
@@ -101,6 +102,12 @@ public final class HiveMotion {
             double pull = pulse(t + 9, i == 0 ? 19 : 9, 9);
             double rebound = pulse(t - 5, 5, 10), settle = pulse(t - 13, 7, 13);
             int side = (i & 1) == 0 ? 1 : -1;
+            // On the short volleys the next intake must not cancel the previous barrel's recoil.
+            if (skill == 4 || skill == 14) {
+                draw = pulse(t + 3, i == 0 ? 14 : 5, 3);
+                pull = pulse(t + 6, i == 0 ? 14 : 5, 6);
+                rebound = pulse(t - 4, 4, 5);
+            }
             load += draw;
             kick += hit;
             switch (skill) {
@@ -136,8 +143,8 @@ public final class HiveMotion {
                     stroke(0, t - 1, 82, -34);
                 }
                 case 4 -> {
-                    int bank = Integer.compare(2, i);
-                    // The five chambers fire in a traverse. Seat the back port before each launch.
+                    int bank = Integer.compare(3, i);
+                    // Each barrel seats in turn as the attack traverses from left to right.
                     pin = Math.max(pin, pulse(t, 4, 4));
                     sway += bank * (1.06 * pull - .77 * rebound);
                     depth += .87 * draw - .91 * rebound;
@@ -145,8 +152,9 @@ public final class HiveMotion {
                     twist += bank * (18 * pull + 6 * rebound);
                     nod += 21 * draw - 17 * rebound;
                     heave += 1.13 * draw - .99 * rebound;
-                    excite(6 + (bank == 1 ? 1 : bank == 0 ? 0 : 5), pulse(t, 11, 9));
-                    stroke(bank, t + 3, 54, 31);
+                    excite(6 + (bank == 1 ? 1 : bank == 0 ? 0 : 5), pulse(t, 7, 6));
+                    excite(i % 6, pulse(t - 1, 5, 6));
+                    stroke(bank, t + 2, 54, 31);
                 }
                 case 5 -> {
                     double give = smooth((t + 27) / 21);
@@ -264,7 +272,7 @@ public final class HiveMotion {
                     nod += -22 * draw + 17 * rebound;
                     heave += -1.02 * draw + 1.67 * rebound;
                     depth += -1.08 * draw + .85 * rebound;
-                    excite(i % 2 == 0 ? 2 : 4, pulse(t, 11, 8));
+                    excite(i % 2 == 0 ? 2 : 4, pulse(t, 8, 7));
                     stroke(-side, t + 3, 61, 28);
                 }
             }
@@ -274,7 +282,7 @@ public final class HiveMotion {
         if (skill == 4 || skill == 13 || skill == 14) {
             double track = smooth((age + lead - 5) / 13) * smooth((HiveClock.end(skill) - tick) / 24);
             double slam = pulse(age - (skill == 13 ? 11 : 2), 12, 16);
-            int side = skill == 4 ? -1 : skill == 14 ? 1 : 0;
+            int side = skill == 13 ? 0 : -1;
             heave += 1.16 * track - 1.77 * slam;
             depth -= .98 * track;
             nod -= 11 * track + 7 * slam;

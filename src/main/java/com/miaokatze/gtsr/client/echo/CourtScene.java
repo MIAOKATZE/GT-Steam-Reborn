@@ -35,6 +35,8 @@ import cpw.mods.fml.relauncher.SideOnly;
 final class CourtScene extends BattlefieldScenes.Scene {
 
     final Vector3d mouth = new Vector3d(0, 34, 0);
+    private static final int SPIKE_R = (int) CourtClock.area(CourtClock.SPIKES, 0).radius;
+    private static final int DIAMETER = SPIKE_R * 2 + 1;
     double crown = 33;
     private final CourtLight light;
     private final BlockMotionSample[] tiles;
@@ -45,15 +47,15 @@ final class CourtScene extends BattlefieldScenes.Scene {
         super(s);
         light = new CourtLight(skill);
         int n = switch (skill) {
-            case CourtClock.GATE -> 36;
-            case CourtClock.SPIKES -> 15 * 15;
-            case CourtClock.BOLT -> 62;
+            case CourtClock.GATE -> (int) CourtClock.area(skill, 0).width;
+            case CourtClock.SPIKES -> DIAMETER * DIAMETER;
+            case CourtClock.BOLT -> 40 * CourtClock.count(skill);
             case CourtClock.BOOK -> 22 * 41 * 2;
             case CourtClock.FALL -> 225;
             case CourtClock.CROSS -> 6 * 38;
             case CourtClock.SURGE -> 37 * 37;
             case CourtClock.RIFT -> 37 * 37 + 114;
-            case CourtClock.BOUNCE -> 60;
+            case CourtClock.BOUNCE -> 24 * CourtClock.count(skill);
             default -> 0;
         };
         tiles = new BlockMotionSample[n];
@@ -73,7 +75,9 @@ final class CourtScene extends BattlefieldScenes.Scene {
         switch (skill) {
             case CourtClock.GATE -> {
                 Area a = CourtClock.area(skill, 0);
-                for (int j = 0; j < tiles.length; j++) add(2 * (j % 18) - 17, a.z + (j < 18 ? -.5 : .5) * a.depth);
+                int side = tiles.length / 2;
+                for (int j = 0; j < tiles.length; j++)
+                    add(2 * (j % side) - side + 1, a.z + (j < side ? -.5 : .5) * a.depth);
             }
             case CourtClock.SPIKES -> {
                 Area a = CourtClock.area(skill, 0);
@@ -106,10 +110,10 @@ final class CourtScene extends BattlefieldScenes.Scene {
             }
             case CourtClock.BOLT, CourtClock.BOUNCE -> {
                 for (int k = 0; k < CourtClock.count(skill); ++k) {
-                    int n = skill == CourtClock.BOUNCE ? 20 : k == 0 ? 22 : 40;
+                    int n = tiles.length / CourtClock.count(skill);
                     Area area = CourtClock.area(skill, k);
                     for (int j = 0; j < n; ++j) {
-                        double a = j * 2 * PI / n, r = area.radius - .7 - noise(j);
+                        double a = j * 2 * PI / n + k * .23, r = area.radius - .7 - noise(j + k * n);
                         add(area.x + r * sin(a), area.z + r * cos(a));
                     }
                 }
@@ -156,9 +160,13 @@ final class CourtScene extends BattlefieldScenes.Scene {
         for (int i = 0; i < used; i++) {
             double tilt = force * (.41 + .41 * noise(i));
             b.transform.translation(px[i], -.27 + .43 * tilt, pz[i])
-                .rotateX(i < 18 ? tilt : -tilt);
+                .rotateX(i < used / 2 ? tilt : -tilt);
             b.box(Skin.PAVING, tiles[i], .97, .73, .98, 1, 0);
         }
+    }
+
+    static int spikeIndex(int x, int z) {
+        return (x + SPIKE_R) * DIAMETER + z + SPIKE_R;
     }
 
     static double spike(double x, double z, double t) {
@@ -179,7 +187,7 @@ final class CourtScene extends BattlefieldScenes.Scene {
             int rgb = tile == null ? 0xFFFFFF : tile.color;
             int top = RuinBatch.foldTint(rgb, 1.28, h + 1);
             double skew = .32 * smooth(h, 0, 3);
-            int index = (int) ((x + 7) * 15 + (z - 14) + 7);
+            int index = spikeIndex((int) x, (int) z - 14);
             double tipX = x * .04 + skew * (noise(index + 131) - .5);
             double tipZ = (z - 14) * .04 + skew * (noise(index + 83) - .5);
             for (int i = 0; i < 4; ++i) {
@@ -296,8 +304,9 @@ final class CourtScene extends BattlefieldScenes.Scene {
     }
 
     private void impact(RuinBatch b, double t) {
+        int perBeat = used / CourtClock.count(skill);
         for (int i = 0; i < used; ++i) {
-            int beat = skill == CourtClock.BOLT ? i < 22 ? 0 : 1 : skill == CourtClock.BOUNCE ? i / 20 : i / 76;
+            int beat = i / perBeat;
             int at = CourtClock.contact(skill, beat);
             double age = t - at, seed = noise(i);
             if (age < -1 || age > 25) continue;

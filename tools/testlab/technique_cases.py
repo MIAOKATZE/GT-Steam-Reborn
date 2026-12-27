@@ -116,6 +116,10 @@ def check_mechanics(k, row):
 
     if k[0] == "F":
         e = beats(k)[0]
+        for beat in beats(k):
+            sample = row.get("foundry" + str(beat["t"]))
+            check(sample and len(sample) == 6 and all(map(math.isfinite, sample)),
+                  f"missing chassis sample at contact {beat['t']}")
         start = row["foundry" + str(e["t"])]
         if k in ("F2", "F6"):
             end = e["b"] if k == "F2" else MOVES[k]["exposeAt"] + MOVES[k]["exposure"] - 1
@@ -163,6 +167,18 @@ def check_mechanics(k, row):
         if k == "K8":
             check(not row["damage"] and not row["royal0"]["exposed"] and row["royal124"]["exposed"]
                   and row["royal193"]["exposed"], "missed meteor must leave a counter window")
+    if k == "K7":
+        zones, track = row["zones"], row["centiblocks"]
+        check(len(zones) == len(beats(k)) == 7, "each nail must be locked exactly once")
+        for i, (zone, event) in enumerate(zip(zones, beats(k))):
+            t = event["a"]
+            check(zone[:2] == [t, i] and math.isclose(zone[8], event["area"][0]["r"]),
+                  f"wrong nail index, tick or radius at {t}")
+            # The player may tick just before or after the caster. The recorder rounds to centimetres.
+            distance = min(math.hypot(zone[3] - p[3] / 100, zone[5] - p[5] / 100) for p in track[t-1:t+1])
+            check(distance <= .01, f"nail {i+1} missed the moving target by {distance:.3f} at lock")
+        check(max(math.hypot(z[3] - zones[0][3], z[5] - zones[0][5]) for z in zones) > 2,
+              "strafe did not exercise tracking")
     if k == "K9":
         check(row["oath39"]["dormant"] == row["oath40"]["living"] == 50 and row["oath40"]["dormant"] == 0,
               "wake all fifty seats exactly once")
@@ -199,7 +215,7 @@ def check_damage(k, row):
         hits = [h for h in row["damage"] if h["actor"] == actor]
         if k in ("H1","H5","H7","H8","H10","H11","H12","H12-clear","K9"):
             continue
-        if k in ("F1","F3","F11","H2","K3","K11","M4","C4","C11","C11-side"):
+        if k in ("F3","H2","K3","K11","M4","C4","C11","C11-side"):
             continue  # exact role-specific observations are checked by the caller
         if k == "C5":
             expected = [(t, t, 10) for t in range(68, 209, 20)]
@@ -210,23 +226,26 @@ def check_damage(k, row):
             expected = [(60, 60, 8)] if actor == "pilot" else []
         else:
             expected = [(e["t"], e["b"], e["dmg"]) for e in beats(k) if e["dmg"]]
-        if k in ("F5", "F7", "F10"):
-            if hits:
-                ember = MOVES[k]["fire"]
-                start = hits[0]["age"]
+        ember = MOVES[k].get("fire")
+        if ember:
+            # Only the first physical contact lights slag. Hammer and collapse aftershocks cannot ignite.
+            hot = expected if k == "F7" else expected[:1]
+            ignition = min((h["age"] for h in hits if any(lo <= h["age"] <= hi and abs(h["amount"] - dmg) < .01
+                                                          for lo, hi, dmg in hot)), default=None)
+            if ignition is not None:
                 for i in range(1, 1 + ember["hits"]):
-                    t = start + i * ember["interval"]
+                    t = ignition + i * ember["interval"]
                     expected.append((t, t, ember["damage"]))
         for hit in hits:
             matched = next((event for event in expected if event[0] <= hit["age"] <= event[1]
                             and abs(event[2] - hit["amount"]) < .01), None)
             require(matched is not None, f"{k}: mistimed, repeated or unlisted damage {hit}")
             expected.remove(matched)
-        if k in ("C5", "F5", "F7", "F10") or actor == "pilot" and k in ("M3", "M5", "M7", "M11"):
-            if k in ("F5", "F7", "F10") and not hits:
-                require(actor == "watch" and k != "F5", f"{k}: missed {actor}")
-                continue
+        if k in ("C5", "F5") or actor == "pilot" and k in ("F1", "F7", "F10", "F11", "M3", "M5", "M7", "M11"):
             require(not expected, f"{k}: missing hits {expected} on {actor}")
+        elif ember:
+            require(not any(dmg == ember["damage"] for _, _, dmg in expected),
+                    f"{k}: incomplete burn sequence on {actor}")
     # A hitless demonstration is allowed only for utility, dodges and buffs.
     if any(event["dmg"] for event in beats(k)) and k not in ("K8",):
         require(row["damage"], f"{k}: no survival actor was struck")

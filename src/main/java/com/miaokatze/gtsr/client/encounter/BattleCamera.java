@@ -106,14 +106,16 @@ public final class BattleCamera extends Gui {
             movingTool = null;
             return;
         }
+        int beat = FoundryClock.liveBeat(s.skill, age);
+        if (beat < 0) return;
         double x = player.posX, y = player.boundingBox.minY, z = player.posZ;
         double strength = BattlePulse.tooling(s.skill, age, s.geometry, x, y, z);
         if (strength <= 0 || !s.geometry.sharesFloor(world, x, y, z) || !machine.canEntityBeSeen(player)) return;
         double bearing = BattlePulse.toolBearing(s.skill, s.geometry, x, z, Math.toRadians(player.rotationYaw));
-        MOTION.foundry(s.skill, 0, strength, bearing);
-        if (s.skill == FoundryClock.VENT && age < FoundryClock.through(s.skill)) nextToolAge = age + 1;
-        else if (s.skill == FoundryClock.TOW && age == FoundryClock.LAND) nextToolAge = FoundryClock.LASH;
-        else movingTool = null;
+        MOTION.foundry(s.skill, beat, strength, bearing);
+        // One impulse per contact group, including late entrants to a still-live pour.
+        nextToolAge = FoundryClock.contact(s.skill, beat + 1);
+        if (nextToolAge < 0) movingTool = null;
     }
 
     private static void followWing(CombatEffects.Signal s) {
@@ -159,10 +161,10 @@ public final class BattleCamera extends Gui {
         }
         if (boss.kind == SceneBossSignal.FOUNDRY && s.skill >= 3 && s.skill <= 10) {
             movingTool = switch (s.skill) {
-                case 4, 5, FoundryClock.VENT, 8, FoundryClock.TOW -> s;
+                case 4, 5, FoundryClock.VENT, FoundryClock.SLAG, 8, FoundryClock.TOW, FoundryClock.FALL -> s;
                 default -> null;
             };
-            if (movingTool != null || s.skill == 10) followTool(s, true);
+            if (movingTool != null) followTool(s, true);
             return;
         }
         if (boss.kind == SceneBossSignal.CAUSAL_OBSERVER) {

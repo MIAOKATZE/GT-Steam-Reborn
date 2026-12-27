@@ -10,11 +10,13 @@ public final class HiveClock {
     public static final int INCUBATION = 200, BLESSING = 160, SILK = 92, MARCH = 40, BEES = 48;
     public static final int CHORUS_DELAY = 2400, THRESHOLD = 11;
     public static final double MOUTH_Y = 4.14534, MOUTH_FORWARD = 3.08373;
-    public static final double PULSE_RADIUS = 11.5, WING_REACH = 13.5, WING_HALF = Math.toRadians(20);
+    public static final double PULSE_RADIUS = 14, WING_REACH = 15.5, WING_HALF = Math.toRadians(21);
+    public static final int MAX_MARKS = 20;
+    private static final double HEX_DEPTH = 4.5 * Math.sqrt(3);
     static final double NEEDLE_END = 29;
-    private static final int[][] BEATS = { {}, { 40, 56, 72 }, { 40, 72 }, { 40 }, { 50, 66, 82, 98, 114 }, { 40 },
-        { 40, 86 }, { 48, 68, 88 }, { 40, 56, 72, 88, 104 }, { 36 }, { 40 }, { 40, 70 }, { 40, 60, 80, 100 },
-        { 40, 73, 106 }, { 46, 64, 82, 100, 118 } };
+    private static final int[][] BEATS = { {}, { 40, 56, 72 }, { 40, 72 }, { 40 }, { 50, 61, 72, 83, 94, 105, 116 },
+        { 40 }, { 40, 86 }, { 48, 68, 88 }, { 40, 56, 72, 88, 104 }, { 36 }, { 40 }, { 40, 70 }, { 40, 60, 80, 100 },
+        { 40, 63, 86, 109 }, { 46, 60, 74, 88, 102, 116 } };
     private static final int[] END = { 0, 127, 116, 85, 146, 242, 149, 141, 162, 168, 262, 171, 181, 148, 143 };
     private static final String[] CLIPS = { "idle", "summon_brood", "brood_mortar", "command_pulse", "brood_mortar",
         "command_pulse", "wing_wheel", "split_eggs", "brood_ring", "split_eggs", "recall", "summon_brood",
@@ -53,7 +55,7 @@ public final class HiveClock {
     static int marks(int skill, int beat) {
         return switch (skill) {
             case 1 -> beat == 0 ? 4 : 2;
-            case 2 -> beat == 0 ? 1 : 4;
+            case 2 -> beat == 0 ? 1 : 6;
             case 7, 13 -> 5;
             case 8, 9, 11 -> 2;
             default -> 1;
@@ -129,11 +131,11 @@ public final class HiveClock {
         return t * t * (3 - 2 * t);
     }
 
-    /** Slot 0 leaves the mouth. Slots 1–4 rebound from the one landing point along both locked axes. */
+    /** Six equally spaced rebounds share one damage group and leave the spent center open. */
     public static CombatGeometry spore(int slot, double x, double y, double z, double dx, double dz) {
         double start = slot == 0 ? MOUTH_FORWARD : 14;
-        double side = slot == 1 ? -8 : slot == 2 ? 8 : 0;
-        double forward = slot == 3 ? 6 : slot == 4 ? 22 : 14;
+        double side = slot == 0 ? 0 : ((slot & 1) == 0 ? 1 : -1) * (slot <= 2 ? 9 : 4.5);
+        double forward = slot <= 2 ? 14 : slot <= 4 ? 14 - HEX_DEPTH : 14 + HEX_DEPTH;
         return new CombatGeometry(
             CombatGeometry.POINT,
             x + forward * dx + side * dz,
@@ -141,7 +143,7 @@ public final class HiveClock {
             z + forward * dz - side * dx,
             x + start * dx,
             z + start * dz,
-            slot == 0 ? 5.5 : 4,
+            slot == 0 ? 6.5 : 4.75,
             0);
     }
 
@@ -196,6 +198,7 @@ public final class HiveClock {
     }
 
     static double needleOffset(int slot) {
-        return (slot >= 10 ? 7 : 6) * (slot % 5 - 2) - (slot / 5 == 1 ? 3 : 0);
+        int row = slot / 5;
+        return (row == 2 ? 7 : 6) * (slot % 5 - 2) + (row == 1 ? -3 : row == 3 ? 3 : 0);
     }
 }

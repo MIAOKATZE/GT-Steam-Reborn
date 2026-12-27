@@ -147,7 +147,7 @@ public final class CourtMotion {
                     a[4] += (k - 1) * 1.8 * span(32, 55, 56, 64) + 1.7 * flash;
                 }
                 case CourtClock.BOLT -> {
-                    a[(3 - k) % 3] += sign * 1.44 * span(10, 56, 82, 124);
+                    a[(3 - k) % 3] += sign * (1.44 * span(10, 56, 82, 119) - .63 * span(100, 119, 123, 143));
                     a[4] += sign * 1.6 * flash;
                 }
                 case CourtClock.FOLD -> {
@@ -161,11 +161,15 @@ public final class CourtMotion {
                 case CourtClock.SURGE -> a[0] += (k == 0 ? 1.26 : -.45) * span(0, 18, 140, 180);
                 case CourtClock.RIFT -> a[1] += sign * .68 * ramp(t, 28, 172);
                 case CourtClock.STASIS -> a[2] += sign * .44 * ramp(t, 12, 58);
-                case CourtClock.RAIN -> a[4] += (k - 1) * 2.75 * span(27, 57, 87, 125);
+                case CourtClock.RAIN -> {
+                    a[4] += (k - 1) * 2.75 * span(27, 57, 91, 125) + 1.41 * flash;
+                    a[1] += sign * (.44 * span(46, 58, 62, 73) - .59 * span(70, 80, 85, 101));
+                }
                 case CourtClock.WEIGHT -> a[0] += (k == 0 ? 1.47 : -.28) * span(8, 36, 44, 74);
                 case CourtClock.BOUNCE -> {
                     a[2] += sign * .76 * flash;
-                    a[0] += sign * (.53 * span(54, 76, 92, 114) - .47 * span(92, 116, 128, 151));
+                    a[0] += sign
+                        * (.53 * span(60, 79, 83, 94) - .47 * span(83, 102, 105, 118) + .35 * span(105, 123, 127, 144));
                 }
                 case CourtClock.TIDE -> a[1] += (k - 1) * .97 * span(15, 50, 100, 147);
             }

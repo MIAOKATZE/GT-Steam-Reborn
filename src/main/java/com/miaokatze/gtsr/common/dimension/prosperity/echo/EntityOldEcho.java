@@ -198,7 +198,7 @@ public class EntityOldEcho extends EntityEncounterBase
                 case ObserverClock.NEGATIVE -> rigWindow(1, ObserverClock.contact(ObserverClock.NEGATIVE, 0));
                 case ObserverClock.BLADE -> rigWindow(ObserverClock.DRAW, ObserverClock.DRAW + 34);
                 case ObserverClock.VOLLEY -> rigWindow(0, 122);
-                case ObserverClock.ECLIPSE -> rigWindow(13, 162);
+                case ObserverClock.ECLIPSE -> rigWindow(13, 172);
             }
         } else if (kind == EchoKind.DC02) {
             switch (getSkillId()) {

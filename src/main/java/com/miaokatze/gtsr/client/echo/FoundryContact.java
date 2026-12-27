@@ -20,7 +20,9 @@ final class FoundryContact {
     }
 
     static boolean accepts(int skill, CombatGeometry area) {
-        return skill == 1 && area.shape == CombatGeometry.CIRCLE && area.inner == 0
+        return skill == 1
+            && (area.shape == CombatGeometry.CIRCLE && area.inner == 0
+                || area.shape == CombatGeometry.RING && area.inner > 0)
             || (skill == 2 || skill == FoundryClock.SUNDER) && area.shape == CombatGeometry.LINE;
     }
 
@@ -34,7 +36,8 @@ final class FoundryContact {
         eyeX = ex;
         eyeY = ey;
         eyeZ = ez;
-        if (skill == 1) hammer(age, g.radius);
+        if (skill == 1 && g.inner > 0) aftershock(age);
+        else if (skill == 1) hammer(age, g.radius);
         else if (skill == 2) skids(age, g.radius, length);
         else girder(age, g.radius, length);
     }
@@ -99,6 +102,20 @@ final class FoundryContact {
                 .043 + .051 * k,
                 1 - .49 * t,
                 i);
+        }
+    }
+
+    /** Leave the die centre open. The hot scale peels radially across the announced annulus. */
+    private void aftershock(double age) {
+        double t = Math.min(1, age / 9);
+        double front = .12 + .86 * t * (2 - t);
+        int cuts = low ? 8 : 42;
+        for (int i = 0; i < cuts; i++) {
+            double a = i / (double) cuts, b = (i + 1D) / cuts;
+            double lift = .17 + (.56 + 1.42 * noise(i)) * (1 - t);
+            if (!low) m.strip(a, b, .05, front, 0, .16, FIRE, .05, .59);
+            m.strip(a, b, front - .06, front, .1, .29, ARC, .71, .96);
+            m.strip(a, b, front, Math.min(1, front + .08), .29, lift, GOLD, .93, 0);
         }
     }
 

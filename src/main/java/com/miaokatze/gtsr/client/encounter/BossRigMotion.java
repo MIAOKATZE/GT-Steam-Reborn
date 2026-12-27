@@ -130,8 +130,12 @@ public final class BossRigMotion {
                     mantle = pulse(25, 65);
                 }
                 case EntitySilentKing.SKILL_SWEEP -> {
-                    double raised = hold(4, 54, 57, 108);
-                    double order = pulse(57, 72) + pulse(79, 94) + pulse(101, 116);
+                    double raised = hold(4, 54, 57, 104);
+                    double order = 0;
+                    for (int i = 0; i < RoyalTechniques.count(skill); ++i) {
+                        int at = RoyalTechniques.impact(skill, i);
+                        order += pulse(at - 7, at + 7);
+                    }
                     left.set(
                         .29 * raised,
                         -9 * raised,
@@ -157,12 +161,13 @@ public final class BossRigMotion {
                     mantle = pulse(34, 73) + pulse(96, 144);
                 }
                 case EntitySilentKing.SKILL_SEAL -> {
-                    double up = hold(4, 39, 135, 159), release = pulse(138, 180);
+                    int last = RoyalTechniques.impact(skill, 6);
+                    double up = hold(4, 39, last + 4, last + 27), release = pulse(last + 9, last + 54);
                     // Alternate the two commanding hands. Every wrist reaches the bottom on its own nail's tick.
                     double drive = 0, sway = 0;
                     for (int i = 0; i < 7; ++i) {
                         int hit = RoyalTechniques.impact(skill, i);
-                        double stroke = hold(hit - 6, hit, hit, hit + 8);
+                        double stroke = hold(hit - 5, hit, hit, hit + 6);
                         drive += stroke;
                         sway += (i % 2 == 0 ? 1 : -1) * stroke;
                     }

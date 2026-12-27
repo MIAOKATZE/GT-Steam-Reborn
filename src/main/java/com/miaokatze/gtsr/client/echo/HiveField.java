@@ -513,7 +513,8 @@ final class HiveField {
         int feathers = low ? 7 : 15;
         for (int i = 0; i < feathers; i++) {
             double u = (i + .5) / feathers, f = a + (beat == 0 ? -1 : 1) * half * u;
-            double r = g.radius - .53 - 2.12 * u, x = g.x + Math.sin(f) * r, z = g.z + Math.cos(f) * r;
+            double r = g.radius - .53 - Math.max(2.12, g.radius - 11.25) * u;
+            double x = g.x + Math.sin(f) * r, z = g.z + Math.cos(f) * r;
             double trail = f + (beat == 0 ? -1 : 1) * (.13 + .29 * u);
             double y = g.y + .27 + .83 * u + .131 * Math.cos(age * .62 + i * .7);
             streak(

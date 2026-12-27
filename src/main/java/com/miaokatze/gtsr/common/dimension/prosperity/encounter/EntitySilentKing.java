@@ -35,6 +35,8 @@ public class EntitySilentKing extends EntityEncounterBase {
 
     public static final int DORMANT = 0, AWAKENING = 1, ACTIVE = 2, RECOVERING = 3, DEFEATED = 4;
     public static final int ALERT_RADIUS = 55, AWAKENING_TICKS = 200;
+    // The sleeve catches a wider group, while the same close approach still prompts the reaction.
+    private static final int APPROACH = 9;
     private static final int SINGULARITY_TICKS = 120 * 20;
     public static final float MAX_HEALTH = BossVitality.KING;
     public static final int METEOR_IMPACT_TICKS = 124;
@@ -612,8 +614,7 @@ public class EntitySilentKing extends EntityEncounterBase {
         EntityPlayer near = null;
         for (EntityPlayer p : ps) {
             double x = p.posX - posX, z = p.posZ - posZ;
-            if (x * x + z * z <= RoyalTechniques.REPEL * RoyalTechniques.REPEL && Math.abs(p.posY - posY) <= 5
-                && canEntityBeSeen(p)) {
+            if (x * x + z * z <= APPROACH * APPROACH && Math.abs(p.posY - posY) <= 5 && canEntityBeSeen(p)) {
                 near = p;
                 break;
             }
