@@ -468,15 +468,15 @@ public final class CriticalEnergyRuntime {
         int schema = data.getInteger("chemicalSchema");
         if (schema < 0 || schema > CHEMICAL_COMPOUND_SCHEMA) return state.fail("化学燃料账本版本未知，不能结清托管");
         try {
+            int policy = compoundPaymentPolicy(data, schema);
+            NBTTagList payment = data.getTagList("chemicalCompoundPayment", 10);
+            validateCompoundPayment(payment);
+            // V6 binds fuel and auxiliary roles to the frozen blend, even if its terminal preset was replaced.
+            if (policy == CHEMICAL_POLICY_BLEND_V6) CriticalChemicalPayment.verify(data);
             BigInteger eu = BigInteger.ZERO;
-            if (data.hasKey("chemicalCompoundPayment")) {
-                compoundPaymentPolicy(data, schema);
-                NBTTagList payment = data.getTagList("chemicalCompoundPayment", 10);
-                validateCompoundPayment(payment);
-                for (int i = 0; i < payment.tagCount(); i++) {
-                    NBTTagCompound entry = payment.getCompoundTagAt(i);
-                    eu = eu.add(number(entry, "confirmedLitres").multiply(number(entry, "euPerL")));
-                }
+            for (int i = 0; i < payment.tagCount(); i++) {
+                NBTTagCompound entry = payment.getCompoundTagAt(i);
+                eu = eu.add(number(entry, "confirmedLitres").multiply(number(entry, "euPerL")));
             }
             // Preserve the GT owner captured when these actual litres were bought, even if the host owner changed.
             UUID owner = UUID.fromString(data.getString("chemicalEscrowOwner"));

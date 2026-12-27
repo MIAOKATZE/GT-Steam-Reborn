@@ -214,6 +214,15 @@ class CriticalCompoundRuntime {
             "a pending batch waits for every remaining litre before spending another hatch");
         oxygen.stock = 22;
         BigInteger beforeCloseout = gregtech.common.misc.WirelessNetworkManager.getUserEU(owner);
+        state.n.getTagList("chemicalCompoundPayment", 10).getCompoundTagAt(0).setString("FluidName", "fire_water");
+        check(!CriticalEnergyRuntime.settleChemicalEscrow(state, host) && state.n.getBoolean("uncertain")
+            && state.n.hasKey("chemicalCompoundPayment") && state.n.hasKey("chemicalPaymentBlend")
+            && gregtech.common.misc.WirelessNetworkManager.getUserEU(owner).equals(beforeCloseout),
+            "dismantling cannot pay a priced fuel receipt whose identity changed to an auxiliary");
+        state.setRuntime(reload(partial));
+        var replacement = new CriticalChemicalBlends.Recipe(recipe.fuels, new int[] { 2, 3 }, "oxygen", 17, 1, "", 0);
+        check(CriticalChemicalBlends.save(state, 0, replacement), "replace the active preset before dismantling");
+        state.setRuntime(reload(state.n));
         check(CriticalEnergyRuntime.settleChemicalEscrow(state, host) && CriticalEnergyRuntime.settleChemicalEscrow(state, host)
             && !state.n.hasKey("chemicalPaymentBlend") && !state.n.hasKey("chemicalCompoundPayment")
             && gregtech.common.misc.WirelessNetworkManager.getUserEU(owner).subtract(beforeCloseout).equals(b(7 * 2500)),
@@ -231,7 +240,6 @@ class CriticalCompoundRuntime {
         check(!(boolean) start.invoke(null, state, host, state.n) && state.n.getBoolean("uncertain")
             && liquid.stock == 33 && gaseous.stock == 40, "tampered auxiliary bill locks before debit");
         state.setRuntime(reload(partial));
-        var replacement = new CriticalChemicalBlends.Recipe(recipe.fuels, new int[] { 2, 3 }, "oxygen", 17, 1, "", 0);
         check(CriticalChemicalBlends.save(state, 1, replacement) && CriticalChemicalBlends.active(state) == 1,
             "terminal can select a different preset while a prior bill remains in escrow");
         state.setRuntime(reload(state.n));
@@ -387,6 +395,13 @@ class CriticalCompoundRuntime {
             int remaining = hatches.get(0).stock;
             String recipeId = state.n.getString("chemicalPaymentRecipe");
             NBTTagCompound saved = reload(state.n);
+            BigInteger balance = gregtech.common.misc.WirelessNetworkManager.getUserEU(owner);
+            BigInteger paidHeat = recipe.components.get(0).fuel.euPerL.multiply(b(6));
+            check(CriticalEnergyRuntime.settleChemicalEscrow(state, host)
+                && !state.n.hasKey("chemicalCompoundPayment") && !state.n.getBoolean("uncertain")
+                && gregtech.common.misc.WirelessNetworkManager.getUserEU(owner).subtract(balance).equals(paidHeat),
+                "legacy closeout pays only the six confirmed litres at the frozen price " + size);
+            state.setRuntime(reload(saved));
             state.n.setString(
                 "chemicalEscrowOwner",
                 UUID.randomUUID()
