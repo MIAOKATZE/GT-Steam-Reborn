@@ -42,6 +42,9 @@ dependencies {
     // GT5-Unofficial：GTNH 2.9.3 正式版基线
     api("com.github.GTNewHorizons:GT5-Unofficial:5.09.54.279") { transitive = false }
 
+    // GT5U's Java 8 view of TranslatableStructureError extends the downgraded Record stub.
+    compileOnly("xyz.wagyourtail.jvmdowngrader:jvmdowngrader-java-api:1.3.5:downgraded-8") { transitive = false }
+
     // GT5U rendering signatures use JOML; GTNH supplies it at runtime.
     compileOnly("org.joml:joml:1.10.8")
     testCompileOnly("org.joml:joml:1.10.8")

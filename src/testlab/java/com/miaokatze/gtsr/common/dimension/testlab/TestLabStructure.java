@@ -91,17 +91,19 @@ final class TestLabStructure {
                 v2 ? top - critical.getCriticalState()
                     .getControllerY() : 35,
                 v2 ? CriticalStructureAlignment.controllerC(critical.isKindSelector()) : 1);
+        } else if (ControllerRevision.isNewMeta(tile.getMetaTileID())) {
+            MachineShape shape = MachineShape.of(ControllerRevision.byMeta(tile.getMetaTileID()));
+            String name = controller instanceof MTEMegaSteamTurbineArray
+                ? shape.piece(MegaSteamTurbineStructureDef.constructExtraStacks(trigger) + 1)
+                : "main";
+            MachineShape.Offsets offsets = shape.offsets(name);
+            piece(name, offsets.a(), offsets.b(), offsets.c());
         } else if (controller instanceof MTEMegaSteamTurbineArray) {
             piece(
                 MegaSteamTurbineStructureDef.piece(MegaSteamTurbineStructureDef.constructExtraStacks(trigger)),
                 MegaSteamTurbineStructureDef.HORIZONTAL_OFFSET,
                 MegaSteamTurbineStructureDef.VERTICAL_OFFSET,
                 MegaSteamTurbineStructureDef.DEPTH_OFFSET);
-        } else if (ControllerRevision.isNewMeta(tile.getMetaTileID())) {
-            ControllerRevision revision = ControllerRevision.byMeta(tile.getMetaTileID());
-            MachineShape.Offsets offsets = MachineShape.of(revision)
-                .offsets("main");
-            piece("main", offsets.a(), offsets.b(), offsets.c());
         } else if (motionShape && controller instanceof com.miaokatze.gtsr.common.machinevisual.MachineVisualHost visual
             && (visual.visualDefinition().id.equals("air_compressor")
                 || visual.visualDefinition().id.equals("atmospheric_centrifuge"))) {
