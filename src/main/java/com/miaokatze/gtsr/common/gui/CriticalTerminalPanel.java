@@ -239,7 +239,7 @@ final class CriticalTerminalPanel extends ResponsiveTerminalPanel {
         AnnunciatorLampBank lamps = new AnnunciatorLampBank(skin, "condition").columns(3)
             .pos(right, 7)
             .size(lampWidth, 23);
-        Supplier<LampState[]> lampsForSample = reading(states);
+        Supplier<LampState[]> lampsForSample = new SampleReading<>(states);
         for (int i = 0; i < 3; i++) {
             int index = i;
             lamps.addLamp("l" + i, () -> names[index], () -> lampsForSample.get()[index]);
@@ -248,22 +248,26 @@ final class CriticalTerminalPanel extends ResponsiveTerminalPanel {
     }
 
     /** Readouts derive from the immutable S2C sample. Local draft controls bypass this cache. */
-    private <T> Supplier<T> reading(Supplier<T> source) {
-        return new Supplier<>() {
+    @SideOnly(Side.CLIENT)
+    private final class SampleReading<T> implements Supplier<T> {
 
-            private CriticalBusinessSnapshot snapshot;
-            private T value;
+        private final Supplier<T> source;
+        private CriticalBusinessSnapshot snapshot;
+        private T value;
 
-            @Override
-            public T get() {
-                CriticalBusinessSnapshot next = sample();
-                if (snapshot != next) {
-                    value = source.get();
-                    snapshot = next;
-                }
-                return value;
+        SampleReading(Supplier<T> source) {
+            this.source = source;
+        }
+
+        @Override
+        public T get() {
+            CriticalBusinessSnapshot next = sample();
+            if (snapshot != next) {
+                value = source.get();
+                snapshot = next;
             }
-        };
+            return value;
+        }
     }
 
     HeroReadoutCard metric(int i, String title, Supplier<String> value, Supplier<String> caption, DoubleSupplier ratio,
@@ -276,8 +280,8 @@ final class CriticalTerminalPanel extends ResponsiveTerminalPanel {
             i == 2 ? w - 8 - x : width,
             meterHeight,
             title,
-            reading(value),
-            reading(caption),
+            new SampleReading<>(value),
+            new SampleReading<>(caption),
             ratio,
             color);
     }

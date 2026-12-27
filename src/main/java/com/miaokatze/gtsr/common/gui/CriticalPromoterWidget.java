@@ -81,7 +81,8 @@ final class CriticalPromoterWidget {
         }
     }
 
-    /** Compatibility for Core 1.0.22. Draw the already closed arrays directly, including their vertical tangents. */
+    /** Draw the closed curve with vertical tangents on Core versions without MiaoPathChart. */
+    @SideOnly(Side.CLIENT)
     private static final class Legacy extends Widget<Legacy> {
 
         private final UiSkin.Context skin;
