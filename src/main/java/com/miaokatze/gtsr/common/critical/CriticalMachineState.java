@@ -3274,6 +3274,10 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
     }
 
     public boolean fundCriticalInputs(ItemStack[] items, FluidStack[] fluids) {
+        return fundCriticalInputs(items, fluids, -1);
+    }
+
+    private boolean fundCriticalInputs(ItemStack[] items, FluidStack[] fluids, int fusionColor) {
         if (nativeFundingUncertain) return fail("ME扣料结果待人工核验，任务已锁定");
         ItemStack[] missingItems = items;
         FluidStack[] missingFluids = fluids;
@@ -3281,7 +3285,7 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
             if (!(host instanceof gregtech.api.interfaces.tileentity.IGregTechTileEntity gt)
                 || !(gt.getMetaTileEntity() instanceof com.miaokatze.gtsr.common.machine.MTECriticalMachine machine))
                 return fail("缺少材料或流体，暂停");
-            CriticalNativeMEFunding.Result result = machine.fundCriticalHatchInputs(missingItems, missingFluids);
+            CriticalNativeMEFunding.Result result = machine.fundCriticalHatchInputs(missingItems, missingFluids, fusionColor);
             if (result == CriticalNativeMEFunding.Result.SHORTAGE) return fail("缺少材料或流体，暂停");
             if (result != CriticalNativeMEFunding.Result.SUCCESS) {
                 nativeFundingUncertain = true;
@@ -3996,14 +4000,14 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
             return;
         }
         if (batchId.isEmpty()) {
-            ItemStack[] inputs = gtMachine() == null ? new ItemStack[0] : gtMachine().criticalPhysicalItemsSnapshot();
-            FluidStack[] fluids = gtMachine() == null ? new FluidStack[0]
-                : gtMachine().criticalPhysicalFluidsSnapshot();
             RecipeMatch match;
             if (config.kind == CriticalMachineKind.SUN) match = CriticalGTRecipes.matchFusion(this, gtMachine());
             else if (config.kind == CriticalMachineKind.PROCESSING || config.kind == CriticalMachineKind.ASSEMBLY)
                 match = CriticalGTRecipes.match(this, gtMachine());
             else {
+                ItemStack[] inputs = gtMachine() == null ? new ItemStack[0] : gtMachine().criticalPhysicalItemsSnapshot();
+                FluidStack[] fluids = gtMachine() == null ? new FluidStack[0]
+                    : gtMachine().criticalPhysicalFluidsSnapshot();
                 match = CriticalRecipes.match(config, inputs, fluids);
                 if (match == null) match = matchCriticalHatchRecipe(inputs, fluids);
             }
@@ -4019,7 +4023,7 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
                 fail("批次输出空间不足");
                 return;
             }
-            if (!fundCriticalInputs(match.itemInputs, match.fluidInputs)) return;
+            if (!fundCriticalInputs(match.itemInputs, match.fluidInputs, match.fusionColor)) return;
             escrow = copyItems(match.itemInputs);
             fluidEscrow = copyFluids(match.fluidInputs);
             pendingItems = copyItems(match.itemOutputs);

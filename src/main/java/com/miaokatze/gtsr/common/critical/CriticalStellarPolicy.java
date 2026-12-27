@@ -3,6 +3,10 @@
 
 package com.miaokatze.gtsr.common.critical;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.ToIntFunction;
+
 /** Single ignition contract; provisional balance values live here for both runtime and recipe displays. */
 public final class CriticalStellarPolicy {
 
@@ -14,6 +18,25 @@ public final class CriticalStellarPolicy {
     public static final long MKV_STARTUP = 20_480_000_000L;
 
     private CriticalStellarPolicy() {}
+
+    /** Same passes as GT's doCheckRecipe: unpainted inputs are shared, never a separate extra pass. */
+    static <T> int fusionColors(List<T> hatches, ToIntFunction<T> color) {
+        int mask = 0;
+        for (T hatch : hatches) {
+            int dye = color.applyAsInt(hatch);
+            if (dye >= 0 && dye < 16) mask |= 1 << dye;
+        }
+        return mask == 0 ? 1 : mask;
+    }
+
+    public static <T> List<T> fusionInputs(List<T> hatches, ToIntFunction<T> color, int group) {
+        List<T> selected = new ArrayList<>();
+        for (T hatch : hatches) {
+            int dye = color.applyAsInt(hatch);
+            if (dye == -1 || dye == group) selected.add(hatch);
+        }
+        return selected;
+    }
 
     public static boolean nativeCapability(long threshold, long nativeEut, long mkVVoltage) {
         return threshold >= 0 && threshold <= MKV_STARTUP && nativeEut >= 0 && nativeEut <= mkVVoltage;

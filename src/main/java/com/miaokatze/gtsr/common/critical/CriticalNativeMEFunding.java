@@ -159,13 +159,17 @@ public final class CriticalNativeMEFunding {
     }
 
     /** Uses the native hatch's non-processing SIMULATE query, including configured fluid tags. */
-    public static FluidStack[] snapshotFluids(List<MTEHatchInput> inputHatches) {
+    public static FluidStack[] snapshotFluids(List<MTEHatchInput> inputHatches,
+        Map<MTEHatchInput, FluidTankInfo[]> views) {
         List<FluidStack> result = new ArrayList<>();
         for (MTEHatchInput hatch : inputHatches) {
             if (!(hatch instanceof MTEHatchInputME) || !hatch.isValid()) continue;
             MTEHatchInputME me = (MTEHatchInputME) hatch;
             if (!me.isAllowedToWork()) continue;
-            for (FluidTankInfo tank : me.getTankInfo(ForgeDirection.UNKNOWN)) {
+            // Cache per hatch before merging duplicate ME views. A shared hatch can occur in every color pass.
+            FluidTankInfo[] tanks = views == null ? me.getTankInfo(ForgeDirection.UNKNOWN)
+                : views.computeIfAbsent(me, h -> h.getTankInfo(ForgeDirection.UNKNOWN));
+            for (FluidTankInfo tank : tanks) {
                 if (tank == null || tank.fluid == null || tank.fluid.amount <= 0) continue;
                 FluidStack stack = tank.fluid;
                 boolean found = false;

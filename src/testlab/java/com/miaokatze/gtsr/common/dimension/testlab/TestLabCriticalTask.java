@@ -109,7 +109,7 @@ public final class TestLabCriticalTask implements TestLabTask {
     private String solarEnvironment = "";
     private final List<MTEHatchInput> reactionInputs = new ArrayList<>();
     private final List<FluidStack> reactionStock = new ArrayList<>();
-    private MTEHatchInput stellarFuel;
+    private MTEHatchInput stellarFuel, isolatedDeuterium;
     private MTEHatchOutput stellarPlasma;
     private GTRecipe fusionRecipe;
     private ItemStack circuitBefore;
@@ -626,22 +626,29 @@ public final class TestLabCriticalTask implements TestLabTask {
                 || candidate.mFluidInputs.length != 2
                 || candidate.mFluidOutputs.length != 1
                 || !deterministic(candidate)) continue;
-            boolean separate = true;
-            for (FluidStack fluid : candidate.mFluidInputs) separate &= fluid != null && !fluid.isFluidEqual(helium3);
-            if (!separate || candidate.mFluidOutputs[0] == null || candidate.mFluidOutputs[0].isFluidEqual(plasma))
-                continue;
+            // #213: the earlier helium recipe must not see the nitrogen group's deuterium.
+            if (!Materials.Nitrogen.getPlasma(1).isFluidEqual(candidate.mFluidOutputs[0])
+                || !candidate.isRecipeInputEqual(false, new FluidStack[] {
+                    Materials.Beryllium.getMolten(16), Materials.Deuterium.getGas(375) }, new ItemStack[0])) continue;
             fusionRecipe = candidate;
             break;
         }
-        if (fusionRecipe == null) return result(TestLabReport.Status.BLOCKED, "未找到独立于氦三与氦等离子体的原生聚变样例");
+        if (fusionRecipe == null) return result(TestLabReport.Status.BLOCKED, "未找到铍和氘制氮等离子体的原生聚变配方");
+        // Put an insufficient amount first, so a global funding pass would debit the wrong hatch.
+        isolatedDeuterium = (MTEHatchInput) install(ItemList.Hatch_Input_MAX).getMetaTileEntity();
+        isolatedDeuterium.getBaseMetaTileEntity().setColorization((byte) 0);
+        if (isolatedDeuterium.fill(ForgeDirection.UNKNOWN, Materials.Deuterium.getGas(1), true) != 1)
+            return result(TestLabReport.Status.FAIL, "隔离仓拒绝氘");
         for (FluidStack source : fusionRecipe.mFluidInputs) {
             MTEHatchInput hatch = (MTEHatchInput) install(ItemList.Hatch_Input_MAX).getMetaTileEntity();
+            hatch.getBaseMetaTileEntity().setColorization((byte) 15);
             if (hatch.fill(ForgeDirection.UNKNOWN, source.copy(), true) != source.amount)
                 return result(TestLabReport.Status.FAIL, "聚变测试仓拒绝原料");
             reactionInputs.add(hatch);
             reactionStock.add(source.copy());
         }
         stellarFuel = (MTEHatchInput) install(ItemList.Hatch_Input_MAX).getMetaTileEntity();
+        stellarFuel.getBaseMetaTileEntity().setColorization((byte) 0);
         helium3.amount = (int) CriticalStellarPolicy.IGNITION_HELIUM3_L + 100_000;
         if (stellarFuel.fill(ForgeDirection.UNKNOWN, helium3, true) != helium3.amount)
             return result(TestLabReport.Status.FAIL, "点火氦三不能完整装入真实输入仓");
@@ -677,6 +684,8 @@ public final class TestLabCriticalTask implements TestLabTask {
             reactionInputs.get(i)
                 .getTankInfo(ForgeDirection.UNKNOWN),
             reactionStock.get(i)) != 0) return result(TestLabReport.Status.FAIL, "原生聚变输入扣料不符");
+        if (amount(isolatedDeuterium.getTankInfo(ForgeDirection.UNKNOWN), Materials.Deuterium.getGas(1)) != 1)
+            return result(TestLabReport.Status.FAIL, "聚变扣走了异色仓里的氘");
         FluidStack product = fusionRecipe.mFluidOutputs[0];
         if (amount(fluidOutput.getTankInfo(ForgeDirection.UNKNOWN), product) != product.amount)
             return result(TestLabReport.Status.FAIL, "原生聚变输出不符");

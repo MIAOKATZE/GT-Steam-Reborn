@@ -6,6 +6,7 @@ package com.miaokatze.gtsr.common.critical;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +19,7 @@ import com.miaokatze.gtsr.common.critical.recipe.RecipeMatch;
 import com.miaokatze.gtsr.common.machine.MTECriticalMachine;
 import com.miaokatze.gtsr.loader.recipes.StoneBreakerRule;
 
+import gregtech.api.metatileentity.implementations.MTEHatchInput;
 import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.RecipeMaps;
 import gregtech.api.util.GTRecipe;
@@ -81,21 +83,38 @@ public final class CriticalGTRecipes {
     /** RC2 MkV capability with independent stellar pricing, real power and worst-case output gates. */
     public static RecipeMatch matchFusion(CriticalMachineState state, MTECriticalMachine host) {
         if (host == null || !CriticalStellarRuntime.ready(state.stellarRuntimeData())) return null;
-        ItemStack[] items = host.criticalRecipeItemsSnapshot();
-        FluidStack[] fluids = concat(host.criticalPhysicalFluidsSnapshot(), host.criticalMEFluidsSnapshot());
-        for (GTRecipe recipe : RecipeMaps.fusionRecipes.getAllRecipes()) {
+        List<MTEHatchInput> hatches = host.getCriticalInputHatches();
+        int colors = CriticalStellarPolicy.fusionColors(hatches, MTEHatchInput::getColor);
+        Collection<GTRecipe> recipes = RecipeMaps.fusionRecipes.getAllRecipes();
+        long budget = CriticalStellarPolicy.processingPowerBudget(
+            host.criticalRecipePower(),
+            MTECriticalMachine.criticalEnergyTickCap(),
+            state.stellarRuntimeData()
+                .getBoolean("sustainPaidThisTick"));
+        for (; colors != 0; colors &= colors - 1) {
+            int color = Integer.numberOfTrailingZeros(colors);
+            List<MTEHatchInput> group = CriticalStellarPolicy.fusionInputs(hatches, MTEHatchInput::getColor, color);
+            FluidStack[] fluids = concat(CriticalHatchFunding.snapshotFluids(group), host.criticalMEFluidsSnapshot(group));
+            if (fluids.length == 0) continue;
+            RecipeMatch match = matchFusionGroup(state, recipes, fluids, budget, color);
+            if (match != null) return match;
+        }
+        return null;
+    }
+
+    private static RecipeMatch matchFusionGroup(CriticalMachineState state, Collection<GTRecipe> recipes,
+        FluidStack[] fluids, long budget, int color) {
+        // knownFusionContract admits only fluid recipes.
+        ItemStack[] items = new ItemStack[0];
+        for (GTRecipe recipe : recipes) {
             long threshold = recipe.getMetadataOrDefault(gregtech.api.util.GTRecipeConstants.FUSION_THRESHOLD, -1L);
             if (!recipe.mEnabled || recipe.mFakeRecipe
                 || recipe.mDuration <= 0
                 || !CriticalStellarPolicy.nativeCapability(threshold, recipe.mEUt, gregtech.api.enums.GTValues.V[10]))
                 continue;
-            if (!knownFusionContract(recipe)) continue;
+            if (!knownFusionContract(recipe) || recipe.maxParallelCalculatedByInputs(1, fluids, items) < 1) continue;
             int powerParallel = CriticalStellarPolicy.powerLimitedParallel(
-                CriticalStellarPolicy.processingPowerBudget(
-                    host.criticalRecipePower(),
-                    MTECriticalMachine.criticalEnergyTickCap(),
-                    state.stellarRuntimeData()
-                        .getBoolean("sustainPaidThisTick")),
+                budget,
                 recipe.mEUt,
                 recipe.mDuration,
                 CriticalStellarPolicy.MAX_PARALLEL);
@@ -128,7 +147,8 @@ public final class CriticalGTRecipes {
                 recipe.mEUt,
                 threshold,
                 parallel,
-                CriticalStellarPolicy.VERSION);
+                CriticalStellarPolicy.VERSION,
+                color);
         }
         return null;
     }

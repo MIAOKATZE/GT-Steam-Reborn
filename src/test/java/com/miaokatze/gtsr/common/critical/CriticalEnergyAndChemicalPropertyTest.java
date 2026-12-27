@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigInteger;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import net.jqwik.api.Arbitraries;
@@ -299,6 +301,26 @@ class CriticalEnergyAndChemicalPropertyTest {
     }
 
     // ==================== CriticalStellarPolicy Properties ====================
+
+    @Property(tries = 300)
+    void fusionGroupsShareOnlyUnpaintedInputs(@ForAll @IntRange(min = -1, max = 15) int fuel,
+        @ForAll @IntRange(min = -1, max = 15) int reaction) {
+        List<Integer> colors = Arrays.asList(fuel, reaction, reaction, -1);
+        int groups = CriticalStellarPolicy.fusionColors(colors, Integer::intValue);
+        int passes = 0;
+        for (int group = 0; group < 16; group++) {
+            if ((groups & (1 << group)) == 0) continue;
+            passes++;
+            List<Integer> inputs = CriticalStellarPolicy.fusionInputs(colors, Integer::intValue, group);
+            List<Integer> expected = new ArrayList<>(colors);
+            final int selected = group;
+            expected.removeIf(dye -> dye != -1 && dye != selected);
+            assertEquals(expected, inputs, "Preserve shared stock, distinct hatches and reservation order");
+            if (fuel >= 0 || reaction >= 0) assertTrue(group == fuel || group == reaction);
+            else assertEquals(0, group);
+        }
+        assertEquals(fuel >= 0 && reaction >= 0 && fuel != reaction ? 2 : 1, passes);
+    }
 
     @Property(tries = 200)
     void stellarPolicyRunEuPerTickAndCapability(@ForAll @LongRange(min = -10L, max = 30_000_000_000L) long threshold,
