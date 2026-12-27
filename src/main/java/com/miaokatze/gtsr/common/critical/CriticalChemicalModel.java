@@ -5,6 +5,7 @@ package com.miaokatze.gtsr.common.critical;
 
 import static com.miaokatze.gtsr.common.critical.CriticalChemicalBlends.MAX_MULTIPLIER;
 import static com.miaokatze.gtsr.common.critical.CriticalChemicalProfiles.IGNITION;
+import static com.miaokatze.gtsr.common.critical.CriticalChemicalProfiles.MEAD;
 import static com.miaokatze.gtsr.common.critical.CriticalChemicalProfiles.NAQUADAH;
 import static com.miaokatze.gtsr.common.critical.CriticalChemicalProfiles.NEFARIOUS;
 import static com.miaokatze.gtsr.common.critical.CriticalChemicalProfiles.RICH;
@@ -192,6 +193,12 @@ final class CriticalChemicalModel {
                 concentrate(CENTRAL, .35 * effect);
                 width -= 4 * effect;
             }
+        }
+        double slow = Math.min(1, share(MEAD.anchor) / .10);
+        if (slow > 0) {
+            smear(.30 * slow, 2, 4);
+            centre += 2 * slow;
+            promoterCost -= .12 * slow;
         }
         if (spread > 0) smear(.24 * spread, -4, 4);
         promoterCost -= .22 * ignition;

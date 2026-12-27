@@ -611,10 +611,10 @@ public final class TestLabCriticalTask implements TestLabTask {
         if (!CriticalChemicalBlends.pairsWith("phenol", "creosote")
             || !CriticalChemicalBlends.pairsWith("methane", "gas_natural_gas"))
             return result(TestLabReport.Status.FAIL, "原生燃料搭配词条缺失");
-        // Two independent traits plus a fictional additive. Extra stock belongs to all three auxiliaries.
+        // Two fuel pairs, short mead and a fictional additive. Each auxiliary has surplus stock.
         CriticalChemicalBlends.Recipe recipe = new CriticalChemicalBlends.Recipe(
-            new String[] { "methane", "gas_natural_gas", "phenol", "creosote" },
-            new int[] { 7, 11, 4, 35 },
+            new String[] { "methane", "gas_natural_gas", "phenol", "creosote", "short.mead" },
+            new int[] { 7, 11, 4, 35, 70 },
             "oxygen",
             42,
             9,
@@ -647,7 +647,7 @@ public final class TestLabCriticalTask implements TestLabTask {
         for (String id : fuels) if (CriticalChemicalBlends.trait(id) == null) withoutTraits.add(id);
         production = String.format(
             Locale.ROOT,
-            "fuels=%d withoutTraits=%s oxidizers=%d specials=%d pairs=2 special=cryotheum multiplier=%.4f expectedEU=%s",
+            "fuels=%d withoutTraits=%s oxidizers=%d specials=%d pairs=2 mead=true special=cryotheum multiplier=%.4f expectedEU=%s",
             fuels.size(),
             withoutTraits,
             CriticalChemicalBlends.oxidizers()
@@ -671,7 +671,7 @@ public final class TestLabCriticalTask implements TestLabTask {
         BigInteger delta = WirelessNetworkManager.getUserEU(TestLabFixtures.OWNER)
             .subtract(wirelessBefore);
         if (!delta.equals(expectedWireless)) return result(TestLabReport.Status.FAIL, "化学无线增量不符 actual=" + delta);
-        return result(TestLabReport.Status.PASS, "双词条燃料实扣、三种辅料各余 3 L、400 tick 无线发电通过");
+        return result(TestLabReport.Status.PASS, "蜂蜜酒与两组燃料搭配实扣、三种辅料各余 3 L、400 tick 无线发电通过");
     }
 
     private TestLabReport.Result prepareStellar() throws Exception {

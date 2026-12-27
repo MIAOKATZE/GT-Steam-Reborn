@@ -7784,6 +7784,7 @@ gtsr.critical.deck.axis.3=抗爆
 gtsr.critical.deck.axis.4=需氧
 gtsr.critical.deck.axis.5=结焦
 gtsr.critical.deck.trait.evil=邪恶气体搭配邪恶原油可补强中段，|理想助燃分布变宽。
+gtsr.critical.deck.trait.mead=延缓放热，理想助燃分布右移。|少用助燃剂，蜂蜜酒供热占比|达到 10% 时效果最强。
 gtsr.critical.deck.trait.naq=节省氧化剂，增加助燃剂用量。|理想助燃分布向右移。
 gtsr.critical.deck.trait.b=RP-1 火箭燃料搭配重燃油可削平尖峰，|理想助燃分布变宽。
 gtsr.critical.deck.trait.d=浓缩肼火箭燃料搭配氢可节省助燃剂，|理想助燃分布向左移。

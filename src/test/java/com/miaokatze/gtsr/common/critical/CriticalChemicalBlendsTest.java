@@ -114,7 +114,12 @@ class CriticalChemicalBlendsTest {
                     count++;
                 }
             }
-            assertEquals(id.equals("naquadah gas") ? 0 : id.equals("gas_sulfuricgas") ? 2 : 1, count, id);
+            int expected = switch (id) {
+                case "naquadah gas", "short.mead" -> 0;
+                case "gas_sulfuricgas" -> 2;
+                default -> 1;
+            };
+            assertEquals(expected, count, id);
         }
         assertEquals("d", trait("hydrogen"));
         assertTrue(pairsWith("hydrogen", "fluid.rocketfuelmixd"));
@@ -129,6 +134,37 @@ class CriticalChemicalBlendsTest {
             assertFalse(pairsWith("hydrogen", other));
             assertFalse(pairsWith(other, "hydrogen"));
         }
+    }
+
+    @Test
+    void shortMeadScalesWithHeatRatherThanVolumeAndStopsAtTenPercent() {
+        assertEquals("mead", trait("short.mead"));
+        // 9 L of methane at 104 EU/L and 26 L of short mead at 4 EU/L give exactly 10% mead heat.
+        for (int amount = 1; amount <= 99; amount++) {
+            Recipe mix = new Recipe(
+                new String[] { "methane", "short.mead" },
+                new int[] { 9, amount },
+                "oxygen",
+                42,
+                9,
+                "",
+                0);
+            Result r = calculate(mix, 104, 4);
+            double centre = (r.idealPromoterX[0] + r.idealPromoterX[20]) / 2;
+            assertEquals(50 + 1.8 * Math.min(1, 40.0 * amount / (936 + 4 * amount)), centre, EPS);
+        }
+        Recipe mix = new Recipe(
+            new String[] { "methane", "gas_natural_gas", "phenol", "creosote", "short.mead" },
+            new int[] { 7, 11, 4, 35, 70 },
+            "oxygen",
+            42,
+            9,
+            "cryotheum",
+            3);
+        Result full = calculate(mix, 104, 20, 288, 8, 4);
+        assertArrayEquals(new int[] { 7, 11, 4, 35, 70, 54, 12, 4 }, full.ratio);
+        assertEquals(31.88483757144951, full.score, EPS);
+        assertEquals(BigInteger.valueOf(84_813), full.generatedEU(BigInteger.valueOf(2660)));
     }
 
     @Test

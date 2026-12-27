@@ -29,6 +29,7 @@ final class CriticalChemicalProfiles {
     static final Map<String, Oxidizer> OXIDIZERS = new LinkedHashMap<>();
     static final Map<String, Trait> TRAITS = new LinkedHashMap<>();
     static final Trait NEFARIOUS = trait("evil", "nefariousgas", "nefariousoil");
+    static final Trait MEAD = trait("mead", "short.mead");
     static final Trait NAQUADAH = trait("naq", "naquadah gas");
     static final Trait SPREAD = trait("b", "fluid.rocketfuelmixb", "liquid_heavy_fuel");
     static final Trait IGNITION = trait("d", "fluid.rocketfuelmixd", "hydrogen");
@@ -97,6 +98,7 @@ final class CriticalChemicalProfiles {
         fuel("jet fuel a", 31, 73, 82, 66, 85, 52);
         fuel("jet fuel no.3", 19, 47, 85, 53, 78, 46);
         fuel("naquadah gas", 94, 78, 91, 16, 100, 29);
+        fuel("short.mead", 42, 76, 12, 92, 14, 57);
 
         pair("naturalgas", Heat.SOFTEN, Bias.WIDEN, "methane", "gas_natural_gas");
         pair("lightoil", Heat.LATE, Bias.LEFT, "naphthenicacid", "liquid_light_oil");
@@ -156,7 +158,7 @@ final class CriticalChemicalProfiles {
         FUELS.put(id, new Fuel(FUELS.size(), stats));
     }
 
-    // The original six traits have bespoke effects that precede ordinary pair transformations.
+    // These traits have bespoke effects that precede ordinary pair transformations.
     private static Trait trait(String key, String anchor, String... partners) {
         return pair(key, null, null, anchor, partners);
     }

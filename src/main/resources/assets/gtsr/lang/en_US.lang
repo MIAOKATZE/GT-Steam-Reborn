@@ -7788,6 +7788,7 @@ gtsr.critical.deck.axis.3=Knock
 gtsr.critical.deck.axis.4=O2
 gtsr.critical.deck.axis.5=Coke
 gtsr.critical.deck.trait.evil=Nefarious Gas and Oil shift heat to the middle|and widen the ideal promoter distribution.
+gtsr.critical.deck.trait.mead=Delays heat and shifts the ideal|ellipse right. Uses less promoter.|Full effect at 10% heat share.
 gtsr.critical.deck.trait.naq=Saves oxidizer, uses more promoter.|Moves the ideal ellipse right.
 gtsr.critical.deck.trait.b=RP-1 and Heavy Fuel soften peaks|and widen the ideal ellipse.
 gtsr.critical.deck.trait.d=Dense Hydrazine and Hydrogen save promoter|and move the ideal ellipse left.
