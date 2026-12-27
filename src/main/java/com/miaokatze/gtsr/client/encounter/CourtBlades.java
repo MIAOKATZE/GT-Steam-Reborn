@@ -9,7 +9,6 @@ import java.util.List;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.entity.RenderManager;
 
-import org.joml.Vector3d;
 import org.lwjgl.opengl.GL11;
 
 import com.github.bsideup.jabel.Desugar;
@@ -31,7 +30,7 @@ final class CourtBlades {
         { -123, 45, 1.41, .96, .94, 20, 64, .28 }, { 128, 56, 1.61, 1.22, .79, 24, 63, -.24 },
         { -24, 48, 1.49, 1.1, .94, 26, 66, -.94 }, { 45, 67, 1.26, 1.41, .95, 28, 66, .84 },
         { -149, 18, 1.19, 1.22, .85, 15, 62, -.31 }, { 52, 49, 1.39, 1.13, .91, 19, 63, .04 },
-        { -5.2, 37, .854, 1.31, 1.07, 26, 66, -.29 } };
+        { -3.3, 37, .54, 1.31, 1.07, 26, 66, -.29 } };
 
     @Desugar
     private record Vertex(double x, double y, double z, int color) {}
@@ -105,10 +104,170 @@ final class CourtBlades {
         return t * t * (3 - 2 * t);
     }
 
+    static final int LEAD = 17;
+    static final int ARREST = 74;
+
+    // Keep perspective, the blade, and the light in one clock. The incoming wake is suspended
+    // in the same instant as the steel, right up to the authoritative STRIKE.
+    static double sampleTime(double tick) {
+        return tick < CourtClock.RESUME ? Math.min(tick, ARREST) : tick;
+    }
+
     static double distance(int index, double tick) {
         double[] key = BANK[index];
         if (tick >= CourtClock.RESUME) return -.17 - 1.17 * (tick - CourtClock.RESUME);
-        return key[5] + (key[2] - key[5]) * Math.pow(unit((tick - key[6]) / 8), 1.48);
+        double u = unit((tick - key[6]) / 8);
+        // Launch at speed, cross the last few blocks in the visible portion of the flight.
+        // Non-zero terminal speed: the point stops on a single frame, with no easing out.
+        return key[2] + (key[5] - key[2]) * (1 - u) * (1 - .78 * u);
+    }
+
+    static double stroke(int index, double tick, boolean eyes) {
+        double d = distance(index, tick);
+        if (!eyes || tick < CourtClock.RESUME) return d;
+        double f = unit(.27 + .88 * (tick - CourtClock.RESUME));
+        return BANK[index][2] * (1 - f) + d * f;
+    }
+
+    // The straight arrival path sits below the tall hilt. Even while distant, the
+    // point has to clear the boss bar. It converges exactly at the original arrest.
+    static double baseHeight(int index, double along) {
+        double height = PATHS[index].height;
+        return index == LEAD ? height - .318 * Math.max(0, along - BANK[index][2]) : height;
+    }
+
+    static double tipSlope(double tick) {
+        double along = distance(LEAD, tick);
+        Path p = PATHS[LEAD];
+        return (baseHeight(LEAD, along) + p.sb * along) / (p.dz * along);
+    }
+
+    private static double roll(int i, double u) {
+        return BANK[i][7] + (1 - u) * (1.38 + i * .12);
+    }
+
+    /** World-space axis, shared by both cameras. A separate screen-space formation loses depth. */
+    private static final class Path {
+
+        final double sa, ca, sb, cb, height;
+        final double dx, dz;
+
+        Path(double[] key) {
+            double a = Math.toRadians(key[0]), b = Math.toRadians(key[1]);
+            sa = Math.sin(a);
+            ca = Math.cos(a);
+            sb = Math.sin(b);
+            cb = Math.cos(b);
+            dx = -sa * cb;
+            dz = ca * cb;
+            height = key[3] - 1.62;
+        }
+
+        void put(Tessellator t, double base, double along, double right, double up, Vertex v, boolean eyes) {
+            double forward = cb * along - sb * up;
+            double x = ca * right - sa * forward;
+            double y = base + cb * up + sb * along;
+            double z = sa * right + ca * forward;
+            if (eyes) t.addVertexWithUV(x, y, z, v.x, v.z);
+            else t.addVertex(x, y, z);
+        }
+
+        // Start at the moving tip and skim each bevel in its local roll. In the view
+        // down the point, disconnected straight filaments would look like floating rods.
+        void edgeLight(TechniqueLight light, int i, double head, double level, double u, double gain) {
+            boolean lead = i == LEAD;
+            double a = roll(i, u), right = Math.cos(a), up = Math.sin(a);
+            double rx = ca * right + sa * sb * up, ry = cb * up, rz = sa * right - ca * sb * up;
+            double x = dx * head, y = level + sb * head, z = dz * head;
+            double scale = BANK[i][4] * (1 + .33 * (1 - ease(u)));
+            double along = 1.34 * scale;
+            // The light stays at the edge of the original silhouette. At half a block,
+            // a free orbit around the blade would read as a second, glowing outline.
+            for (int side = -1; side <= 1; side += 2) {
+                double w = side * scale * (lead ? .143 : .242);
+                double flare = w * 1.51;
+                light.curve(
+                    TechniqueLight.PRISM,
+                    lead && side > 0 ? 0xFFDB8C : 0x72DBFF,
+                    gain * (lead ? .225 : .151),
+                    x,
+                    y,
+                    z,
+                    x + dx * along + rx * w,
+                    y + sb * along + ry * w,
+                    z + dz * along + rz * w,
+                    x + dx * along * 2 + rx * flare,
+                    y + sb * along * 2 + ry * flare,
+                    z + dz * along * 2 + rz * flare,
+                    lead ? .042 : .064,
+                    .084);
+            }
+        }
+
+        void wake(TechniqueLight light, int i, double tick, boolean eyes) {
+            double[] key = BANK[i];
+            double move = tick - key[6];
+            double age = tick - CourtClock.RESUME;
+            if (move < -3 || age >= 6) return;
+            double gain = ease((move + 3) / 3) * (1 - ease(age / 6));
+            double distance = stroke(i, tick, eyes);
+            double head = Math.max(eyes ? .36 : .06, distance);
+            double height = baseHeight(i, distance);
+            double reach = 3.7 + 7.5 * unit(move / 5) + (age >= 0 ? age * .88 : 0);
+            boolean lead = i == LEAD;
+            double w = lead ? .77 : .58;
+            double kick = age >= 0 ? 1 - ease(age / 3.8) : 0;
+            double intensity = gain * (.61 + .22 * Math.cos(i * 5.2) + .46 * kick);
+            double from = head + (age >= 0 ? .05 : .63);
+            double to = head + reach;
+            light.beam(
+                TechniqueLight.PRISM,
+                lead ? 0xACF9FF : 0x74D7FA,
+                intensity,
+                dx * from,
+                height + sb * from,
+                dz * from,
+                dx * to,
+                height + sb * to,
+                dz * to,
+                .135 + .14 * kick,
+                w * 1.35);
+            double wind = unit(move / 8);
+            if (eyes) {
+                if (age < 0 && (lead || i < 7)) edgeLight(light, i, head, height, wind, gain);
+                return;
+            }
+            int count = lead ? 5 : 1;
+            for (int j = 0; j < count; j++) {
+                double a = key[7] + 2.61 * j + i * 1.5 + wind * 2.35;
+                double start = head + (.16 + .34 * (j % 3) + .14 * (i % 4));
+                double end = start + (lead ? 3.4 : 2.6) + 1.3 * (j % 2) + 3 * kick;
+                double length = .093 + .057 * (j % 3) + .041 * (i % 3);
+                double s = Math.sin(a) * length, c = Math.cos(a) * length;
+                double back = a + (j % 2 == 0 ? .64 : -.73);
+                double y = Math.sin(back) * w, x = Math.cos(back) * w;
+                light.beam(
+                    TechniqueLight.SPARK,
+                    lead && j % 3 == 0 ? 0xFFD798 : 0x96F3FF,
+                    (lead ? .8 : .47) * gain,
+                    dx * start + ca * c + sa * sb * s,
+                    height + sb * start + cb * s,
+                    dz * start + sa * c - ca * sb * s,
+                    dx * end + ca * x + sa * sb * y,
+                    height + sb * end + cb * y,
+                    dz * end + sa * x - ca * sb * y,
+                    lead ? .034 : .029,
+                    .048);
+            }
+        }
+    }
+
+    private static final Path[] PATHS = paths();
+
+    private static Path[] paths() {
+        Path[] paths = new Path[BANK.length];
+        for (int i = 0; i < paths.length; i++) paths[i] = new Path(BANK[i]);
+        return paths;
     }
 
     static void draw(Subject actor, double tick, boolean firstPerson, double distanceSquared) {
@@ -145,182 +304,50 @@ final class CourtBlades {
                 GL11.glEnable(GL11.GL_DEPTH_TEST);
                 GL11.glDepthMask(true);
                 GL11.glDisable(GL11.GL_BLEND);
+                tick = sampleTime(tick);
                 Tessellator t = Tessellator.instance;
-                if (firstPerson) {
-                    closeUp(actor, tick, t);
-                    return;
+                if (tick < CourtClock.RESUME + (firstPerson ? 4 : 12)) {
+                    t.startDrawing(GL11.GL_TRIANGLES);
+                    t.setBrightness(0xF000F0);
+                    for (int i = 0; i < BANK.length; i++) {
+                        if (distant && (i & 1) != 0) continue;
+                        blade(t, i, tick, firstPerson, distant);
+                    }
+                    boolean bound = firstPerson && CourtStillness.steel(actor, tick)
+                        || !distant && TechniqueMaterial.STEEL.bind(tick, ease(1 - Math.abs(tick - 108.5) / 3.5));
+                    try {
+                        t.draw();
+                    } finally {
+                        if (bound) ShaderProgram.unbind();
+                    }
                 }
-                t.startDrawing(GL11.GL_TRIANGLES);
-                t.setBrightness(0xF000F0);
-                for (int i = 0; i < BANK.length; i++) {
-                    if (distant && (i & 1) != 0) continue;
-                    blade(t, i, tick, distant);
+                if (!distant) {
+                    if (tick <= 70) sockets(t, tick);
+                    if (tick < CourtClock.RESUME + 6) {
+                        GL11.glDepthMask(false);
+                        GL11.glEnable(GL11.GL_BLEND);
+                        try (TechniqueLight light = TechniqueLight.begin(tick)) {
+                            for (int i = 0; i < PATHS.length; i++) PATHS[i].wake(light, i, tick, firstPerson);
+                        }
+                    }
                 }
-                boolean bound = !distant && TechniqueMaterial.STEEL.bind(tick, ease(1 - Math.abs(tick - 108.5) / 3.5));
-                try {
-                    t.draw();
-                } finally {
-                    if (bound) ShaderProgram.unbind();
-                }
-                if (!distant) trails(t, tick);
             } finally {
                 GL11.glPopMatrix();
             }
         }
     }
 
-    // Directions in the captive's eye frame. The eight forward blades reveal their full facets as they arrive.
-    // The remaining blades surround the actor behind the camera and remain part of the world-space formation.
-    private static final Approach[] FRONT = { new Approach(0, .103, .179, .57, .84),
-        new Approach(1, .286, .081, 1.08, .54), new Approach(2, -.42, .122, -1.31, .44),
-        new Approach(3, .573, -.057, 1.84, -.33), new Approach(4, -.537, -.042, -1.76, -.27),
-        new Approach(5, .184, -.117, 1.01, -.72), new Approach(6, -.241, -.17, -.81, -.79),
-        new Approach(17, -.043, .033, -.65, .69) };
-
-    private static final class Approach {
-
-        final int slot;
-        final double[] key;
-        final Vector3d rest, launch, axis, tip = new Vector3d(), forward = new Vector3d(), side = new Vector3d(),
-            normal = new Vector3d();
-        double gain, size, breadth;
-
-        Approach(int slot, double x, double y, double dx, double dy) {
-            this.slot = slot;
-            key = BANK[slot];
-            rest = new Vector3d(x, y, 1).normalize(key[2]);
-            launch = new Vector3d(.66 * x + .26 * dx, .66 * y + .26 * dy, 1).normalize(key[5]);
-            axis = new Vector3d(dx, dy, 1).normalize();
-        }
-
-        void pose(double tick) {
-            double u = unit((tick - key[6]) / 8);
-            gain = ease((tick - 49 - slot % 4) / (key[6] - 50 - slot % 4));
-            double behind = 1 - ease(u);
-            // Spread the tenfold change of apparent size over the flight. The final sample stops dead.
-            double travel = Math.pow(key[2] / key[5], u * u);
-            double left = (key[5] * travel - key[2]) / (key[5] - key[2]);
-            tip.set(rest)
-                .lerp(launch, left);
-            forward.set(axis)
-                .add(-.27 * axis.x * behind, .24 * behind, -.13 * (1 - behind))
-                .normalize();
-            side.set(-forward.y, forward.x, 0)
-                .normalize();
-            normal.set(forward)
-                .cross(side);
-            double roll = key[7] * .47 + behind * (1.16 + .031 * slot);
-            double c = Math.cos(roll), s = Math.sin(roll);
-            side.mul(c)
-                .fma(s, normal);
-            normal.set(forward)
-                .cross(side);
-            size = key[4] * gain * (.73 + 2.2 * behind);
-            breadth = size * (slot == 17 ? 1.02 : .76);
-            if (tick >= CourtClock.RESUME) {
-                // Pass through in one stroke. Collapse the bevel before it can cross the viewpoint.
-                double strike = unit(.39 + (tick - CourtClock.RESUME) / 2.14);
-                double focus = (1 - strike) * (1 - strike);
-                tip.mul(focus, focus, 1 - .67 * strike);
-                breadth *= 1 - ease((strike - .58) / .42);
-            }
-        }
-
-        void mesh(Tessellator t) {
-            if (breadth < .002) return;
-            for (Vertex v : MESH) {
-                double x = breadth * v.x, y = breadth * v.y, z = size * v.z;
-                t.setColorOpaque_I(v.color);
-                t.addVertexWithUV(
-                    tip.x + x * side.x + y * normal.x + z * forward.x,
-                    tip.y + x * side.y + y * normal.y + z * forward.y,
-                    tip.z + x * side.z + y * normal.z + z * forward.z,
-                    v.x,
-                    v.z);
-            }
-        }
-
-        void glint(TechniqueLight light, double tick) {
-            if (gain < .002) return;
-            double age = tick - CourtClock.RESUME;
-            double x = tip.x, y = tip.y, z = tip.z;
-            if (age >= 0) {
-                // A moving point, never a near-plane quad. Each trace leaves the eye on the same downbeat.
-                double fade = 1 - ease(age / 5);
-                double q = .012 + .31 * Math.max(0, age - .98);
-                double reach = 3.65;
-                light.beam(
-                    TechniqueLight.PRISM,
-                    0xC7F8FF,
-                    fade,
-                    x + forward.x * q,
-                    y + forward.y * q,
-                    z + forward.z * q,
-                    x + forward.x * reach,
-                    y + forward.y * reach,
-                    z + forward.z * reach,
-                    .082 * fade,
-                    .23);
-                return;
-            }
-            double arrest = ease(1 - Math.abs(tick - key[6] - 8) / 2.2);
-            double tension = ease((age + 6) / 5);
-            double energy = gain * (.31 + .68 * arrest + .53 * tension);
-            double radius = z * (.033 + .029 * tension + .025 * arrest);
-            int rgb = tension > .22 ? 0xFFE7BD : ICE;
-            light.vertex(TechniqueLight.FLARE, rgb, energy, x - radius, y - radius, z, 0, -1);
-            light.vertex(TechniqueLight.FLARE, rgb, energy, x + radius, y - radius, z, 1, -1);
-            light.vertex(TechniqueLight.FLARE, rgb, energy, x + radius, y + radius, z, 1, 1);
-            light.vertex(TechniqueLight.FLARE, rgb, energy, x - radius, y + radius, z, 0, 1);
-        }
-    }
-
-    private static void closeUp(Subject actor, double tick, Tessellator t) {
-        if (tick >= CourtClock.RESUME + 5) return;
-        for (Approach blade : FRONT) blade.pose(tick);
-        if (tick < CourtClock.RESUME + 1.5) {
-            t.startDrawing(GL11.GL_TRIANGLES);
-            t.setBrightness(0xF000F0);
-            for (Approach blade : FRONT) blade.mesh(t);
-            boolean shader = CourtStillness.steel(actor, tick) || TechniqueMaterial.STEEL.bind(tick, 0);
-            try {
-                t.draw();
-            } finally {
-                if (shader) ShaderProgram.unbind();
-            }
-        }
-        try (TechniqueLight light = TechniqueLight.begin(tick)) {
-            for (Approach blade : FRONT) blade.glint(light, tick);
-        }
-    }
-
-    /** One transparent batch for the distant sockets and the burst as the suspended blades resume. */
-    private static void trails(Tessellator b, double tick) {
-        if (tick > 70 && tick < 103 || tick >= 117) return;
+    private static void sockets(Tessellator b, double tick) {
         GL11.glDepthMask(false);
         GL11.glEnable(GL11.GL_BLEND);
         GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE);
         b.startDrawingQuads();
         b.setBrightness(0xF000F0);
-        double burst = ease((tick - 103) / 5) * (1 - ease((tick - 108) / 9));
         for (int i = 0; i < BANK.length; i++) {
             double[] key = BANK[i];
-            double a = Math.toRadians(key[0]), e = Math.toRadians(key[1]);
-            double sa = Math.sin(a), ca = Math.cos(a), sb = Math.sin(e), cb = Math.cos(e);
-            double y = key[3] - 1.62;
-            if (burst > 0) {
-                double head = Math.max(.72, distance(i, tick) + .34);
-                double tail = head + (1.4 + 7 * burst) * (1 + .12 * (i % 3));
-                double width = .014 + .071 * burst;
-                double x = -sa * cb, z = ca * cb;
-                b.setColorRGBA_I(0xD6FAFF, (int) (195 * burst));
-                b.addVertex(x * head - ca * width, y + sb * head, z * head - sa * width);
-                b.addVertex(x * head + ca * width, y + sb * head, z * head + sa * width);
-                b.setColorRGBA_I(0x61CBDC, 0);
-                b.addVertex(x * tail + ca * width, y + sb * tail, z * tail + sa * width);
-                b.addVertex(x * tail - ca * width, y + sb * tail, z * tail - sa * width);
-                continue;
-            }
+            Path p = PATHS[i];
+            double sa = p.sa, ca = p.ca, sb = p.sb, cb = p.cb;
+            double y = baseHeight(i, key[5]);
             double strength = ease((tick - 49 - i % 4) / 6) * ease((key[6] + 4 - tick) / 4);
             if (strength < .005) continue;
             double radius = 1.31 * strength;
@@ -344,7 +371,7 @@ final class CourtBlades {
         b.draw();
     }
 
-    private static void blade(Tessellator t, int index, double tick, boolean distant) {
+    private static void blade(Tessellator t, int index, double tick, boolean eyes, boolean distant) {
         double[] key = BANK[index];
         double start = 49 + index % 4;
         double age = tick - CourtClock.RESUME;
@@ -352,29 +379,24 @@ final class CourtBlades {
         double gain = ease((tick - start) / (key[6] - 1 - start)) * (1 - ease((age - 3) / (5 + index % 5)));
         if (gain < .001) return;
         double scale = gain * key[4] * (1 + .33 * (1 - ease(u)));
-        double width = scale * (index == 17 ? .41 : 1);
-        double roll = key[7] + (1 - ease(u)) * (1.38 + index * .12);
-        double a = Math.toRadians(key[0]), b = Math.toRadians(key[1]);
-        double sa = Math.sin(a), ca = Math.cos(a), sb = Math.sin(b), cb = Math.cos(b);
+        double width = scale * (index == LEAD ? .56 : 1);
+        double roll = roll(index, u);
         double sr = Math.sin(roll), cr = Math.cos(roll);
-        double distance = distance(index, tick);
+        double distance = stroke(index, tick, eyes);
+        // The first-person near plane opens only on release. The sharp point passes
+        // below the eye, the cross-guard then disappears behind it, never across the lens.
+        double near = eyes && age >= 0 ? .24 + .52 * age : 0;
+        if (near > 0 && distance + 4.99 * scale < near) return;
+        if (near > 0) width *= (1 - .57 * ease(age / 1.08));
+        Path path = PATHS[index];
+        double base = baseHeight(index, distance);
         for (Vertex v : distant ? DISTANT : MESH) {
             double along = distance + scale * v.z;
-            double right = (cr * v.x - sr * v.y) * width;
-            double up = (sr * v.x + cr * v.y) * width;
-            double forward = cb * along - sb * up;
-            int color = age >= 0 && age < 1 && v.color == JADE ? ICE : v.color;
-            t.setColorOpaque_I(color);
-            t.addVertex(ca * right - sa * forward, key[3] - 1.62 + cb * up + sb * along, sa * right + ca * forward);
+            double aperture = near > 0 ? ease((along - near) / (.38 + near * .56)) : 1;
+            double right = (cr * v.x - sr * v.y) * width * aperture;
+            double up = (sr * v.x + cr * v.y) * width * aperture;
+            t.setColorOpaque_I(age >= 0 && age < 1 && v.color == JADE ? ICE : v.color);
+            path.put(t, base, Math.max(near, along), right, up, v, eyes);
         }
-        if (u <= 0 || u >= 1) return;
-        // The wake ends exactly on the first stationary sample.
-        double head = distance + scale * 4.78;
-        double tail = head + 8.74 * u;
-        t.setColorOpaque_I(ICE);
-        t.addVertex(-sa * cb * head - ca * .04, key[3] - 1.62 + sb * head, ca * cb * head - sa * .04);
-        t.addVertex(-sa * cb * head + ca * .04, key[3] - 1.62 + sb * head, ca * cb * head + sa * .04);
-        t.setColorOpaque_I(JADE);
-        t.addVertex(-sa * cb * tail, key[3] - 1.62 + sb * tail, ca * cb * tail);
     }
 }

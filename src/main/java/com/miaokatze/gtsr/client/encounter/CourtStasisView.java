@@ -390,7 +390,7 @@ public final class CourtStasisView {
             && mc.renderViewEntity == eyes.actor
             && eyes.eligible(eyes.actor)) {
             double t = eyes.visualTime(event.partialTicks);
-            if (!CourtStillness.draw(eyes.subject, t)) {
+            if (!CourtStillness.draw(eyes.subject, CourtBlades.sampleTime(t))) {
                 try (GlScope ignored = new GlScope()) {
                     CourtFront.horizon(t);
                 }

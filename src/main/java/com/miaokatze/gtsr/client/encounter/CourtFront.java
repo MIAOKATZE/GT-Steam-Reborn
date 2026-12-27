@@ -54,29 +54,7 @@ final class CourtFront {
         GL11.glEnable(GL11.GL_DEPTH_TEST);
         GL11.glDepthMask(true);
         GL11.glDisable(GL11.GL_BLEND);
-        b.startDrawing(GL11.GL_TRIANGLES);
-        b.setBrightness(0xF000F0);
-        for (int i = 0; i < CHIPS.length; i += distant ? 4 : 1) {
-            Chip c = CHIPS[i];
-            double u = (age + c.start) / c.life;
-            if (u <= 0 || u >= 1) continue;
-            double arch = 4 * u * (1 - u);
-            double radius = 1.14 + u * (2 - u) * c.travel + age * .52;
-            double x = c.x * radius, z = c.z * radius;
-            double size = .49 * c.scale * arch, y = .10 + arch * (c.height + .06 * age);
-            double rx = size * c.x, rz = size * c.z;
-            for (int sign = -1; sign <= 1; sign += 2) {
-                b.setColorOpaque_I(sign > 0 ? 0xAEC8CF : 0x31444D);
-                b.addVertex(x - rx, y + .14 * size, z - rz);
-                b.addVertex(x + rz * .48, y, z - rx * .48);
-                b.addVertex(x + rx, y + sign * .57 * size, z + rz);
-                b.setColorOpaque_I(sign > 0 ? 0x416576 : 0x657B84);
-                b.addVertex(x - rx, y + .14 * size, z - rz);
-                b.addVertex(x - rz * .48, y + .18 * size, z + rx * .48);
-                b.addVertex(x + rx, y + sign * .57 * size, z + rz);
-            }
-        }
-        b.draw();
+        if (age < 8) chips(b, age, distant);
         double p = time / (tick < CourtClock.RESUME ? 9 : 22);
         if (p < 0 || p >= 1) return;
         GL11.glDepthMask(false);
@@ -87,6 +65,50 @@ final class CourtFront {
         double wave = p * (2 - p);
         ring(b, .34 + 16 * wave, .18 + wave * .24, (1 - p) * .7);
         if (!distant) ring(b, .18 + 13 * wave, .073, 1 - p);
+        b.draw();
+    }
+
+    private static void chips(Tessellator b, double age, boolean distant) {
+        b.startDrawing(GL11.GL_TRIANGLES);
+        b.setBrightness(0xF000F0);
+        double kick = Math.max(0, age);
+        double fade = Math.min(1, (8 - kick) * .2);
+        for (int i = 0; i < CHIPS.length; i += distant ? 4 : 1) {
+            Chip c = CHIPS[i];
+            double u = (age + c.start) / c.life;
+            if (u <= 0 || u >= 1) continue;
+            double arch = 4 * u * (1 - u);
+            double radius = 1.14 + u * (2 - u) * c.travel + age * .52 + kick * (.23 + .09 * c.travel - .042 * kick);
+            double x = c.x * radius, z = c.z * radius;
+            double size = c.scale * arch * fade, y = .10 + arch * (c.height + kick * (.18 - .019 * kick));
+            // Freeze the original orbital sample. At release the shard tumbles about its tangential axis.
+            double spin = kick * (.41 + .11 * c.travel) * ((i & 1) == 0 ? 1 : -1);
+            double along = kick == 0 ? size : size * Math.cos(spin);
+            double lift = kick == 0 ? 0 : size * Math.sin(spin);
+            double rx = along * c.x, rz = along * c.z;
+            double sx = size * .48 * c.z, sz = -size * .48 * c.x;
+            // Two asymmetric ridges close the thin broken edge. The larger faces point inward.
+            for (int sign = -1; sign <= 1; sign += 2) {
+                double ridge = .56 * along - sign * .57 * lift;
+                double px = x + ridge * c.x, py = y + .56 * lift + sign * .57 * along, pz = z + ridge * c.z;
+                b.setColorOpaque_I(sign > 0 ? 0xB1F3F6 : 0x27748B);
+                b.addVertex(x - rx, y - lift, z - rz);
+                b.addVertex(x + sx, y, z + sz);
+                b.addVertex(px, py, pz);
+                b.setColorOpaque_I(sign > 0 ? 0x416576 : i % 5 == 0 ? 0xD6AF7D : 0x1D304C);
+                b.addVertex(x - sx, y, z - sz);
+                b.addVertex(x - rx, y - lift, z - rz);
+                b.addVertex(px, py, pz);
+                b.setColorOpaque_I(sign > 0 ? 0x71BBC4 : 0x14243B);
+                b.addVertex(x + sx, y, z + sz);
+                b.addVertex(x + rx, y + lift, z + rz);
+                b.addVertex(px, py, pz);
+                b.setColorOpaque_I(sign > 0 ? 0xE0FAF4 : 0x355074);
+                b.addVertex(x + rx, y + lift, z + rz);
+                b.addVertex(x - sx, y, z - sz);
+                b.addVertex(px, py, pz);
+            }
+        }
         b.draw();
     }
 

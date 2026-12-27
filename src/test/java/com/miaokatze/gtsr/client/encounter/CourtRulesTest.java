@@ -151,16 +151,49 @@ class CourtRulesTest {
         for (int t = 0; t < 168; t++) assertEquals(t >= 48 && t < 108, CourtClock.stopped(t));
         for (int i = 0; i < 18; i++) {
             double gap = CourtBlades.distance(i, 75);
-            assertTrue(gap >= .85 && gap < 1.7);
+            if (i == CourtBlades.LEAD) assertEquals(.54, gap, 1.e-7);
+            else assertTrue(gap >= 1 && gap < 1.7);
             double previous = Double.POSITIVE_INFINITY;
             for (double t = 48; t < 108; t += .25) {
                 double value = CourtBlades.distance(i, t);
-                assertTrue(value > .85 && value <= previous);
+                assertTrue(value >= gap && value <= previous);
                 if (t >= 75) assertEquals(gap, value);
                 previous = value;
             }
             assertTrue(CourtBlades.distance(i, 108) < 0);
         }
+    }
+
+    @Test
+    void centerPointStaysBelowTheBossBarThroughoutItsFlight() {
+        // 70 degree vertical FOV, including an allowance for the status badge.
+        double last = .54;
+        for (double t = 66; t <= 74; t += .0625) {
+            double slope = CourtBlades.tipSlope(t);
+            assertTrue(slope > 0 && slope < last);
+            last = slope;
+        }
+        assertTrue(last < .05);
+        assertEquals(last, CourtBlades.tipSlope(107.99));
+    }
+
+    @Test
+    void arrestLocksTheMovingSteelAndItsWakeOnTheSameSample() {
+        int close = 0;
+        for (int i = 0; i < 18; i++) {
+            double stop = CourtBlades.distance(i, 74);
+            if (stop < 1) close++;
+            for (double t = 74; t < 108; t += .125) {
+                assertEquals(74, CourtBlades.sampleTime(t));
+                assertEquals(stop, CourtBlades.stroke(i, t, true));
+                assertEquals(stop, CourtBlades.stroke(i, t, false));
+            }
+            assertTrue(CourtBlades.stroke(i, 108, true) < stop);
+            assertEquals(CourtBlades.distance(i, 109), CourtBlades.stroke(i, 109, true));
+        }
+        assertEquals(1, close);
+        assertEquals(108, CourtBlades.sampleTime(108));
+        assertTrue(CourtBlades.stroke(CourtBlades.LEAD, 73.75, true) > .69);
     }
 
     @Test

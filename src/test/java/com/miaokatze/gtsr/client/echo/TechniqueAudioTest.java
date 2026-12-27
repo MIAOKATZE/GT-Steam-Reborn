@@ -350,7 +350,23 @@ class TechniqueAudioTest {
             count += track.sounds.size();
         }
         assertEquals(62, TechniqueScore.values().length);
-        assertEquals(550, count);
+        assertEquals(551, count);
+    }
+
+    @Test
+    void firstRushHasAWeightAndTheHeldSteelIsSilentUntilTheFinalBreath() {
+        Track rush = new Track(TechniqueScore.C11);
+        rush.send(0, 0, CourtClock.end(CourtClock.STASIS), 0);
+        for (int t = 0; t <= 101; t++) {
+            int before = rush.sounds.size();
+            rush.advance(t);
+            if (t == 58) assertEquals(
+                Arrays.asList("entity.do-01.impact", "king.orbit.pass"),
+                rush.sounds.subList(before, rush.sounds.size()));
+            if (t == 74)
+                assertEquals(Arrays.asList("entity.do-02.key"), rush.sounds.subList(before, rush.sounds.size()));
+            if (t > 74) assertEquals(before, rush.sounds.size());
+        }
     }
 
     @Test

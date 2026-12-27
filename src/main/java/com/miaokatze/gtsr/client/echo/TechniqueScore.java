@@ -313,8 +313,8 @@ enum TechniqueScore {
     // The two wings fly for eight ticks. The centre blade hangs in silence until the release edge.
     C11(COURT, cue(0, 0, 0, At.BODY, "entity.do-01.boundary_erasure", .84, .96),
         cue(0, 0, 29, At.EAR, "entity.do-01.hush", .67, 1), cue(0, 0, 48, At.EAR, "entity.do-01.lock", .63, 1.08),
-        cue(0, 0, 58, At.LEFT, "king.orbit.pass", .85, .89), cue(0, 0, 60, At.RIGHT, "king.orbit.pass", .81, 1.07),
-        cue(0, 0, 66, At.LEFT, "entity.do-02.blade", .43, .92),
+        cue(0, 0, 58, At.MID, "entity.do-01.impact", .62, .74), cue(0, 0, 58, At.LEFT, "king.orbit.pass", .85, .89),
+        cue(0, 0, 60, At.RIGHT, "king.orbit.pass", .81, 1.07), cue(0, 0, 66, At.LEFT, "entity.do-02.blade", .43, .92),
         cue(0, 0, 68, At.RIGHT, "entity.do-02.blade", .41, 1.14), cue(0, 0, 74, At.MID, "entity.do-02.key", .54, .93),
         cue(0, 0, 102, At.EAR, "king.plunge", .4, 1.17), cue(1, 0, 0, At.EAR, "entity.do-01.sentence", .78, .9),
         cue(1, 0, 0, At.MARK, "colossus.bedrock", .56, .84), cue(1, 0, 0, At.MID, "entity.do-02.blade", .5, .75)),
