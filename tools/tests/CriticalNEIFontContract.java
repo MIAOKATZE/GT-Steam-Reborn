@@ -105,7 +105,7 @@ class CriticalNEIFontRuntime {
             for(String key:List.of("efficiency","input_heat","output_heat")) {
                 String prefix="gtsr.critical.nei.simple.chemical."+key+"=";
                 String format=locale.stream().filter(s->s.startsWith(prefix)).findFirst().orElseThrow().substring(prefix.length());
-                String value=String.format(Locale.ROOT,format,key.equals("efficiency")?"100":"123,456,789,012,345,678");
+                String value=String.format(Locale.ROOT,format,key.equals("efficiency")?"1000.0":"123,456,789,012,345,678");
                 var lines=font.listFormattedStringToWidth(value,com.miaokatze.gtsr.api.recipe.CriticalNEILayout.CHEMICAL_TEXT_WIDTH);
                 chemicalLines+=lines.size();
                 for(String resultLine:lines)if(font.getStringWidth(resultLine)>140)
@@ -114,10 +114,15 @@ class CriticalNEIFontRuntime {
             }
             if(com.miaokatze.gtsr.api.recipe.CriticalNEILayout.CHEMICAL_TEXT_Y+(chemicalLines-1)*11+9>174)
                 throw new AssertionError("Chemical results leave card: "+lang+" lines="+chemicalLines);
+            int labelCenter=com.miaokatze.gtsr.api.recipe.CriticalNEILayout.CHEMICAL_BAR_X
+                +com.miaokatze.gtsr.api.recipe.CriticalNEILayout.CHEMICAL_BAR_WIDTH;
+            int inputEnd=0;
             for(String key:List.of("inputs","bar")) {
                 String prefix="gtsr.critical.nei.simple.chemical."+key+"=";
                 String value=locale.stream().filter(s->s.startsWith(prefix)).findFirst().orElseThrow().substring(prefix.length());
-                if(font.getStringWidth(value)>(key.equals("inputs")?81:66))
+                int width=font.getStringWidth(value);
+                if(key.equals("inputs"))inputEnd=com.miaokatze.gtsr.api.recipe.CriticalNEILayout.INPUT_X+width;
+                else if(inputEnd+2>labelCenter-width/2||labelCenter+(width+1)/2>162)
                     throw new AssertionError("Chemical label crosses efficiency heading or card: "+lang);
                 checks++;
             }
@@ -159,7 +164,7 @@ class CriticalNEIFontRuntime {
                     :key.endsWith("stellar.voltage")?String.format(Locale.ROOT,format,"MAX")
                     :key.endsWith("stellar.voltage_amps")||key.endsWith("chemical.equivalent_amps")?String.format(Locale.ROOT,format,"MAX","1,165")
                     :key.endsWith("chemical.average")?String.format(Locale.ROOT,format,"5,664,600")
-                    :key.endsWith("chemical.efficiency")?String.format(Locale.ROOT,format,100)
+                    :key.endsWith("chemical.efficiency")?String.format(Locale.ROOT,format,"1000.0")
                     :key.endsWith("chemical.input_heat")?String.format(Locale.ROOT,format,"1,234,567")
                     :key.endsWith("chemical.output_heat")?String.format(Locale.ROOT,format,"123,456,700")
                     :key.endsWith("chemical.equivalent_tier")?String.format(Locale.ROOT,format,"ZPM")

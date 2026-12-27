@@ -268,7 +268,8 @@ public final class ReviewedTooltipCatalogContract {
                 TooltipChart chart = GTSRReviewedCurve.chart(b);
                 if (fusion) {
                     check(
-                        chart.x(chart.probeIndex) == 8192 && chart.value(0, chart.probeIndex) == 25,
+                        chart.x(chart.probeIndex) == 8192 && chart.value(0, chart.probeIndex) == 25
+                            && "25%".equals(chart.readouts.get(0)),
                         "Fusion midpoint");
                     check(chart.x(chart.points() - 1) == CriticalStellarPolicy.MAX_PARALLEL, "Fusion limit");
                     for (int j = 0; j < chart.points(); j++) {
@@ -318,11 +319,15 @@ public final class ReviewedTooltipCatalogContract {
             chart = GTSRReviewedCurve
                 .legacyPromoter(chart.title, chart.xAxis, chart.yAxis, chart.legends, colors, xs, ys);
         }
-        check(
-            chart.legends.size() == 4 && chart.legends.stream()
-                .filter(s -> !s.isEmpty())
-                .count() == 2,
-            "Two labels");
+        check(new HashSet<>(chart.legends).size() == 4, "Four identifiable arc readings");
+        for (int i = 0; i < 4; i++) {
+            String label = chart.legends.get(i);
+            check(label.length() > 1 && label.endsWith(i % 2 == 0 ? "↑" : "↓"), "Arc identity and direction");
+            check(
+                chart.readouts.get(i)
+                    .equals(String.format(Locale.ROOT, "%.1f", chart.value(i, chart.probeIndex))),
+                "Promoter probe " + i);
+        }
         check(chart.colors.equals(Arrays.asList(colors[0], colors[0], colors[1], colors[1])), "Paired arc colors");
         for (int row = 0; row < 2; row++) {
             int end = xs[row].length - 1, mid = end / 2, vertices = 0;

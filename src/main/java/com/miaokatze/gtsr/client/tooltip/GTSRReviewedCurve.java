@@ -69,9 +69,10 @@ final class GTSRReviewedCurve {
         points.add(probe);
         // Both beam selectors use whole MeV. Sample both sides of every power step.
         boolean beam = model.startsWith("activation") || model.startsWith("proton");
+        boolean saving = "stellarSaving".equals(model);
         int intervals = beam ? Math.max(1, Math.min(2000, (int) (max - min))) : 180;
         if (blend != null) intervals = blend.values.length - 1;
-        if ("stellarSaving".equals(model)) {
+        if (saving) {
             intervals = CriticalStellarPolicy.MAX_PARALLEL / 1024;
             for (int parallel : new int[] { 1, 64, 128, 256, 512, 768 }) points.add((double) parallel);
         }
@@ -100,11 +101,11 @@ final class GTSRReviewedCurve {
                 ys[i] = new double[xs.length];
                 for (int j = 0; j < xs.length; j++) ys[i][j] = value(s, xs[j]);
             }
-            values.add(
-                BigDecimal.valueOf(ys[i][probeIndex])
-                    .round(beam ? MathContext.UNLIMITED : new MathContext(4))
-                    .stripTrailingZeros()
-                    .toPlainString());
+            String reading = BigDecimal.valueOf(ys[i][probeIndex])
+                .round(beam ? MathContext.UNLIMITED : new MathContext(4))
+                .stripTrailingZeros()
+                .toPlainString();
+            values.add(saving ? reading + "%" : reading);
         }
         return TooltipChart.lines(title, xLabel, yLabel, xs, legends, ys)
             .range(max, n(block, "yMax"))
@@ -142,7 +143,13 @@ final class GTSRReviewedCurve {
         int centre = Arrays.binarySearch(axis, 50);
         List<String> readouts = new ArrayList<>();
         for (double[] arc : arcs) readouts.add(String.format(Locale.ROOT, "%.1f", arc[centre]));
-        return TooltipChart.lines(title, x, y, axis, Arrays.asList(names.get(0), "", names.get(1), ""), arcs)
+        // Core wraps one reading at a time. Each half must still identify its curve on the next line.
+        List<String> labels = new ArrayList<>(arcs.length);
+        for (String name : names) {
+            labels.add(name + "↑");
+            labels.add(name + "↓");
+        }
+        return TooltipChart.lines(title, x, y, axis, labels, arcs)
             .range(100, 100)
             .plot(ticks, ticks, 50, readouts, new int[] { colors[0], colors[0], colors[1], colors[1] });
     }

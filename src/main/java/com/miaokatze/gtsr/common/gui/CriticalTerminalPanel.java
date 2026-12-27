@@ -22,6 +22,7 @@ import com.cleanroommc.modularui.drawable.FluidDrawable;
 import com.cleanroommc.modularui.screen.viewport.ModularGuiContext;
 import com.cleanroommc.modularui.utils.Alignment;
 import com.cleanroommc.modularui.widget.ParentWidget;
+import com.cleanroommc.modularui.widget.ScrollWidget;
 import com.cleanroommc.modularui.widgets.ButtonWidget;
 import com.miaokatze.gtsr.common.critical.CriticalMachineKind;
 import com.miaokatze.gtsr.common.gui.mui2.ResponsiveTerminalPanel;
@@ -53,6 +54,7 @@ final class CriticalTerminalPanel extends ResponsiveTerminalPanel {
     final CriticalPowerConsole power;
     final CriticalBlendConsole blend;
     private ParentWidget<?> body;
+    private ScrollWidget<?> viewport;
     private CriticalBusinessSnapshot seen;
     private CriticalMachineKind kind;
     UiSkin.Context skin;
@@ -94,6 +96,9 @@ final class CriticalTerminalPanel extends ResponsiveTerminalPanel {
 
     @Override
     protected void layout(UiSkin.Context skin, int width, int height) {
+        int scrollX = viewport == null ? 0 : viewport.getScrollX();
+        int scrollY = viewport == null ? 0 : viewport.getScrollY();
+        viewport = null;
         removeAll();
         invalid = false;
         this.skin = skin;
@@ -104,6 +109,7 @@ final class CriticalTerminalPanel extends ResponsiveTerminalPanel {
         h = Math.max(228, height);
         small = w < 480 || h < 260;
         body = new ParentWidget<>().name("critical_content")
+            .pos(0, 0)
             .size(w, h);
         seen = sample();
         kind = seen.configuration().kind;
@@ -118,8 +124,25 @@ final class CriticalTerminalPanel extends ResponsiveTerminalPanel {
         } else {
             power.layout(kind);
         }
-        if (w > width || h > height) child(TerminalViewport.wrapExact("critical_scroll", body, w, h));
-        else child(body);
+        if (w > width || h > height) {
+            viewport = viewport(body, w, h, width, height);
+            if (scrollX > 0 || scrollY > 0) viewport.onUpdateListener(widget -> {
+                var area = widget.getScrollArea();
+                if (area.width <= 0 || area.height <= 0) return;
+                area.getScrollX()
+                    .scrollTo(area, scrollX);
+                area.getScrollY()
+                    .scrollTo(area, scrollY);
+                widget.onUpdateListener(null);
+            });
+            child(viewport);
+        } else child(body);
+    }
+
+    static ScrollWidget<?> viewport(IWidget content, int w, int h, int width, int height) {
+        // Only the canvas has a minimum size. Measure overflow against the actual screen bounds.
+        return TerminalViewport.wrapExact("critical_scroll", content, w, h)
+            .size(width, height);
     }
 
     void add(IWidget child) {
@@ -204,25 +227,59 @@ final class CriticalTerminalPanel extends ResponsiveTerminalPanel {
             .availableIf(() -> link.permitted() && allowed.getAsBoolean());
     }
 
+    String machineTitle(CriticalMachineKind machine) {
+        return small && machine.isReleased() ? label("short." + machine.key) : tr("machine." + machine.key);
+    }
+
     void header(String title, String[] names, Supplier<LampState[]> states) {
-        int lampWidth = small ? 148 : 211;
+        int lampWidth = small ? 194 : 211;
         int right = w - 8 - lampWidth;
         box(8, 7, right - 12, 23);
         text(() -> title, 14, 8, right - 24, 21, FG, false);
         AnnunciatorLampBank lamps = new AnnunciatorLampBank(skin, "condition").columns(3)
             .pos(right, 7)
             .size(lampWidth, 23);
+        Supplier<LampState[]> lampsForSample = reading(states);
         for (int i = 0; i < 3; i++) {
             int index = i;
-            lamps.addLamp("l" + i, () -> names[index], () -> states.get()[index]);
+            lamps.addLamp("l" + i, () -> names[index], () -> lampsForSample.get()[index]);
         }
         add(lamps);
+    }
+
+    /** Readouts derive from the immutable S2C sample. Local draft controls bypass this cache. */
+    private <T> Supplier<T> reading(Supplier<T> source) {
+        return new Supplier<>() {
+
+            private CriticalBusinessSnapshot snapshot;
+            private T value;
+
+            @Override
+            public T get() {
+                CriticalBusinessSnapshot next = sample();
+                if (snapshot != next) {
+                    value = source.get();
+                    snapshot = next;
+                }
+                return value;
+            }
+        };
     }
 
     HeroReadoutCard metric(int i, String title, Supplier<String> value, Supplier<String> caption, DoubleSupplier ratio,
         int color) {
         int width = (w - 24) / 3, x = 8 + i * (width + 4);
-        return meter("meter" + i, x, 34, i == 2 ? w - 8 - x : width, meterHeight, title, value, caption, ratio, color);
+        return meter(
+            "meter" + i,
+            x,
+            34,
+            i == 2 ? w - 8 - x : width,
+            meterHeight,
+            title,
+            reading(value),
+            reading(caption),
+            ratio,
+            color);
     }
 
     HeroReadoutCard meter(String id, int x, int y, int width, int height, String title, Supplier<String> value,

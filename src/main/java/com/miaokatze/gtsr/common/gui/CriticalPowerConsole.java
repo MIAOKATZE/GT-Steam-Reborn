@@ -96,7 +96,7 @@ final class CriticalPowerConsole {
     void layout(CriticalMachineKind kind) {
         int w = ui.w, h = ui.h;
         boolean sun = kind == CriticalMachineKind.SUN;
-        int bw = ui.small ? 55 : 73;
+        int bw = ui.small ? 45 : 73;
         ui.action(
             "power",
             () -> label(sample().productionEnabled() ? "off" : "on"),
@@ -107,24 +107,26 @@ final class CriticalPowerConsole {
             () -> sample().construction.status() == 2);
         int left = w - 12 - bw;
         if (sun) {
+            int extinguishWidth = ui.small ? 67 : 78;
+            int pauseWidth = ui.small ? 82 : 88;
             ui.confirm(
                 "ui.sun.extinguish",
                 tr("ui.sun.extinguish"),
                 label("extinguish"),
-                left - bw,
+                left - extinguishWidth,
                 h - 26,
-                bw,
+                extinguishWidth,
                 () -> number("sun.phase") != 0);
-            left -= bw + 4;
+            left -= extinguishWidth + 4;
             ui.action(
                 "ui.sun.production_pause",
                 () -> tr("ui.sun.production_pause." + flag("sun.production_paused")),
-                left - bw,
+                left - pauseWidth,
                 h - 26,
-                bw,
+                pauseWidth,
                 false,
                 () -> sample().construction.status() == 2);
-            left -= bw + 4;
+            left -= pauseWidth + 4;
         }
         ui.add(
             new ParentWidget<>().pos(10, h - 26)
@@ -174,12 +176,16 @@ final class CriticalPowerConsole {
     }
 
     private void stellar() {
-        ui.header(tr("machine.sun"), new String[] { label("ignite"), label("hold"), label("fusion") }, () -> {
-            int p = number("sun.phase");
-            LampState ignition = p == 6 ? LampState.FAULT
-                : !value("sun.ignition").isEmpty() ? LampState.INFO : supply(p == 3 || p == 4, "runtime.sun.igniting");
-            return new LampState[] { ignition, lamp(flag("sun.sustaining")), lamp(flag("sun.processing")) };
-        });
+        ui.header(
+            ui.machineTitle(CriticalMachineKind.SUN),
+            new String[] { label("ignite"), label("hold"), label("fusion") },
+            () -> {
+                int p = number("sun.phase");
+                LampState ignition = p == 6 ? LampState.FAULT
+                    : !value("sun.ignition").isEmpty() ? LampState.INFO
+                        : supply(p == 3 || p == 4, "runtime.sun.igniting");
+                return new LampState[] { ignition, lamp(flag("sun.sustaining")), lamp(flag("sun.processing")) };
+            });
         ui.metric(0, label("power"), () -> compact(consumption()), () -> "", () -> Double.NaN, GOLD)
             .hoverSummary(() -> consumption() + " EU/t");
         metric(1, label("parallel"), () -> value("sun.parallel"), AQUA);
@@ -323,7 +329,7 @@ final class CriticalPowerConsole {
 
     private void turbine() {
         ui.header(
-            tr("machine.turbine"),
+            ui.machineTitle(CriticalMachineKind.TURBINE),
             new String[] { label("inlet"), label("water"), label("grid") },
             () -> new LampState[] { supply(flag("steam.active"), "runtime.turbine.no_steam"),
                 lamp(flag("steam.active") && decimal(value("steam.water")) > 0),
@@ -357,7 +363,7 @@ final class CriticalPowerConsole {
         boolean ready = coolant != null && exciter != null && factor > 0;
         String boost = ready ? compact(Double.toString(factor * coolant.multiplier * exciter.multiplier)) + "x" : "—";
         ui.header(
-            tr("machine.solar"),
+            ui.machineTitle(CriticalMachineKind.SOLAR),
             new String[] { label("heat"), label("coolant"), label("exciter") },
             () -> new LampState[] {
                 supply(running && decimal(value("solar.output")) > 0, "runtime.solar.missing_working_fluid"),

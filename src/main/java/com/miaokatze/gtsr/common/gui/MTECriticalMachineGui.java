@@ -45,6 +45,8 @@ public final class MTECriticalMachineGui extends MTEMultiBlockBaseGui<MTECritica
     @Override
     public ModularPanel build(PosGuiData data, PanelSyncManager manager, UISettings settings) {
         ModularPanel panel = super.build(data, manager, settings);
+        // GT places the machine title above the panel. Long controller names take a second line.
+        if (!loomController) panel.topRel(0.5f, 9, 0.5f);
         if (manager.isClient() && loomController && GTSteamReborn.proxy != null) {
             GTSteamReborn.proxy.mountCriticalLoomMachineUi(panel, multiblock::getLocalName, tr("inventory"));
         }
@@ -107,7 +109,15 @@ public final class MTECriticalMachineGui extends MTEMultiBlockBaseGui<MTECritica
     @Override
     protected void registerSyncValues(PanelSyncManager manager) {
         super.registerSyncValues(manager);
-        manager.syncValue("critical.native.loom", new BooleanSyncValue(state::isLoomStructureValid));
+        if (loomController) {
+            manager.syncValue("critical.native.loom", new BooleanSyncValue(state::isLoomStructureValid));
+        } else {
+            manager.syncValue("critical.native.runtime", new StringSyncValue(state::getRuntimeStatusKey));
+            manager.syncValue(
+                "critical.native.blocker_detail",
+                new StringSyncValue(
+                    () -> "runtime.blocked".equals(state.getRuntimeBlockerKey()) ? state.getStatus() : ""));
+        }
         manager.syncValue("critical.native.status", new IntSyncValue(state::getStatusCode));
         manager.syncValue("critical.native.dismantleQueued", new BooleanSyncValue(state::isDismantleRequested));
         manager.syncValue(
@@ -115,11 +125,6 @@ public final class MTECriticalMachineGui extends MTEMultiBlockBaseGui<MTECritica
             new IntSyncValue(
                 () -> manager.isClient() || state.getStatusCode() != 2 ? 0
                     : state.hasKnownStructureDamage() ? 2 : state.isGeometryValidated() ? 0 : 1));
-        manager.syncValue("critical.native.runtime", new StringSyncValue(state::getRuntimeStatusKey));
-        manager.syncValue("critical.native.blocker", new StringSyncValue(state::getRuntimeBlockerKey));
-        manager.syncValue(
-            "critical.native.blocker_detail",
-            new StringSyncValue(() -> "runtime.blocked".equals(state.getRuntimeBlockerKey()) ? state.getStatus() : ""));
         constructionPanel = manager.syncedPanel("critical.native.construction", true, (childManager, handler) -> {
             CriticalConstructionView view = new CriticalConstructionView(state, childManager);
             ParentWidget<?> content = new ParentWidget<>().size(475, 230)
@@ -150,13 +155,13 @@ public final class MTECriticalMachineGui extends MTEMultiBlockBaseGui<MTECritica
 
     @Override
     protected ListWidget<IWidget, ?> createTerminalTextWidget(PanelSyncManager manager, ModularPanel panel) {
-        BooleanSyncValue loom = manager.findSyncHandler("critical.native.loom", BooleanSyncValue.class);
         IntSyncValue status = manager.findSyncHandler("critical.native.status", IntSyncValue.class);
         BooleanSyncValue dismantleQueued = manager
             .findSyncHandler("critical.native.dismantleQueued", BooleanSyncValue.class);
         IntSyncValue integrity = manager.findSyncHandler("critical.native.integrity", IntSyncValue.class);
         ListWidget<IWidget, ?> list = super.createTerminalTextWidget(manager, panel);
         if (loomController) {
+            BooleanSyncValue loom = manager.findSyncHandler("critical.native.loom", BooleanSyncValue.class);
             line(
                 list,
                 () -> (loom.getValue() ? EnumChatFormatting.GREEN : EnumChatFormatting.RED)
@@ -170,14 +175,14 @@ public final class MTECriticalMachineGui extends MTEMultiBlockBaseGui<MTECritica
             line(list, () -> EnumChatFormatting.GRAY + tr("ui.native.loom_hint"));
         } else {
             StringSyncValue runtime = manager.findSyncHandler("critical.native.runtime", StringSyncValue.class);
-            StringSyncValue blocker = manager.findSyncHandler("critical.native.blocker", StringSyncValue.class);
             StringSyncValue detail = manager.findSyncHandler("critical.native.blocker_detail", StringSyncValue.class);
-            line(
-                list,
-                () -> blocker.getValue()
-                    .isEmpty() ? EnumChatFormatting.YELLOW + tr(runtime.getValue())
-                        : EnumChatFormatting.RED + ("runtime.blocked".equals(blocker.getValue()) ? detail.getValue()
-                            : tr(blocker.getValue())));
+            line(list, () -> {
+                String key = runtime.getValue();
+                if ("runtime.blocked".equals(key)) return EnumChatFormatting.RED + detail.getValue();
+                boolean blocked = status.getValue() == 2 && !"runtime.working".equals(key)
+                    && !"runtime.ready".equals(key);
+                return (blocked ? EnumChatFormatting.RED : EnumChatFormatting.YELLOW) + tr(key);
+            });
             line(
                 list,
                 () -> !dismantleQueued.getValue() && integrity.getValue() == 0 ? ""
@@ -192,7 +197,11 @@ public final class MTECriticalMachineGui extends MTEMultiBlockBaseGui<MTECritica
                             : integrity.getValue() == 2 ? "ui.repair.at_loom" : "ui.repair.await_validation"));
             line(list, () -> EnumChatFormatting.GRAY + tr("ui.native.main_hint"));
         }
-        line(list, () -> EnumChatFormatting.GRAY + tr("ui.highlight.entry_hint"));
+        line(
+            list,
+            () -> status.getValue() == 2 && !dismantleQueued.getValue() && (loomController || integrity.getValue() == 2)
+                ? EnumChatFormatting.GRAY + tr("ui.highlight.entry_hint")
+                : "");
         return list;
     }
 
@@ -201,6 +210,9 @@ public final class MTECriticalMachineGui extends MTEMultiBlockBaseGui<MTECritica
             IKey.dynamic(text)
                 .asWidget()
                 .fullWidth()
+                .setEnabledIf(
+                    widget -> !text.get()
+                        .isEmpty())
                 .marginBottom(2));
     }
 

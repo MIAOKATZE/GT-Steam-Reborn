@@ -261,7 +261,7 @@ final class CriticalBlendConsole {
 
     private void header() {
         int w = ui.w, b = ui.small ? 39 : 58, preset = ui.small ? 62 : 85;
-        String title = tr("machine.battery");
+        String title = label("short.battery");
         int controls = w - 7 - 2 * b - preset - 8, pw = ui.small ? 35 : 46;
         int help = Math.min(
             controls - pw - 31,
@@ -337,7 +337,7 @@ final class CriticalBlendConsole {
                 y + 2,
                 w - 4,
                 20,
-                new String[] { label("oil"), label("gas"), label("oxidizer") },
+                new String[] { label("oil"), label("gas"), label("oxidizerTab") },
                 () -> tab,
                 this::changeTab);
         }
@@ -362,6 +362,9 @@ final class CriticalBlendConsole {
     private void updateLibrary(int offset) {
         libraryHost.removeAll();
         library = new MiaoScrollList(ui.skin);
+        library.getScrollArea()
+            .getScrollY()
+            .setCancelScrollEdge(false);
         library.name("library")
             .size(listWidth, listHeight);
         library.getScrollArea()
@@ -437,6 +440,9 @@ final class CriticalBlendConsole {
                 })
                 .tooltipBuilder(this::bill));
         basket = new MiaoScrollList(ui.skin);
+        basket.getScrollArea()
+            .getScrollY()
+            .setCancelScrollEdge(false);
         basket.name("basket")
             .pos(x + 3, y + 22)
             .size(w - 6, selectedH - 25);

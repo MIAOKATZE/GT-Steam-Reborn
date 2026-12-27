@@ -6,7 +6,10 @@ package com.miaokatze.gtsr.client.nei;
 import static com.miaokatze.gtsr.api.recipe.CriticalNEILayout.*;
 import static com.miaokatze.gtsr.common.critical.CriticalChemicalBlends.MAX_MULTIPLIER;
 
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
 import java.util.List;
+import java.util.Locale;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
@@ -43,6 +46,9 @@ public final class CriticalNEIShowcase {
     private static final int WATER = 0xFF75CAD8, HEAT = 0xFFF1AB70, PLASMA = 0xFFD2A4EB;
     private static final int BOILER_WATER = 0xFF63A8EF, BOILER_SALT = 0xFFEB6F65, BOILER_PLASMA = 0xFFFFC94D;
     private static final int[] SPECTRA = { HEAT, WATER, PLASMA };
+    private static final DecimalFormat NUMBER = new DecimalFormat(
+        "#,##0.####",
+        DecimalFormatSymbols.getInstance(Locale.ROOT));
 
     private CriticalNEIShowcase() {}
 
@@ -101,15 +107,16 @@ public final class CriticalNEIShowcase {
         if (!chemical) label(text("output"), OUTPUT_X, 32, MUTED);
         label(text(chemical ? "chemical.inputs" : "input"), INPUT_X, chemical ? 30 : 32, MUTED);
         if (chemical) {
-            chemical(info, new Plot(flow(info, true)));
+            double multiplier = info.compound.example.score;
+            chemical(multiplier);
             chemicalRows(
                 CriticalRecipeMaps.formatted(
                     "simple.chemical.efficiency",
-                    String.format(java.util.Locale.ROOT, "%.1f", info.compound.example.score)),
-                CriticalRecipeMaps
-                    .formatted("simple.chemical.input_heat", number(new java.math.BigDecimal(info.inputHeat))),
-                CriticalRecipeMaps
-                    .formatted("simple.chemical.output_heat", number(new java.math.BigDecimal(info.baseEu))));
+                    java.math.BigDecimal.valueOf(multiplier)
+                        .setScale(1, java.math.RoundingMode.HALF_UP)
+                        .toPlainString()),
+                CriticalRecipeMaps.formatted("simple.chemical.input_heat", number(info.inputHeat)),
+                CriticalRecipeMaps.formatted("simple.chemical.output_heat", number(info.baseEu)));
         } else if (operation.startsWith("stellar_") || operation.equals("sun")) {
             stellar(operation, new Plot(flow(info, true)));
             if (operation.equals("stellar_ignition")) {
@@ -410,20 +417,20 @@ public final class CriticalNEIShowcase {
         p.rect(0, -1, 2, 2, INK);
     }
 
-    private static void chemical(DisplayInfo info, Plot p) {
-        int x = p.flow.centerX - CHEMICAL_BAR_WIDTH / 2;
-        label(text("chemical.bar"), x - 5, 29, MUTED);
+    private static void chemical(double multiplier) {
+        int x = CHEMICAL_BAR_X;
+        centered(text("chemical.bar"), x + CHEMICAL_BAR_WIDTH, 30, MUTED);
         frame(x, CHEMICAL_BAR_Y, CHEMICAL_BAR_WIDTH, CHEMICAL_BAR_HEIGHT, EDGE);
         GL11.glPushMatrix();
         try {
             GL11.glTranslatef(x, CHEMICAL_BAR_Y + CHEMICAL_BAR_HEIGHT - 2, 0);
-            GL11.glScalef(1, (float) (info.compound.example.score / MAX_MULTIPLIER), 1);
-            rect(2, -(CHEMICAL_BAR_HEIGHT - 4), CHEMICAL_BAR_WIDTH - 2, 0, GOLD);
+            GL11.glScalef(1, (float) chemicalFillHeight(multiplier), 1);
+            rect(2, -1, CHEMICAL_BAR_WIDTH - 2, 0, GOLD);
         } finally {
             GL11.glPopMatrix();
         }
-        label(MAX_MULTIPLIER + "x", x + CHEMICAL_BAR_WIDTH + 4, CHEMICAL_BAR_Y, GOLD);
-        label("1x", x + CHEMICAL_BAR_WIDTH + 4, CHEMICAL_BAR_Y + CHEMICAL_BAR_HEIGHT - 9, MUTED);
+        label(MAX_MULTIPLIER + "×", x + CHEMICAL_BAR_WIDTH + 4, CHEMICAL_BAR_Y, GOLD);
+        label("1×", x + CHEMICAL_BAR_WIDTH + 4, CHEMICAL_BAR_Y + CHEMICAL_BAR_HEIGHT - 9, MUTED);
     }
 
     public static double chemicalFillHeight(double exampleMultiplier) {
@@ -567,11 +574,8 @@ public final class CriticalNEIShowcase {
                 .divide(java.math.BigDecimal.valueOf(info.nativeEut), 4, java.math.RoundingMode.HALF_UP));
     }
 
-    private static String number(java.math.BigDecimal value) {
-        java.text.DecimalFormat format = new java.text.DecimalFormat(
-            "#,##0.####",
-            java.text.DecimalFormatSymbols.getInstance(java.util.Locale.ROOT));
-        return format.format(value);
+    private static synchronized String number(Number value) {
+        return NUMBER.format(value);
     }
 
     private static void chemicalRows(String... rows) {

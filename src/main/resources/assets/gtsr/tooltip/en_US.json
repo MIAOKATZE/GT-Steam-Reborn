@@ -12,15 +12,15 @@
         "common": [
           {
             "type": "line",
-            "text": "[right:Right-click] the Loom with the [item:gtsr:HubTerminal@0|Machine Terminal] to build, repair or dismantle a critical machine."
+            "text": "[right:Right-click] the Loom with a [item:gtsr:HubTerminal@0|Machine Terminal] to build, repair or dismantle a machine."
           },
           {
             "type": "line",
-            "text": "Follow the hologram to build the Loom. Supply power and the materials listed for the selected machine."
+            "text": "Build the Loom from the hologram. Supply power and the listed materials."
           },
           {
             "type": "line",
-            "text": "Supply materials all at once or in batches. Construction uses [fluid:grade6purifiedwater|Grade 6 Purified Water]."
+            "text": "Supply materials in batches if needed. Use [fluid:grade6purifiedwater|Grade 6 Purified Water] for construction."
           },
           {
             "type": "table",
@@ -49,7 +49,7 @@
           },
           {
             "type": "line",
-            "text": "After construction, use the terminal on the §bmain controller§r to configure production."
+            "text": "Use the terminal on the §bmain controller§r to configure production."
           },
           {
             "type": "line",
@@ -57,7 +57,7 @@
           },
           {
             "type": "warning",
-            "text": "Dismantling recovers only part of the installed materials. Check the confirmation before proceeding."
+            "text": "Dismantling returns only some installed materials. Check the refund before confirming."
           },
           {
             "type": "line",
@@ -68,19 +68,19 @@
         "quick": [
           {
             "type": "line",
-            "text": "[right:Right-click] the Loom with the [item:gtsr:HubTerminal@0|Machine Terminal] to build, repair or dismantle a critical machine."
+            "text": "[right:Right-click] the Loom with a [item:gtsr:HubTerminal@0|Machine Terminal] to build, repair or dismantle a machine."
           },
           {
             "type": "line",
-            "text": "Follow the hologram to build the Loom. Supply power and the materials listed for the selected machine."
+            "text": "Build the Loom from the hologram. Supply power and the listed materials."
           },
           {
             "type": "line",
-            "text": "After construction, use the terminal on the §bmain controller§r to configure production."
+            "text": "Use the terminal on the §bmain controller§r to configure production."
           },
           {
             "type": "warning",
-            "text": "Dismantling recovers only part of the installed materials. Check the confirmation before proceeding."
+            "text": "Dismantling returns only some installed materials. Check the refund before confirming."
           },
           {
             "type": "line",
@@ -91,19 +91,19 @@
         "detail": [
           {
             "type": "line",
-            "text": "[right:Right-click] the Loom with the [item:gtsr:HubTerminal@0|Machine Terminal] to build, repair or dismantle a critical machine."
+            "text": "[right:Right-click] the Loom with a [item:gtsr:HubTerminal@0|Machine Terminal] to build, repair or dismantle a machine."
           },
           {
             "type": "line",
-            "text": "Follow the hologram to build the Loom. Supply power and the materials listed for the selected machine."
+            "text": "Build the Loom from the hologram. Supply power and the listed materials."
           },
           {
             "type": "line",
-            "text": "Keep all chunks in the §e112 × 112§r area loaded during construction and operation."
+            "text": "Keep all chunks in the §e112 × 112 block§r area loaded during construction and operation."
           },
           {
             "type": "line",
-            "text": "Supply materials all at once or in batches. Construction uses [fluid:grade6purifiedwater|Grade 6 Purified Water]."
+            "text": "Supply materials in batches if needed. Use [fluid:grade6purifiedwater|Grade 6 Purified Water] for construction."
           },
           {
             "type": "table",
@@ -132,7 +132,7 @@
           },
           {
             "type": "line",
-            "text": "After construction, use the terminal on the §bmain controller§r to configure production."
+            "text": "Use the terminal on the §bmain controller§r to configure production."
           },
           {
             "type": "divider"
@@ -143,7 +143,7 @@
           },
           {
             "type": "warning",
-            "text": "Dismantling recovers only part of the installed materials. Check the confirmation before proceeding."
+            "text": "Dismantling returns only some installed materials. Check the refund before confirming."
           },
           {
             "type": "line",
@@ -174,15 +174,15 @@
         "common": [
           {
             "type": "line",
-            "text": "[right:Right-click] the controller with the [item:gtsr:HubTerminal@0|Machine Terminal] to check output, efficiency and water recovery."
+            "text": "[item:gtsr:HubTerminal@0|Machine Terminal] · [right:Right-click] the controller to check power, efficiency and water output."
           },
           {
             "type": "line",
-            "text": "Mix any of the six steam types. Power reaches the team wireless grid every §e20 s§r."
+            "text": "Mix any of six steam types. The team wireless grid receives power every §e20 s§r."
           },
           {
             "type": "line",
-            "text": "The change in §einput heat§r sets this cycle’s efficiency. It starts at §a100%§r and caps at §a2,000%§r."
+            "text": "Changes in §einput heat§r adjust efficiency from §a100%§r up to §a2,000%§r."
           },
           {
             "type": "table",
@@ -207,14 +207,14 @@
           },
           {
             "type": "line",
-            "text": "While idle, efficiency drops 10 pp every 20 s down to 100%."
+            "text": "Idle efficiency drops 10 percentage points every 20 s, down to 100%."
           },
           {
             "type": "divider"
           },
           {
             "type": "line",
-            "text": "Each cycle takes all available steam at the start. New steam waits for the next cycle."
+            "text": "Each cycle takes all stored steam. New steam waits for the next cycle."
           },
           {
             "type": "line",
@@ -233,15 +233,15 @@
         "detail": [
           {
             "type": "line",
-            "text": "[right:Right-click] the controller with the [item:gtsr:HubTerminal@0|Machine Terminal] to check output, efficiency and water recovery."
+            "text": "[item:gtsr:HubTerminal@0|Machine Terminal] · [right:Right-click] the controller to check power, efficiency and water output."
           },
           {
             "type": "line",
-            "text": "Mix any of the six steam types. Power reaches the team wireless grid every §e20 s§r."
+            "text": "Mix any of six steam types. The team wireless grid receives power every §e20 s§r."
           },
           {
             "type": "line",
-            "text": "The change in §einput heat§r sets this cycle’s efficiency. It starts at §a100%§r and caps at §a2,000%§r."
+            "text": "Changes in §einput heat§r adjust efficiency from §a100%§r up to §a2,000%§r."
           },
           {
             "type": "table",
@@ -270,7 +270,7 @@
           },
           {
             "type": "line",
-            "text": "While idle, efficiency drops 10 pp every 20 s down to 100%."
+            "text": "Idle efficiency drops 10 percentage points every 20 s, down to 100%."
           },
           {
             "type": "divider"
@@ -307,7 +307,7 @@
           },
           {
             "type": "line",
-            "text": "Each cycle takes all available steam at the start. New steam waits for the next cycle."
+            "text": "Each cycle takes all stored steam. New steam waits for the next cycle."
           },
           {
             "type": "line",
@@ -326,11 +326,11 @@
         "quick": [
           {
             "type": "line",
-            "text": "[right:Right-click] the controller with the [item:gtsr:HubTerminal@0|Machine Terminal] to check output, efficiency and water recovery."
+            "text": "[item:gtsr:HubTerminal@0|Machine Terminal] · [right:Right-click] the controller to check power, efficiency and water output."
           },
           {
             "type": "line",
-            "text": "Mix any of the six steam types. Power reaches the team wireless grid every §e20 s§r."
+            "text": "Mix any of six steam types. The team wireless grid receives power every §e20 s§r."
           },
           {
             "type": "line",
@@ -411,15 +411,15 @@
         "common": [
           {
             "type": "line",
-            "text": "[right:Right-click] the controller with the [item:gtsr:HubTerminal@0|Machine Terminal] to ignite the star, pause fusion or set the parallel limit."
+            "text": "[item:gtsr:HubTerminal@0|Machine Terminal] · [right:Right-click] the controller to ignite, pause or cap parallels."
           },
           {
             "type": "line",
-            "text": "Run multiple §bGT fusion recipes§r every §e20 s§r. Together they can use up to §e65,536§r parallels."
+            "text": "Every §e20 s§r, §bGT fusion recipes§r share §e65,536§r parallels."
           },
           {
             "type": "line",
-            "text": "Fusion uses §a25%§r less power at §e8,192§r active parallels and §a50%§r less at full load."
+            "text": "Fusion saves an extra §a25%§r at §e8,192§r active parallels and §a50%§r at full load."
           },
           {
             "type": "curve",
@@ -443,7 +443,7 @@
             "probe": 8192,
             "series": [
               {
-                "name": "Fusion only (upkeep unchanged)",
+                "name": "Fusion savings",
                 "model": "stellarSaving",
                 "color": "#51c2c4"
               }
@@ -471,18 +471,18 @@
           },
           {
             "type": "warning",
-            "text": "Pausing fusion or switching off the controller still costs EU and [fluid:helium-3|Helium-3]. Extinguish the star to stop upkeep."
+            "text": "Pausing or powering off still costs EU and [fluid:helium-3|Helium-3]. §eExtinguish§r to stop upkeep."
           },
           {
             "type": "line",
-            "text": "Ignition and upkeep turn §b2 L§r of [fluid:helium-3|Helium-3] into §d1 L§r of [fluid:plasma.helium|Helium Plasma]."
+            "text": "Ignition and upkeep produce §d1 L§r of [fluid:plasma.helium|Helium Plasma] per §b2 L§r of [fluid:helium-3|Helium-3]."
           },
           {
             "type": "divider"
           },
           {
             "type": "line",
-            "text": "Hatch color separates fusion inputs. Unpainted hatches are shared. Upkeep and ignition ignore color."
+            "text": "Group fusion inputs by color. Unpainted hatches are shared. Ignition and upkeep ignore color."
           },
           {
             "type": "line",
@@ -501,11 +501,11 @@
         "quick": [
           {
             "type": "line",
-            "text": "[right:Right-click] the controller with the [item:gtsr:HubTerminal@0|Machine Terminal] to ignite the star, pause fusion or set the parallel limit."
+            "text": "[item:gtsr:HubTerminal@0|Machine Terminal] · [right:Right-click] the controller to ignite, pause or cap parallels."
           },
           {
             "type": "line",
-            "text": "Run multiple §bGT fusion recipes§r every §e20 s§r. Together they can use up to §e65,536§r parallels."
+            "text": "Every §e20 s§r, §bGT fusion recipes§r share §e65,536§r parallels."
           },
           {
             "type": "line",
@@ -513,7 +513,7 @@
           },
           {
             "type": "warning",
-            "text": "Pausing fusion or switching off the controller still costs EU and [fluid:helium-3|Helium-3]. Extinguish the star to stop upkeep."
+            "text": "Pausing or powering off still costs EU and [fluid:helium-3|Helium-3]. §eExtinguish§r to stop upkeep."
           },
           {
             "type": "line",
@@ -528,11 +528,11 @@
         "detail": [
           {
             "type": "line",
-            "text": "[right:Right-click] the controller with the [item:gtsr:HubTerminal@0|Machine Terminal] to ignite the star, pause fusion or set the parallel limit."
+            "text": "[item:gtsr:HubTerminal@0|Machine Terminal] · [right:Right-click] the controller to ignite, pause or cap parallels."
           },
           {
             "type": "line",
-            "text": "Run multiple §bGT fusion recipes§r every §e20 s§r. Together they can use up to §e65,536§r parallels."
+            "text": "Every §e20 s§r, §bGT fusion recipes§r share §e65,536§r parallels."
           },
           {
             "type": "line",
@@ -564,11 +564,11 @@
           },
           {
             "type": "line",
-            "text": "Ignition and upkeep turn §b2 L§r of [fluid:helium-3|Helium-3] into §d1 L§r of [fluid:plasma.helium|Helium Plasma]."
+            "text": "Ignition and upkeep produce §d1 L§r of [fluid:plasma.helium|Helium Plasma] per §b2 L§r of [fluid:helium-3|Helium-3]."
           },
           {
             "type": "warning",
-            "text": "Pausing fusion or switching off the controller still costs EU and [fluid:helium-3|Helium-3]. Extinguish the star to stop upkeep."
+            "text": "Pausing or powering off still costs EU and [fluid:helium-3|Helium-3]. §eExtinguish§r to stop upkeep."
           },
           {
             "type": "line",
@@ -579,11 +579,11 @@
           },
           {
             "type": "line",
-            "text": "Hatch color separates fusion inputs. Unpainted hatches are shared. Upkeep and ignition ignore color."
+            "text": "Group fusion inputs by color. Unpainted hatches are shared. Ignition and upkeep ignore color."
           },
           {
             "type": "line",
-            "text": "The same energy hatches power both. Only fusion draws less power at higher parallels."
+            "text": "Fusion and upkeep share energy hatches. Upkeep power stays constant."
           },
           {
             "type": "curve",
@@ -607,7 +607,7 @@
             "probe": 8192,
             "series": [
               {
-                "name": "Additional savings",
+                "name": "Fusion savings",
                 "model": "stellarSaving",
                 "color": "#51c2c4"
               }
@@ -665,23 +665,23 @@
         "common": [
           {
             "type": "line",
-            "text": "[right:Right-click] the controller with the [item:gtsr:HubTerminal@0|Machine Terminal] to blend fuels and save presets §eA, B or C§r."
+            "text": "[item:gtsr:HubTerminal@0|Machine Terminal] · [right:Right-click] the controller to edit presets §eA, B or C§r."
           },
           {
             "type": "line",
-            "text": "Choose §e2–7 fuels§r and set their parts. Add one §boxidizer§r and [fluid:combustionpromotor|Combustion Promoter]."
+            "text": "Mix §e2–7 fuels§r by volume. Add one §boxidizer§r and [fluid:combustionpromotor|Combustion Promoter]."
           },
           {
             "type": "warning",
-            "text": "Match the §efuel ratio§r in the input hatches exactly. Keep enough additives on hand."
+            "text": "Each batch takes all fuel. Match the active preset’s §efuels and ratios§r exactly."
           },
           {
             "type": "line",
-            "text": "Set doses of oxidizer, promoter and any special fluid §eper 100 parts of fuel§r."
+            "text": "Set additives §eper 100 parts of fuel§r. You can add one special fluid."
           },
           {
             "type": "line",
-            "text": "Align the oxidation curve and promoter ellipse with their §6orange targets§r for up to §a1,000×§r power."
+            "text": "Match both curves to their §6orange targets§r for up to §a1,000×§r output."
           },
           {
             "type": "curve",
@@ -742,12 +742,12 @@
             "probe": 50,
             "series": [
               {
-                "name": "Preset A",
+                "name": "A",
                 "model": "blendPromoter",
                 "color": "#51c2c4"
               },
               {
-                "name": "Ideal curve",
+                "name": "Ideal",
                 "model": "blendPromoterIdeal",
                 "color": "#efb74d"
               }
@@ -755,11 +755,11 @@
           },
           {
             "type": "line",
-            "text": "Hover over fuels to see their properties. Adjust fuel ratios first, then fine-tune additive doses."
+            "text": "Hover over fuels for details. Tune the fuel ratios first, then the additives."
           },
           {
             "type": "line",
-            "text": "Power reaches the team wireless grid every §e20 s§r."
+            "text": "Powers the team wireless grid every §e20 s§r."
           },
           {
             "type": "line",
@@ -774,23 +774,23 @@
         "quick": [
           {
             "type": "line",
-            "text": "[right:Right-click] the controller with the [item:gtsr:HubTerminal@0|Machine Terminal] to blend fuels and save presets §eA, B or C§r."
+            "text": "[item:gtsr:HubTerminal@0|Machine Terminal] · [right:Right-click] the controller to edit presets §eA, B or C§r."
           },
           {
             "type": "line",
-            "text": "Choose §e2–7 fuels§r and set their parts. Add one §boxidizer§r and [fluid:combustionpromotor|Combustion Promoter]."
+            "text": "Mix §e2–7 fuels§r by volume. Add one §boxidizer§r and [fluid:combustionpromotor|Combustion Promoter]."
           },
           {
             "type": "warning",
-            "text": "Match the §efuel ratio§r in the input hatches exactly. Keep enough additives on hand."
+            "text": "Each batch takes all fuel. Match the active preset’s §efuels and ratios§r exactly."
           },
           {
             "type": "line",
-            "text": "Align the oxidation curve and promoter ellipse with their §6orange targets§r for up to §a1,000×§r power."
+            "text": "Match both curves to their §6orange targets§r for up to §a1,000×§r output."
           },
           {
             "type": "line",
-            "text": "Power reaches the team wireless grid every §e20 s§r."
+            "text": "Powers the team wireless grid every §e20 s§r."
           },
           {
             "type": "line",
@@ -805,27 +805,27 @@
         "detail": [
           {
             "type": "line",
-            "text": "[right:Right-click] the controller with the [item:gtsr:HubTerminal@0|Machine Terminal] to blend fuels and save presets §eA, B or C§r."
+            "text": "[item:gtsr:HubTerminal@0|Machine Terminal] · [right:Right-click] the controller to edit presets §eA, B or C§r."
           },
           {
             "type": "line",
-            "text": "Choose §e2–7 fuels§r and set their parts. Add one §boxidizer§r and [fluid:combustionpromotor|Combustion Promoter]."
+            "text": "Mix §e2–7 fuels§r by volume. Add one §boxidizer§r and [fluid:combustionpromotor|Combustion Promoter]."
           },
           {
             "type": "warning",
-            "text": "Match the §efuel ratio§r in the input hatches exactly. Keep enough additives on hand."
+            "text": "Each batch takes all fuel. Match the active preset’s §efuels and ratios§r exactly."
           },
           {
             "type": "line",
-            "text": "Set doses of oxidizer, promoter and any special fluid §eper 100 parts of fuel§r."
+            "text": "Set additives §eper 100 parts of fuel§r. You can add one special fluid."
           },
           {
             "type": "line",
-            "text": "Each additive dose scales with total fuel volume. Round each amount up to a whole litre."
+            "text": "Round each additive up to a whole litre. Any excess stays in the hatches."
           },
           {
             "type": "line",
-            "text": "Align the oxidation curve and promoter ellipse with their §6orange targets§r for up to §a1,000×§r power."
+            "text": "Match both curves to their §6orange targets§r for up to §a1,000×§r output."
           },
           {
             "type": "curve",
@@ -886,12 +886,12 @@
             "probe": 50,
             "series": [
               {
-                "name": "Preset A",
+                "name": "A",
                 "model": "blendPromoter",
                 "color": "#51c2c4"
               },
               {
-                "name": "Ideal curve",
+                "name": "Ideal",
                 "model": "blendPromoterIdeal",
                 "color": "#efb74d"
               }
@@ -899,11 +899,11 @@
           },
           {
             "type": "line",
-            "text": "Preset A uses 10 parts [fluid:methane|methane], 3 [fluid:phenol|phenol], 12 [fluid:naphthenicacid|naphthenic acid] and 5 [fluid:benzene|benzene]."
+            "text": "Default preset A uses 10 parts [fluid:methane|methane], 3 [fluid:phenol|phenol], 12 [fluid:naphthenicacid|naphthenic acid] and 5 [fluid:benzene|benzene]."
           },
           {
             "type": "line",
-            "text": "Use 42 parts [fluid:oxygen|oxygen] and 9 parts promoter per 100 fuel. A 30 L batch consumes 13 L and 3 L respectively."
+            "text": "Add 42 parts [fluid:oxygen|oxygen] and 9 parts promoter per 100 parts fuel. For 30 L of fuel, use 13 L and 3 L respectively."
           },
           {
             "type": "table",
@@ -955,7 +955,7 @@
           },
           {
             "type": "line",
-            "text": "Power reaches the team wireless grid every §e20 s§r."
+            "text": "Powers the team wireless grid every §e20 s§r."
           },
           {
             "type": "line",
@@ -15136,7 +15136,7 @@
         "common": [
           {
             "type": "line",
-            "text": "[right:Right-click] the controller with the [item:gtsr:HubTerminal@0|Machine Terminal] to select a heating product and view its yield curve."
+            "text": "[item:gtsr:HubTerminal@0|Machine Terminal] · [right:Right-click] the controller to select a product and view its yield."
           },
           {
             "type": "line",
@@ -15144,7 +15144,7 @@
           },
           {
             "type": "line",
-            "text": "Irradiation uses eligible materials in all input hatches and buses, skipping anything the boiler can heat."
+            "text": "The boiler irradiates targets in all input hatches and buses, skipping fluids it can heat."
           },
           {
             "type": "dynamic",
@@ -15171,7 +15171,7 @@
           },
           {
             "type": "line",
-            "text": "The dimension, coolant and exciter all affect yield."
+            "text": "§fMedia pairs §8· §7Each cell combines the dimension, coolant and exciter multipliers."
           },
           {
             "type": "dynamic",
@@ -15182,7 +15182,7 @@
           },
           {
             "type": "line",
-            "text": "Use the terminal to compare yields at the same starting stock."
+            "text": "§fOne batch §8· §7Compare output and heat at the same starting stock."
           },
           {
             "type": "dynamic",
@@ -15210,7 +15210,7 @@
         "detail": [
           {
             "type": "line",
-            "text": "[right:Right-click] the controller with the [item:gtsr:HubTerminal@0|Machine Terminal] to select a heating product and view its yield curve."
+            "text": "[item:gtsr:HubTerminal@0|Machine Terminal] · [right:Right-click] the controller to select a product and view its yield."
           },
           {
             "type": "line",
@@ -15218,7 +15218,7 @@
           },
           {
             "type": "line",
-            "text": "Irradiation uses eligible materials in all input hatches and buses, skipping anything the boiler can heat."
+            "text": "The boiler irradiates targets in all input hatches and buses, skipping fluids it can heat."
           },
           {
             "type": "line",
@@ -15253,7 +15253,7 @@
           },
           {
             "type": "line",
-            "text": "The dimension, coolant and exciter all affect yield."
+            "text": "§fMedia pairs §8· §7Each cell combines the dimension, coolant and exciter multipliers."
           },
           {
             "type": "dynamic",
@@ -15264,7 +15264,7 @@
           },
           {
             "type": "line",
-            "text": "Use the terminal to compare yields at the same starting stock."
+            "text": "§fOne batch §8· §7Compare output and heat at the same starting stock."
           },
           {
             "type": "dynamic",
@@ -15292,7 +15292,7 @@
         "quick": [
           {
             "type": "line",
-            "text": "[right:Right-click] the controller with the [item:gtsr:HubTerminal@0|Machine Terminal] to select a heating product and view its yield curve."
+            "text": "[item:gtsr:HubTerminal@0|Machine Terminal] · [right:Right-click] the controller to select a product and view its yield."
           },
           {
             "type": "line",
@@ -15300,7 +15300,7 @@
           },
           {
             "type": "line",
-            "text": "Irradiation uses eligible materials in all input hatches and buses, skipping anything the boiler can heat."
+            "text": "The boiler irradiates targets in all input hatches and buses, skipping fluids it can heat."
           },
           {
             "type": "line",

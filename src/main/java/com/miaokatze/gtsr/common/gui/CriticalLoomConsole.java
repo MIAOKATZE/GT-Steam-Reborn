@@ -39,9 +39,9 @@ final class CriticalLoomConsole {
     }
 
     private String project() {
-        return tr(
-            "machine." + ui.sample()
-                .configuration().kind.key);
+        return ui.machineTitle(
+            ui.sample()
+                .configuration().kind);
     }
 
     void layout() {
@@ -205,6 +205,9 @@ final class CriticalLoomConsole {
 
     private void materialList(int x, int y, int width, int height) {
         MiaoScrollList list = new MiaoScrollList(ui.skin);
+        list.getScrollArea()
+            .getScrollY()
+            .setCancelScrollEdge(false);
         list.name("critical_materials")
             .pos(x, y)
             .size(width, height);
