@@ -14,6 +14,7 @@ import org.lwjgl.input.Keyboard;
 import com.cleanroommc.modularui.api.IPanelHandler;
 import com.cleanroommc.modularui.api.drawable.IDrawable;
 import com.cleanroommc.modularui.api.drawable.IKey;
+import com.cleanroommc.modularui.api.widget.IWidget;
 import com.cleanroommc.modularui.screen.ModularPanel;
 import com.cleanroommc.modularui.screen.viewport.ModularGuiContext;
 import com.cleanroommc.modularui.theme.WidgetThemeEntry;
@@ -155,6 +156,9 @@ final class HubWorkspace {
     private final int width;
     private final int height;
     private final IPanelHandler editorDialog;
+    private final MiaoScrollList nodes;
+    private final EmptyTelemetryState emptyNodes;
+    private int visibleRows = -1;
     private MiaoTextField rename;
 
     public HubWorkspace(ModularPanel panel, UiSkin.Context skin, Session session, int width, int height) {
@@ -163,6 +167,8 @@ final class HubWorkspace {
         this.session = session;
         this.width = width;
         this.height = height;
+        this.nodes = new MiaoScrollList(skin);
+        this.emptyNodes = new EmptyTelemetryState(skin, "hub7.empty");
         this.editorDialog = IPanelHandler.simple(panel, (owner, player) -> editor(), true);
         draw();
     }
@@ -245,27 +251,18 @@ final class HubWorkspace {
                 .color(session::mutedColor)
                 .textAlign(Alignment.CenterRight));
 
-        MiaoScrollList list = new MiaoScrollList(skin);
-        list.name("hub7.nodes")
+        nodes.name("hub7.nodes")
             .pos(3, 16)
             .size(width - 6, height - 19);
         int rowWidth = width - 18;
         int rowHeight = compact ? COMPACT_ROW_HEIGHT : ROW_HEIGHT;
-        int rowPitch = rowHeight + ROW_GAP;
-        ParentWidget<?> rows = new ParentWidget<>().size(rowWidth, Math.max(1, session.count()) * rowPitch - ROW_GAP);
-        rows.onUpdateListener(widget -> {
-            int required = Math.max(1, session.count()) * rowPitch - ROW_GAP;
-            if (widget.getArea().height != required) widget.height(required)
-                .scheduleResize();
-        });
         for (int row = 0; row < session.pageSize(); row++) {
-            rows.child(directoryRow(row, rowWidth, rowHeight, compact));
+            nodes.addRow(directoryRow(row, rowWidth, rowHeight, compact));
         }
-        list.addRow(rows);
-        list.setEnabledIf(widget -> session.count() > 0);
-        frame.child(list);
+        refreshDirectory();
+        frame.child(nodes);
         frame.child(
-            new EmptyTelemetryState(skin, "hub7.empty").pos(3, 16)
+            emptyNodes.pos(3, 16)
                 .size(width - 6, height - 19)
                 .title(
                     () -> copy(
@@ -275,9 +272,24 @@ final class HubWorkspace {
                 .subtitle(
                     () -> copy(
                         session.query()
-                            .isEmpty() ? "bind_node" : "search_again"))
-                .setEnabledIf(widget -> session.count() == 0));
+                            .isEmpty() ? "bind_node" : "search_again")));
         panel.child(frame);
+    }
+
+    void refreshDirectory() {
+        int count = session.count();
+        if (count == visibleRows) return;
+        visibleRows = count;
+        emptyNodes.setEnabled(count == 0);
+        showRows(nodes, count);
+    }
+
+    static void showRows(MiaoScrollList list, int count) {
+        list.setEnabled(count > 0);
+        int index = 0;
+        for (IWidget row : list.getChildren()) row.setEnabled(index++ < count);
+        // FixedScrollWidget measures enabled direct children and clamps the offset in postResize.
+        list.scheduleResize();
     }
 
     private MiaoButton directoryRow(int row, int width, int height, boolean compact) {
@@ -293,8 +305,7 @@ final class HubWorkspace {
                 rename.setTextSilent(session.field());
             });
         line.pos(0, row * (height + ROW_GAP))
-            .size(width, height)
-            .setEnabledIf(widget -> row < session.count());
+            .size(width, height);
         ParentWidget<?> fields = new ParentWidget<>().size(width, height);
         fields.child(
             framedIcon("hub7.icon." + row, ROW_ICON_SIZE, () -> session.icon(row))

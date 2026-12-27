@@ -61,10 +61,12 @@ public final class HubWorkspacePanel extends ResponsiveTerminalPanel implements 
             workspace.refreshEditor();
         }
         String current = HubClientText.language();
-        if (!language.equals(current)) {
+        boolean languageChanged = !language.equals(current);
+        if (languageChanged) {
             language = current;
             view.refresh();
         }
+        if (revision != view.revision || languageChanged) workspace.refreshDirectory();
     }
 
     @Override
@@ -95,6 +97,7 @@ public final class HubWorkspacePanel extends ResponsiveTerminalPanel implements 
     @Override
     public void query(String value) {
         view.query(value);
+        workspace.refreshDirectory();
     }
 
     @Override
@@ -105,11 +108,13 @@ public final class HubWorkspacePanel extends ResponsiveTerminalPanel implements 
     @Override
     public void sortNext() {
         view.nextSort();
+        workspace.refreshDirectory();
     }
 
     @Override
     public void page(int delta) {
         view.page(delta);
+        workspace.refreshDirectory();
     }
 
     @Override
