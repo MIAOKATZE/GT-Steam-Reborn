@@ -156,6 +156,47 @@ public final class CriticalStellarBatch {
                 if (options != null) for (FluidStack cost : options) if (fluid.isFluidEqual(cost)) return true;
             return false;
         }
+
+        int inputLimit(GTRecipe recipe, int request) {
+            FluidStack[] costs = recipe.mFluidInputs;
+            // Both tags can be legal inputs, so filtering unrelated fluids alone cannot separate their balances.
+            if (costs.length == 2 && (recipe.mAltFluidInputs != null || costs[0].getFluid() == costs[1].getFluid())) {
+                // Match GTRecipe.consumeInput's first-slot choice, including first-on-tie ordering.
+                FluidStack first = null;
+                double best = 0;
+                for (FluidStack option : options(recipe, 0)) {
+                    if (option == null || option.amount <= 0) continue;
+                    double ratio = (double) available(option) / option.amount;
+                    if (ratio > best) {
+                        first = option;
+                        best = ratio;
+                    }
+                }
+                if (first == null) return 0;
+                request = (int) Math.min(request, available(first) / first.amount);
+                // The second slot may use any remaining alternative. A shared tag must pay for both slots.
+                long second = 0;
+                for (FluidStack option : options(recipe, 1)) {
+                    if (option == null || option.amount <= 0) continue;
+                    long cost = option.amount + (option.isFluidEqual(first) ? (long) first.amount : 0L);
+                    second = Math.max(second, available(option) / cost);
+                }
+                request = (int) Math.min(request, second);
+            }
+            return (int) recipe.maxParallelCalculatedByInputs(request, stock, NO_ITEMS);
+        }
+
+        private static FluidStack[] options(GTRecipe recipe, int slot) {
+            if (recipe.mAltFluidInputs != null && slot < recipe.mAltFluidInputs.length
+                && recipe.mAltFluidInputs[slot] != null) return recipe.mAltFluidInputs[slot];
+            return new FluidStack[] { recipe.mFluidInputs[slot] };
+        }
+
+        private long available(FluidStack cost) {
+            long litres = 0;
+            for (FluidStack balance : stock) if (balance.isFluidEqual(cost)) litres += balance.amount;
+            return litres;
+        }
     }
 
     private final class Reaction implements IntUnaryOperator {
@@ -181,7 +222,7 @@ public final class CriticalStellarBatch {
                     long shared = Math.min(Integer.MAX_VALUE, source.amount) - totals.getOrDefault(source, 0);
                     group.stock[i].amount = (int) Math.min(local, shared);
                 }
-                int high = (int) recipe.maxParallelCalculatedByInputs(remaining, group.stock, NO_ITEMS);
+                int high = group.inputLimit(recipe, remaining);
                 // A fully affordable share needs just one combined output probe.
                 int low = high > 0 && fits(high) ? high : 0;
                 if (low == 0 && high > 0) high--;

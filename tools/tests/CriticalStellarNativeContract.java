@@ -24,6 +24,7 @@ import com.miaokatze.gtsr.common.machine.hatch.critical.MTEHatchCriticalInputME;
 
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEHatchInput;
+import gregtech.api.objects.SubstituteFluidStack;
 import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.RecipeMaps;
 import gregtech.api.util.GTRecipe;
@@ -202,6 +203,48 @@ class CriticalStellarNativeRuntime {
         narrow.storage[0] = 7;
         check(network.fusion.fund(host) == CriticalNativeMEFunding.Result.SUCCESS && narrow.storage[0] == 0,
             "Both coloured ME routes debit their own shares");
+
+        Fluid isotope = fluid("typed");
+        Input abundant = hatch(unsafe, isotope, 400, 14), scarce = hatch(unsafe, isotope, 1, 14);
+        abundant.content.tag = new NBTTagCompound();
+        abundant.content.tag.setInteger("mass", 2);
+        scarce.content.tag = new NBTTagCompound();
+        scarce.content.tag.setInteger("mass", 3);
+        host.mInputHatches = new ArrayList<>(List.of(abundant, scarce));
+        recipes.getBackend().compileRecipe(fusion(new FluidStack(abundant.content, 1), new FluidStack(scarce.content, 1),
+            new FluidStack(he, 1), 16, 15360));
+        for (int cap : new int[] { 10, CriticalStellarPolicy.MAX_PARALLEL }) {
+            state.cap = cap;
+            RecipeMatch tagged = (RecipeMatch) plan.invoke(null, state, host.mInputHatches, recipes, Long.MAX_VALUE);
+            check(tagged != null && tagged.parallel == 1 && litres(tagged.fluidOutputs, he) == 1
+                && litres(tagged.fluidInputs, isotope) == 2, "Each NBT variant independently bounds fusion at cap " + cap);
+            check(tagged.fusion.fund(host) == CriticalNativeMEFunding.Result.SUCCESS && abundant.content.amount == 399
+                && scarce.content.amount == 0, "The two tagged ingredients are both paid in full");
+            abundant.content.amount = 400;
+            scarce.content.amount = 1;
+        }
+
+        Fluid blend = fluid("alternatives");
+        Input a = hatch(unsafe, blend, 10, 14), b = hatch(unsafe, blend, 9, 14);
+        a.content.tag = abundant.content.tag;
+        b.content.tag = scarce.content.tag;
+        host.mInputHatches = new ArrayList<>(List.of(a, b));
+        FluidStack unitA = new FluidStack(a.content, 1), unitB = new FluidStack(b.content, 1);
+        recipes.getBackend().compileRecipe(GTRecipeBuilder.builder()
+            .fluidInputs(new SubstituteFluidStack(unitA, unitB), unitA.copy())
+            .fluidOutputs(new FluidStack(he, 1)).duration(16).eut(15360)
+            .metadata(GTRecipeConstants.FUSION_THRESHOLD, 1L).buildWithAlt().orElseThrow());
+        state.cap = 9;
+        for (int amountB : new int[] { 9, 10, 11 }) {
+            a.content.amount = 10;
+            b.content.amount = amountB;
+            int expected = amountB > 10 ? 9 : 5;
+            RecipeMatch overlap = (RecipeMatch) plan.invoke(null, state, host.mInputHatches, recipes, Long.MAX_VALUE);
+            check(overlap != null && overlap.parallel == expected && litres(overlap.fluidInputs, blend) == 2 * expected,
+                "Overlapping alternatives pay for both slots, including GT's first-on-tie choice");
+            check(overlap.fusion.fund(host) == CriticalNativeMEFunding.Result.SUCCESS && a.content.amount == (amountB > 10 ? 1 : 0)
+                && b.content.amount == (amountB > 10 ? 2 : amountB), "Actual debits follow the winning tagged alternative");
+        }
     }
 
     public static void run(String version) throws Exception {
