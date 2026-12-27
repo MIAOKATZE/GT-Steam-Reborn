@@ -94,7 +94,9 @@ public final class CriticalGTRecipes {
         for (; colors != 0; colors &= colors - 1) {
             int color = Integer.numberOfTrailingZeros(colors);
             List<MTEHatchInput> group = CriticalStellarPolicy.fusionInputs(hatches, MTEHatchInput::getColor, color);
-            FluidStack[] fluids = concat(CriticalHatchFunding.snapshotFluids(group), host.criticalMEFluidsSnapshot(group));
+            FluidStack[] fluids = concat(
+                CriticalHatchFunding.snapshotFluids(group),
+                host.criticalMEFluidsSnapshot(group));
             if (fluids.length == 0) continue;
             RecipeMatch match = matchFusionGroup(state, recipes, fluids, budget, color);
             if (match != null) return match;
@@ -113,11 +115,8 @@ public final class CriticalGTRecipes {
                 || !CriticalStellarPolicy.nativeCapability(threshold, recipe.mEUt, gregtech.api.enums.GTValues.V[10]))
                 continue;
             if (!knownFusionContract(recipe) || recipe.maxParallelCalculatedByInputs(1, fluids, items) < 1) continue;
-            int powerParallel = CriticalStellarPolicy.powerLimitedParallel(
-                budget,
-                recipe.mEUt,
-                recipe.mDuration,
-                CriticalStellarPolicy.MAX_PARALLEL);
+            int powerParallel = CriticalStellarPolicy
+                .powerLimitedParallel(budget, recipe.mEUt, recipe.mDuration, CriticalStellarPolicy.MAX_PARALLEL);
             if (powerParallel <= 0) continue;
             int plannedParallel = outputLimitedParallel(state, recipe, items, fluids, powerParallel, Long.MAX_VALUE);
             if (plannedParallel == 0) continue;

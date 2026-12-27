@@ -60,6 +60,7 @@ dependencies {
 
     // Supplied by GTNHLib at runtime; machine rendering and restoration use its primitive maps.
     compileOnly("it.unimi.dsi:fastutil:8.5.18")
+    testRuntimeOnly("it.unimi.dsi:fastutil:8.5.18")
 
     // IC2 API is required for implementing IElectricItem to support charging stations.
     compileOnlyApi("net.industrial-craft:industrialcraft-2:2.2.828-experimental:api") { transitive = false }

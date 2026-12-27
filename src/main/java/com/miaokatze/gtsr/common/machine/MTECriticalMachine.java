@@ -882,9 +882,8 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
         meSnapshotTick = now;
         meItemsSnapshot = com.miaokatze.gtsr.common.critical.CriticalNativeMEFunding.snapshotItems(mInputBusses);
         fusionMEViews.clear();
-        meFluidsSnapshot = CriticalNativeMEFunding.snapshotFluids(
-            mInputHatches,
-            presetKind == CriticalMachineKind.SUN ? fusionMEViews : null);
+        meFluidsSnapshot = CriticalNativeMEFunding
+            .snapshotFluids(mInputHatches, presetKind == CriticalMachineKind.SUN ? fusionMEViews : null);
     }
 
     public ItemStack[] criticalMEItemsSnapshot() {
