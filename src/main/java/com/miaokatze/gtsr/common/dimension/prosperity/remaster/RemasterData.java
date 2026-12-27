@@ -73,13 +73,13 @@ public final class RemasterData extends WorldSavedData {
         return generatedOwners;
     }
 
-    /** Only industrial geometry has runtime node/entity retries; native tree chunks are already complete. */
+    /** Terrain-only slices and native tree chunks have no interactive nodes or actors to retry. */
     public List<GeneratedOwner> retryOwners() {
         if (retryOwners != null) return retryOwners;
         List<GeneratedOwner> result = new ArrayList<>();
         for (GeneratedOwner owner : generatedOwners())
-            if ("compact-prefab".equals(owner.site.layout) || "natural-prefab".equals(owner.site.layout))
-                result.add(owner);
+            if (("compact-prefab".equals(owner.site.layout) || "natural-prefab".equals(owner.site.layout))
+                && owner.site.hasContent(owner.x, owner.z)) result.add(owner);
         retryOwners = java.util.Collections.unmodifiableList(result);
         return retryOwners;
     }
@@ -89,9 +89,10 @@ public final class RemasterData extends WorldSavedData {
     }
 
     private void index(RemasterSite s) {
-        for (int x = s.minX() >> 4; x <= s.maxX() >> 4; x++) for (int z = s.minZ() >> 4; z <= s.maxZ() >> 4; z++)
-            chunks.computeIfAbsent(chunkKey(x, z), k -> new ArrayList<>())
-                .add(s.id());
+        for (int x = s.ownerMinX() >> 4; x <= s.ownerMaxX() >> 4; x++)
+            for (int z = s.ownerMinZ() >> 4; z <= s.ownerMaxZ() >> 4; z++)
+                chunks.computeIfAbsent(chunkKey(x, z), k -> new ArrayList<>())
+                    .add(s.id());
     }
 
     public RemasterData() {
@@ -158,15 +159,20 @@ public final class RemasterData extends WorldSavedData {
         if (frozenSites != null || !supported(candidate) || frozenIds.contains(candidate.id())) return false;
         if (records.containsKey(candidate.id())) return true;
         java.util.Set<String> checked = new java.util.HashSet<>();
-        for (int x = candidate.minX() >> 4; x <= candidate.maxX() >> 4; x++)
-            for (int z = candidate.minZ() >> 4; z <= candidate.maxZ() >> 4; z++) {
+        for (int x = candidate.ownerMinX() >> 4; x <= candidate.ownerMaxX() >> 4; x++)
+            for (int z = candidate.ownerMinZ() >> 4; z <= candidate.ownerMaxZ() >> 4; z++) {
                 List<String> ids = chunks.get(chunkKey(x, z));
                 if (ids == null) continue;
                 for (String id : ids) {
                     if (!checked.add(id)) continue;
                     RemasterSite prior = site(id);
                     if (prior.seed != candidate.seed) continue;
-                    if (candidate.overlaps(prior.minX(), prior.minZ(), prior.maxX(), prior.maxZ(), 0)) return false;
+                    if (candidate.overlaps(
+                        prior.ownerMinX(),
+                        prior.ownerMinZ(),
+                        prior.ownerMaxX(),
+                        prior.ownerMaxZ(),
+                        candidate.apron)) return false;
                 }
             }
         return true;

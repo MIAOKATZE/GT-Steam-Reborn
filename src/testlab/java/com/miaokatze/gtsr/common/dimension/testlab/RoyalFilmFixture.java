@@ -614,7 +614,21 @@ public final class RoyalFilmFixture {
             || mc.currentScreen != null) return;
         seen = index;
         if (ready != index) {
-            if (activeWalk.atEntry(mc.thePlayer) && ++warm >= 20) ready = index;
+            // After the dimension switch the player can arrive before the surrounding chunks.
+            // Keep the movement clock stopped until the approach is loaded and the client can draw it.
+            if (!activeWalk.atEntry(mc.thePlayer)) {
+                warm = 0;
+                return;
+            }
+            if (index == 1 && !auditions) {
+                int cx = net.minecraft.util.MathHelper.floor_double(mc.thePlayer.posX) >> 4;
+                int cz = net.minecraft.util.MathHelper.floor_double(mc.thePlayer.posZ) >> 4;
+                for (int x = cx - 1; x <= cx + 1; x++) for (int z = cz - 1; z <= cz + 1; z++) {
+                    if (mc.theWorld.getChunkFromChunkCoords(x, z)
+                        .isEmpty()) return;
+                }
+            }
+            if (++warm >= (index == 1 && !auditions ? 80 : 20)) ready = index;
             return;
         }
         inputs = activeWalk.keys(mc);

@@ -99,15 +99,13 @@ public final class RemasterWorldgen {
     /** Survey once per owner chunk. Explicit AIR below a foundation must not excavate its own support. */
     private static final class Footings {
 
-        private static final String[] SOILS = { "gtsr:ProsperitySteppeTop", "gtsr:ProsperityForestTop",
-            "gtsr:ProsperityWastesTop", "gtsr:ProsperitySwampTop", "gtsr:ProsperitySilicaSand",
-            "gtsr:ProsperityRiverGravel" };
         private final int[] bottom = new int[256];
         private final byte[] authored;
         private final boolean[] covered = new boolean[256];
         private final int floor, ex, ez;
         private final boolean weather, nature;
         private final RemasterSite site;
+        private final SceneApron apron;
 
         Footings(RemasterSite s, RemasterPrefab p, int cx, int cz) {
             site = s;
@@ -125,6 +123,7 @@ public final class RemasterWorldgen {
                 .getAsString();
             weather = "small".equals(category) || "ruin".equals(category);
             nature = "nature".equals(category);
+            apron = s.apron == 0 ? null : new SceneApron(s, p, placement, floor, ex, ez);
             authored = nature ? new byte[256] : null;
             int support = floor + (nature ? 1 : 0);
             int x0 = (cx << 4) - s.x, z0 = (cz << 4) - s.z;
@@ -155,8 +154,7 @@ public final class RemasterWorldgen {
         }
 
         private String soil(int x, int z) {
-            int habitat = FutureStructurePlanner.habitatAt(site.seed, x, z);
-            return habitat >= 0 && habitat < SOILS.length ? SOILS[habitat] : "gtsr:ProsperityStone";
+            return SceneApron.soil(site.seed, x, z);
         }
 
         int support(BlockSink sink, int cx, int cz) {
@@ -164,6 +162,13 @@ public final class RemasterWorldgen {
             for (int i = 0; i < bottom.length; i++) {
                 int x = (cx << 4) + (i & 15), z = (cz << 4) + (i >> 4);
                 int base = bottom[i];
+                if (apron != null && base == 0) {
+                    int placed = apron.place(sink, x, z);
+                    if (placed >= 0) {
+                        writes += placed;
+                        continue;
+                    }
+                }
                 boolean route = entrance(x, z);
                 if (base == 0 && !route) continue;
                 int ground = ProsperityTerrainProfile.heightAt(site.seed, x, z);
@@ -266,6 +271,12 @@ public final class RemasterWorldgen {
                 failed[0] = true;
                 return false;
             }
+            // Dense ruins explicitly clear their entire bounding box. Already empty cells need no tile lookup.
+            if ("minecraft:air".equals(b) && w.getBlock(x, y, z) == net.minecraft.init.Blocks.air
+                && w.getBlockMetadata(x, y, z) == 0) {
+                accepted[0]++;
+                return false;
+            }
             String authored = b.toString() + "#" + meta;
             Block block = RemasterRuntime.resolve(authored);
             int actualMeta = RemasterRuntime.meta(authored);
@@ -309,6 +320,7 @@ public final class RemasterWorldgen {
     private static void completeChunk(World w, RemasterSite s, int cx, int cz, boolean bossOnly) {
         if (!RemasterRollout.allowsGeneration(s) || w.isRemote
             || !s.intersects(cx, cz)
+            || !s.hasContent(cx, cz)
             || !w.blockExists(cx << 4, s.y, cz << 4)) return;
         if ("tree-overlay".equals(s.layout)) return;
         RemasterData d = RemasterData.get(w);

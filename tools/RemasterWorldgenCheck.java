@@ -18,6 +18,7 @@ import com.miaokatze.gtsr.common.dimension.framework.GTSRBiomeAuthority;
 import com.miaokatze.gtsr.common.dimension.framework.GTSRBiomeAuthority.BiomeId;
 import com.miaokatze.gtsr.common.dimension.framework.structure.BlockSink;
 import com.miaokatze.gtsr.common.dimension.prosperity.ChunkProviderProsperityRuins;
+import com.miaokatze.gtsr.common.dimension.prosperity.ruins.GrottoCarver;
 import com.miaokatze.gtsr.common.dimension.prosperity.ProsperityTerrainProfile;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.ChestTier;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterCatalog;
@@ -51,8 +52,8 @@ public final class RemasterWorldgenCheck {
     private static Map<Long, String> write(RemasterSite site, boolean reverse) {
         Map<Long, String> blocks = new HashMap<>();
         List<int[]> chunks = new ArrayList<>();
-        for (int cx = site.minX() >> 4; cx <= site.maxX() >> 4; cx++)
-            for (int cz = site.minZ() >> 4; cz <= site.maxZ() >> 4; cz++)
+        for (int cx = site.ownerMinX() >> 4; cx <= site.ownerMaxX() >> 4; cx++)
+            for (int cz = site.ownerMinZ() >> 4; cz <= site.ownerMaxZ() >> 4; cz++)
                 chunks.add(new int[] { cx, cz });
         if (reverse) Collections.reverse(chunks);
         RemasterPrefab plan = site.plan();
@@ -73,7 +74,8 @@ public final class RemasterWorldgenCheck {
         Map<Long, String> blocks = write(s, false);
         check(blocks.equals(write(s, true)), "order dependent " + s.id());
         int floor = s.entryY() - 1;
-        for (int x = s.minX(); x <= s.maxX(); x++) for (int z = s.minZ(); z <= s.maxZ(); z++) {
+        for (int x = s.ownerMinX(); x <= s.ownerMaxX(); x++) for (int z = s.ownerMinZ(); z <= s.ownerMaxZ(); z++) {
+            check(!GrottoCarver.grottoSiteAt(s.seed, x, z), "grotto below " + s.id() + " at " + x + "," + z);
             int h = ProsperityTerrainProfile.heightAt(s.seed, x, z);
             check(ChunkProviderProsperityRuins.naturalWaterTopAt(s.seed, x, z) < 0, "water " + s.id());
             int bottom = 0;
@@ -127,8 +129,8 @@ public final class RemasterWorldgenCheck {
 
     private static void verifyApron(RemasterSite site, Map<Long, String> blocks) {
         int ex = site.entryX(), ez = site.entryZ(), y = site.entryY();
-        for (int cx = site.minX() >> 4; cx <= site.maxX() >> 4; cx++)
-            for (int cz = site.minZ() >> 4; cz <= site.maxZ() >> 4; cz++) {
+        for (int cx = site.ownerMinX() >> 4; cx <= site.ownerMaxX() >> 4; cx++)
+            for (int cz = site.ownerMinZ() >> 4; cz <= site.ownerMaxZ() >> 4; cz++) {
                 BlockSink open = RemasterWorldgen.uncoveredGround(
                     Collections.singleton(site), cx, cz, (x, h, z, b, m, flags) -> true);
                 for (int x = cx << 4; x < ((cx + 1) << 4); x++) for (int z = cz << 4; z < ((cz + 1) << 4); z++) {
@@ -221,7 +223,7 @@ public final class RemasterWorldgenCheck {
             check(ProsperityTerrainProfile.heightAt(seed, x, z) == columns[i], "unstable column " + seed);
         }
         for (RemasterSite site : RemasterPlanner.cell(seed, 0, -1, -1)) {
-            if ((site.minX() >> 4) == (site.maxX() >> 4) && (site.minZ() >> 4) == (site.maxZ() >> 4)) continue;
+            if ((site.ownerMinX() >> 4) == (site.ownerMaxX() >> 4) && (site.ownerMinZ() >> 4) == (site.ownerMaxZ() >> 4)) continue;
             JsonObject descriptor = RemasterCatalog.descriptor(site.prefab, site.variant);
             if (!descriptor.has("placement")) continue;
             JsonObject placement = descriptor.getAsJsonObject("placement").getAsJsonObject("futurePlacement");
@@ -264,9 +266,13 @@ public final class RemasterWorldgenCheck {
             List<RemasterSite> planned = RemasterPlanner.cell(SEED, 0, cell[0], cell[1]);
             for (RemasterSite s : planned) {
                 sites++;
+                // The old silt booth at (-5676, -1685) had a 12-block cavity beneath its approach.
+                if ("silt_sampling_booth".equals(s.prefab))
+                    check(!GrottoCarver.grottoSiteAt(SEED, s.entryX(), s.entryZ()), "undercut booth " + s.id());
                 check(s.minY() >= 1 && s.maxY() <= 254, s.id());
                 for (RemasterSite other : planned)
-                    if (s != other && s.overlaps(other.minX(), other.minZ(), other.maxX(), other.maxZ(), 0))
+                    if (s != other && s.ownerMinX() <= other.ownerMaxX() && s.ownerMaxX() >= other.ownerMinX()
+                        && s.ownerMinZ() <= other.ownerMaxZ() && s.ownerMaxZ() >= other.ownerMinZ())
                         throw new AssertionError(s.id() + " overlaps " + other.id());
                 if (!found.add(s.prefab) || !"natural-prefab".equals(s.layout)
                     || "fiction_expansion_project".equals(s.prefab)) continue;

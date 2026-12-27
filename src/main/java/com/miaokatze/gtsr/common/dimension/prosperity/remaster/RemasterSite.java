@@ -19,6 +19,8 @@ public final class RemasterSite {
     private final JsonObject descriptor;
     // Old saves retain their cage coordinates, chest facings and factory plan under the same site ID.
     final boolean originalSpawners;
+    // Only new land scenes own a graded perimeter. An absent tag keeps every old owner and slice unchanged.
+    final int apron;
 
     public RemasterSite(String prefab, int variant, long seed, int x, int y, int z) {
         this(prefab, variant, seed, x, y, z, "compact-prefab");
@@ -34,15 +36,17 @@ public final class RemasterSite {
             z,
             layout,
             false,
+            0,
             ExpandedPlaza.supports(prefab, variant, layout, y) ? ExpandedPlaza.descriptor()
                 : RemasterCatalog.current(prefab, variant));
     }
 
     private RemasterSite(String prefab, int variant, long seed, int x, int y, int z, String layout,
-        boolean originalSpawners, JsonObject descriptor) {
+        boolean originalSpawners, int apron, JsonObject descriptor) {
         this.descriptor = descriptor;
         this.planRevision = descriptor == null ? -1 : RemasterCatalog.revision(descriptor);
         this.originalSpawners = originalSpawners;
+        this.apron = apron;
         this.prefab = prefab;
         this.variant = variant;
         this.seed = seed;
@@ -50,6 +54,10 @@ public final class RemasterSite {
         this.y = y;
         this.z = z;
         this.layout = layout;
+    }
+
+    RemasterSite atSurface(int y, int width) {
+        return new RemasterSite(prefab, variant, seed, x, y, z, layout, false, width, descriptor);
     }
 
     public String id() {
@@ -77,9 +85,9 @@ public final class RemasterSite {
     public boolean intersects(int cx, int cz) {
         // Ownership flags are persisted text; out-of-range chunk numbers must not wrap onto a real owner.
         long bx = (long) cx << 4, bz = (long) cz << 4;
-        return bx <= (long) x + bound("max", 0) && bx + 15 >= (long) x + bound("min", 0)
-            && bz <= (long) z + bound("max", 2)
-            && bz + 15 >= (long) z + bound("min", 2);
+        return bx <= (long) x + bound("max", 0) + apron && bx + 15 >= (long) x + bound("min", 0) - apron
+            && bz <= (long) z + bound("max", 2) + apron
+            && bz + 15 >= (long) z + bound("min", 2) - apron;
     }
 
     public int minX() {
@@ -96,6 +104,27 @@ public final class RemasterSite {
 
     public int maxZ() {
         return z + bound("max", 2);
+    }
+
+    /** The grading strip participates in population and collision checks only, never mission admission. */
+    public int ownerMinX() {
+        return minX() - apron;
+    }
+
+    public int ownerMinZ() {
+        return minZ() - apron;
+    }
+
+    public int ownerMaxX() {
+        return maxX() + apron;
+    }
+
+    public int ownerMaxZ() {
+        return maxZ() + apron;
+    }
+
+    boolean hasContent(int cx, int cz) {
+        return apron == 0 || overlaps(cx << 4, cz << 4, (cx << 4) + 15, (cz << 4) + 15, 0);
     }
 
     private int authoredBound(String side, int axis) {
@@ -178,6 +207,7 @@ public final class RemasterSite {
         n.setString("layout", layout);
         n.setInteger("planRevision", planRevision);
         n.setBoolean("distributedSpawners", !originalSpawners);
+        if (apron != 0) n.setByte("landApron", (byte) apron);
         return n;
     }
 
@@ -188,6 +218,13 @@ public final class RemasterSite {
         int revision = n.getInteger("planRevision");
         String layout = n.getString("layout");
         int y = n.getInteger("y");
+        int width = n.hasKey("landApron", 1) ? n.getByte("landApron") : 0;
+        JsonObject descriptor = revision == ExpandedPlaza.REVISION && ExpandedPlaza.supports(prefab, variant, layout, y)
+            ? ExpandedPlaza.descriptor()
+            : RemasterCatalog.savedDescriptor(prefab, variant, revision);
+        if (width < 0 || descriptor == null
+            || !"natural-prefab".equals(layout)
+            || width > 0 && width > SceneApron.maxWidth(descriptor)) width = 0;
         return new RemasterSite(
             prefab,
             variant,
@@ -197,8 +234,7 @@ public final class RemasterSite {
             n.getInteger("z"),
             layout,
             !n.getBoolean("distributedSpawners"),
-            revision == ExpandedPlaza.REVISION && ExpandedPlaza.supports(prefab, variant, layout, y)
-                ? ExpandedPlaza.descriptor()
-                : RemasterCatalog.savedDescriptor(prefab, variant, revision));
+            width,
+            descriptor);
     }
 }
