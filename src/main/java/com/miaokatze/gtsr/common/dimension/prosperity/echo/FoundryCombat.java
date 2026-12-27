@@ -23,6 +23,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EncounterDamage;
 final class FoundryCombat extends EchoIndustrialCombat {
 
     private static final int[] DAMAGE = { 0, 39, 48, 0, 46, 46, 0, 0, 54, 0, 64, 82 };
+    private static final double HAMMER_REACH = 12.6;
     private static final int[][] ROUTES = { { 1, 2, 1, 1, 2 }, { 2, 3, 4, 1, 2 }, { 5, 6, 3, 7, 6, 4, 1, 2 },
         { 8, 9, 5, 6, 11, 8, 9, 1, 2, 10, 7, 6 } };
     private static final CombatGeometry[] EMPTY = {};
@@ -232,9 +233,10 @@ final class FoundryCombat extends EchoIndustrialCombat {
     private boolean reaches(int slot, EntityPlayer target, double d) {
         if (Math.abs(target.posY - owner.posY) > 5) return false;
         return switch (slot) {
-            case 1 -> d >= 5.4 && d <= 12.6;
-            case 2 -> canCharge(target, d);
-            case 3 -> lastSkill != 3 && d <= 12.6;
+            case 1 -> d >= 5.4 && d <= HAMMER_REACH;
+            // A knockback can leave both endpoints in charge range forever. Step back into melee instead.
+            case 2 -> (!brace() || lastSkill != 2 || d > HAMMER_REACH) && canCharge(target, d);
+            case 3 -> lastSkill != 3 && d <= HAMMER_REACH;
             case 4 -> d >= 6.1 && d <= 9.5;
             case 5 -> !hot && d >= 9 && d <= 24;
             case 6 -> hot;

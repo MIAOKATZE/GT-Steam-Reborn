@@ -78,6 +78,8 @@ final class FoundrySkillContracts {
         new FoundrySkillContracts(2).brace();
         new FoundrySkillContracts(2).chargeInArmor(false);
         new FoundrySkillContracts(2).chargeInArmor(true);
+        for (double gap : new double[] { 1.76, 4, 5.4, 7, 9.5, 12.6, 16 })
+            new FoundrySkillContracts(2).afterArmoredCharge(gap);
         new FoundrySkillContracts(3).sealedFurnace();
         new FoundrySkillContracts(2).pincer(false);
         new FoundrySkillContracts(2).pincer(true);
@@ -504,6 +506,18 @@ final class FoundrySkillContracts {
         check(damage() == (dodge ? 0 : 48), "shoulder keeps one contact");
         boss.setHealth(0);
         check(!boss.foundryArmored() && !combat.brace() && !boss.isExposed(), "no armour across a phase");
+    }
+
+    private void afterArmoredCharge(double gap) {
+        prepare(3);
+        advance(33);
+        check(boss.getSkillId() == 2, "initial charge under armour");
+        advance(FoundryClock.recovery(2));
+        check(combat.brace() && boss.getSkillId() == 0, "armour survives shoulder contact");
+        player.setPosition(boss.posX - gap, 40, boss.posZ);
+        for (int tick = 0; tick < 31 && boss.getSkillId() == 0; tick++) advance(1);
+        int next = boss.getSkillId();
+        check(combat.brace() && (gap > 12.6 ? next == 2 : next == 1 || next == 4), "follow-up at " + gap);
     }
 
     private void sealedFurnace() throws Exception {
