@@ -160,7 +160,7 @@ public final class CriticalStellarBatch {
         int inputLimit(GTRecipe recipe, int request) {
             FluidStack[] costs = recipe.mFluidInputs;
             // Both tags can be legal inputs, so filtering unrelated fluids alone cannot separate their balances.
-            if (costs.length == 2 && (recipe.mAltFluidInputs != null || costs[0].getFluid() == costs[1].getFluid())) {
+            if (recipe.mAltFluidInputs != null || costs.length == 2 && costs[0].getFluid() == costs[1].getFluid()) {
                 // Match GTRecipe.consumeInput's first-slot choice, including first-on-tie ordering.
                 FluidStack first = null;
                 double best = 0;
@@ -174,14 +174,16 @@ public final class CriticalStellarBatch {
                 }
                 if (first == null) return 0;
                 request = (int) Math.min(request, available(first) / first.amount);
-                // The second slot may use any remaining alternative. A shared tag must pay for both slots.
-                long second = 0;
-                for (FluidStack option : options(recipe, 1)) {
-                    if (option == null || option.amount <= 0) continue;
-                    long cost = option.amount + (option.isFluidEqual(first) ? (long) first.amount : 0L);
-                    second = Math.max(second, available(option) / cost);
+                // A single-slot extension also selects exactly one tag. Never pool its alternatives.
+                if (costs.length > 1) {
+                    long second = 0;
+                    for (FluidStack option : options(recipe, 1)) {
+                        if (option == null || option.amount <= 0) continue;
+                        long cost = option.amount + (option.isFluidEqual(first) ? (long) first.amount : 0L);
+                        second = Math.max(second, available(option) / cost);
+                    }
+                    request = (int) Math.min(request, second);
                 }
-                request = (int) Math.min(request, second);
             }
             return (int) recipe.maxParallelCalculatedByInputs(request, stock, NO_ITEMS);
         }

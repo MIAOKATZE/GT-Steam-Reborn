@@ -448,6 +448,29 @@ class CriticalEnergyPolicyRuntime {
             "paid500G frozen manifest carries67.5T raw heat and1350T maximum pulse EU");
         System.out.println("PAID_DOUBLE_WATER stock=500000000000 output="+outputLitres+" actualWater="
             +b(500_000_000_000L).subtract(after)+" pulseEU="+state.n.getString("solarEquivalentEU"));
+        // Exercise corrupt journals with a real paid batch even without the optional external policy 9 file.
+        NBTTagCompound paid=state.n;
+        // A valid fluid prefix may be followed by an unreadable irradiation item in the same paid cycle.
+        // The preflight must lock both before any hatch or wireless output can be committed.
+        for(int malformed=0;malformed<3;malformed++){
+            state.setRuntime((NBTTagCompound)paid.copy());
+            state.n.setInteger("progress",399);
+            if(malformed==0)state.n.setString("items","not-a-journal");
+            else if(malformed==1){
+                net.minecraft.nbt.NBTTagList items=new net.minecraft.nbt.NBTTagList();
+                NBTTagCompound item=new ItemStack(Items.sugar).writeToNBT(new NBTTagCompound());
+                item.setInteger("exactCount",0);
+                items.appendTag(item);
+                state.n.setTag("items",items);
+            } else state.n.getTagList("outputs",10).getCompoundTagAt(0).setString("exactAmount","invalid");
+            String frozenOutputs=state.n.getTagList("outputs",10).toString();
+            CriticalEnergyRuntime.tick(state,host);
+            CriticalEnergyRuntime.tick(state,host);
+            check(state.n.getBoolean("uncertain")&&state.n.getBoolean("funded")&&output.stored.signum()==0
+                &&state.n.getTagList("outputs",10).toString().equals(frozenOutputs),
+                "unreadable output leaves all paid resources frozen before delivery: "+malformed);
+        }
+        state.setRuntime(paid);
         state.n.setInteger("progress",399);CriticalEnergyRuntime.tick(state,host);
         check(!state.n.getBoolean("funded")&&output.stored.equals(outputLitres),
             "paid doubled500G manifest delivers exactly27G DSC at completion");

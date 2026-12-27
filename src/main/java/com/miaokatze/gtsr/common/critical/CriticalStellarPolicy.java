@@ -70,13 +70,11 @@ public final class CriticalStellarPolicy {
         if (nativeEuPerTick < 0) throw new IllegalArgumentException("nativeEuPerTick");
         if (nativeTicks <= 0) throw new IllegalArgumentException("nativeTicks");
         // Remaining fraction = clamp(nativeTicks / 8000, 0.001, 0.10). Round the actual sum once.
-        int numerator = Math.min(800, Math.max(8, nativeTicks));
-        return java.math.BigInteger.valueOf(nativeEuPerTick)
-            .multiply(java.math.BigInteger.valueOf(parallel))
-            .multiply(java.math.BigInteger.valueOf(numerator))
-            .add(java.math.BigInteger.valueOf(7999))
-            .divide(java.math.BigInteger.valueOf(8000))
-            .longValueExact();
+        long factor = (long) parallel * Math.min(800, Math.max(8, nativeTicks));
+        // Split before multiplying. The remainder term fits even at MAX_PARALLEL, without BigInteger
+        // allocation on every capacity probe. An unrepresentable final charge still fails exactly.
+        long whole = Math.multiplyExact(nativeEuPerTick / 8000, factor);
+        return Math.addExact(whole, (nativeEuPerTick % 8000 * factor + 7999) / 8000);
     }
 
     public static int powerLimitedParallel(long power, long nativeEuPerTick, int maximum) {

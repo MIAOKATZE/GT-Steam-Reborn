@@ -75,8 +75,8 @@ public final class CriticalStellarRuntime {
         if (n.getBoolean("uncertain")) return;
         settleRefund(n, port);
         if (n.getBoolean("uncertain") || n.getLong("refund") > 0 || legacyBatch) return;
-        if (!formed) {
-            shutdown(n, port);
+        if (!formed || !enabled && !n.getBoolean("hot")) {
+            if (hasAssets(n)) shutdown(n, port);
             return;
         }
         if (n.getBoolean("hot")) {
@@ -92,10 +92,6 @@ public final class CriticalStellarRuntime {
             n.setBoolean("sustainPaidThisTick", true);
             n.setBoolean("tickAuthorized", true);
             if (nextSustain % 20 == 0) port.changed();
-            return;
-        }
-        if (!enabled) {
-            shutdown(n, port);
             return;
         }
         int progress = n.getInteger("ignitionProgress");
@@ -129,9 +125,14 @@ public final class CriticalStellarRuntime {
             port.changed();
             return;
         }
-        if (n.getLong("ignitionPaid") < euTarget && !credit(n, port, "ignitionPaid", euTarget)
-            || n.getLong("ignitionHelium3Paid") < heliumTarget && !burn(n, port, "ignitionHelium3Paid", heliumTarget))
+        long paidBefore = n.getLong("ignitionPaid"), fuelBefore = n.getLong("ignitionHelium3Paid");
+        if (paidBefore < euTarget && !credit(n, port, "ignitionPaid", euTarget)
+            || fuelBefore < heliumTarget && !burn(n, port, "ignitionHelium3Paid", heliumTarget)) {
+            // A shortage can stall forever before the next periodic checkpoint.
+            if (n.getLong("ignitionPaid") != paidBefore || n.getLong("ignitionHelium3Paid") != fuelBefore)
+                port.changed();
             return;
+        }
         n.setInteger("ignitionProgress", progress + 1);
         if ((progress + 1) % 20 == 0) port.changed();
         if (progress + 1 < CriticalStellarPolicy.DURATION_TICKS) return;
@@ -194,6 +195,7 @@ public final class CriticalStellarRuntime {
             n.setLong("debitRequested", requested);
             try {
                 CriticalEnergyDebit receipt = port.debit(requested);
+                if (receipt.requested != requested) throw new IllegalStateException("Mismatched power receipt");
                 n.setLong(key, paid + receipt.confirmed);
                 n.setLong("debitConfirmed", receipt.confirmed);
                 n.setBoolean("uncertain", receipt.uncertain);
@@ -257,7 +259,11 @@ public final class CriticalStellarRuntime {
         }
         n.setString("processingBatch", batchId);
         n.setLong("runEuPerTick", runEuPerTick);
-        if (!credit(n, port, "processingPaid", runEuPerTick)) return false;
+        long prior = n.getLong("processingPaid");
+        if (!credit(n, port, "processingPaid", runEuPerTick)) {
+            if (prior != n.getLong("processingPaid")) port.changed();
+            return false;
+        }
         n.setLong("processingPaid", 0);
         n.setLong("processedTick", n.getLong("lastTick"));
         if (n.getLong("lastTick") % 20 == 0) port.changed();
@@ -318,13 +324,13 @@ public final class CriticalStellarRuntime {
             n.setString("debitPurpose", "helium_plasma_output");
             try {
                 long accepted = port.emitHeliumPlasma(plasma);
-                if (accepted < 0 || accepted > plasma) return;
+                if (accepted < 0 || accepted > plasma) throw new IllegalStateException("Invalid plasma receipt");
                 n.setLong("pendingPlasmaL", plasma - accepted);
                 n.setBoolean("uncertain", false);
             } catch (RuntimeException failure) {
                 n.setBoolean("uncertain", true);
             }
-            if (n.getBoolean("uncertain") || n.getLong("lastTick") % 20 == 0) port.changed();
+            if (n.getBoolean("uncertain") || n.getLong("pendingPlasmaL") != plasma) port.changed();
             if (n.getBoolean("uncertain")) return;
         }
         long remaining = n.getLong("refund");

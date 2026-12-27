@@ -224,6 +224,23 @@ class CriticalStellarNativeRuntime {
             scarce.content.amount = 1;
         }
 
+        // An extension can register one substitutable input. GT estimates by Fluid, then consumes only one tag.
+        Fluid single = fluid("single_alternative");
+        Input red = hatch(unsafe, single, 10, 14), blue = hatch(unsafe, single, 9, 14);
+        red.content.tag = abundant.content.tag;
+        blue.content.tag = scarce.content.tag;
+        host.mInputHatches = new ArrayList<>(List.of(red, blue));
+        recipes.getBackend().compileRecipe(GTRecipeBuilder.builder()
+            .fluidInputs(new SubstituteFluidStack(new FluidStack(red.content, 2), new FluidStack(blue.content, 2)))
+            .fluidOutputs(new FluidStack(he, 1)).duration(16).eut(15360)
+            .metadata(GTRecipeConstants.FUSION_THRESHOLD, 1L).buildWithAlt().orElseThrow());
+        state.cap = 9;
+        RecipeMatch selected = (RecipeMatch) plan.invoke(null, state, host.mInputHatches, recipes, Long.MAX_VALUE);
+        check(selected != null && selected.parallel == 5 && litres(selected.fluidInputs, single) == 10
+            && litres(selected.fluidOutputs, he) == 5, "Variants of one alternative slot are not additive");
+        check(selected.fusion.fund(host) == CriticalNativeMEFunding.Result.SUCCESS && red.content.amount == 0
+            && blue.content.amount == 9, "Only the winning alternative is consumed");
+
         Fluid blend = fluid("alternatives");
         Input a = hatch(unsafe, blend, 10, 14), b = hatch(unsafe, blend, 9, 14);
         a.content.tag = abundant.content.tag;

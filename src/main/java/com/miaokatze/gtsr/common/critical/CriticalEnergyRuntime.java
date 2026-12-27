@@ -147,21 +147,23 @@ public final class CriticalEnergyRuntime {
             state.setRuntimeBatch(progress, CYCLE_TICKS, 0, "运行中", periodicDirty);
             if (progress < CYCLE_TICKS) return;
         }
-        List<FluidAmount> fluids = readFluids(data.getTagList("outputs", 10));
-        ItemStack[] items = readItems(data.getTagList("items", 10));
-        CriticalEnergyPorts.OutputPlan output = CriticalEnergyPorts.outputs(host, fluids, items);
-        if (output == null) {
-            state.failRuntime("runtime.output_blocked", "等待批次输出空间");
-            return;
-        }
         try {
+            // Decode the entire frozen batch before emitting any prefix. Keep unreadable receipts for recovery.
+            List<FluidAmount> fluids = readFluids(CriticalResourceNbt.journal(data, "outputs"));
+            ItemStack[] items = readItems(CriticalResourceNbt.journal(data, "items"));
+            BigInteger eu = number(data, "eu");
+            if (eu.signum() < 0) throw new IllegalStateException("Negative batch energy");
+            UUID owner = eu.signum() > 0 ? UUID.fromString(data.getString("owner")) : null;
+            CriticalEnergyPorts.OutputPlan output = CriticalEnergyPorts.outputs(host, fluids, items);
+            if (output == null) {
+                state.failRuntime("runtime.output_blocked", "等待批次输出空间");
+                return;
+            }
             // Any thrown partial commit is quarantined, never automatically replayed.
             data.setBoolean("uncertain", true);
             state.markDirty();
             output.commit();
-            BigInteger eu = number(data, "eu");
-            if (eu.signum() > 0) {
-                UUID owner = UUID.fromString(data.getString("owner"));
+            if (owner != null) {
                 WirelessNetworkManager.strongCheckOrAddUser(owner);
                 if (!WirelessNetworkManager.addEUToGlobalEnergyMap(owner, eu))
                     throw new IllegalStateException("Wireless increment rejected");
@@ -179,6 +181,7 @@ public final class CriticalEnergyRuntime {
             state.setRuntimeBatch(0, 0, 0, "批次交付完成");
             state.markDirty();
         } catch (RuntimeException failure) {
+            data.setBoolean("uncertain", true);
             data.setString(
                 "commitFailure",
                 failure.getClass()
@@ -468,11 +471,10 @@ public final class CriticalEnergyRuntime {
         int schema = data.getInteger("chemicalSchema");
         if (schema < 0 || schema > CHEMICAL_COMPOUND_SCHEMA) return state.fail("化学燃料账本版本未知，不能结清托管");
         try {
-            int policy = compoundPaymentPolicy(data, schema);
             NBTTagList payment = data.getTagList("chemicalCompoundPayment", 10);
             validateCompoundPayment(payment);
-            // V6 binds fuel and auxiliary roles to the frozen blend, even if its terminal preset was replaced.
-            if (policy == CHEMICAL_POLICY_BLEND_V6) CriticalChemicalPayment.verify(data);
+            // Apply the same identity checks as resuming the batch, including legacy circuit-selected reactions.
+            compoundPaymentMatch(data);
             BigInteger eu = BigInteger.ZERO;
             for (int i = 0; i < payment.tagCount(); i++) {
                 NBTTagCompound entry = payment.getCompoundTagAt(i);
@@ -513,7 +515,7 @@ public final class CriticalEnergyRuntime {
         BigInteger[] energy = heat.multiply(BigInteger.valueOf(efficiency))
             .add(BigInteger.valueOf(data.getInteger("generationRemainder")))
             .divideAndRemainder(BigInteger.valueOf(200));
-        if (!fund(state, data, debits, outputs, NO_ITEMS, energy[0], waterRemainder)) return false;
+        if (!fund(state, data, debits, outputs, NO_ITEMS, NO_ITEMS, energy[0], waterRemainder)) return false;
         data.setInteger("turbinePolicy", TURBINE_POLICY);
         data.setString("turbinePreviousHeat", previous.toString());
         data.removeTag("turbineRunTicks");
@@ -549,18 +551,14 @@ public final class CriticalEnergyRuntime {
         if (selection.exciterLitres.signum() > 0)
             debits.addAll(allocation.take(solarExciter(selection.exciter), selection.exciterLitres));
         targets.reserve(host, allocation, debits, outputs);
-        List<ItemStack> materialInputs = targets.costs;
         if (outputs.isEmpty() && targets.products.isEmpty())
             return state.failRuntime("runtime.output_blocked", "批次输出空间不足，工作流体和增效料已保留");
-        if (!CriticalEnergyPorts.canDebit(debits)) return state.fail("输入仓库存已变化，等待下一批快照");
-        // Native item funding is bounded by the irradiation parallel, independently of fluid volume.
-        if (!materialInputs.isEmpty() && !state.fundCriticalInputs(materialInputs.toArray(NO_ITEMS), NO_FLUIDS))
-            return false;
         boolean funded = fund(
             state,
             data,
             debits,
             outputs,
+            targets.costs.toArray(NO_ITEMS),
             targets.products.toArray(NO_ITEMS),
             BigInteger.ZERO,
             data.getInteger("waterRemainder"));
@@ -745,10 +743,9 @@ public final class CriticalEnergyRuntime {
     }
 
     private static boolean fund(CriticalMachineState state, NBTTagCompound data, List<CriticalEnergyPorts.Debit> debits,
-        List<FluidAmount> outputs, ItemStack[] items, BigInteger eu, int remainder) {
-        // Solar has already checked all fluid reservations before paying any item inputs.
-        if (state.getMachineKind() != CriticalMachineKind.SOLAR && !CriticalEnergyPorts.canDebit(debits))
-            return state.fail("输入仓库存已变化，等待下一批快照");
+        List<FluidAmount> outputs, ItemStack[] costs, ItemStack[] items, BigInteger eu, int remainder) {
+        if (!CriticalEnergyPorts.canDebit(debits)) return state.fail("输入仓库存已变化，等待下一批快照");
+        if (costs.length > 0 && !state.fundCriticalInputs(costs, NO_FLUIDS)) return false;
         List<FluidAmount> inputs = new ArrayList<>();
         for (CriticalEnergyPorts.Debit debit : debits)
             inputs.add(new FluidAmount(debit.source.fluid, BigInteger.valueOf(debit.amount)));
@@ -759,9 +756,18 @@ public final class CriticalEnergyRuntime {
         data.setInteger("nextWaterRemainder", remainder);
         data.setBoolean("uncertain", true);
         state.markDirty();
-        if (!CriticalEnergyPorts.debit(debits)) {
-            state.fail("输入仓提交结果不确定，批次已锁定");
-            return false;
+        try {
+            // The plans above already simulated the complete debit. A solar item payment can change ME
+            // availability, so only repeat the simulation if the batch actually touched an item bus.
+            if (costs.length > 0 && !CriticalEnergyPorts.canDebit(debits) || !CriticalEnergyPorts.commitDebits(debits))
+                return state.fail("输入仓提交结果不确定，批次已锁定");
+        } catch (RuntimeException failure) {
+            data.setString(
+                "commitFailure",
+                failure.getClass()
+                    .getSimpleName());
+            state.markDirty();
+            return state.fail("输入仓提交结果不确定，批次已锁定");
         }
         data.setInteger("progress", 0);
         data.setBoolean("funded", true);
@@ -815,6 +821,8 @@ public final class CriticalEnergyRuntime {
         for (int i = 0; i < result.length; i++) {
             NBTTagCompound n = list.getCompoundTagAt(i);
             result[i] = ItemStack.loadItemStackFromNBT(n);
+            if (result[i] == null || !n.hasKey("exactCount", 3) || n.getInteger("exactCount") <= 0)
+                throw new IllegalStateException("Invalid item delivery receipt");
             result[i].stackSize = n.getInteger("exactCount");
         }
         return result;

@@ -416,6 +416,13 @@ class CriticalCompoundRuntime {
                     && hatches.get(0).stock == remaining,
                 "unknown recipe locks before debit " + size);
             state.setRuntime(reload(saved));
+            state.n.setString("chemicalPaymentRecipe", "unknown.recipe");
+            BigInteger beforeCloseout = gregtech.common.misc.WirelessNetworkManager.getUserEU(owner);
+            check(!CriticalEnergyRuntime.settleChemicalEscrow(state, host) && state.n.getBoolean("uncertain")
+                && state.n.hasKey("chemicalCompoundPayment")
+                && gregtech.common.misc.WirelessNetworkManager.getUserEU(owner).equals(beforeCloseout),
+                "unknown legacy reaction cannot bypass validation via dismantling " + size);
+            state.setRuntime(reload(saved));
             state.n.setInteger("chemicalPaymentPolicy", 99);
             check(
                 !(boolean) start.invoke(null, state, host, state.n) && state.n.getBoolean("uncertain")

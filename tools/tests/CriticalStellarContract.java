@@ -12,13 +12,14 @@ public final class CriticalStellarContract {
     private static final class Port implements CriticalStellarRuntime.PowerPort {
         long available = Long.MAX_VALUE, spent, fuel = Long.MAX_VALUE, burned, plasma, refunded;
         long refundCapacity = Long.MAX_VALUE, outputCapacity = Long.MAX_VALUE;
-        boolean uncertain, fuelUncertain, outputThrows;
+        boolean uncertain, fuelUncertain, outputThrows, wrongDebit, wrongOutput;
+        int changes;
         String identity = "0:1:2:3";
         public long available() { return available; }
         public CriticalEnergyDebit debit(long requested) {
             long actual = Math.min(available, requested);
             spent += actual;
-            return new CriticalEnergyDebit(requested, actual, uncertain);
+            return new CriticalEnergyDebit(wrongDebit ? requested + 1 : requested, actual, uncertain);
         }
         public long refund(long requested) {
             long actual = Math.min(refundCapacity, requested);
@@ -35,19 +36,84 @@ public final class CriticalStellarContract {
         }
         public long emitHeliumPlasma(long requested) {
             if (outputThrows) throw new IllegalStateException("uncertain output");
+            if (wrongOutput) return requested + 1;
             long actual = Math.min(outputCapacity, requested);
             plasma += actual;
             outputCapacity -= actual;
             return actual;
         }
         public String identity() { return identity; }
-        public void changed() {}
+        public void changed() { changes++; }
     }
     private static void tick(NBTTagCompound n, Port p, long tick) {
         CriticalStellarRuntime.tick(n, p, "machine", tick, true, true, true, true, false);
     }
     private static void ignite(NBTTagCompound n, Port p, long start) {
         for (int i = 0; i < 400; i++) tick(n, p, start + i);
+    }
+    private static void stoppedReceipts() {
+        NBTTagCompound n = new NBTTagCompound();
+        Port p = new Port();
+        p.available = 0;
+        tick(n, p, 1);
+        p.changes = 0;
+        tick(n, p, 2);
+        check(p.changes == 0, "No dirty write while waiting for any EU");
+        p.available = 40;
+        tick(n, p, 3);
+        check(p.changes > 0 && n.getLong("ignitionPaid") == 40, "A stalled EU debit must reach the save");
+        p.available = Long.MAX_VALUE;
+        p.fuel = 0;
+        p.changes = 0;
+        tick(n, p, 4);
+        check(p.changes > 0 && n.getInteger("ignitionProgress") == 0, "A complete EU payment survives missing fuel");
+        p.changes = 0;
+        p.fuel = 3;
+        tick(n, p, 5);
+        check(p.changes > 0 && n.getLong("ignitionHelium3Paid") == 3, "Partial fuel has its own checkpoint");
+        p.changes = 0;
+        tick(n, p, 6);
+        check(p.changes > 0 && p.plasma == 1 && n.getLong("pendingPlasmaL") == 0, "Delivery clears saved plasma");
+        n = (NBTTagCompound)n.copy();
+        tick(n, p, 7);
+        check(p.plasma == 1, "Reload during shortage cannot re-emit paid plasma");
+        CriticalStellarRuntime.shutdown(n,p);
+        p.changes = 0;
+        CriticalStellarRuntime.tick(n,p,"machine",8,true,true,false,true,false);
+        check(p.changes == 0, "Idle disabled star does not repeatedly dirty the chunk");
+        n = new NBTTagCompound();
+        p = new Port();
+        ignite(n, p, 1);
+        tick(n,p,401);
+        p.changes = 0;
+        p.available = 6;
+        check(!CriticalStellarRuntime.payProcessing(n,p,"batch",16) && p.changes > 0,
+            "Partial processing payment survives a shortage");
+        n = (NBTTagCompound)n.copy();
+        p.available = Long.MAX_VALUE;
+        tick(n,p,402);
+        long old = p.spent;
+        check(CriticalStellarRuntime.payProcessing(n,p,"batch",16) && p.spent == old + 10,
+            "Restored batch pays only the missing EU");
+    }
+    private static void malformedReceipts() {
+        NBTTagCompound n = new NBTTagCompound();
+        Port p = new Port();
+        p.wrongDebit = true;
+        tick(n, p, 1);
+        long spent = p.spent;
+        tick(n, p, 2);
+        check(n.getBoolean("uncertain") && spent > 0 && p.spent == spent && p.burned == 0,
+            "A receipt for another amount cannot authorize fuel or a duplicate debit");
+        n = new NBTTagCompound();
+        p = new Port();
+        tick(n, p, 1);
+        long pending = n.getLong("pendingPlasmaL");
+        p.wrongOutput = true;
+        p.changes = 0;
+        tick(n, p, 2);
+        check(n.getBoolean("uncertain") && p.changes > 0 && pending > 0 && n.getLong("pendingPlasmaL") == pending,
+            "Impossible plasma delivery must retain the original receipt and persist its lock");
     }
     private static void pooledBilling() {
         check(CriticalStellarPolicy.MAX_PARALLEL == 65536 && CriticalStellarPolicy.BATCH_VERSION == 5,
@@ -104,6 +170,19 @@ public final class CriticalStellarContract {
         }
         pooledBilling();
         sharedLimits();
+        stoppedReceipts();
+        malformedReceipts();
+        check(CriticalStellarPolicy.runEuPerTick(Long.MAX_VALUE, 800, 10) == Long.MAX_VALUE,
+            "Intermediate product may overflow when final cost fits");
+        for (int parallel : new int[] { 20, CriticalStellarPolicy.MAX_PARALLEL }) {
+            boolean overflow = false;
+            try {
+                CriticalStellarPolicy.runEuPerTick(Long.MAX_VALUE / 2 + 1, 800, parallel);
+            } catch (ArithmeticException expected) {
+                overflow = true;
+            }
+            check(overflow, "A charge above Long.MAX_VALUE cannot wrap or saturate");
+        }
         check(CriticalStellarPolicy.runEuPerTick(101, 400, 3) == 16, "One rounding after actual parallel multiplication");
         check(CriticalStellarPolicy.runEuPerTick(100000, 1, 1) == 100, "99.9 percent discount clamp");
         check(CriticalStellarPolicy.runEuPerTick(100000, 8, 1) == 100, "Lower clamp boundary");

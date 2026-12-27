@@ -582,7 +582,11 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
     }
 
     private boolean addPressureSteamToMachineList(IGregTechTileEntity aTileEntity, int aBaseCasingIndex) {
-        if (PipelessSteamSupport.add(this, aTileEntity, aBaseCasingIndex)) return true;
+        if (PipelessSteamSupport.add(this, aTileEntity, aBaseCasingIndex)) {
+            // GTNL refills its own tank without notifying GT's hatch watchers after a fuel shortage.
+            doPeriodicChecks = true;
+            return true;
+        }
         if (aTileEntity == null) return false;
         IMetaTileEntity mte = aTileEntity.getMetaTileEntity();
         if (mte instanceof MTEHatchInputDebug) return addInputHatchToMachineList(aTileEntity, aBaseCasingIndex);
@@ -637,7 +641,6 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
 
     /** Reset through GT's hatch lifecycle before rebuilding accepted pieces after a failed stack probe. */
     private void resetStructureRegistration() {
-        additionalSteamSources.clear();
         clearHatches();
         mCasingAmount = 0;
         mStackCount = 0;

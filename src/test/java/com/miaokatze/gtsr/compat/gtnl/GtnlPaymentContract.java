@@ -19,6 +19,7 @@ import net.minecraftforge.fluids.FluidStack;
 import com.miaokatze.gtsr.ContractSupport;
 import com.miaokatze.gtsr.api.compat.IAdditionalSteamSourceHolder;
 import com.miaokatze.gtsr.common.machine.MTEHeavySteamTurbine;
+import com.miaokatze.gtsr.common.machine.MTEKineticProcessingArray;
 import com.miaokatze.gtsr.common.machine.MTEMegaSteamTurbineArray;
 import com.miaokatze.gtsr.common.machine.turbine.SteamTurbineSteamTypes.SteamType;
 import com.miaokatze.gtsr.common.steam.SteamFuel;
@@ -235,7 +236,11 @@ public final class GtnlPaymentContract {
                     .apply(mega, hatch.getBaseMetaTileEntity(), (short) 0),
                 "mega turbine accepts both GTNL supply tiers");
         }
+        var idleCheck = ContractSupport.method(mega.getClass(), "shouldCheckRecipeThisTick", long.class);
+        mega.setTotalRunTime(5L);
+        require((Boolean) idleCheck.invoke(mega, 5L), "a silent GTNL refill wakes an idle turbine on GT's retry");
         var inputs = mega.getStoredFluids();
+        equal(2, inputs.size(), "mega publishes each local tank exactly once");
         var probe = ContractSupport
             .method(mega.getClass(), "getTotalSteamAmount", SteamType.class, List.class, long.class);
         equal(
@@ -247,6 +252,26 @@ public final class GtnlPaymentContract {
             .method(mega.getClass(), "depleteSteamByType", SteamType.class, long.class, List.class);
         require((Boolean) pay.invoke(mega, SteamType.SH_STEAM, 120L, inputs), "mega pays from both local tanks");
         equal(20, second.getFluidAmount(), "mega debits only the outstanding amount from tier one");
+
+        mega.clearHatches();
+        require(
+            mega.getStoredFluids()
+                .isEmpty(),
+            "a rejected structure cannot retain its steam supplies");
+        mega.setTotalRunTime(12L);
+        require(!(Boolean) idleCheck.invoke(mega, 12L), "removing the last GTNL supply restores event-only checks");
+
+        var kinetic = new MTEKineticProcessingArray("pipeless_kinetic");
+        var register = ContractSupport
+            .method(kinetic.getClass(), "addPressureSteamToMachineList", IGregTechTileEntity.class, int.class);
+        require((Boolean) register.invoke(kinetic, second.getBaseMetaTileEntity(), 0), "kinetic steam port");
+        kinetic.setTotalRunTime(5L);
+        require((Boolean) idleCheck.invoke(kinetic, 5L), "kinetic retries a recipe after a silent GTNL refill");
+        kinetic.clearHatches();
+        require(
+            kinetic.getStoredFluids()
+                .isEmpty(),
+            "kinetic discards the former steam supply");
 
         var heavy = new MTEHeavySteamTurbine("pipeless_heavy");
         var fuel = MTEHeavySteamTurbine.DynamoElement.FUEL;
