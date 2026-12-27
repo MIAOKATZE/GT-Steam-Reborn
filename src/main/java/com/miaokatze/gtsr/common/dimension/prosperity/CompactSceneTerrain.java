@@ -298,9 +298,27 @@ public final class CompactSceneTerrain {
     }
 
     // The public API returns defensive copies. A terrain column only needs a read-only view.
-    private static synchronized Branch[] branches(long seed, int gx, int gz) {
-        Branch[] cached = CACHE.get(seed + ":" + gx + ":" + gz);
-        return cached != null ? cached : cell(seed, gx, gz);
+    // A generated chunk lies entirely in one 2048-block cell. Keep its completed, immutable plan
+    // off the shared monitor on column hits. Never cache an in-progress search or expose this array.
+    private static final class LastCell {
+
+        long seed;
+        int gx, gz;
+        Branch[] branches;
+    }
+
+    private static final ThreadLocal<LastCell> LAST_CELL = ThreadLocal.withInitial(LastCell::new);
+
+    private static Branch[] branches(long seed, int gx, int gz) {
+        LastCell last = LAST_CELL.get();
+        if (last.branches == null || last.seed != seed || last.gx != gx || last.gz != gz) {
+            Branch[] ready = cell(seed, gx, gz);
+            last.seed = seed;
+            last.gx = gx;
+            last.gz = gz;
+            last.branches = ready;
+        }
+        return last.branches;
     }
 
     /** A conservative column mask also protects explicitly authored AIR and the entry sightline. */

@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtsr.common.dimension.prosperity;
 
+import java.util.ArrayList;
+
 import com.miaokatze.gtsr.common.dimension.framework.GTSRBiomeAuthority;
 import com.miaokatze.gtsr.common.dimension.framework.genlayer.GTSRGenLayerChain;
 import com.miaokatze.gtsr.common.dimension.framework.genlayer.GTSRGenLayerRosterFace;
@@ -157,6 +159,93 @@ public final class ProsperityTerrainProfile {
     public static final double DEFAULT_RELIEF_AMPLITUDE = 1.0D;
 
     private ProsperityTerrainProfile() {}
+
+    /**
+     * Clamp swamp and grotto pools to their eight neighbours. Only candidate columns can change.
+     * A separate next pass preserves simultaneous updates, including diagonals and dry spillways.
+     * Negative water heights denote dry ground. Lake barriers are optional and never lowered.
+     */
+    public static void settleWater(int side, int[] ground, int[] top, int[] fixed) {
+        int count = 0;
+        for (int height : top) if (height >= 0) count++;
+        if (count == 0) return;
+        int[] columns = new int[count];
+        int[] next = new int[count];
+        for (int i = 0, n = 0; i < top.length; i++) if (top[i] >= 0) columns[n++] = i;
+        for (int pass = 0; pass < 96; pass++) {
+            boolean changed = false;
+            for (int n = 0; n < count; n++) {
+                int i = columns[n];
+                int x = i % side;
+                int z = i / side;
+                int level = top[i];
+                for (int row = Math.max(0, z - 1); row <= Math.min(side - 1, z + 1); row++) {
+                    int end = row * side + Math.min(side - 1, x + 1);
+                    for (int j = row * side + Math.max(0, x - 1); j <= end; j++) {
+                        int barrier = Math.max(ground[j], top[j]);
+                        if (fixed != null) barrier = Math.max(barrier, fixed[j]);
+                        level = Math.min(level, barrier);
+                    }
+                }
+                next[n] = level;
+                if (level < top[i]) changed = true;
+            }
+            if (!changed) return;
+            for (int n = 0; n < count; n++) top[columns[n]] = next[n];
+        }
+    }
+
+    /** Small per-thread LRU for the two large water grids. The limit covers all seeds combined. */
+    public static final class RegionCache<T> {
+
+        @FunctionalInterface
+        public interface Factory<T> {
+
+            T create(long seed, int originX, int originZ);
+        }
+
+        private static final class Grid<T> {
+
+            final long seed;
+            final int x, z;
+            final T value;
+
+            Grid(long seed, int x, int z, T value) {
+                this.seed = seed;
+                this.x = x;
+                this.z = z;
+                this.value = value;
+            }
+        }
+
+        private final int size, capacity;
+        private final Factory<T> factory;
+        private final ArrayList<Grid<T>> grids;
+
+        public RegionCache(int size, int capacity, Factory<T> factory) {
+            if (size <= 0 || capacity <= 0) throw new IllegalArgumentException("Empty terrain cache");
+            this.size = size;
+            this.capacity = capacity;
+            this.factory = factory;
+            grids = new ArrayList<>(capacity);
+        }
+
+        public T at(long seed, int x, int z) {
+            int ox = Math.floorDiv(x, size) * size;
+            int oz = Math.floorDiv(z, size) * size;
+            for (int i = 0; i < grids.size(); i++) {
+                Grid<T> grid = grids.get(i);
+                if (grid.seed == seed && grid.x == ox && grid.z == oz) {
+                    if (i > 0) grids.add(0, grids.remove(i));
+                    return grid.value;
+                }
+            }
+            T value = factory.create(seed, ox, oz);
+            if (grids.size() == capacity) grids.remove(capacity - 1);
+            grids.add(0, new Grid<>(seed, ox, oz, value));
+            return value;
+        }
+    }
 
     /**
      * 名册下标 → 振幅乘子（与 {@code ProsperityWorldGenerator.weightForRosterIndex} 同一形状：
@@ -559,42 +648,11 @@ public final class ProsperityTerrainProfile {
         final double relief = (h1 * 10.0D + h2 * 4.5D) * RELIEF_MULT * amplitude + h3 * 1.5D;
         // ═══ P19 §H 群系内分支地形变体：h0 上注入丘陵/沙丘/夹持形态项（TerrainVariants），
         // 全软门；均匀区逐位同改造前，两段式压低/湖段/钳制语义在其下游原样作用 ═══
-        final int h0 = TerrainVariants.variantAdjustment(
-            worldSeed,
-            x,
-            z,
-            rosterIndexCached(worldSeed, x, z),
-            BASE_HEIGHT + (int) Math.round(relief),
-            wild);
-        // ═══ P18 T4 河谷压低（plan §3.2；接在 amp 平滑之后，钳制之前）═══
-        // ═══ v1.20.40（P19 plan §A.1）两段式重构（修"河缘直切无河滩"）═══
-        // RTG 同构两段式（G1 调查：TerrainBase riverized 外段全谷带压向贴水面 + RealisticBiomeBase
-        // erodedNoise 内段窄带才切床），替换旧"单段 lerp 一次从 h0 插到 bed"（根因：河缘一圈陡坎）：
-        // <ol>
-        // <li><b>外段</b>：e1 = clamp(1−s/VALLEY_LEVEL,0,1)，h0 沿全谷带压向
-        // poolLevel+{@link GTSRVoronoiRiverField#RIM_EPS}（贴水面缓坡谷带，水缘在
-        // s=WET_MIN 处恰为贴水高度）；</li>
-        // <li><b>内段</b>：s ≥ S_ERODE 起向 bedAt 二次 lerp，侵蚀在 s=WET_MIN 处收完
-        // （t = clamp((s−S_ERODE)/(WET_MIN−S_ERODE),0,1)）——水道内是床（水面下），
-        // WET_MIN+SHORE_FLAT_BAND 内露头列成河滩（浅滩重释 = n_bed 派生）。</li>
-        // </ol>
-        // 低地防抬升语义保留：仅 h0 &gt; 压低结果+1 时落地（沼泽等低地原样）。
-        // s = 0 的列（河谷外）一步短路，零河流成本。
-        // ═══ v1.20.39 T5 主干深谷 → <b>P23 R1（v1.20.46）退役</b>：批2 S2 主干河移除后，
-        // 主干带内谷深档 ×1.3（旧 plan §3.3「valleyLevel×1.3」，外段 e1 域拉长）随之退役——
-        // 带内/带外干床统一为带外口径 valleyLevel。旧放大常量 TRUNK_VALLEY_SCALE（生产零消费）已删。
-        // trunk 局部量：<b>P24-C1（v1.20.47）已删除</b>——原为无条件求值，现内联进下方沼泽残潭
-        // 下挖的 trunk≤0 预筛（唯一消费点），非残潭列零成本。═══ P25：残潭支路退役后该预筛随支路
-        // 一并消失（本文件 trunkAt 消费清零；RVF 侧剩余消费见 bedFromPool/endFaceBed）。═══
-        int y = h0;
         final int rosterIndex = rosterIndexCached(worldSeed, x, z);
-        // ── P24-C1（v1.20.47）trunkAt 调用下沉到唯一消费点 ──
-        // 改造前在本行无条件求值 trunkAt（列级 memo 未命中 = 1 次 OpenSimplexDisk），但该值全文件
-        // 只被下方 swampRiverPoolAt 预筛的左操作数读一次（`&&` 短路）⇒ 把它内联进那条 `&&` 链，
-        // 使非沼泽残潭列（≥99% 列）整段省掉这次 disk 求值。<b>构造性逐位等价</b>：trunkAt 是同 seed
-        // 纯函数、无副作用；`&&` 求值次序与短路语义不变（roster==3 ∧ s≥WET_MIN 才求值）。
-        // ── P25：该消费点已随残潭支路删除而消失（历史记录保留，见上方 trunk 局部量行的 P25 注）。──
         final double s = -GTSRVoronoiRiverField.strengthAt(worldSeed, x, z, rosterIndex);
+        final int h0 = TerrainVariants
+            .variantAdjustment(worldSeed, x, z, rosterIndex, BASE_HEIGHT + (int) Math.round(relief), wild, s);
+        int y = h0;
         if (s > 0.0D) {
             final int pool = GTSRVoronoiRiverField.poolLevelAt(worldSeed, x, z, rosterIndex);
             final double rim = pool + GTSRVoronoiRiverField.RIM_EPS;
@@ -647,6 +705,7 @@ public final class ProsperityTerrainProfile {
                 y -= (int) Math.round((1.5D + .45D * h2) * depth * depth * (3D - 2D * depth));
             }
         }
+        if (wild && rosterIndex != 3) y += TerrainVariants.riverTerrace(worldSeed, x, z, s, lake);
         // ═══ v1.20.40（P19 plan §E）沼泽微池压低：roster 3（喷气沼泽）第二激活档。微池列
         // （独立低频 Voronoi，间隔 220、水径 8-16）压至沼泽档床再降 1（≈pool−2±0.5）——
         // 水面 = 本段池水位 pool 的贴地口径（与沼泽河同水面），回填后 1-2 层水成沼地肌理；
@@ -711,6 +770,7 @@ public final class ProsperityTerrainProfile {
             && y < SEA_LEVEL - 1) {
             y = SEA_LEVEL - 1;
         }
+        if (wild) y = TerrainVariants.shoreHeight(worldSeed, x, z, y, lake);
         return y < MIN_HEIGHT ? MIN_HEIGHT : Math.min(y, MAX_HEIGHT);
     }
 }

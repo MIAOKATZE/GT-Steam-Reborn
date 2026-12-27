@@ -3,7 +3,6 @@
 
 package com.miaokatze.gtsr.common.dimension.prosperity;
 
-import java.util.HashMap;
 import java.util.Random;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -923,13 +922,13 @@ public class ChunkProviderProsperityRuins extends GTSRChunkProviderBase {
     private static final int SWAMP_FIELD_MARGIN = 64;
     /** 场边长 = 区域 + 两侧环。 */
     private static final int SWAMP_FIELD_SIDE = SWAMP_FIELD_REGION + 2 * SWAMP_FIELD_MARGIN;
-    /** 每 seed 保留的区域场数（超限整清——纪律同 Profile 各表，重算值不变）。 */
     private static final int SWAMP_FIELD_CACHE_CAP = 4;
-    // [v1.20.53 P30 II-AB 瀑布退役] 原 P27 批次B-B1 的瀑布潭转换常量族（pool 段界落差 DROP=2 /
-    // 潭心池水位钳低下限 FLOOR=62）随沼泽瀑布全套删除——潭心钳低腿/高水台腿/转换趟无承载对象，
-    // nominal 只剩三档/微池名义水位 poolLevelAt−1 原式。
-    private static final ThreadLocal<HashMap<Long, HashMap<Long, SwampFieldGrid>>> SWAMP_FIELD_CACHE = ThreadLocal
-        .withInitial(HashMap::new);
+    private static final ThreadLocal<ProsperityTerrainProfile.RegionCache<SwampFieldGrid>> SWAMP_FIELD_CACHE = ThreadLocal
+        .withInitial(
+            () -> new ProsperityTerrainProfile.RegionCache<>(
+                SWAMP_FIELD_REGION,
+                SWAMP_FIELD_CACHE_CAP,
+                SwampFieldGrid::new));
 
     /**
      * 沼泽水顶场（v1.20.42 P22 A3）：一个 256×256 区域（+64 环）上的<b>钳后水顶场</b>——
@@ -949,9 +948,7 @@ public class ChunkProviderProsperityRuins extends GTSRChunkProviderBase {
      * N8 钳制其上）；</li>
      * <li>被钳到床面之下的列 top &lt; h+1 ⇒ 整列不置水（"宁缺不悬"，wg41-E-options D2 先例）。</li>
      * </ol>
-     * 缓存纪律：线程私有、(seed, 区域原点) 键、上限 {@link #SWAMP_FIELD_CACHE_CAP} 超限整清
-     * （重算值不变，同 {@code ProsperityTerrainProfile} 各表）。首触一个区域做一次
-     * {@code 384²} 列求值（数百 ms 量级、摊到该区域 256 个 chunk）；此后每 chunk 只读场。
+     * 每线程最多缓存四个 384×384 区域，种子切换也遵守同一上限。
      */
     private static final class SwampFieldGrid {
 
@@ -981,7 +978,6 @@ public class ChunkProviderProsperityRuins extends GTSRChunkProviderBase {
             this.originX = regionX;
             this.originZ = regionZ;
             final int w = SWAMP_FIELD_SIDE;
-            final int[] nominal = new int[w * w];
             final int[] fixed = new int[w * w];
             for (int lz = 0; lz < w; lz++) {
                 for (int lx = 0; lx < w; lx++) {
@@ -992,7 +988,7 @@ public class ChunkProviderProsperityRuins extends GTSRChunkProviderBase {
                     final int pRaw = GTSRVoronoiRiverField.poolLevelAt(worldSeed, x, z, tier);
                     final int hv = ProsperityTerrainProfile.heightAt(worldSeed, x, z);
                     this.h[i] = hv;
-                    nominal[i] = -1;
+                    top[i] = -1;
                     fixed[i] = -1;
                     this.st[i] = 0;
                     final boolean sub = GTSRVoronoiRiverField.submergedAt(hv, pRaw);
@@ -1016,7 +1012,7 @@ public class ChunkProviderProsperityRuins extends GTSRChunkProviderBase {
                         if (sub && TerrainVariants.swampInteriorGateAt(worldSeed, x, z) >= 0.5D
                             && (t != TerrainVariants.SWAMP_TIER_NONE
                                 || GTSRVoronoiRiverField.swampPoolWaterAt(worldSeed, x, z, 3))) {
-                            nominal[i] = pRaw - 1;
+                            top[i] = pRaw - 1;
                         }
                     }
                     // 河/主干水腿（A1a 新门）：P23 R1（批2 S2）起 wetAt 恒 false——本腿成为死路径
@@ -1034,56 +1030,7 @@ public class ChunkProviderProsperityRuins extends GTSRChunkProviderBase {
                     // swampPoolWaterAt）独占。
                 }
             }
-            // ═══ v1.20.53 P30 II-AB 瀑布退役 ═══ 原 P27 批次B-B1 转换趟（双潭落差：快照/候选
-            // 判定/同面连通 sheet/fixed←nominal 转换）与 P28 §redirect2 悬空修复环整段删除——
-            // fixed 只剩巨湖水腿（顶 SEA_LEVEL−1=67，湖平面压力域钳制后滩列 h ≥ 67 不悬空）⇒
-            // 两者无承载对象；水顶快照语义保留（tops = nominal 初值，N8 钳制其上）。
-            final int[] tops = nominal.clone();
-            // N8 不动点钳制（Jacobi 逐趟，趟用上趟快照 ⇒ 确定性与扫描序无关；单调下降必收敛；
-            // 区域窗边裁剪：窗外邻格视同不存在）。
-            for (int pass = 0; pass < 96; pass++) {
-                boolean changed = false;
-                final int[] cur = tops.clone();
-                for (int lz = 0; lz < w; lz++) {
-                    for (int lx = 0; lx < w; lx++) {
-                        final int i = lz * w + lx;
-                        if (nominal[i] < 0) {
-                            continue;
-                        }
-                        int t = cur[i];
-                        for (int dz = -1; dz <= 1; dz++) {
-                            final int nz = lz + dz;
-                            if (nz < 0 || nz >= w) {
-                                continue;
-                            }
-                            for (int dx = -1; dx <= 1; dx++) {
-                                if (dx == 0 && dz == 0) {
-                                    continue;
-                                }
-                                final int nx = lx + dx;
-                                if (nx < 0 || nx >= w) {
-                                    continue;
-                                }
-                                final int j = nz * w + nx;
-                                final int b = fixed[j] >= 0
-                                    ? Math.max(fixed[j], cur[j] >= this.h[j] + 1 ? cur[j] : this.h[j])
-                                    : (cur[j] >= this.h[j] + 1 ? cur[j] : this.h[j]);
-                                if (b < t) {
-                                    t = b;
-                                }
-                            }
-                        }
-                        if (t < cur[i]) {
-                            tops[i] = t;
-                            changed = true;
-                        }
-                    }
-                }
-                if (!changed) {
-                    break;
-                }
-            }
-            System.arraycopy(tops, 0, this.top, 0, tops.length);
+            ProsperityTerrainProfile.settleWater(w, h, top, fixed);
         }
     }
 
@@ -1113,29 +1060,8 @@ public class ChunkProviderProsperityRuins extends GTSRChunkProviderBase {
 
     /** 列所在区域的水顶场（构建并缓存；区域原点 = 坐标按 {@link #SWAMP_FIELD_REGION} 对齐）。 */
     private static SwampFieldGrid swampFieldAt(long worldSeed, int x, int z) {
-        final HashMap<Long, HashMap<Long, SwampFieldGrid>> bySeed = SWAMP_FIELD_CACHE.get();
-        HashMap<Long, SwampFieldGrid> regions = bySeed.get(worldSeed);
-        if (regions == null) {
-            regions = new HashMap<>();
-            bySeed.put(worldSeed, regions);
-        }
-        final int regX = Math.floorDiv(x, SWAMP_FIELD_REGION) * SWAMP_FIELD_REGION;
-        final int regZ = Math.floorDiv(z, SWAMP_FIELD_REGION) * SWAMP_FIELD_REGION;
-        final Long key = Long.valueOf(packRegion(regX, regZ));
-        SwampFieldGrid field = regions.get(key);
-        if (field == null) {
-            if (regions.size() >= SWAMP_FIELD_CACHE_CAP) {
-                regions.clear();
-            }
-            field = new SwampFieldGrid(worldSeed, regX, regZ);
-            regions.put(key, field);
-        }
-        return field;
-    }
-
-    /** (regX, regZ) → long 打包（低 32 位 regZ；与 Profile.packCell 同式负坐标两侧一致）。 */
-    private static long packRegion(int regX, int regZ) {
-        return ((long) regX << 32) | (regZ & 0xFFFFFFFFL);
+        return SWAMP_FIELD_CACHE.get()
+            .at(worldSeed, x, z);
     }
 
     /**

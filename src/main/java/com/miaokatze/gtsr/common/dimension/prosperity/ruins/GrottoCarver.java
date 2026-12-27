@@ -3,7 +3,6 @@
 
 package com.miaokatze.gtsr.common.dimension.prosperity.ruins;
 
-import java.util.HashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
 import net.minecraft.block.Block;
@@ -168,7 +167,7 @@ public final class GrottoCarver {
      * 悬空 0；调档梯 24→16→8 属 GenBench 红时的降本档，plan §3.5-6）。
      */
     public static final int GROTTO_POOL_WINDOW = 32;
-    /** 区域场缓存上限（超限整清——SwampFieldGrid 同款纪律，CPR:817）。 */
+    /** 每线程保留的区域数，所有存档共用这一上限。 */
     public static final int GROTTO_POOL_FIELD_CACHE_CAP = 4;
     /**
      * 第七门阈（河谷压力 s 域）：s = −{@link GTSRVoronoiRiverField#strengthAt(long, int, int)}
@@ -191,12 +190,12 @@ public final class GrottoCarver {
 
     /** 潭水面区域场实际边长（区域 + 双侧边距环）。 */
     private static final int POOL_FIELD_SIDE = GROTTO_POOL_REGION + 2 * GROTTO_POOL_WINDOW;
-    /**
-     * 区域场缓存（线程私有、(seed, 区域原点) 键、上限整清——{@code swampFieldAt} 同款纪律）。
-     * 只在 chunk 内确有湿核列时才会构建（无潭 chunk 零场成本）。
-     */
-    private static final ThreadLocal<HashMap<Long, HashMap<Long, GrottoPoolField>>> POOL_FIELD_CACHE = ThreadLocal
-        .withInitial(HashMap::new);
+    private static final ThreadLocal<ProsperityTerrainProfile.RegionCache<GrottoPoolField>> POOL_FIELD_CACHE = ThreadLocal
+        .withInitial(
+            () -> new ProsperityTerrainProfile.RegionCache<>(
+                GROTTO_POOL_REGION,
+                GROTTO_POOL_FIELD_CACHE_CAP,
+                GrottoPoolField::new));
 
     private GrottoCarver() {}
 
@@ -417,26 +416,9 @@ public final class GrottoCarver {
         return false;
     }
 
-    /** 区域场取值（(seed, 区域) 键线程私有缓存；超上限整清——{@code swampFieldAt} 同款）。 */
     private static GrottoPoolField poolFieldAt(long worldSeed, int x, int z) {
-        final HashMap<Long, HashMap<Long, GrottoPoolField>> bySeed = POOL_FIELD_CACHE.get();
-        HashMap<Long, GrottoPoolField> regions = bySeed.get(worldSeed);
-        if (regions == null) {
-            regions = new HashMap<>();
-            bySeed.put(worldSeed, regions);
-        }
-        final int regX = Math.floorDiv(x, GROTTO_POOL_REGION) * GROTTO_POOL_REGION;
-        final int regZ = Math.floorDiv(z, GROTTO_POOL_REGION) * GROTTO_POOL_REGION;
-        final Long key = Long.valueOf(((long) regX << 32) | (regZ & 0xFFFFFFFFL));
-        GrottoPoolField field = regions.get(key);
-        if (field == null) {
-            if (regions.size() >= GROTTO_POOL_FIELD_CACHE_CAP) {
-                regions.clear();
-            }
-            field = new GrottoPoolField(worldSeed, regX, regZ);
-            regions.put(key, field);
-        }
-        return field;
+        return POOL_FIELD_CACHE.get()
+            .at(worldSeed, x, z);
     }
 
     /**
@@ -467,7 +449,6 @@ public final class GrottoCarver {
             this.originX = regionX;
             this.originZ = regionZ;
             final int w = POOL_FIELD_SIDE;
-            final int[] nominal = new int[w * w];
             for (int lz = 0; lz < w; lz++) {
                 for (int lx = 0; lx < w; lx++) {
                     final int i = lz * w + lx;
@@ -479,56 +460,15 @@ public final class GrottoCarver {
                         final int floorY = grottoFloorYAt(worldSeed, x, z);
                         this.bed[i] = floorY;
                         final boolean wetCore = m >= GROTTO_WATER_M && grottoTreadOfM(m) == GROTTO_TREADS;
-                        nominal[i] = wetCore && !grottoOpenAt(worldSeed, x, z) ? floorY + GROTTO_WATER_DEPTH_MAX
+                        top[i] = wetCore && !grottoOpenAt(worldSeed, x, z) ? floorY + GROTTO_WATER_DEPTH_MAX
                             : Integer.MIN_VALUE;
                     } else {
                         this.bed[i] = ProsperityTerrainProfile.heightAt(worldSeed, x, z);
-                        nominal[i] = Integer.MIN_VALUE;
-                    }
-                    this.top[i] = nominal[i];
-                }
-            }
-            // N8 不动点钳制（Jacobi 快照逐趟，SwampFieldGrid CPR:919-962 同构）
-            for (int pass = 0; pass < 96; pass++) {
-                boolean changed = false;
-                final int[] cur = this.top.clone();
-                for (int lz = 0; lz < w; lz++) {
-                    for (int lx = 0; lx < w; lx++) {
-                        final int i = lz * w + lx;
-                        if (nominal[i] == Integer.MIN_VALUE) {
-                            continue;
-                        }
-                        int t = cur[i];
-                        for (int dz = -1; dz <= 1; dz++) {
-                            final int nz = lz + dz;
-                            if (nz < 0 || nz >= w) {
-                                continue;
-                            }
-                            for (int dx = -1; dx <= 1; dx++) {
-                                if (dx == 0 && dz == 0) {
-                                    continue;
-                                }
-                                final int nx = lx + dx;
-                                if (nx < 0 || nx >= w) {
-                                    continue;
-                                }
-                                final int j = nz * w + nx;
-                                final int b = Math.max(cur[j], this.bed[j]);
-                                if (b < t) {
-                                    t = b;
-                                }
-                            }
-                        }
-                        if (t < cur[i]) {
-                            this.top[i] = t;
-                            changed = true;
-                        }
+                        top[i] = Integer.MIN_VALUE;
                     }
                 }
-                if (!changed) {
-                    break;
-                }
             }
+            ProsperityTerrainProfile.settleWater(w, bed, top, null);
         }
     }
 

@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.
+
+package com.miaokatze.gtsr.common.dimension.prosperity;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.Arrays;
+import java.util.Random;
+
+import org.junit.jupiter.api.Test;
+
+import com.miaokatze.gtsr.common.dimension.prosperity.river.GTSRVoronoiRiverField;
+
+class ProsperityLandformTest {
+
+    @Test
+    void waterGridsKeepFloorDivisionAndOneLruBudgetAcrossSeeds() {
+        ProsperityTerrainProfile.RegionCache<long[]> cache = new ProsperityTerrainProfile.RegionCache<>(
+            256,
+            2,
+            (seed, x, z) -> new long[] { seed, x, z });
+        long[] west = cache.at(-9, -1, -257);
+        assertArrayEquals(new long[] { -9, -256, -512 }, west);
+        long[] otherSeed = cache.at(1, -1, -257);
+        assertNotSame(west, otherSeed);
+        assertSame(west, cache.at(-9, -256, -512));
+        assertArrayEquals(new long[] { -9, 0, 256 }, cache.at(-9, 0, 511));
+        assertSame(west, cache.at(-9, -255, -511));
+        assertNotSame(otherSeed, cache.at(1, -1, -257));
+    }
+
+    @Test
+    void sparseSettlementMatchesSnapshotPassesIncludingCornersAndLakeWalls() {
+        Random random = new Random(20261001L);
+        for (int trial = 0; trial < 120; trial++) {
+            int side = 2 + random.nextInt(16);
+            int[] floor = new int[side * side];
+            int[] top = new int[floor.length];
+            int[] fixed = trial % 2 == 0 ? null : new int[floor.length];
+            for (int i = 0; i < floor.length; i++) {
+                floor[i] = 45 + random.nextInt(28);
+                int dry = fixed == null ? Integer.MIN_VALUE : -1;
+                top[i] = random.nextInt(10) < trial % 10 ? 51 + random.nextInt(30) : dry;
+                if (fixed != null) fixed[i] = random.nextInt(8) == 0 ? ProsperityTerrainProfile.SEA_LEVEL - 1 : dry;
+            }
+            int[] expected = top.clone();
+            for (int pass = 0; pass < 96; pass++) {
+                int[] prior = expected.clone();
+                for (int i = 0; i < prior.length; i++) {
+                    if (prior[i] < 0) continue;
+                    for (int dz = -1; dz <= 1; dz++) {
+                        for (int dx = -1; dx <= 1; dx++) {
+                            int x = i % side + dx;
+                            int z = i / side + dz;
+                            if (x < 0 || z < 0 || x >= side || z >= side || (dx == 0 && dz == 0)) continue;
+                            int j = x + z * side;
+                            int wall = prior[j] > floor[j] ? prior[j] : floor[j];
+                            if (fixed != null && fixed[j] >= 0) wall = Math.max(wall, fixed[j]);
+                            expected[i] = Math.min(expected[i], wall);
+                        }
+                    }
+                }
+                if (Arrays.equals(expected, prior)) break;
+            }
+            ProsperityTerrainProfile.settleWater(side, floor, top, fixed);
+            assertArrayEquals(expected, top, "trial " + trial);
+        }
+    }
+
+    @Test
+    void shoreStepsKeepAllNeighbouringClearancePredicates() {
+        int sea = ProsperityTerrainProfile.SEA_LEVEL;
+        int beach = sea + GTSRVoronoiRiverField.SANZU_DRY_BEACH_RISE;
+        int slope = beach + GTSRVoronoiRiverField.SANZU_SHORE_SLOPE_HALO;
+        int[] tiers = { sea, beach, GTSRVoronoiRiverField.SANZU_ISLAND_PLANE_TOP_Y, slope };
+        int raised = 0;
+        for (int x = 0; x <= 180; x++) {
+            double lake = x * .001D;
+            for (int h = sea - 4; h <= slope + 4; h++) {
+                int y = TerrainVariants.shoreHeight(17L, x, -3 * x, h, lake);
+                assertTrue(y >= h && y <= h + 2);
+                for (int tier : tiers) assertEquals(h <= tier, y <= tier);
+                if (h <= beach || lake < GTSRVoronoiRiverField.LAKE_WATER_LEVEL
+                    || lake >= GTSRVoronoiRiverField.SANZU_BIOME_SHORE_MAX) assertEquals(h, y);
+                if (y > h) raised++;
+            }
+        }
+        assertTrue(raised > 0);
+    }
+
+    @Test
+    void dryChannelCutsAndCrossingsStayInsideTheValleyAndOffTheShore() {
+        int low = 0;
+        int high = 0;
+        for (int x = -512; x <= 512; x++) {
+            assertEquals(0, TerrainVariants.riverTerrace(0L, x, 73, 0D, 1D));
+            assertEquals(0, TerrainVariants.riverTerrace(0L, x, 73, 1D, GTSRVoronoiRiverField.SANZU_BIOME_SHORE_MAX));
+            int cut = TerrainVariants.riverTerrace(0L, x, 73, 1D, 1D);
+            low = Math.min(low, cut);
+            high = Math.max(high, cut);
+        }
+        assertEquals(-1, low);
+        assertEquals(1, high);
+    }
+
+    @Test
+    void fourLandformsBlendByWeightAcrossNegativeCoordinates() {
+        double[][] pure = { { 1, 0, 0, 0 }, { 0, 1, 0, 0 }, { 0, 0, 1, 0 }, { 0, 0, 0, 1 } };
+        double[] mixed = { .10D, .20D, .30D, .40D };
+        double[] min = new double[4];
+        double[] max = new double[4];
+        for (int x = -500; x < 500; x += 7) {
+            for (int z = -300; z <= 300; z += 13) {
+                double sum = 0D;
+                for (int i = 0; i < pure.length; i++) {
+                    double h = TerrainVariants.landform(12L, x, z, pure[i], 0D, 1D, 0);
+                    min[i] = Math.min(min[i], h);
+                    max[i] = Math.max(max[i], h);
+                    sum += mixed[i] * h;
+                }
+                assertEquals(sum, TerrainVariants.landform(12L, x, z, mixed, 0D, 1D, 0), 1e-10D);
+            }
+        }
+        assertTrue(min[0] < -3D && max[0] > 1D);
+        assertTrue(min[1] < -8D && max[1] > 1D);
+        assertTrue(min[2] < -1D && max[2] > 5D);
+        assertTrue(min[3] >= 0D && max[3] > 2D);
+    }
+}
