@@ -11,6 +11,8 @@ import net.minecraft.nbt.NBTTagList;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldSavedData;
 
+import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterData;
+
 /** Permanent archival evidence and the one live encounter in this dimension are independent. */
 public final class FictionTimeline extends WorldSavedData {
 
@@ -78,6 +80,13 @@ public final class FictionTimeline extends WorldSavedData {
         return worldCompleted();
     }
 
+    /** A site can remember a finished presentation from before the battle or pedestal flags existed. */
+    public boolean completedAt(RemasterData data, String site) {
+        NBTTagCompound record = sites.get(site);
+        return (record != null && record.getBoolean("complete")) || data.flag(site, "pedestalsReleased");
+    }
+
+    /** Live stability for the sky and air intakes. Starting any battle suspends it, never the archive. */
     public boolean worldCompleted() {
         return !fighting() && worldCompleted;
     }

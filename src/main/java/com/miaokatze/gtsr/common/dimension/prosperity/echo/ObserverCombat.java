@@ -17,7 +17,9 @@ import net.minecraft.util.MathHelper;
 import net.minecraftforge.common.util.FakePlayer;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossCombatEffects;
+import com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionCinematic;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionTimeline;
+import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterData;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterRuntime;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.TileRemasterNode;
 
@@ -69,14 +71,12 @@ public final class ObserverCombat {
         if (!"core-story-reading".equals(tile.nodeId) || !RemasterRuntime.valid(player, tile)) return false;
         FictionTimeline timeline = FictionTimeline.get(player.worldObj);
         if (timeline.fighting()) return message(player, "active");
-        if (!timeline.worldCompleted()) return false;
+        RemasterData data = RemasterData.get(player.worldObj);
+        // Sneaking at another unfinished ring must still go through its own fifteen pedestals.
+        if (!timeline.completedAt(data, tile.siteId)) return false;
         if (!player.isSneaking() || player.getHeldItem() != null || player.capabilities.isCreativeMode)
             return message(player, "summon");
-        return com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionCinematic.begin(
-            player,
-            com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterData.get(player.worldObj)
-                .site(tile.siteId),
-            false);
+        return FictionCinematic.begin(player, data.site(tile.siteId), false);
     }
 
     private static boolean message(EntityPlayer player, String key) {

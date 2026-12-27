@@ -28,6 +28,7 @@ import net.minecraftforge.common.util.FakePlayer;
 
 import com.google.gson.JsonObject;
 import com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRuins;
+import com.miaokatze.gtsr.common.dimension.prosperity.air.ProsperityAirIntake;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossVitality;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.TileEntitySealedChest;
@@ -47,6 +48,7 @@ import com.miaokatze.miaokatzecore.testlab.runtime.ChunkTicketGuard;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
+import gregtech.api.metatileentity.BaseMetaTileEntity;
 
 /** Only active in the host's UUID-owned scratch world, on a dedicated server with two real survival players. */
 public final class RaidServer {
@@ -497,6 +499,18 @@ public final class RaidServer {
         struck = true;
     }
 
+    /** Probe the same column across the first battle, the invitation and the nuclear retaliation. */
+    private void intake(boolean expected) {
+        if (evidence.containsKey("intakeLimited")) return;
+        BaseMetaTileEntity base = new BaseMetaTileEntity();
+        base.setWorldObj(ruins);
+        base.xCoord = center[0];
+        base.zCoord = center[2];
+        boolean limited = ProsperityAirIntake.unstable(base);
+        require(limited == expected, "Prosperity air intake restriction at step " + step + " was " + limited);
+        evidence.put("intakeLimited", limited);
+    }
+
     private boolean verify(EntityPlayerMP pilot, EntityPlayerMP watch) throws Exception {
         if (step >= 50) return arena.ready(step, pilot, watch, evidence);
         sustain(pilot);
@@ -511,6 +525,7 @@ public final class RaidServer {
                 pilot.worldObj == ruins && watch.worldObj == (step % 10 == 0 ? ruins : earth),
                 "Unable to change dimension");
             if (step % 10 == 0) {
+                intake(step == 10);
                 evidence.put(
                     "arrivalShields",
                     Arrays.asList(pilot.capabilities.disableDamage, watch.capabilities.disableDamage));
@@ -530,6 +545,7 @@ public final class RaidServer {
             require(
                 body() == null && !timeline.fighting() && timeline.worldCompleted() && spawn == null,
                 "Arena not released");
+            intake(false);
             require(binding(pilot).isEmpty() && binding(watch).isEmpty(), "Stale player binding");
             require(
                 RemasterData.get(ruins)
@@ -557,6 +573,7 @@ public final class RaidServer {
                 && spawn.posY == center[1]
                 && spawn.posZ == center[2] + 12,
             "Spawn override/lock lost");
+        if (step == 11 || step == 21 || step == 31 || step == 36 || step == 37) intake(true);
         if ((step == 13 || step == 23) && dead != null) {
             EntityPlayerMP current = step == 13 ? pilot : watch;
             if (dead == current || !current.isEntityAlive() || current.ticksExisted < 5) return false;

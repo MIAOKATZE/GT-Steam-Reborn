@@ -63,19 +63,20 @@ public final class FictionCinematic {
             || !player.isEntityAlive()
             || tile.getWorldObj() != player.worldObj
             || player.getDistanceSq(tile.xCoord + .5, tile.yCoord + .5, tile.zCoord + .5) > 64
-            || RemasterRuntime.node(tile) == null
             || !tile.nodeId.startsWith("witness-")) return false;
         node = RemasterRuntime.node(tile);
-        RemasterSite owner = RemasterData.get(player.worldObj)
-            .site(tile.siteId);
+        if (node == null) return false;
+        RemasterData data = RemasterData.get(player.worldObj);
+        RemasterSite owner = data.site(tile.siteId);
         if (owner == null || !"fiction_expansion_project".equals(owner.prefab)) return false;
         String relic = RemasterRuntime.string(node, "relicId", "");
         if (!java.util.Arrays.asList(REQUIRED)
             .contains(relic)) return false;
-        RemasterData data = RemasterData.get(player.worldObj);
         FictionTimeline timeline = FictionTimeline.get(player.worldObj);
-        if (timeline.fighting()) return notify(player, "gtsr.causal_observer.active");
-        if (data.flag(tile.siteId, "pedestalsReleased")) {
+        if (timeline.fighting() || timeline.legacyPending) return notify(player, "gtsr.causal_observer.active");
+        if (timeline.completedAt(data, tile.siteId)) {
+            // A legacy presentation can be complete without a release flag. Never charge that ring twice.
+            if (!data.flag(tile.siteId, "pedestalsReleased")) return notify(player, "gtsr.fiction.personal_only");
             if (!data.flag(tile.siteId, "courtInvitation")) return notify(player, "gtsr.court.sealed");
             if (player.getHeldItem() == null || player.getHeldItem().stackSize <= 0
                 || player.getHeldItem()
@@ -84,8 +85,6 @@ public final class FictionCinematic {
             // This is a key, not another deposit. The stack never leaves the player's hand.
             return begin(player, owner, true);
         }
-        // Another site may already have closed the world ledger. No duplicate offering can advance it.
-        if (timeline.worldCompleted()) return notify(player, "gtsr.fiction.personal_only");
         if (data.flag(tile.siteId, "witness:" + tile.nodeId)) {
             showWitness(player, owner, relic, "gtsr.fiction.pedestal_filled");
             return true;
@@ -162,14 +161,10 @@ public final class FictionCinematic {
         if (reading == null || center == null
             || player.getDistanceSq(reading[0] + .5, reading[1] + .5, reading[2] + .5) > 64) return false;
         FictionTimeline timeline = FictionTimeline.get(world);
-        if (timeline.fighting()) return notify(player, "gtsr.causal_observer.active");
-        boolean personal = timeline.worldCompleted();
+        if (timeline.fighting() || timeline.legacyPending) return notify(player, "gtsr.causal_observer.active");
+        boolean personal = timeline.completedAt(remaster, site.id());
         if ("core-story-reading".equals(nodeId))
             notify(player, personal ? "gtsr.causal_observer.summon" : "gtsr.fiction.reading");
-        if (!personal) {
-            if (timeline.sites.containsKey(site.id())) return false;
-            for (NBTTagCompound prior : timeline.sites.values()) if (!prior.getBoolean("complete")) return false;
-        }
         List<String> missing = personal ? missing(player) : missingPedestals(world, site);
         if (!missing.isEmpty()) {
             String status = personal ? "gtsr.fiction.personal_progress" : "gtsr.fiction.requirements";
@@ -208,7 +203,7 @@ public final class FictionCinematic {
             || !player.isEntityAlive()) return false;
         WorldServer world = (WorldServer) player.worldObj;
         FictionTimeline data = FictionTimeline.get(world);
-        if (data.fighting()) return notify(player, "gtsr.causal_observer.active");
+        if (data.fighting() || data.legacyPending) return notify(player, "gtsr.causal_observer.active");
         if (player.capabilities.isCreativeMode || player.capabilities.disableDamage)
             return notify(player, "gtsr.fiction.combat_mode");
         int[] center = null;

@@ -86,7 +86,7 @@ final class EchoSquadArena extends WorldServer {
     private Target victim;
     com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterArenaContracts.Floor factory;
     private boolean wall, loaded, eastBlocked, missingNeighbor, courtObstruction, pit, parapet;
-    private boolean forbidMissingReads;
+    private boolean forbidMissingReads, rejectSpawn;
     private TileRemasterNode starter;
     private TileEntitySealedChest vault;
     private TileEntity cage;
@@ -203,6 +203,7 @@ final class EchoSquadArena extends WorldServer {
             "archival time cannot award the vaults");
         if (elapsed == 440) {
             check(timeline.worldCompleted() && !timeline.fighting() && loadedEntityList.isEmpty(), "archived ending");
+            check(timeline.completedAt(RemasterData.get(this), site.id()), "pre-pedestal archive keeps its retry");
             return;
         }
         check(timeline.fighting() && !timeline.worldCompleted() && loadedEntityList.size() == 1, "resume old battle");
@@ -236,7 +237,7 @@ final class EchoSquadArena extends WorldServer {
         FictionCinematic encounter = new FictionCinematic();
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(encounter);
         try {
-            archive(site, registry);
+            archive(site, registry, null);
             check(RemasterRuntime.valid(victim, starter), "physical starter matches authored tile");
             check(!ObserverCombat.challenge(victim, starter), "cannot challenge before the ending");
             activateStarter("gtsr.fiction.reading gtsr.causal_observer.started");
@@ -274,6 +275,7 @@ final class EchoSquadArena extends WorldServer {
             loadedEntityList.add(first);
             invitation(site, registry);
             loadedEntityList.remove(first);
+            secondProject(encounter, site, registry, first);
             victim.inventory.mainInventory[0] = new ItemStack(Blocks.stone);
             activateStarter("gtsr.causal_observer.summon");
             victim.inventory.mainInventory[0] = null;
@@ -541,7 +543,97 @@ final class EchoSquadArena extends WorldServer {
         check(timeline.worldCompleted() && !FictionTimeline.confined(this), "retaliation releases only on victory");
     }
 
-    private void archive(RemasterSite site, Map<String, RemasterBlock> registry) {
+    /** The same survivor has every personal witness and a clean victory, but this ring is new. */
+    private void secondProject(FictionCinematic encounter, RemasterSite first, Map<String, RemasterBlock> registry,
+        EntityOldEcho defeated) throws Exception {
+        FictionTimeline timeline = FictionTimeline.get(this);
+        RemasterData data = RemasterData.get(this);
+        TileRemasterNode home = starter;
+        victim.setSneaking(false);
+        activateStarter("gtsr.causal_observer.summon gtsr.fiction.world_completed");
+        check(!timeline.fighting(), "standing at a finished ring registers without starting combat");
+        RemasterSite next = new RemasterSite(first.prefab, 0, 17L, 434, 39, -78, "natural-prefab");
+        data.register(next);
+        starter = new TileRemasterNode();
+        starter.initialize(next.id(), "core-story-reading", "memory");
+        starter.xCoord = 512;
+        starter.yCoord = 40;
+        starter.setWorldObj(this);
+        victim.setPosition(514, 40, 0);
+        victim.setSneaking(true);
+        check(!ObserverCombat.challenge(victim, starter), "an old victory cannot skip another ring");
+        archive(next, registry, () -> {
+            NBTTagCompound partial = new NBTTagCompound();
+            data.writeToNBT(partial);
+            data.readFromNBT(partial);
+            String missing = "gtsr.fiction.reading gtsr.fiction.requirements gtsr.fiction.missing";
+            activateStarter(missing);
+            victim.setSneaking(false);
+            activateStarter(missing);
+            check(timeline.blue() && !timeline.fighting(), "fourteen deposits never reseal the world");
+        });
+        rejectSpawn = true;
+        activateStarter("gtsr.fiction.reading gtsr.causal_observer.blocked");
+        rejectSpawn = false;
+        check(
+            !timeline.sites.containsKey(next.id()) && timeline.blue()
+                && !FictionTimeline.confined(this)
+                && FictionCinematic.missingPedestals(this, next)
+                    .isEmpty()
+                && data.state(next.id())
+                    .hasKey("offering:witness-14", 10),
+            "a cancelled entity spawn rolls back only the combat reservation");
+        activateStarter("gtsr.fiction.reading gtsr.causal_observer.started");
+        EntityOldEcho body = (EntityOldEcho) loadedEntityList.get(0);
+        check(body.isObserverBattle() && body.posX == 517.5, "second observer uses its own center");
+        activateStarter("gtsr.causal_observer.active");
+        check(loadedEntityList.size() == 1, "no duplicate challenge");
+        vaults(first, 10);
+        vaults(next, 0);
+        NBTTagCompound saved = new NBTTagCompound();
+        timeline.writeToNBT(saved);
+        check(saved.getBoolean("worldCompleted"), "a second battle must not erase the first ending");
+        timeline.readFromNBT(saved);
+        encounter.joined(new net.minecraftforge.event.entity.EntityJoinWorldEvent(body, this));
+        check(timeline.finalScene(victim) != null, "the reloaded body publishes a scene to players at the new ring");
+        encounter.victory(new EchoDeathEvent(defeated, DamageSource.generic));
+        check(
+            !timeline.worldCompleted() && !timeline.blue()
+                && FictionTimeline.confined(this)
+                && FictionTimeline.arenaSpawn(this).posX == 512,
+            "old deaths cannot remove the new air limit, arena or purple sky after reload");
+        arrivalOwnership(encounter);
+        finish(body);
+        check(
+            timeline.blue() && timeline.completedAt(data, next.id())
+                && timeline.completedAt(data, first.id())
+                && FictionCinematic.missingPedestals(this, next)
+                    .size() == 15,
+            "second victory restores stability and releases its own pedestals");
+        vaults(next, 10);
+        data.flag(next.id(), "claimed:antimeme-vault-0", true);
+        victim.setSneaking(true);
+        activateStarter("gtsr.causal_observer.started");
+        check(!timeline.worldCompleted() && loadedEntityList.size() == 1, "retry at the second site");
+        NBTTagCompound retry = new NBTTagCompound();
+        timeline.writeToNBT(retry);
+        check(
+            !retry.getCompoundTag("battle")
+                .getString("battleId")
+                .equals(
+                    saved.getCompoundTag("battle")
+                        .getString("battleId")),
+            "each rematch gets a new player binding");
+        encounter.victory(new EchoDeathEvent(body, DamageSource.generic));
+        check(timeline.fighting(), "even the previous death at this site cannot finish a new battle");
+        finish((EntityOldEcho) loadedEntityList.get(0));
+        vaults(next, 9);
+        starter = home;
+        victim.setPosition(2, 40, 0);
+        check(timeline.blue() && data.flag(first.id(), "courtInvitation"), "old site still accepts its fragment");
+    }
+
+    private void archive(RemasterSite site, Map<String, RemasterBlock> registry, Runnable beforeLast) {
         victim.inventoryContainer = new ContainerPlayer(victim.inventory, false, victim);
         String key = "gtsr:fiction_witness_pedestal";
         RemasterBlock previous = registry.put(key, new FictionPedestalBlock(false));
@@ -555,6 +647,12 @@ final class EchoSquadArena extends WorldServer {
                 String relic = node.get("relicId")
                     .getAsString();
                 check(relic.equals(FictionCinematic.REQUIRED[Integer.parseInt(id.substring(8))]), id);
+                if (beforeLast != null && verified == 14) {
+                    starter = core;
+                    victim.inventory.mainInventory[0] = null;
+                    victim.setPosition(core.xCoord + 2, 40, 0);
+                    beforeLast.run();
+                }
                 starter = new TileRemasterNode();
                 starter.initialize(site.id(), id, "memory");
                 int x = starter.xCoord = site.x + node.get("x")
@@ -596,14 +694,14 @@ final class EchoSquadArena extends WorldServer {
             else registry.put(key, previous);
             starter = core;
             victim.inventory.mainInventory[0] = null;
-            victim.setPosition(2, 40, 0);
+            victim.setPosition(core.xCoord + 2, 40, 0);
         }
     }
 
     private void activateStarter(String message) {
         victim.feedback = "";
         check(
-            RemasterRuntime.activateNode(this, 0, 40, 0, victim) && victim.feedback.equals(message),
+            RemasterRuntime.activateNode(this, starter.xCoord, 40, 0, victim) && victim.feedback.equals(message),
             "starter " + message + " got " + victim.feedback);
     }
 
@@ -1199,7 +1297,7 @@ final class EchoSquadArena extends WorldServer {
 
     @Override
     public boolean spawnEntityInWorld(Entity e) {
-        return loadedEntityList.add(e);
+        return !rejectSpawn && loadedEntityList.add(e);
     }
 
     @Override
