@@ -10,8 +10,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 GOLDEN = ROOT / "src/test/resources/encounter/techniques.json"
-# Only these casts have a stage-three server implementation. "old" is provenance, never dispatch.
-SLOTS = {"F1": 1, "F3": 2, "F11": 11, "H2": 2, "K3": 8, "K11": 10, "M4": 4, "C4": 4, "C11": 11}
+# Book numbers are editorial. Persistent slots also name the HUD labels and the animation network edges.
+SLOTS = {f"{prefix}{i}": i for prefix, cap in (("F", 11), ("H", 14), ("K", 12), ("M", 11), ("C", 15))
+         for i in range(1, cap + 1) if (prefix, i) != ("K", 10)}
+SLOTS.update(F2=3, F3=2, K3=8, K6=7, K7=6, K8=3, K11=10)
 CAST = ("name", "clip", "frames", "old", "p", "rest", "castLen", "len", "amount", "species", "lots", "boost",
         "threshold", "exclusive", "priority", "reduction", "immuneShock", "status")
 EVENT = ("fx", "a", "t", "b", "group", "kind", "dmg", "tag", "result", "support", "cue", "terrain",
@@ -102,7 +104,7 @@ def extract(folder):
         key = m["key"]
         if key in data:
             raise ValueError(f"duplicate cast {key}")
-        row = {"slot": SLOTS.get(key), **select(m, CAST)}
+        row = {"slot": SLOTS[key], **select(m, CAST)}
         if "cd" in m or "cooldown" in m:
             row["cooldown"] = m.get("cd", m.get("cooldown"))
         row.update(rules(m, notes.pop(key)))
@@ -149,7 +151,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, default=ROOT / "build/armory91/scenery")
     parser.add_argument("--check", action="store_true", help="Compare the input to the committed test fixture.")
-    parser.add_argument("--axis", type=Path, help="Export reference samples for the nine implemented casts.")
+    parser.add_argument("--axis", type=Path, help="Export reference samples for all 62 casts.")
     args = parser.parse_args()
     data = extract(args.source)
     text = encode(data)

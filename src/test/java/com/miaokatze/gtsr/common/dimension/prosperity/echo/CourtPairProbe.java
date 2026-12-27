@@ -64,6 +64,9 @@ final class CourtPairProbe {
                 .incrementTotalWorldTime(++now);
             check(now < number * 1500, "each full wait, busy cast and release must converge");
             int a = boss.courtSentences(left), b = boss.courtSentences(right);
+            left.advanceEffects();
+            right.advanceEffects();
+            court.tickStatus();
             court.tick();
             boolean stasis = boss.getSkillId() == CourtClock.STASIS;
             boolean start = stasis && boss.getSkillTicks() == 0;

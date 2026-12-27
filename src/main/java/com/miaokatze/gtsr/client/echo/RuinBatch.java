@@ -51,7 +51,8 @@ class RuinBatch {
         PATINA,
         PAVING,
         FERN,
-        EMBER;
+        EMBER,
+        MELT;
 
         IIcon texture() {
             Block block;
@@ -74,6 +75,10 @@ class RuinBatch {
                 case ROOT -> block = RoyalArchitecture.get("rootstone");
                 case PATINA -> block = RoyalArchitecture.get("patina_mosaic");
                 case FERN -> block = RoyalArchitecture.get("crown_fern");
+                case MELT -> {
+                    block = Blocks.lava;
+                    side = 1;
+                }
                 default -> block = Blocks.glowstone;
             }
             IIcon icon = block == null ? null : block.getIcon(side, meta);
@@ -218,7 +223,9 @@ class RuinBatch {
     }
 
     static boolean cutsNearCamera(BattlefieldScenes.Scene scene) {
-        return scene instanceof CreaseScene || scene instanceof SunderScene;
+        return scene instanceof CreaseScene || scene instanceof RoyalScene
+            || scene instanceof CourtScene
+            || scene instanceof SunderScene;
     }
 
     /** Opaque at a distance. The closed verdict sphere has its own eye cavity and never enters this path. */

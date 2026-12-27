@@ -26,7 +26,11 @@ import java.util.Set;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.CourtClock;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverClock;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.TechniqueSlots;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossVitality;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.SceneBossSignal;
 
 /** Standalone Java8 contracts. Expected model streams come from an independent source-OBJ oracle. */
 public final class RigMeshDataContracts {
@@ -389,7 +393,7 @@ public final class RigMeshDataContracts {
                                 .substring("liminal/".length()))));
         for (String clip : Arrays.asList("idle", "walk", "spawn", "attack", "death"))
             check(asset.hasClip(clip), code + " " + clip);
-        boolean boss = Arrays.asList("dc-02", "dc-08", "dc-10", "do-01", "do-02")
+        boolean boss = Arrays.asList("dc-02", "dc-08", "dc-10", "do-02")
             .contains(code);
         check(asset.hasClip("combat_forms") == boss, code + " combat form binding");
         if (code.startsWith("dr-") || code.startsWith("di-")) {
@@ -451,37 +455,32 @@ public final class RigMeshDataContracts {
         if (boss) {
             check(asset.hasClip("exposed"), code + " vulnerable posture");
             Set<String> actions = new LinkedHashSet<>();
-            String[] eye = { "idle", "cognitive_erasure", "phase_excision", "gravity_inversion", "unremembered_bolt",
-                "mirror_echo", "witness_gaze", "blind_spot", "final_erasure" };
-            String[] court = { "idle", "boundary_erasure", "gravity_fold", "edict_projection", "rift_storm",
-                "mirror_plane", "tidal_lock", "orbital_shear", "court_verdict" };
-            boolean hovering = code.startsWith("do-");
-            int count = hovering ? 8 : 7;
-            for (int id = 1; id <= count; id++) {
-                String action = code.equals("do-02") ? eye[id]
-                    : code.equals("do-01") ? court[id]
-                        : code.equals("dc-10") ? BossRigMotion.kingClip(id)
-                            : BossRigMotion.industrialClip(code.equals("dc-02"), id);
-                check(asset.hasClip(action) && actions.add(action), code + " unique skill " + id);
+            int kind = switch (code) {
+                case "dc-10" -> SceneBossSignal.KING;
+                case "dc-08" -> SceneBossSignal.HIVE;
+                case "dc-02" -> SceneBossSignal.FOUNDRY;
+                default -> SceneBossSignal.CAUSAL_OBSERVER;
+            };
+            boolean hovering = kind == SceneBossSignal.CAUSAL_OBSERVER;
+            // The motion layers distinguish gestures built on shared authored poses. Check every live binding.
+            int gestures = 0;
+            for (int id = 1; id <= TechniqueSlots.capacity(kind); id++) {
+                if (!TechniqueSlots.playable(kind, id)) continue;
+                String action = hovering ? ObserverClock.clip(id)
+                    : code.equals("dc-10") ? BossRigMotion.kingClip(id)
+                        : BossRigMotion.industrialClip(code.equals("dc-02"), id);
+                check(asset.hasClip(action) && !"idle".equals(action), code + " missing skill " + id);
                 check(asset.clipTime(action, 1.5) == 1.5, code + " synchronized skill " + id);
+                check(TechniqueSlots.slot(kind, TechniqueSlots.book(kind, id)) == id, code + " alias " + id);
+                actions.add(action);
+                gestures++;
             }
+            check(gestures == (kind == SceneBossSignal.HIVE ? 14 : 11), code + " gesture count");
+            check(actions.size() == (hovering ? 8 : 7), code + " base poses " + actions);
             if (hovering) {
-                String part = code.equals("do-01") ? "reliquary__glow" : "aperture__glow";
-                String death = code.equals("do-01") ? "death" : "death_a";
+                String part = "aperture__glow";
+                String death = "death_a";
                 check(asset.clipTime("spawn", 300) == 120 && asset.clipTime(death, 300) == 240, code + " life cycle");
-                if (code.equals("do-01")) {
-                    check(!asset.visible(part, "spawn", 110, -1), "Ritual excludes combat assembly");
-                    check(!asset.visible(part, "idle", 0, -1), "Ritual excludes hovering parts");
-                    check(
-                        asset.triangles <= RigAsset.number(asset.rig.getAsJsonObject("production"), "budget", 0),
-                        "Court triangle budget");
-                    for (String bone : asset.groups.keySet()) {
-                        if (!bone.startsWith("verdict_") && !bone.startsWith("ephemeris_")) continue;
-                        check(!asset.visible(bone, "idle", 0, -1), "Ritual excludes " + bone);
-                        check(asset.visible(bone, "court_verdict", 99, 180), "Final court formation " + bone);
-                        check(!asset.visible(bone, death, 240, 180), "Court dispersal " + bone);
-                    }
-                }
                 check(!asset.visible(part, "spawn", 0, 0), code + " assembly starts hidden");
                 check(asset.visible(part, "spawn", 120, 0), code + " assembly complete");
                 check(!asset.visible(part, death, 240, 180), code + " assembly fully dispersed");
@@ -489,6 +488,34 @@ public final class RigMeshDataContracts {
                     for (String action : actions) check(
                         asset.visible(part, action, 12, phase * BossVitality.SHIFT_TICKS),
                         code + " combat assembly " + phase + " " + action);
+                }
+            }
+        }
+        if (code.equals("do-01")) {
+            // DO-01 blends the four authored gestures with independent rotation of the three open rings.
+            check(asset.hasCornerShading() && asset.triangles == 15972, "Court corner map and original topology");
+            check(asset.groups.size() == 32, "Court rest skeleton");
+            check(asset.clipTime("spawn", 300) == 120 && asset.clipTime("death", 300) == 160, "Court life cycle");
+            Set<String> gestures = new LinkedHashSet<>();
+            for (int slot = 1; slot <= CourtClock.TIDE; ++slot) {
+                String clip = CourtClock.clip(slot);
+                check(asset.hasClip(clip) && asset.clipTime(clip, 1.5) == 1.5, "Court gesture " + slot);
+                gestures.add(clip);
+            }
+            check(gestures.size() == 4, "Court authored layers");
+            for (String ring : Arrays.asList("meridian", "horizon", "fold_axis")) {
+                check("body".equals(RigAsset.text(asset.groups.get(ring), "parent", "")), "Free ring " + ring);
+                for (int k = 0; k < 3; k++) {
+                    String shard = ring + "_stratum_" + k, glow = shard + "__glow";
+                    check(ring.equals(RigAsset.text(asset.groups.get(shard), "parent", "")), "Court shard " + shard);
+                    check(
+                        asset.isEmissive(glow) && shard.equals(RigAsset.text(asset.groups.get(glow), "parent", "")),
+                        "Court attached light " + glow);
+                    check(
+                        !asset.visible(glow, "spawn", 0, -1) && asset.visible(glow, "spawn", 120, -1),
+                        "Court assembly " + glow);
+                    check(!asset.visible(glow, "death", 160, -1), "Court dispersal " + glow);
+                    for (String clip : gestures) check(asset.visible(shard, clip, 20, -1), "Court action " + clip);
                 }
             }
         }

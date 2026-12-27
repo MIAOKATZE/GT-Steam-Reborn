@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import com.miaokatze.gtsr.client.encounter.SceneBossCache;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverCombat;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.TechniqueSlots;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.SceneBossSignal.State;
 
@@ -129,6 +130,16 @@ class SceneBossSignalTest {
     }
 
     @Test
+    void unusedKingSlotDoesNotAliasTheFourthPhase() {
+        SceneBossSignal s = scene(SceneBossSignal.KING);
+        s.skill = 11;
+        assertFalse(s.sane());
+        s.skill = 0;
+        s.secondary = 11;
+        assertFalse(s.sane());
+    }
+
+    @Test
     void oldCourtStatesLeaveTheCurrentCastVisible() {
         assertEquals(9, State.SCAR.ordinal());
         SceneBossSignal court = scene(SceneBossSignal.COURT);
@@ -155,9 +166,9 @@ class SceneBossSignalTest {
         SceneBossSignal s = scene(SceneBossSignal.KING);
         s.health = 40_000;
         DataWatcher watcher = watch(king, s);
-        watcher.updateObject(30, -1);
         SceneBossSignal before = roundTrip(s);
-        for (int id = 1; id <= EntitySilentKing.SKILL_VERDICT; id++) {
+        for (int id = 1; id <= TechniqueSlots.capacity(SceneBossSignal.KING); id++) {
+            if (!TechniqueSlots.playable(SceneBossSignal.KING, id)) continue;
             watcher.updateObject(25, id);
             assertEquals(0, before.skill);
             assertEquals(id, BossReadout.primary(BossReadout.tracked(before, king)));
@@ -184,12 +195,15 @@ class SceneBossSignalTest {
         DataWatcher crown = watch(king, royal);
         crown.updateObject(16, 2);
         crown.updateObject(25, EntitySilentKing.SKILL_ECHO);
-        crown.updateObject(30, 0);
         BossReadout.capture(royal, king);
         SceneBossSignal remote = roundTrip(royal);
         assertEquals(State.SHIELD, remote.condition);
         assertEquals(EntitySilentKing.SKILL_ECHO, remote.skill);
-        assertEquals(EntitySilentKing.SKILL_CROWN, remote.secondary);
+        assertEquals(0, remote.secondary);
+        crown.updateObject(25, EntitySilentKing.SKILL_CROWN);
+        BossReadout.capture(royal, king);
+        assertEquals(EntitySilentKing.SKILL_CROWN, roundTrip(royal).skill);
+        assertEquals(0, royal.secondary);
         crown.updateObject(29, 1);
         SceneBossSignal shift = scene(SceneBossSignal.KING);
         BossReadout.capture(shift, king);
@@ -219,6 +233,25 @@ class SceneBossSignalTest {
         BossReadout.capture(wrongBoss, echo);
         assertEquals(State.NORMAL, wrongBoss.condition);
         assertEquals(0, wrongBoss.skill);
+    }
+
+    @Test
+    void detachedSkillCannotEnableClientCullingOverridesBeforeWorldAttachment() throws Exception {
+        EntityOldEcho echo = allocate(EntityOldEcho.class);
+        set(echo, "boundingBox", AxisAlignedBB.getBoundingBox(0, 0, 0, 0, 0, 0));
+        set(echo, "firstUpdate", true);
+        DataWatcher metadata = watch(echo, scene(SceneBossSignal.CAUSAL_OBSERVER));
+        metadata.updateObject(25, EchoKind.DO02.ordinal());
+        assertTrue(echo.isApparition());
+        assertTrue(echo.ignoreFrustumCheck);
+        metadata.updateObject(21, ObserverCombat.PREFIX + "fixture");
+        assertTrue(echo.isObserverBattle());
+        metadata.updateObject(26, 10);
+        metadata.updateObject(27, 60);
+        assertNull(echo.worldObj);
+        assertFalse(echo.ignoreFrustumCheck);
+        metadata.updateObject(25, EchoKind.DO01.ordinal());
+        assertTrue(echo.ignoreFrustumCheck);
     }
 
     private static DataWatcher watch(EntityEncounterBase boss, SceneBossSignal s) throws Exception {

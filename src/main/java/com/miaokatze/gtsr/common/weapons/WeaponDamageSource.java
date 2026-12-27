@@ -12,7 +12,7 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.util.EntityDamageSourceIndirect;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntityEncounterBase;
-import com.miaokatze.gtsr.mixin.WeaponDamageAccess;
+import com.miaokatze.gtsr.common.util.IndependentDamage;
 
 /** Keeps native killer attribution while carrying the launch-time loot modifier. */
 public final class WeaponDamageSource extends EntityDamageSourceIndirect {
@@ -82,32 +82,14 @@ public final class WeaponDamageSource extends EntityDamageSourceIndirect {
         if (target == null || !target.isEntityAlive() || target.isEntityInvulnerable() || !(amount > 0)) return false;
         if (!canReach(target)) return false;
         if (target instanceof EntityPlayer player && !canAffectPlayer(getEntity(), player)) return false;
-        int prior = target.hurtResistantTime;
-        WeaponDamageAccess memory = target instanceof WeaponDamageAccess ? (WeaponDamageAccess) target : null;
-        float last = memory == null ? 0 : memory.gtsr$getLastDamage();
-        double x = target.motionX, y = target.motionY, z = target.motionZ;
-        boolean changed = target.velocityChanged, airborne = target.isAirBorne;
-        float yaw = target.attackedAtYaw;
-        target.hurtResistantTime = 0;
-        try {
-            boolean accepted = target.attackEntityFrom(this, amount);
-            if (accepted && getEntity() instanceof EntityPlayerMP shooter
-                && shooter != target
-                && shooter.worldObj == target.worldObj) {
-                WeaponKind kind = receipt(getSourceOfDamage(), shooter);
-                if (kind != null) PortableWeapons.CONTROLLER.confirmHit(shooter, kind);
-            }
-            return accepted;
-        } finally {
-            target.hurtResistantTime = prior;
-            if (memory != null) memory.gtsr$setLastDamage(last);
-            target.motionX = x;
-            target.motionY = y;
-            target.motionZ = z;
-            target.velocityChanged = changed;
-            target.isAirBorne = airborne;
-            target.attackedAtYaw = yaw;
+        boolean accepted = IndependentDamage.apply(target, this, amount);
+        if (accepted && getEntity() instanceof EntityPlayerMP shooter
+            && shooter != target
+            && shooter.worldObj == target.worldObj) {
+            WeaponKind kind = receipt(getSourceOfDamage(), shooter);
+            if (kind != null) PortableWeapons.CONTROLLER.confirmHit(shooter, kind);
         }
+        return accepted;
     }
 
     public WeaponDamageSource(String name, Entity direct, EntityLivingBase shooter, int looting) {

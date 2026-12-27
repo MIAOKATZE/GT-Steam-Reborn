@@ -6,27 +6,10 @@ package com.miaokatze.gtsr.common.dimension.prosperity.echo;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.Vec3;
 
-/** The split sac travels on the cast clock. Other volleys remain independent tracked projectiles. */
+/** Server and client use the same trajectory. Only the disk or swept needle can inflict damage. */
 final class HiveSpores {
 
-    private final EntityOldEcho hive;
-    private boolean cancelled;
-    private int lastBurst = -100, bursts;
-    private double burstX, burstY, burstZ;
-
-    HiveSpores(EntityOldEcho hive) {
-        this.hive = hive;
-    }
-
-    void cancel() {
-        cancelled = true;
-    }
-
-    boolean active() {
-        return !cancelled && hive.isEntityAlive()
-            && hive.getPhaseLockTicks() == 0
-            && hive.worldObj.getEntityByID(hive.getEntityId()) == hive;
-    }
+    private HiveSpores() {}
 
     /** Sweep one locked arc segment. The disk, never the projectile, owns the only damage event. */
     static boolean clear(EntityOldEcho hive, CombatGeometry g, int beat, int tick) {
@@ -49,50 +32,28 @@ final class HiveSpores {
                 Vec3.createVectorHelper(player.posX, player.posY + player.getEyeHeight(), player.posZ)) == null;
     }
 
-    void fire(int skill, int step, double forwardX, double forwardZ) {
-        // The DC-08 launcher face is on local -Z. Rotation is committed at windup, not retargeted on release.
-        double mx = hive.posX + forwardX * HiveClock.MOUTH_FORWARD;
-        double my = hive.posY + HiveClock.MOUTH_Y;
-        double mz = hive.posZ + forwardZ * HiveClock.MOUTH_FORWARD;
-        int count = skill == 3 ? 6 + 2 * step : 4;
-        boolean released = false;
-        for (int i = 0; i < count && active(); i++) {
-            double x, z;
-            if (skill == 3) {
-                double angle = (i + .5 * step) * Math.PI * 2 / count;
-                double radius = 4 + step * 4;
-                x = hive.posX + Math.cos(angle) * radius;
-                z = hive.posZ + Math.sin(angle) * radius;
-            } else {
-                double ax = i == 0 ? forwardX : i == 1 ? -forwardZ : i == 2 ? -forwardX : forwardZ;
-                double az = i == 0 ? forwardZ : i == 1 ? forwardX : i == 2 ? -forwardZ : -forwardX;
-                double radius = 5 + step * 5, offset = step % 2 == 0 ? -1.5 : 1.5;
-                x = hive.posX + ax * radius - az * offset;
-                z = hive.posZ + az * radius + ax * offset;
-            }
-            if (!hive.worldObj.getChunkProvider()
-                .chunkExists(((int) Math.floor(x)) >> 4, ((int) Math.floor(z)) >> 4)) continue;
-            double y = hive.posY;
-            if (EchoCombatProjectile
-                .fire(hive, mx, my, mz, x, y + .2, z, 1.05, 8 + hive.getCombatPhase(), 2, 0, 3, this) && !released) {
-                released = true;
-                hive.worldObj.playSoundEffect(mx, my, mz, "gtsr:hive.release", 2.2F, 1F);
-            }
+    static boolean clear(EntityOldEcho owner, CombatGeometry g, int skill, int beat, int age) {
+        if (skill == HiveClock.SPORE) return clear(owner, g, beat, age + HiveClock.contact(skill, beat));
+        int launch = skill == 4 ? -31 : skill == 14 ? -33 : -8;
+        if (age < launch) return true;
+        int before = Math.max(launch, age - 1);
+        double x0, z0, x, z;
+        if (skill == 13) {
+            x0 = HiveClock.needle(g.x, g.tx, owner.posX, before);
+            z0 = HiveClock.needle(g.z, g.tz, owner.posZ, before);
+            x = HiveClock.needle(g.x, g.tx, owner.posX, age);
+            z = HiveClock.needle(g.z, g.tz, owner.posZ, age);
+        } else {
+            double v = HiveClock.travel(skill, before), u = HiveClock.travel(skill, age);
+            double dx = g.x - g.tx, dz = g.z - g.tz;
+            x0 = g.tx + dx * v;
+            z0 = g.tz + dz * v;
+            x = g.tx + dx * u;
+            z = g.tz + dz * u;
         }
-    }
-
-    void burst(double x, double y, double z) {
-        int now = hive.ticksExisted;
-        if (now - lastBurst >= 3) {
-            lastBurst = now;
-            bursts = 0;
-            burstX = x;
-            burstY = y;
-            burstZ = z;
-        }
-        double dx = x - burstX, dy = y - burstY, dz = z - burstZ;
-        if (bursts >= 2 || bursts == 1 && dx * dx + dy * dy + dz * dz < 36) return;
-        hive.worldObj.playSoundEffect(x, y, z, "gtsr:hive.spore", .66F, bursts == 0 ? 1F : 1.04F);
-        bursts++;
+        if (owner.hasBattlefield() && !owner.battlefieldContains(x, owner.battlefieldY(), z)) return false;
+        return EchoCombatProjectile.loaded(owner.worldObj, x0, z0, x, z) && owner.worldObj.rayTraceBlocks(
+            Vec3.createVectorHelper(x0, g.y + HiveClock.altitude(skill, before), z0),
+            Vec3.createVectorHelper(x, g.y + HiveClock.altitude(skill, age), z)) == null;
     }
 }

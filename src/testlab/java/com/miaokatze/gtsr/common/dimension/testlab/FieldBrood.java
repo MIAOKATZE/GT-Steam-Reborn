@@ -56,16 +56,15 @@ final class FieldBrood {
                 throw new IllegalStateException("Brood parent", problem);
             }
             double dx = unit.posX - x, dz = unit.posZ - z;
-            int duct = -1;
-            for (int n = 0; n < HiveClock.DUCTS; n++)
-                if (Math.hypot(dx - HiveClock.ductX(n), dz - HiveClock.ductZ(n)) < .25) duct = n;
-            String sample = "age=" + age + " duct=" + duct + " delta=" + dx + "," + dz + " y=" + unit.posY;
-            if (births.isEmpty() && (age != first || duct < 0))
-                throw new IllegalStateException("First factory hatch " + sample);
+            String sample = "age=" + age + " delta=" + dx + "," + dz + " y=" + unit.posY;
+            int batch = births.size() < 4 ? 0 : births.size() < 6 ? 1 : 2;
+            if (age != HiveClock.contact(1, batch) || unit.getKind() != EchoKind.DR18
+                || !nest.battlefieldContains(unit.posX, unit.posY, unit.posZ))
+                throw new IllegalStateException("Unexpected first brood " + sample);
             births.put(unit.getEntityId(), sample);
         }
-        if (age < first + 12) return false;
-        if (births.isEmpty()) throw new IllegalStateException("No factory brood");
+        if (age < HiveClock.contact(1, 2)) return false;
+        if (births.size() != 8) throw new IllegalStateException("Incomplete factory brood " + births);
         return true;
     }
 

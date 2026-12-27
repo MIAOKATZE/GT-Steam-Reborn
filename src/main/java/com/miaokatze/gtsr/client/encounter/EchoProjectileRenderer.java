@@ -3,46 +3,106 @@
 
 package com.miaokatze.gtsr.client.encounter;
 
-import net.minecraft.client.renderer.ActiveRenderInfo;
 import net.minecraft.client.renderer.entity.Render;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.ResourceLocation;
 
+import org.joml.Matrix4d;
+import org.joml.Vector3d;
 import org.lwjgl.opengl.GL11;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoCombatProjectile;
+import com.miaokatze.miaokatzecore.client.render.MatrixAttributeScope;
 
 /** Solid voxel core with translucent rotating satellites; no frame-owned particle emissions. */
 public final class EchoProjectileRenderer extends Render {
 
     private static final HiveMortar MORTAR = new HiveMortar();
+    private static final ResourceLocation RUNES = new ResourceLocation("gtsr", "textures/fx/rune_glyphs.png");
+    static final int STATE = GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT
+        | GL11.GL_COLOR_BUFFER_BIT
+        | GL11.GL_DEPTH_BUFFER_BIT
+        | GL11.GL_LINE_BIT
+        | GL11.GL_LIGHTING_BIT
+        | GL11.GL_TEXTURE_BIT;
+    private final Matrix4d frame = new Matrix4d();
+    private final Vector3d point = new Vector3d();
     private static final float[][] COLORS = { { .95F, .48F, .16F }, { .7F, .3F, .95F }, { 1F, .7F, .2F },
         { .7F, .25F, .95F } };
 
+    @Override
     public void doRender(Entity entity, double x, double y, double z, float yaw, float partial) {
-        if (((EchoCombatProjectile) entity).hasExploded()) return;
-        float[] c = COLORS[Math.max(0, Math.min(3, ((EchoCombatProjectile) entity).getPalette()))];
-        try (GlScope scope = new GlScope()) {
+        EchoCombatProjectile bolt = (EchoCombatProjectile) entity;
+        if (bolt.hasExploded()) return;
+        float[] c = COLORS[Math.max(0, Math.min(3, bolt.getPalette()))];
+        // These immediate quads never change a texture matrix. Popping the lightmap matrix would
+        // force Angelica to flush queued entity parts even if that matrix was never modified.
+        int mode = GL11.glGetInteger(GL11.GL_MATRIX_MODE);
+        if (mode != GL11.GL_MODELVIEW) GL11.glMatrixMode(GL11.GL_MODELVIEW);
+        try (MatrixAttributeScope scope = new MatrixAttributeScope(STATE)) {
             GL11.glTranslated(x, y, z);
             FineRuneRenderer.unlit();
             double age = entity.ticksExisted + partial;
-            if (((EchoCombatProjectile) entity).isHiveSpore()) {
-                spore(
-                    entity.motionX,
-                    entity.motionY,
-                    entity.motionZ,
-                    x - ActiveRenderInfo.objectX,
-                    y - ActiveRenderInfo.objectY,
-                    z - ActiveRenderInfo.objectZ,
-                    age);
-                return;
-            }
-            try (GlScope core = new GlScope()) {
+            GL11.glPushMatrix();
+            try {
                 GL11.glRotated(age * 7, 1, 1, 0);
                 FineRuneRenderer.voxel(0, 0, 0, .16, c[0], c[1], c[2], .88F, true);
+            } finally {
+                GL11.glPopMatrix();
             }
-            FineRuneRenderer.orbit(.28, age * 5, 4, c[0], c[1], c[2], .68F, .03);
+            orbit(age * 5, c);
+        } finally {
+            if (mode != GL11.GL_MODELVIEW) GL11.glMatrixMode(mode);
+        }
+    }
+
+    private void orbit(double time, float[] c) {
+        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE);
+        for (int layer = 0; layer < 2; layer++) {
+            GL11.glPushMatrix();
+            try {
+                GL11.glRotated(layer == 0 ? 12 : -46, 1, 0, 0);
+                GL11.glRotated(time * (layer == 0 ? .65 : -.85), 0, 1, 0);
+                GL11.glColor4f(c[0], c[1], c[2], .68F * .14F);
+                FineRuneRenderer.arc(.28 + layer * .055, .025, 0, time, layer, 1);
+                GL11.glColor4f(c[0], c[1], c[2], .68F * .65F);
+                FineRuneRenderer.arc(.28 + layer * .055, .006, 0, time, layer, 1);
+            } finally {
+                GL11.glPopMatrix();
+            }
+        }
+        // The four glyphs and their soft surrounds share a single atlas draw.
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+        bindTexture(RUNES);
+        GL11.glBegin(GL11.GL_QUADS);
+        try {
+            for (int i = 0; i < 4; i++) {
+                float alpha = satellite(frame, time, i);
+                GL11.glColor4f(c[0], c[1], c[2], alpha * .21F);
+                glyph(i, .15, .2);
+                GL11.glColor4f(c[0], c[1], c[2], alpha);
+                glyph(i, .1, .145);
+            }
+        } finally {
+            GL11.glEnd();
+        }
+    }
+
+    static float satellite(Matrix4d frame, double time, int i) {
+        double angle = i * Math.PI * .5 + time * .011;
+        frame.translation(Math.cos(angle) * .28, Math.sin(time * .07 + i * 1.7) * .0474, Math.sin(angle) * .28)
+            .rotateY(Math.PI * .5 - angle)
+            .rotateZ(Math.toRadians(Math.sin(time * .025 + i) * 7));
+        return .68F * (float) (.78 + .22 * Math.sin(time * .075 + i));
+    }
+
+    private void glyph(int i, double width, double height) {
+        for (int corner = 0; corner < 4; corner++) {
+            boolean right = corner == 1 || corner == 2;
+            frame.transformPosition(right ? width : -width, corner < 2 ? -height : height, 0, point);
+            GL11.glTexCoord2d((i + (right ? 1 : 0)) * .125, corner < 2 ? 1 : 0);
+            GL11.glVertex3d(point.x, point.y, point.z);
         }
     }
 
@@ -51,48 +111,8 @@ public final class EchoProjectileRenderer extends Render {
         return MORTAR.draw(g, beat, tick, impact, compact, budget);
     }
 
-    private static void spore(double mx, double my, double mz, double x, double y, double z, double age) {
-        double distance = Math.sqrt(x * x + y * y + z * z);
-        double alpha = Math.min(1, (distance - .45) / 1.35);
-        if (alpha <= 0) return;
-        double horizontal = Math.hypot(mx, mz);
-        double speed = Math.hypot(horizontal, my);
-        double trail = speed * Math.min(1.6, age);
-        GL11.glRotated(Math.toDegrees(Math.atan2(mx, mz)), 0, 1, 0);
-        GL11.glRotated(-Math.toDegrees(Math.atan2(my, horizontal)), 1, 0, 0);
-        GL11.glRotated(age * 12, 0, 0, 1);
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        GL11.glBegin(GL11.GL_TRIANGLES);
-        try {
-            for (int i = 0; i < 6; i++) {
-                double a = i * Math.PI / 3, b = (i + 1) * Math.PI / 3;
-                double ax = .18 * Math.cos(a), ay = .18 * Math.sin(a);
-                double bx = .18 * Math.cos(b), by = .18 * Math.sin(b);
-                GL11.glColor4d(1, .91, .61, alpha);
-                GL11.glVertex3d(0, 0, .29);
-                GL11.glColor4d(.92, .52, .23, alpha);
-                GL11.glVertex3d(ax, ay, 0);
-                GL11.glColor4d(.53, .36, .51, alpha);
-                GL11.glVertex3d(bx, by, 0);
-                GL11.glColor4d(.48, .37, .49, alpha);
-                GL11.glVertex3d(ax, ay, 0);
-                GL11.glColor4d(.88, .65, .43, alpha);
-                GL11.glVertex3d(bx, by, 0);
-                GL11.glVertex3d(0, 0, -.23);
-                if ((i & 1) == 0 && trail > .23) {
-                    GL11.glColor4d(.57, .92, .92, .62 * alpha);
-                    GL11.glVertex3d(ax, ay, 0);
-                    GL11.glVertex3d(.46 * ax, .46 * ay, -.13);
-                    GL11.glColor4d(.63, .42, .67, 0);
-                    GL11.glVertex3d(.38 * ax, .38 * ay, -trail);
-                }
-            }
-        } finally {
-            GL11.glEnd();
-        }
-    }
-
+    @Override
     protected ResourceLocation getEntityTexture(Entity entity) {
-        return null;
+        return RUNES;
     }
 }

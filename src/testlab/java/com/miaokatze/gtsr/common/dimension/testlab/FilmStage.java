@@ -5,24 +5,26 @@ package com.miaokatze.gtsr.common.dimension.testlab;
 
 import static com.miaokatze.gtsr.common.dimension.testlab.TestLabProfileSupport.require;
 
-import java.util.Arrays;
 import java.util.Map;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
-import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.WorldServer;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
-import com.miaokatze.gtsr.common.dimension.prosperity.echo.CourtClock;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.CourtTrial;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoTrial;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.HiveTrial;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverCombat;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverTrial;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntityEncounterBase;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterData;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterStructure;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.KingTrial;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionCinematic;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionTimeline;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterRuntime;
@@ -38,9 +40,8 @@ final class FilmStage {
     private Object combat;
     private boolean mission;
     boolean convulsed;
-    private EntityOldEcho selected;
-    private int brood;
-    volatile int target = -1;
+    private boolean staging;
+    private double bossX;
 
     private double originX, originY, originZ;
 
@@ -124,18 +125,14 @@ final class FilmStage {
     }
 
     void idle() throws Exception {
-        if (arena.archive()) {
-            if (echo.isEntityAlive() && skill() == 0) TestLabReflect.set(combat, "delay", 10);
-            return;
-        }
-        require(boss.isEntityAlive(), "Lost the arena boss");
         if (king != null) {
-            if (skill() == 0) TestLabReflect.set(king, "nextSkill", 10);
-            if (phase() == 4) TestLabReflect.set(king, "guardWaveTicks", 0);
-        } else if (skill() == 0) {
-            // Stay in the idle selector rather than approach(). No fake exposed-core flag or position corrections.
-            TestLabReflect.set(combat, "cooldown", 0);
-            Arrays.fill((int[]) TestLabReflect.field(combat, "skillCooldown"), 2);
+            require(boss.isEntityAlive(), "Lost the arena boss");
+            KingTrial.idle(king);
+        } else if (echo.isEntityAlive() && skill() == 0) {
+            TestLabReflect.set(combat, arena.archive() ? "delay" : "cooldown", 10);
+            // During the two-client barrier the free selector would walk the foundry off its starting mark.
+            // Condition only the starting pose. No positioning or suppression while any technique is active.
+            if (staging && !arena.archive() && !hive()) echo.setPosition(originX + bossX, originY, originZ);
         }
     }
 
@@ -167,26 +164,17 @@ final class FilmStage {
 
     void reset(RoyalTake shot) throws Exception {
         convulsed = false;
-        target = -1;
-        selected = null;
-        brood = 0;
+        bossX = shot.bossX;
+        staging = true;
         if (king != null) {
-            NBTTagCompound state = new NBTTagCompound();
-            king.writeEntityToNBT(state);
-            state.setInteger("state", EntitySilentKing.ACTIVE);
-            state.setString("CustomName", "缄王");
-            state.setBoolean("initialGuards", true);
-            state.setInteger("kingPhase", shot.phase);
-            // One independent target per camera. Within a take, every refresh is a real shot.
-            if (shot.gun != null) state.setInteger("singularityWindow", 0);
-            state.setInteger("guardWaveTicks", 0);
-            state.setInteger("lockTicks", 0);
-            state.setFloat("HealF", EntitySilentKing.MAX_HEALTH * (5 - shot.phase) * .25F);
-            king.readEntityFromNBT(state);
+            KingTrial.reset(king, shot.phase);
+            KingTrial.prepare(king, shot.skill, null);
         } else if (arena.archive()) {
             require(echo.isEntityAlive(), "Missing archive boss");
-            // Reset only the current action. A player's marks persist for this life.
-            TestLabReflect.invoke(combat, "cancel", new Class<?>[0]);
+            if (observer()) ObserverTrial.reset(echo);
+            else if ("C11-side".equals(shot.key) || "verdict".equals(System.getProperty("gtsr.testlab.raid.lane")))
+                TestLabReflect.invoke(combat, "cancel", new Class<?>[0]);
+            else CourtTrial.reset(echo);
             echo.setPositionAndUpdate(originX, originY, originZ);
             if (!tribunal()) {
                 TestLabReflect.set(echo, "resistanceClock", 0);
@@ -197,18 +185,11 @@ final class FilmStage {
                 new Class<?>[] { float.class },
                 echo.getMaxHealth() * (shot.reactorAt >= 0 ? .08F : (5 - shot.phase) * .25F));
         } else {
-            require(
-                Boolean.TRUE.equals(
-                    TestLabReflect.invoke(
-                        combat,
-                        "unlocked",
-                        new Class<?>[] { boolean.class, int.class, int.class },
-                        hive(),
-                        shot.phase,
-                        shot.skill)),
-                "Locked skill");
-            TestLabReflect.invoke(combat, "cancel", new Class<?>[0]);
-            TestLabReflect.invoke(combat, "enteredPhase", new Class<?>[0]);
+            if (hive()) HiveTrial.reset(echo);
+            else {
+                TestLabReflect.invoke(combat, "cancel", new Class<?>[0]);
+                TestLabReflect.invoke(combat, "enteredPhase", new Class<?>[0]);
+            }
             require(
                 echo.worldObj
                     .getCollidingBoundingBoxes(
@@ -234,69 +215,30 @@ final class FilmStage {
     CombatGeometry[] footprints() throws Exception {
         if (king != null) return (CombatGeometry[]) TestLabReflect
             .field(king, skill() == EntitySilentKing.SKILL_VERDICT ? "verdictFields" : "fields");
-        return (CombatGeometry[]) TestLabReflect
-            .field(combat, tribunal() ? "zones" : observer() ? "marks" : "warnings");
+        if (!arena.archive()) return EchoTrial.footprints(echo);
+        // CourtClock projects all areas from one immutable anchor. The old per-plane array no longer exists.
+        if (tribunal()) return new CombatGeometry[] { courtAnchor() };
+        return (CombatGeometry[]) TestLabReflect.field(combat, "marks");
     }
 
     void cast(RoyalTake shot, EntityPlayer actor) throws Exception {
         require(boss.canEntityBeSeen(actor) && phase() == shot.phase, "Unready boss or obstructed mark");
-        if (king != null) {
-            require(king.getGuardCount() == 0 && king.getLockTicks() == 0, "King unavailable");
-            if (shot.skill == EntitySilentKing.SKILL_CROWN) {
-                TestLabReflect.invoke(king, "startMeteor", new Class<?>[] { EntityPlayer.class }, actor);
-                require(meteor() == 0, "Meteor did not start");
-                return;
+        staging = false;
+        if (king != null) KingTrial.cast(king, shot.skill, actor);
+        else {
+            if (!arena.archive()) {
+                require(echo.getPhaseLockTicks() == 0, "Industrial phase locked");
+                echo.setAttackTarget(actor);
             }
-            TestLabReflect
-                .invoke(king, "beginSkill", new Class<?>[] { int.class, EntityPlayer.class }, shot.skill, actor);
-        } else if (arena.archive()) {
-            int[] rotation = ((int[][]) TestLabReflect.field(combat, tribunal() ? "ORDER" : "ROTATIONS"))[shot.phase
-                - 1];
-            int index = 0;
-            while (index < rotation.length && rotation[index] != shot.skill) index++;
-            boolean stasis = tribunal() && shot.skill == CourtClock.STASIS && shot.phase == 4;
-            require(stasis || index < rotation.length, "Skill not in this phase");
-            TestLabReflect.set(combat, "lastPhase", shot.phase);
-            TestLabReflect.set(combat, "cursor", stasis ? 0 : index);
-            if (tribunal()) {
-                TestLabReflect
-                    .invoke(combat, "begin", new Class<?>[] { EntityPlayer.class, boolean.class }, actor, stasis);
-            } else {
-                TestLabReflect.set(combat, "focus", actor);
-                TestLabReflect.invoke(combat, "begin", new Class<?>[0]);
-            }
-        } else {
-            if (hive() && (shot.skill == 5 || shot.skill == 10)) {
-                // Start at the last wave of the call. Real placement and ownership rules apply, including spawn caps.
-                TestLabReflect.invoke(combat, "wave", new Class<?>[] { CombatGeometry.class, int.class }, null, 7);
-                for (int i = 0; i < 7; i++) {
-                    TestLabReflect.invoke(combat, "summonNext", new Class<?>[] { CombatGeometry.class }, (Object) null);
-                }
-                brood = ((java.util.List<?>) TestLabReflect.invoke(combat, "liveBrood", new Class<?>[0])).size();
-                require(brood >= 6, "Insufficient indexed brood for a control and reserve");
-            }
-            require(echo.getPhaseLockTicks() == 0 && echo.getAttackTarget() == actor, "No active boss target");
-            require(
-                Boolean.TRUE.equals(
-                    TestLabReflect.invoke(
-                        combat,
-                        "reaches",
-                        new Class<?>[] { int.class, EntityPlayer.class, double.class },
-                        shot.skill,
-                        actor,
-                        Math.hypot(actor.posX - echo.posX, actor.posZ - echo.posZ))),
-                "Target out of cast range");
-            TestLabReflect
-                .invoke(combat, "prepare", new Class<?>[] { int.class, EntityPlayer.class }, shot.skill, actor);
+            EchoTrial.cast(echo, shot.skill, actor);
         }
         require(skill() == shot.skill, "Skill did not start");
-        if (shot.breakVoice > 0) {
-            Object choir = TestLabReflect.field(combat, "choir");
-            selected = (EntityOldEcho) TestLabReflect
-                .invoke(choir, "voice", new Class<?>[] { int.class }, shot.breakVoice);
-            require(selected != null, "Requested voice missing");
-            target = selected.getEntityId();
-        }
+    }
+
+    void sample(RoyalTake shot, EntityPlayer actor, int age, Map<String, Object> out) {
+        if ("H12-clear".equals(shot.key) && (age == 200 || age == 312)) HiveTrial.sweep(echo, actor, age, out);
+        if (king != null) KingTrial.sample(king, actor, shot.skill, age, out);
+        else EchoTrial.sample(echo, actor, shot.skill, age, out);
     }
 
     /** Only for moving between TestLab sets. Never fabricate a kill or loot to leave the project plaza. */
@@ -336,41 +278,23 @@ final class FilmStage {
         return hive() ? echo.hiveVoiceMask() : 0;
     }
 
-    int initialBrood() {
-        return brood;
+    private CombatGeometry courtAnchor() throws ReflectiveOperationException {
+        return (CombatGeometry) TestLabReflect.field(combat, "basis");
     }
 
-    int warning() {
-        return selected == null ? 0 : selected.hiveVoice();
-    }
-
-    float targetHealth() {
-        return selected == null ? -1 : selected.getHealth();
-    }
-
-    String judgment(int tick, EntityPlayer actor) throws Exception {
-        int count = (int) TestLabReflect.field(combat, "count");
-        CombatGeometry[] zones = (CombatGeometry[]) TestLabReflect.field(combat, "zones");
-        StringBuilder planes = new StringBuilder();
-        for (int i = 0; i < count; i++) {
-            CombatGeometry g = zones[i];
-            if (i > 0) planes.append(';');
-            planes.append(g.x)
-                .append(',')
-                .append(g.z)
-                .append(',')
-                .append(g.tx)
-                .append(',')
-                .append(g.tz);
-        }
+    String judgment(int tick, EntityPlayer actor) throws ReflectiveOperationException {
+        CombatGeometry g = courtAnchor();
+        // Record the same origin and axis as the server. Use the live clock for moving areas and personal marks.
         return tick + "\t"
             + echo.getVisualClip()
-            + "\tfalse\tfalse\t" // Keep the historical column positions.
+            + "\t"
             + echo.courtSentences(actor)
             + "\t"
-            + count
+            + skill()
             + "\t"
-            + planes;
+            + clock()
+            + "\t"
+            + (g == null ? "" : g.x + "," + g.y + "," + g.z + "," + g.tx + "," + g.tz);
     }
 
     String archive(int tick, RoyalTake take) throws Exception {
@@ -386,16 +310,9 @@ final class FilmStage {
             require(!echo.hasReactorScar(), "1225 must not leave a reactor scar");
             convulsed |= echo.isConvulsing();
         }
-        int locked = (int) TestLabReflect.field(combat, "locked");
-        StringBuilder samples = new StringBuilder();
-        for (int i = 0; i < locked; i++) {
-            var mark = ((com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry[]) TestLabReflect
-                .field(combat, "marks"))[i];
-            if (i != 0) samples.append(';');
-            samples.append(mark.x)
-                .append(',')
-                .append(mark.z);
-        }
+        CombatGeometry mark = footprints()[0];
+        int locked = mark == null ? 0 : 1;
+        String samples = mark == null ? "" : mark.x + "," + mark.z;
         return tick + "\t"
             + echo.getVisualClip()
             + "\t"
@@ -419,8 +336,7 @@ final class FilmStage {
     }
 
     static int clientClock(Entity body, int skill) {
-        if (body instanceof EntitySilentKing k)
-            return skill == EntitySilentKing.SKILL_CROWN ? k.getMeteorTicks() : k.getSkillTicks();
+        if (body instanceof EntitySilentKing k) return k.getSkillTicks();
         return body instanceof EntityOldEcho e ? e.getSkillTicks() : -1;
     }
 }

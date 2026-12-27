@@ -3,31 +3,27 @@
 
 package com.miaokatze.gtsr.common.dimension.prosperity.echo;
 
-/** DC-08, server cast ticks. Volley launch times are not ground contact times. */
+/** All times are server ticks. The hard eggs and protection outlive the cast that created them. */
 public final class HiveClock {
 
-    public static final int LEAD = 20, VOICES = 5, FINAL = 6, CHORUS = 10, EXPOSED = 55, CADENCE = 12;
-    public static final int SPORE = 2, WARNING = 40, RELEASE = 16;
+    public static final int SPORE = 2, CHORUS = 10, WARNING = 40, RELEASE = 16, EXPOSED = 55;
+    public static final int INCUBATION = 200, BLESSING = 160, SILK = 92, MARCH = 40, BEES = 48;
+    public static final int CHORUS_DELAY = 2400, THRESHOLD = 11;
     public static final double MOUTH_Y = 4.14534, MOUTH_FORWARD = 3.08373;
-    // Clockwise, halfway between the floor ribs. The Z coordinates are a quarter turn behind X.
-    private static final int[] DUCT = { 16, 12, 4, -4, -12, -16, -16, -12, -4, 4, 12, 16 };
-    public static final int DUCTS = DUCT.length;
-    private static final int[][] BEATS = { {}, { 40, 56, 72 }, { 40, 72 }, { 40, 60, 76 }, { 40, 56, 76 },
-        { 40, 56, 76 }, { 36, 54, 72, 86 }, { 50, 70, 90 }, { 30, 45, 60, 75, 90 }, { 30, 46, 62, 78, 94 },
-        { 36, 48, 60, 72, 84, 96, 108 } };
-    private static final int[] END = { 0, 84, 116, 84, 84, 84, 96, 112, 104, 104, 128 };
+    private static final int[][] BEATS = { {}, { 40, 56, 72 }, { 40, 72 }, { 40 }, { 50, 72, 94 }, { 40 }, { 40, 86 },
+        { 48, 68, 88 }, { 40, 56, 72, 88, 104 }, { 36 }, { 40 }, { 40, 70 }, { 40, 60, 80, 100 }, { 40, 78 },
+        { 46, 70, 94 } };
+    private static final int[] END = { 0, 127, 116, 85, 146, 242, 149, 141, 162, 168, 262, 171, 181, 148, 143 };
+    private static final String[] CLIPS = { "idle", "summon_brood", "brood_mortar", "command_pulse", "brood_mortar",
+        "command_pulse", "wing_wheel", "split_eggs", "brood_ring", "split_eggs", "recall", "summon_brood",
+        "summon_brood", "brood_mortar", "brood_mortar" };
 
     private HiveClock() {}
 
-    public static int ductX(int slot) {
-        return DUCT[slot];
+    public static String clip(int skill) {
+        return skill > 0 && skill < CLIPS.length ? CLIPS[skill] : "idle";
     }
 
-    public static int ductZ(int slot) {
-        return DUCT[(slot + 9) % DUCTS];
-    }
-
-    /** Zero-based. The last mark of 3/4/5 requires phase four, that of 6 requires phase three. */
     public static int contact(int skill, int beat) {
         if (skill < 1 || skill >= BEATS.length || beat < 0 || beat >= BEATS[skill].length) return -1;
         return BEATS[skill][beat];
@@ -37,10 +33,82 @@ public final class HiveClock {
         return skill > 0 && skill < END.length ? END[skill] : -1;
     }
 
-    public static int volley(int skill, int phase, int step) {
-        if (skill < 2 || skill > 4 || phase < 1 || phase > 4 || step < 0) return -1;
-        if (skill == SPORE) return step == 0 ? RELEASE : -1;
-        return step < skill ? contact(skill, 0) + CADENCE * step : -1;
+    public static int recovery(int skill) {
+        return skill == CHORUS ? contact(skill, 0) : end(skill);
+    }
+
+    public static int slot(int skill, int beat) {
+        return switch (skill) {
+            case 1 -> beat == 0 ? 0 : 2 + 2 * beat;
+            case 7, 13 -> 5 * beat;
+            case 8, 11 -> 2 * beat;
+            default -> beat;
+        };
+    }
+
+    /** H12 is one row per signal. The individual workers use the ordinary entity tracker. */
+    static int marks(int skill, int beat) {
+        return switch (skill) {
+            case 1 -> beat == 0 ? 4 : 2;
+            case 2 -> beat == 0 ? 1 : 2;
+            case 7, 13 -> 5;
+            case 8, 9, 11 -> 2;
+            default -> 1;
+        };
+    }
+
+    public static int span(int skill, int beat, int stage) {
+        if (stage == 2 || contact(skill, beat) < 0) return 0;
+        if (stage == 0) return switch (skill) {
+            case 4 -> 50;
+            case 7 -> 44;
+            case 9 -> 36;
+            default -> WARNING;
+        };
+        return switch (skill) {
+            case 5 -> BLESSING;
+            case 6 -> 19;
+            case 9 -> SILK;
+            case 10 -> end(skill) - contact(skill, 0);
+            case 11 -> MARCH + 1;
+            case 13 -> 25;
+            default -> 10;
+        };
+    }
+
+    public static int beat(int skill, int sequence, int direction) {
+        return direction;
+    }
+
+    /** A single low wing sweeps from 91° to 24° on its own side. The inner three blocks stay empty. */
+    public static double wing(int beat, double elapsed) {
+        return (beat == 0 ? -1 : 1) * Math.toRadians(91 - 67 * clamp(elapsed / 18));
+    }
+
+    public static boolean wingHit(CombatGeometry g, int beat, int elapsed, double x, double z) {
+        double dx = x - g.x, dz = z - g.z, d2 = dx * dx + dz * dz;
+        if (elapsed < 0 || elapsed > 18 || d2 < 9 - 1E-8 || d2 > 121 + 1E-8) return false;
+        double a = wing(beat, elapsed) + Math.atan2(g.tx - g.x, g.tz - g.z);
+        return dx * Math.sin(a) + dz * Math.cos(a) + 1E-8 >= Math.sqrt(d2) * Math.cos(Math.toRadians(16));
+    }
+
+    static boolean needleHit(CombatGeometry g, int age, double x, double z) {
+        if (age < 0 || age > 24) return false;
+        double ax = g.tx - g.x, az = g.tz - g.z, dx = x - g.x, dz = z - g.z;
+        double u = (dx * ax + dz * az) / (ax * ax + az * az);
+        u = Math.min(age / 24., Math.max(Math.max(age - 1, 0) / 24., u));
+        dx -= ax * u;
+        dz -= az * u;
+        return dx * dx + dz * dz <= g.radius * g.radius + 1E-8;
+    }
+
+    public static double clamp(double t) {
+        return Math.min(1, Math.max(0, t));
+    }
+
+    public static double smooth(double t) {
+        t = clamp(t);
+        return t * t * (3 - 2 * t);
     }
 
     /** Disks carry the locked launch X/Z in their otherwise unused second endpoint. */
@@ -66,8 +134,28 @@ public final class HiveClock {
         return (1 - u) * (beat == 0 ? MOUTH_Y : .37) + .42 * u + 4 * u * (1 - u) * (beat == 0 ? 4.38 : 4);
     }
 
-    /** The final point always carries sequence slot 6. Direction only has wire values 0..5. */
-    public static int beat(int skill, int sequence, int direction) {
-        return skill == CHORUS ? sequence & 31 : direction;
+    public static double travel(int skill, double age) {
+        return switch (skill) {
+            case 4 -> clamp((age + 31) / 31);
+            case 14 -> smooth((age + 33) / 19);
+            case 13 -> clamp(age / 24);
+            default -> 0;
+        };
+    }
+
+    public static double altitude(int skill, double age) {
+        double u = travel(skill, age);
+        if (skill == 4) return 12.8 * (1 - u) + .42 * u + 19 * u * (1 - u);
+        if (skill == 13) return 1.35 + (MOUTH_Y - 1.35) * smooth(-age / 8);
+        double fall = clamp((age + 7) / 7);
+        double y = 14.4 + (-5.28 + .24 * Math.sin(age * .21)) * u + Math.sin(u * Math.PI) * 4.48;
+        return y + (.58 - y) * fall * fall;
+    }
+
+    /** Each lane starts at 45% of its final lateral offset. Eliminate that term to recover the locked jaw. */
+    public static double needle(double start, double end, double center, double age) {
+        if (age >= 0) return start + (end - start) * travel(13, age);
+        double axis = (.45 * (end - center) - (start - center)) / (.45 * 24 - 5);
+        return start + (center + axis * MOUTH_FORWARD - start) * smooth(-age / 8);
     }
 }

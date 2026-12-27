@@ -33,6 +33,14 @@ public final class EncounterProgress {
         .makeMap();
 
     @SubscribeEvent
+    public void logout(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.player instanceof EntityPlayerMP player) {
+            visits.remove(player);
+            EntitySilentKing.releaseAtLogout(player);
+        }
+    }
+
+    @SubscribeEvent
     public void arrived(PlayerEvent.PlayerChangedDimensionEvent event) {
         // A forced return can cross both dimension edges between two PlayerTick events on the same actor.
         if (event.player instanceof EntityPlayerMP player

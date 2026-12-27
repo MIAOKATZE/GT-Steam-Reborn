@@ -9,6 +9,7 @@ import static com.miaokatze.gtsr.ContractSupport.get;
 import static com.miaokatze.gtsr.ContractSupport.invoke;
 import static com.miaokatze.gtsr.ContractSupport.set;
 
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
 
@@ -23,6 +24,7 @@ public final class EchoSquadContracts {
 
     public static void verify() throws Exception {
         profiles();
+        crowd();
         EchoSquadArena.verify();
         System.out.println("ECHO SQUADS PASS 22 moves across clear, sidestep, cover and creative targets");
     }
@@ -150,6 +152,107 @@ public final class EchoSquadContracts {
             strikes++;
         }
         check(strikes >= 1 && strikes <= 3, "bounded offensive sequence " + kind);
+    }
+
+    /** Real collision dispatch. Only the tracker urgency of a routine shove may differ from vanilla. */
+    private static void crowd() throws Exception {
+        EchoSquadArena world = EchoSquadArena.create();
+        EntityPlayer player = (EntityPlayer) world.playerEntities.get(0);
+        EntityResidualOathguard a = new EntityResidualOathguard(world), b = new EntityResidualOathguard(world);
+        a.onGround = b.onGround = true;
+        push(a, b, true, "platform guards");
+        a.configureKingSummon(a.getUniqueID(), false, false);
+        b.configureKingSummon(b.getUniqueID(), false, false);
+        push(a, b, true, "different kings");
+        b.configureKingSummon(a.getUniqueID(), false, false);
+        push(a, b, false, "same king");
+        push(a, player, true, "player");
+        a.onGround = false;
+        push(a, b, true, "airborne");
+        a.onGround = true;
+        b.setJumping(true);
+        push(a, b, true, "jump");
+        b.setJumping(false);
+        a.ridingEntity = player;
+        push(a, b, true, "mounted");
+        a.ridingEntity = null;
+        b.hurtTime = 2;
+        push(a, b, true, "hurt");
+        b.hurtTime = 0;
+        a.velocityChanged = true;
+        push(a, b, true, "knockback");
+        check(a.velocityChanged, "knockback still pending");
+        a.velocityChanged = false;
+        set(b, "swing", new CombatGeometry(CombatGeometry.LINE, 0, 40, 0, 1, 0, 1, 0));
+        push(a, b, true, "strike");
+
+        // Client time can be reconstructed from sparse stamps. The server still sees every exact age.
+        a.initialize("court", 0, -.5, 40, 0);
+        a.activateKingSummon(player);
+        Class<?>[] signature = { EntityPlayer.class };
+        int stamp = 0;
+        for (int age = 0; age <= EntityResidualOathguard.RECOVERED; age++) {
+            world.getWorldInfo()
+                .incrementTotalWorldTime(300 + age);
+            invoke(a, "engage", signature, player);
+            int next = a.getDataWatcher()
+                .getWatchableObjectInt(22);
+            check(a.getVisualPhaseTicks() == age, "summoned guard age " + age);
+            check(
+                (next != stamp) == (age % 20 == 0 || age == EntityResidualOathguard.RECOVERED),
+                "guard metadata " + age);
+            stamp = next;
+        }
+        check(stamp == EntityResidualOathguard.RECOVERED, "guard returns to a constant clock");
+
+        EntityOldEcho queen = new EntityOldEcho(world);
+        queen.initializeEcho(EchoKind.DC08, "hive", 0, 40, 0, false);
+        CombatGeometry[] sites = new HiveFormation(queen, 12, 1, 0, 0).sites;
+        for (int i = 0; i < 3; i++)
+            check(HiveBrood.spawn(queen, player, i == 2 ? 11 : 12, sites[i], i, true), "spawn " + i);
+        EntityOldEcho x = (EntityOldEcho) world.loadedEntityList.get(0);
+        EntityOldEcho y = (EntityOldEcho) world.loadedEntityList.get(1);
+        push(x, y, false, "cruising workers");
+        int mark = 0;
+        for (int age = 0; age <= 63; age++) {
+            world.getWorldInfo()
+                .incrementTotalWorldTime(400 + age);
+            x.skill(1, age);
+            int next = x.getDataWatcher()
+                .getWatchableObjectInt(27);
+            check(x.getSkillTicks() == age && (next != mark) == (age % 20 == 0), "brood metadata " + age);
+            mark = next;
+        }
+        x.skill(0, 0);
+        check(
+            x.getSkillTicks() == 0 && x.getDataWatcher()
+                .getWatchableObjectInt(27) == 0,
+            "brood release");
+        push(x, (Entity) world.loadedEntityList.get(2), true, "other brood");
+        y.skill(1, 10);
+        push(x, y, true, "dive");
+        y.skill(0, 0);
+        set(y, "broodRound", 1);
+        push(x, y, true, "next round");
+        set(y, "broodRound", 0);
+        set(y, "summoner", a.getUniqueID());
+        push(x, y, true, "different queens");
+    }
+
+    private static void push(Entity a, Entity b, boolean urgent, String label) {
+        a.setPosition(0, 40, 0);
+        b.setPosition(1, 40, 0);
+        for (int flags = 0; flags < 4; flags++) {
+            boolean first = (flags & 1) != 0, second = (flags & 2) != 0;
+            a.isAirBorne = first;
+            b.isAirBorne = second;
+            a.motionX = b.motionX = 0;
+            a.motionY = .2;
+            b.motionY = -.3;
+            a.applyEntityCollision(b);
+            check(a.isAirBorne == (first || urgent) && b.isAirBorne == (second || urgent), label + " flags " + flags);
+            check(a.motionX == -.05F && b.motionX == .05F && a.motionY == .2 && b.motionY == -.3, label + " impulses");
+        }
     }
 
     private static void guard() throws Exception {

@@ -48,6 +48,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntityResidualOa
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterData;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterStructure;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalTechniques;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.SceneBossSignal;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.LoreRegistry;
 import com.miaokatze.gtsr.common.weapons.EntityContainmentField;
@@ -132,7 +133,6 @@ public final class EndgameCombatContracts {
             king.initialize(LAKE, -1, 0, 40, 0);
             NBTTagCompound saved = save(king);
             saved.setInteger("state", EntitySilentKing.ACTIVE);
-            saved.setBoolean("initialGuards", true);
             king.readEntityFromNBT(saved);
             boss = king;
         } else {
@@ -233,6 +233,22 @@ public final class EndgameCombatContracts {
             check(lock(boss) == 0, "unlocked on tick 60");
             boss.heal(maximum);
             check(boss.getHealth() == floor, "healing cannot undo phase");
+        }
+        if (boss instanceof EntitySilentKing king) {
+            for (int t = 0; king.getGuardCount() == 0 && t < 35; t++) {
+                check(king.isEntityInvulnerable(), "no vulnerable gap before the reloaded decree");
+                tick(king);
+            }
+            check(
+                king.getGuardCount() == RoyalTechniques.SEATS && king.isEntityInvulnerable(),
+                "the first royal decree seals the fourth phase");
+            check(!king.attackEntityFrom(melee(), 10000000F), "death cannot bypass the decree");
+            // Native seat deaths are exercised separately. Resume the death-path checks after the last seat.
+            NBTTagCompound victory = save(king);
+            victory.setInteger("royalDecree", 2);
+            victory.setLong("royalDeadSeats", (1L << RoyalTechniques.SEATS) - 1);
+            boss = reload(king, victory);
+            check(!boss.isEntityInvulnerable(), "completed retinue cannot shield a reloaded king");
         }
         DeathCount deaths = new DeathCount();
         MinecraftForge.EVENT_BUS.register(deaths);
@@ -765,7 +781,8 @@ public final class EndgameCombatContracts {
         world.loadedEntityList.add(owner);
         CourtCombat court = (CourtCombat) get(owner, "court");
         for (int i = 0; i < 13; i++) court.tick();
-        CombatGeometry plane = ((CombatGeometry[]) get(court, "zones"))[0];
+        CombatGeometry plane = (CombatGeometry) get(court, "basis");
+        check(plane != null, "the cast must lock a plane");
         int serial = owner.getSkillAnnouncementSerial();
         player.setPosition(-10, 40, 25);
         WeaponKind gun = WeaponKind.LM12;
@@ -775,7 +792,7 @@ public final class EndgameCombatContracts {
         for (int i = 0; i < 64; i++) court.tick();
         check(
             owner.getSkillAnnouncementSerial() == serial && owner.courtSentences(player) == 0
-                && plane == ((CombatGeometry[]) get(court, "zones"))[0],
+                && plane == get(court, "basis"),
             "gunfire cannot redirect the announced plane, arm an extra cast or add marks");
         court.cancel();
         for (int phase = 1; phase < 4; phase++) {
@@ -954,7 +971,7 @@ public final class EndgameCombatContracts {
             king.getEncounterState() == EntitySilentKing.ACTIVE && king.getHealth() == BossVitality.KING,
             "court active");
         king.setHealth(0);
-        check(king.getGuardCount() > 0 && king.getGuardCount() <= 8, "bounded live guard shield");
+        check(phase(king) == 2 && king.getGuardCount() == 0, "the dormant seats do not shield the second phase");
         EntityWeaponProjectile oldShot = new EntityWeaponProjectile(world, player, WeaponKind.LM12, 6, 0, 0);
         // The chunk can unload while a challenger remains. Only the departure ends this round.
         NBTTagCompound saved = new NBTTagCompound();
@@ -1007,11 +1024,9 @@ public final class EndgameCombatContracts {
     }
 
     private EntityOldEcho brood(EntityOldEcho hive) {
-        EntityOldEcho child = new EntityOldEcho(world);
-        child.initializeEcho(EchoKind.DR09, "", 3, 40, 0, false);
-        child.markSummoned(hive, 1200);
-        world.loadedEntityList.add(child);
-        return child;
+        CombatGeometry site = new CombatGeometry(CombatGeometry.POINT, 6, 40, 0, 0, 0, 1, 0);
+        check(HiveBrood.spawn(hive, player, 11, site, 0, true), "spawn and enroll a real hive guard");
+        return (EntityOldEcho) world.loadedEntityList.get(world.loadedEntityList.size() - 1);
     }
 
     private EntityContainmentField field() throws Exception {
@@ -1108,7 +1123,7 @@ public final class EndgameCombatContracts {
         for (double x : new double[] { 31.8, 32.1 }) {
             player.setPosition(x, 40, 0);
             float before = player.received;
-            check(EchoCombatProjectile.fire(hive, 31.1, 41, 0, 33, 41, 0, 1.1, 6, 2, 0, 3, null), "rim projectile");
+            check(EchoCombatProjectile.fireTracked(hive, 31.1, 41, 0, 33, 41, 0, 1.1, 6, 2, 0, 3), "rim projectile");
             EchoCombatProjectile bolt = (EchoCombatProjectile) world.loadedEntityList
                 .get(world.loadedEntityList.size() - 1);
             bolt.onUpdate();
@@ -1122,14 +1137,17 @@ public final class EndgameCombatContracts {
     private void industrialTimers() throws Exception {
         for (int max : new int[] { BossVitality.FOUNDRY, BossVitality.HIVE }) {
             EntityOldEcho owner = (EntityOldEcho) boss(max);
-            int last = max == BossVitality.HIVE ? 14 : 11;
+            boolean hive = max == BossVitality.HIVE;
+            int last = hive ? 14 : 11;
+            String timer = hive ? "industrialSkillCooldown10" : "industrialBonesCooldown";
+            int limit = hive ? HiveClock.CHORUS_DELAY : 600;
             for (int ticks : new int[] { Integer.MIN_VALUE, 0, 640, 641, 1200, 2399, 2400, Integer.MAX_VALUE }) {
                 NBTTagCompound tag = save(owner);
-                tag.setInteger("industrialSkillCooldown10", ticks);
+                tag.setInteger(timer, ticks);
                 tag.setInteger("echoAnnouncedSkill", last);
                 EntityOldEcho next = (EntityOldEcho) reload(owner, tag);
                 check(
-                    save(next).getInteger("industrialSkillCooldown10") == Math.max(0, Math.min(2400, ticks)),
+                    save(next).getInteger(timer) == Math.max(0, Math.min(limit, ticks)),
                     "stored long cooldown " + ticks);
                 check(next.getAnnouncedSkill() == last, "don't alias a reserved slot to an older attack");
                 tag.setInteger("echoAnnouncedSkill", last + 1);
@@ -1377,7 +1395,7 @@ public final class EndgameCombatContracts {
             save(king).getTagList("rearTicks", 10)
                 .tagCount() == 0 && !king.isCondemned(below) && !king.isEnraged(),
             "east underpass never accrues rear time");
-        Set<?> warned = (Set<?>) get(king, "warned");
+        Set<?> warned = ((java.util.Map<?, ?>) get(king, "audience")).keySet();
         check(
             king.getSkillId() != 0 && (double) get(king, "echoX") == player.posX
                 && warned.contains(player)
@@ -1394,44 +1412,46 @@ public final class EndgameCombatContracts {
 
     private void shield() throws Exception {
         EntitySilentKing king = (EntitySilentKing) boss(BossVitality.KING);
-        king.setHealth(0);
         NBTTagCompound n = save(king);
+        n.setFloat("HealF", BossVitality.KING / 4F);
+        n.setInteger("kingPhase", 4);
         n.setInteger("lockTicks", Integer.MAX_VALUE);
-        NBTTagCompound orphan = new NBTTagCompound();
-        orphan.setString(
-            "uuid",
-            UUID.randomUUID()
-                .toString());
-        NBTTagList pending = new NBTTagList();
-        pending.appendTag(orphan);
-        n.setTag("pendingGuards", pending);
-        n.setInteger("guardWaveTicks", Integer.MIN_VALUE);
-        check(save(reload(king, n)).getInteger("guardWaveTicks") == 0, "shield cannot acquire negative age");
-        n.setInteger("guardWaveTicks", 898);
+        n.setInteger("royalDecree", 2);
+        long all = (1L << RoyalTechniques.SEATS) - 1;
+        n.setLong("royalDeadSeats", all ^ 1);
         king = (EntitySilentKing) reload(king, n);
-        check(lock(king) == 60 && king.getGuardCount() == 1, "orphan shield restored with bounded transition");
+        check(lock(king) == 60 && king.getGuardCount() == 1, "one remaining seat across a bounded transition");
         for (int i = 0; i < 60; i++) tick(king);
-        check(!king.attackEntityFrom(melee(), 10), "shield holds");
+        check(!king.attackEntityFrom(melee(), 10), "the missing guard must not count as a death");
+        n = save(king);
+        n.setInteger("guardWaveTicks", Integer.MAX_VALUE);
+        king = (EntitySilentKing) reload(king, n);
         tick(king);
-        king = (EntitySilentKing) reload(king, save(king));
-        tick(king);
-        check(king.getGuardCount() == 0 && !king.isEntityInvulnerable(), "orphan shield expires across saves");
+        check(king.getGuardCount() == 1 && king.isEntityInvulnerable(), "an obsolete age cannot expire protection");
+        n = save(king);
+        n.setLong("royalDeadSeats", all);
+        king = (EntitySilentKing) reload(king, n);
+        check(king.getGuardCount() == 0 && !king.isEntityInvulnerable(), "only the last death breaks protection");
     }
 
     private void kingRiposte() throws Exception {
         EntitySilentKing king = (EntitySilentKing) boss(BossVitality.KING);
-        king.setHealth(0);
-        for (int i = 0; i < 60; i++) tick(king);
+        for (int stage = 1; stage < 3; stage++) {
+            king.setHealth(0);
+            for (int i = 0; i < 60; i++) tick(king);
+        }
+        player.setPosition(-14, 40, 0);
         invoke(
             king,
             "beginSkill",
             new Class<?>[] { int.class, EntityPlayer.class },
-            EntitySilentKing.SKILL_SEAL,
+            EntitySilentKing.SKILL_CROWN,
             player);
-        player.setPosition(-8, 40, 5);
-        for (int i = 0; i < 72; i++) tick(king);
+        for (int i = 0; i < 80; i++) tick(king);
+        player.setPosition(-4, 40, 0);
+        for (int i = 80; i < 124; i++) tick(king);
         check(king.isExposed(), "sidestep opens a melee counter");
-        projectileInPhaseTwo(king);
+        projectileDuringExposure(king);
         king.hurtResistantTime = 0;
         float hp = king.getHealth();
         check(
@@ -1442,7 +1462,7 @@ public final class EndgameCombatContracts {
         check(king.attackEntityFrom(melee(), 1) && hp - king.getHealth() <= 1, "counter consumed once");
     }
 
-    private void projectileInPhaseTwo(EntitySilentKing king) {
+    private void projectileDuringExposure(EntitySilentKing king) {
         float hp = king.getHealth();
         check(
             king.attackEntityFrom(bolt(), 10000) && hp - king.getHealth() <= 20 && king.isExposed(),
@@ -1606,6 +1626,9 @@ public final class EndgameCombatContracts {
             dataWatcher = new DataWatcher(this);
             dataWatcher.addObject(0, (byte) 0);
             dataWatcher.addObject(6, 100F);
+            set(EntityLivingBase.class, this, "activePotionsMap", new java.util.HashMap<>());
+            getAttributeMap().registerAttribute(SharedMonsterAttributes.movementSpeed)
+                .setBaseValue(.1);
             getAttributeMap().registerAttribute(SharedMonsterAttributes.maxHealth)
                 .setBaseValue(100);
             capabilities = new PlayerCapabilities();

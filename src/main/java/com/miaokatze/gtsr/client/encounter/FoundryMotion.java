@@ -11,6 +11,7 @@ import org.joml.Matrix4d;
 import org.joml.Quaterniond;
 import org.joml.Vector3d;
 
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.FoundryClock;
 
 /** DC-02. The hips carry the weight, the two shoes are rooted independently and the rams ride the wrists. */
@@ -19,6 +20,7 @@ public final class FoundryMotion {
     private static final class Side {
 
         final FoundryArm tool = new FoundryArm();
+        float coverage = 1;
         double arm, elbow, spread, ram, strike, lift, foot, lateral, bank, thigh, knee, pressure;
 
         void reset() {
@@ -54,36 +56,71 @@ public final class FoundryMotion {
 
     private final Side right = new Side(), left = new Side();
     private final Matrix4d shoe = new Matrix4d();
+    private final Vector3d closest = new Vector3d();
     private final Quaterniond level = new Quaterniond(), rotation = new Quaterniond();
     private double drop, lean, shift, pitch, roll, yaw, nod, vent, door, fan, power;
+    private final FoundryCable line = new FoundryCable();
+    private int action;
+    private double shell, tension, heat, rootPitch, rootRoll, vault, drift;
 
     private static double pulse(double t, double rise, double hold, double release) {
         return smooth(1 + t / rise) * (1 - smooth((t - hold) / release));
     }
 
+    static boolean nearEye(int slot) {
+        return slot == 4 || slot == 8 || slot == 9 || slot == 10;
+    }
+
+    /** Fade a whole tool, including its lights, before the camera passes through its nested shells. */
+    void prepareOpacity(BossPose pose, RigAsset rig, double time, double form) {
+        left.coverage = right.coverage = 1;
+        if (!nearEye(action) || rig.tools == null || pose.renderEye.lengthSquared() > 32 * 32) return;
+        for (FoundryArm.Shell piece : rig.tools) {
+            if ((action == 8 || action == 9) && !piece.left) continue;
+            Side side = piece.left ? left : right;
+            if (side.coverage == 0 || !rig.visible(piece.bone, FoundryClock.clip(action), time, form)) continue;
+            Matrix4d world = pose.bone(rig, piece.bone, time, form);
+            double gap = piece.gap(world, pose.renderEye, shoe, closest);
+            side.coverage = Math.min(side.coverage, (float) smooth((gap - .32) / 1.35));
+        }
+    }
+
+    float opacity(String group) {
+        if (left.coverage == 1 && right.coverage == 1) return 1;
+        return switch (group) {
+            case "forearm_l", "hand_l", "breaker_l", "ram_l", "forearm_l__glow", "ram_l__glow" -> left.coverage;
+            case "forearm_r", "hand_r", "breaker_r", "ram_r", "forearm_r__glow", "ram_r__glow" -> right.coverage;
+            default -> 1;
+        };
+    }
+
     void sample(int skill, double t, int phase, double exposure) {
+        sample(skill, t, phase, exposure, 0);
+    }
+
+    void sample(int skill, double t, int phase, double exposure, int stopped) {
+        action = skill;
         power = skill < 0 ? 1 - smooth((t - 21) / 37) : 1;
         right.reset();
         left.reset();
         drop = lean = shift = pitch = roll = yaw = nod = vent = door = fan = 0;
-        if (skill < 0) collapse(t);
-        else if (skill == 1) hammer(t);
-        else if (skill == 2) charge(t - contact(2, 0));
-        else if (skill == FoundryClock.SUNDER) sunder(SunderPose.at(t), t, this, null, null);
-        else {
-            double load = smooth(t / 16) * smooth((FoundryClock.end(skill) - t) / 9);
-            drop = .23 * load;
-            pitch = -4 * load;
-            for (int beat = 0;; beat++) {
-                int at = contact(skill, beat);
-                if (at < 0) break;
-                if ((skill == 3 || skill == 6) && beat == 3 && phase < 3) continue;
-                if (phase < 4 && (skill == 7 && beat == 3 || (skill == 8 || skill == 9) && beat == 4)) continue;
-                accent(skill, beat, t - at);
-            }
+        shell = tension = heat = rootPitch = rootRoll = vault = drift = 0;
+        switch (skill) {
+            case -1 -> collapse(t);
+            case 1 -> hammer(t);
+            case 2 -> charge(t - contact(2, 0));
+            case 3 -> brace(t);
+            case 4 -> pincer(t);
+            case 5 -> jet(t);
+            case 6 -> vent(t);
+            case 7 -> slag(t);
+            case 8 -> flail(t, stopped);
+            case 9 -> tow(t, stopped);
+            case 10 -> topple(t);
+            case FoundryClock.SUNDER -> sunder(SunderPose.at(t), t, this, null, null);
         }
-        // A clean dodge opens the doors on the final contact. Finish that stroke during decompression.
-        if (exposure >= 0) {
+        // A clean dodge opens the doors on the final shoulder contact. F6 has its own release gesture.
+        if (exposure >= 0 && skill != 6) {
             door = smooth(exposure / 7) * smooth((FoundryClock.EXPOSED - exposure) / 9);
             vent += door;
             fan += door;
@@ -93,9 +130,82 @@ public final class FoundryMotion {
             left.spread += 15 * door;
             right.spread += 15 * door;
         }
+        if (phase == 4 && !left.tool.detached) {
+            double drag = skill == 2 ? hold(t, 16, 40, 70, 98) : skill == 1 ? hold(t, 8, 30, 53, 78) : 0;
+            left.tool.target(-6.82 - .87 * drag, 3.055, .88 - 6.36 * drag, -.57 * drag, 0, 0);
+            left.tool.swing(drag);
+            tension = drag * .82;
+        }
         if (skill != FoundryClock.SUNDER) drop = Math.max(0, drop);
         right.plant(drop, lean);
         left.plant(drop, lean);
+    }
+
+    void sync(EntityOldEcho echo, float partial) {
+        int flags = echo.foundryFlags();
+        int stopped = flags >>> 1;
+        if (stopped > 0 && (action == 8 || action == 9))
+            sample(action, echo.getSkillTicks() + (double) partial, 4, -1, stopped);
+        if ((flags & FoundryClock.HOT) != 0) heat = Math.max(.67, heat);
+        if (action == 6 && echo.getSkillTicks() >= 32 && !echo.isExposed()) heat = -.58;
+        if (action == -1) {
+            left.tool.target(-6.82, 3.055, .88, 0, 0, 0);
+            left.tool.swing(0);
+        }
+        if (action != 0 || echo.getCombatPhase() != 4) return;
+        if (echo.getPhaseLockTicks() > 0) {
+            double age = 60 - echo.getPhaseLockTicks() + partial;
+            double jerk = arc(age, 1, 17), split = smooth(unit(age, 15, 32));
+            left.tool.target(
+                -5.3 - 1.52 * split - 1.5 * jerk,
+                3.055 + 3.12 * jerk + .55 * arc(age, 32, 39),
+                .88 + 1.8 * jerk,
+                0,
+                0,
+                0);
+            left.tool.detached = age >= 15;
+            if (left.tool.detached) left.tool.swing(0);
+            roll = -16 * jerk + 8 * arc(age, 17, 27);
+            yaw = -18 * jerk;
+            drop = .82 * arc(age, 20, 39);
+            right.plant(drop, 0);
+            left.plant(drop, 0);
+        } else {
+            double move = smooth(Math.hypot(echo.posX - echo.prevPosX, echo.posZ - echo.prevPosZ) / .25);
+            left.tool.target(-6.82, 3.055, .88 - 2.38 * move, 0, 0, 0);
+            left.tool.swing(move * .53);
+            follow(echo.ticksExisted + partial, echo.posX - echo.prevPosX, echo.posZ - echo.prevPosZ, echo.rotationYaw);
+        }
+    }
+
+    void cable(EntityOldEcho owner, float partial) {
+        if (action == FoundryClock.SUNDER && owner.getSkillTicks() >= 10 && owner.getSkillTicks() <= 180) return; // The
+                                                                                                                  // girder
+                                                                                                                  // pass
+                                                                                                                  // draws
+                                                                                                                  // this
+                                                                                                                  // span
+                                                                                                                  // together
+                                                                                                                  // with
+                                                                                                                  // the
+                                                                                                                  // load.
+        line.draw(left.tool, tension, owner.getDeathAlpha(partial));
+    }
+
+    /** The third housing still stows the eight leaves. Deploy them only while its doors open. */
+    boolean petals(String name) {
+        return action >= 5 && action <= 7 && door > .01 && name.startsWith("arc_");
+    }
+
+    /** Local furnace lip, including the permanent extension of the current combat form. */
+    public void nozzle(int skill, double t, int phase, Vector3d tip) {
+        sample(skill, t, phase, -1);
+        tip.set(0, 3.43, -2.9625 - (phase == 4 ? 1.19 : .61) - .67 * vent)
+            .rotateX(toRadians(pitch))
+            .rotateY(toRadians(yaw))
+            .rotateZ(toRadians(roll))
+            .add(shift, 5.6 - drop, .3225 - lean)
+            .mul(-1, 1, -1);
     }
 
     private static double unit(double t, double a, double b) {
@@ -262,7 +372,7 @@ public final class FoundryMotion {
     /** Mobile attacks circle or retreat while their warning stays fixed. Step only if the body actually moved. */
     void follow(double elapsed, double dx, double dz, float facing) {
         double length = Math.hypot(dx, dz);
-        if (elapsed < 0 || length < .001) return;
+        if (elapsed < 0 || length < .001 || action == 9) return;
         double scale = Math.min(1, .4 / length), angle = toRadians(facing);
         double x = (-dx * Math.cos(angle) - dz * Math.sin(angle)) * scale;
         double z = (dx * Math.sin(angle) - dz * Math.cos(angle)) * scale;
@@ -273,110 +383,264 @@ public final class FoundryMotion {
         left.plant(drop, lean);
     }
 
-    private void accent(int skill, int beat, double t) {
-        if (t < -32 || t > 14) return;
-        int side = (beat & 1) == 0 ? -1 : 1;
-        Side lead = side < 0 ? right : left, counter = side < 0 ? left : right;
-        double wind = pulse(t + 9, beat == 0 ? 20 : 6, 4, 5);
-        double hit = pulse(t, 4, 2, 6);
-        double tail = pulse(t - 5, 4, 0, 7);
-        double blow = hit - .24 * tail;
-        double pressure = Math.max(wind, .74 * hit);
-        if (skill == 5 || skill == 6 || skill == 9 || skill == 10 && (beat == 2 || beat == 3)) {
-            left.pressure = Math.max(left.pressure, pressure);
-            right.pressure = Math.max(right.pressure, pressure);
-        } else lead.pressure = Math.max(lead.pressure, pressure);
-        switch (skill) {
-            case 3 -> {
-                double raise = pulse(t + 5, beat == 3 ? 5 : 8, 1, 4);
-                lead.lift += 1.34 * raise;
-                lead.foot -= .88 * raise;
-                shift -= side * .48 * raise;
-                drop += .56 * blow;
-                roll -= side * (8 * raise + 4 * hit);
-                counter.arm += 42 * raise;
-                lead.elbow += 20 * hit;
-            }
-            case 4 -> {
-                double thrust = beat == 0 ? 1 : beat == 1 ? -1 : 0;
-                yaw += 22 * thrust * (wind - blow);
-                pitch -= 9 * thrust * blow;
-                left.arm += 36 * wind + 47 * thrust * hit;
-                right.arm += 36 * wind + 47 * thrust * hit;
-                left.spread += 40 * (1 - Math.abs(thrust)) * hit;
-                right.spread += 40 * (1 - Math.abs(thrust)) * hit;
-                left.ram += blow;
-                right.ram += blow;
-            }
-            case 5 -> {
-                double spread = beat == 1 ? -8 : 24;
-                drop += .63 * hit;
-                pitch += 6 * wind - 13 * blow;
-                left.spread += spread * wind;
-                right.spread += spread * wind;
-                left.arm += 63 * wind + 21 * hit;
-                right.arm += 63 * wind + 21 * hit;
-                left.strike += hit;
-                right.strike += hit;
-                fan += wind;
-            }
-            case 6 -> {
-                double close = (22 - Math.min(beat, 2) * 16) * hit;
-                right.spread += 27 * wind + close;
-                left.spread += 20 * wind + close;
-                right.arm += 23 * wind + 35 * hit;
-                left.arm += 32 * wind + 35 * hit;
-                left.ram += blow;
-                right.ram += blow;
-                pitch -= 9 * hit;
-            }
-            case 7 -> {
-                double aim = wind + hit;
-                lead.arm += 56 * aim;
-                lead.elbow += 18 * aim;
-                lead.ram += .95 * wind - .96 * blow;
-                yaw += side * (beat == 1 ? 27 : 9) * (wind - blow);
-                pitch += 10 * blow;
-                fan += aim;
-                vent += beat == 2 ? hit : .48 * wind;
-            }
-            case 8 -> {
-                double cut = (beat < 2 ? 1 : -1) * (wind - blow);
-                yaw += 24 * cut;
-                roll -= side * 7 * wind;
-                lead.spread += 23 * wind - 13 * hit;
-                lead.arm += 58 * wind + 35 * hit;
-                counter.elbow += 31 * wind;
-                lead.ram += blow;
-            }
-            case 9 -> {
-                double squeeze = Math.min(beat + 1, 4) * .25;
-                drop += squeeze * .54 * hit;
-                vent += .9 * wind - .23 * hit;
-                fan += squeeze * wind;
-                left.arm += 33 * wind + 24 * hit;
-                right.arm += 33 * wind + 24 * hit;
-                left.spread += 26 * wind - 8 * squeeze * hit;
-                right.spread += 26 * wind - 8 * squeeze * hit;
-                pitch -= 10 * squeeze * blow;
-            }
-            case 10 -> {
-                boolean shear = beat < 2 || beat >= 4;
-                yaw += shear ? 30 * side * (blow - wind) : 0;
-                roll += shear ? side * (10 * wind - 6 * hit) : 0;
-                fan += wind + hit;
-                pitch += 8 * wind - 12 * hit;
-                lead.arm += 60 * wind + 35 * hit;
-                counter.arm += shear ? 17 * wind : 60 * wind + 26 * hit;
-                lead.ram += blow;
-                if (!shear) {
-                    drop += .62 * hit;
-                    left.strike += hit;
-                    right.strike += hit;
-                }
-            }
-            default -> {}
+    private static double strike(double t, double at) {
+        return t <= at ? 0 : Math.sin((t - at) * .86) * Math.exp((at - t) * .22);
+    }
+
+    private void brace(double t) {
+        shell = hold(t, 4, 26, 80, 99);
+        double fold = hold(t, 10, 32, 81, 109), lock = strike(t, 32);
+        drop = 1.14 * fold + .57 * lock + .48 * arc(t, 4, 17);
+        lean = .77 * fold + .37 * lock;
+        pitch = -13 * fold + 7 * lock;
+        nod = -14 * shell;
+        fan = -.5 * shell;
+        heat = -.74 * shell;
+        for (int s = -1; s <= 1; s += 2) {
+            Side arm = s < 0 ? left : right;
+            double lift = hold(t, s < 0 ? 1 : 10, s < 0 ? 21 : 29, 89, 114);
+            double close = hold(t, 18, 32, 81, 104);
+            arm.tool.target(
+                s * (4.94 + 2.42 * arc(t, 2, 24) - 1.94 * close),
+                3.24 + 4.39 * lift + 2.23 * arc(t, s < 0 ? 1 : 10, s < 0 ? 21 : 31) - .52 * lock,
+                .26 + 5.42 * hold(t, 1, 20, 93, 114) + .33 * lock,
+                -s * Math.PI * .5 * close,
+                0,
+                0);
+            step(arm, t, s < 0 ? 2 : 12, s < 0 ? 12 : 22, s * 1.24, s < 0 ? 3.7 : -1.49, 1.97);
+            step(arm, t, s < 0 ? 91 : 102, s < 0 ? 102 : 114, 0, 0, .92);
         }
+    }
+
+    private void pincer(double t) {
+        double wide = hold(t, 4, 30, 74, 107), sweep = hold(t, 24, 42, 81, 105);
+        double close = hold(t, 44, 63, 73, 94), grind = hold(t, 36, 43, 71, 91);
+        double reach = hold(t, 34, 42, 79, 94), tug = arc(t, 79, 92);
+        double kick = strike(t, 42), recoil = strike(t, 63);
+        drop = 1.54 * arc(t, 1, 17) + 1.49 * grind + .81 * close + .31 * kick + .43 * recoil - .39 * tug;
+        pitch = Math.toDegrees(.47 * wide - 1.07 * grind - .19 * close);
+        roll = 11 * arc(t, 4, 23) - 8 * arc(t, 17, 35);
+        lean = -.97 * wide + 2.55 * grind;
+        fan = wide - grind;
+        vent = hold(t, 60, 64, 70, 87);
+        for (int s = -1; s <= 1; s += 2) {
+            Side arm = s < 0 ? left : right;
+            step(arm, t, s < 0 ? 2 : 15, s < 0 ? 15 : 29, s * 1.83, 1.34, 2.91);
+            step(arm, t, s < 0 ? 79 : 94, s < 0 ? 94 : 109, 0, 0, 1.62);
+            double wind = smooth(unit(t, s < 0 ? 1 : 9, 30)) * (1 - Math.pow(unit(t, 33, 42), 2.55));
+            // Rest mesh: the two inward faces lie at z = -3.13. Seat them on the same seam, at t63.
+            double x = mix(4.94, FoundryClock.jaw(t) + 1.0325, wide);
+            arm.tool.target(
+                s * (x + 1.48 * arc(t, 26, 41) + .56 * Math.max(0, recoil)),
+                3.24 + 10.71 * wind - .588 * reach + 2.85 * tug,
+                mix(.26, 7.68, sweep) - 4.68 * hold(t, 7, 23, 24, 36),
+                -s * Math.PI * .5 * wide,
+                0,
+                s * .93 * wind);
+            arm.pressure = reach;
+        }
+    }
+
+    private void jet(double t) {
+        double plant = hold(t, 0, 31, 111, 143), fire = hold(t, 41, 46, 102, 120);
+        double kick = strike(t, 46);
+        yaw = FoundryClock.angle(5, t) * plant;
+        double side = Math.sin(toRadians(yaw));
+        pitch = Math.toDegrees(-.55 * plant + .34 * fire + .19 * kick);
+        drop = 1.72 * plant - .66 * fire;
+        lean = -1.62 * fire;
+        shift = -.71 * side;
+        roll = 13 * side;
+        door = hold(t, 7, 35, 104, 132);
+        fan = heat = hold(t, 4, 45, 105, 143);
+        vent = fire;
+        for (int s = -1; s <= 1; s += 2) {
+            Side arm = s < 0 ? left : right;
+            double brace = hold(t, s < 0 ? 5 : 13, s < 0 ? 24 : 32, 107, 147);
+            arm.tool.target(
+                s * (4.94 + 1.91 * brace),
+                3.24 - .57 * brace + 4.76 * arc(t, s < 0 ? 4 : 13, s < 0 ? 24 : 32),
+                .26 - 1.67 * brace - 2.37 * fire,
+                s * .22 * brace,
+                0,
+                0);
+            arm.lateral = -s * 1.34 * brace;
+            arm.foot = s * .71 * side;
+        }
+    }
+
+    private void vent(double t) {
+        door = hold(t, 21, 32, 86, 110);
+        vent = hold(t, 27, 33, 54, 86);
+        double kick = strike(t, 32), shake = Math.sin(t * 1.35) * vent;
+        fan = door + .29 * shake;
+        pitch = -36 * door + 18 * vent - 1.44 * shake;
+        roll = 19 * door + 1.36 * shake;
+        shift = 1.33 * door;
+        drop = 2.47 * door - .71 * vent + .56 * kick;
+        yaw = -15 * door;
+        right.tool.target(4.94 + .28 * door, 3.24 - .58 * door + 4.68 * arc(t, 7, 31), .26 + 4.03 * door, 0, 0, 0);
+        left.tool.target(-4.94 - 1.39 * door, 3.24 + 3.87 * vent, .26 - 3.94 * door, 0, 0, 0);
+        step(right, t, 6, 23, .96, 1.93, 1.11);
+        step(right, t, 93, 115, 0, 0, 1.26);
+    }
+
+    private void slag(double t) {
+        double pour = hold(t, 1, 24, 104, 135), stream = hold(t, 22, 41, 93, 118);
+        door = pour;
+        heat = hold(t, 6, 35, 92, 142);
+        vent = .83 * stream;
+        pitch = -55 * pour + 17 * stream;
+        drop = 2.08 * pour + .37 * strike(t, 42);
+        roll = -7.5 * pour;
+        shift = -.63 * pour;
+        for (int s = -1; s <= 1; s += 2) {
+            Side arm = s < 0 ? left : right;
+            arm.tool.target(
+                4.94 * s,
+                3.24 - .58 * pour + 2.81 * arc(t, 2, 20),
+                .26 + (s < 0 ? 3.71 : 1.33) * pour,
+                -s * .39 * pour,
+                0,
+                0);
+            arm.foot = -.74 * s * pour;
+            arm.lateral = -.78 * s * pour;
+        }
+    }
+
+    private void flail(double t, int stopped) {
+        boolean jam = stopped > 0 && t >= stopped;
+        double live = jam ? stopped - 1 : t;
+        double coil = hold(t, 0, 16, 114, 146), lash = hold(t, 18, 46, 103, 139);
+        double wind = hold(t, 9, 24, 34, 46), drag = hold(t, 37, 46, 100, 114);
+        double recovery = smooth(unit(t, 106, 148));
+        double release = jam ? smooth(unit(t, stopped, stopped + 9)) : 0;
+        double strike = strike(t, jam ? stopped : 100);
+        double stumble = jam ? hold(t, stopped, stopped + 8, 105, 134) : hold(t, 98, 113, 119, 142);
+        // Spin once behind the back, then follow the exact head angle. Only a clear strike follows through.
+        double a = toRadians(FoundryClock.angle(8, live)) - 2 * Math.PI * (1 - smooth(unit(t, 8, 44)));
+        if (!jam) a += 2.68 * (1 - Math.pow(1 - unit(t, 100, 124), 2));
+        double reach = mix(6.82, 10.66, lash) + 4.98 * wind - .93 * release;
+        double turn = a + Math.PI * .5 + .88 * coil + .34 * arc(t, 21, 37) - .41 * release;
+        double recoverYaw = jam ? Math.rint(turn / (2 * Math.PI)) * 2 * Math.PI : 2 * Math.PI;
+        double yawAngle = mix(turn, recoverYaw, recovery);
+        yaw = Math.toDegrees(yawAngle);
+        roll = Math.toDegrees(.36 * coil * Math.cos(a) - .47 * stumble + .16 * strike);
+        pitch = -24 * lash - 7 * strike(t, 46) - 19 * stumble;
+        shift = -1.34 * Math.sin(a) * lash + 1.09 * stumble;
+        lean = -1.38 * Math.cos(a) * lash;
+        drop = 1.32 * drag + 1.66 * arc(t, 6, 19)
+            - .37 * wind
+            + .48 * strike(t, 46)
+            + 1.94 * stumble
+            - 1.2 * drag * stumble;
+        fan = wind;
+        tension = lash * (1 - .8 * release);
+        double snap = smooth(unit(t, 0, 13)) * (1 - recovery);
+        double carry = jam ? 0 : arc(t, 100, 129);
+        double socket = t < 13 ? mix(-2 * Math.PI, a, snap) : mix(a, jam ? 0 : 2 * Math.PI, recovery);
+        left.tool.target(
+            mix(-6.82, reach * Math.sin(a), snap),
+            3.055 + 7.32 * wind + 7.81 * carry + (jam ? 1.47 * arc(t, 106, 132) : 0),
+            mix(.88, reach * Math.cos(a), snap),
+            socket,
+            .54 * wind,
+            .74 * carry + .17 * strike);
+        left.tool.swing(tension);
+        left.pressure = jam ? 0 : drag;
+        right.tool.target(
+            6.13 * Math.cos(yawAngle) + .72 * stumble,
+            Math.max(2.66, 3.26 + 1.12 * coil + 2.72 * drag - 1.49 * stumble + .77 * arc(t, 104, 119)),
+            -6.13 * Math.sin(yawAngle),
+            yawAngle,
+            0,
+            0);
+        step(right, t, 7, 18, 1.48, -1.94, 2.23);
+        step(left, t, 19, 32, -1.36, 2.51, 3.14);
+        step(right, t, 39, 49, 1.75, 1.1, 2.51);
+        step(left, t, 62, 74, -1.56, -1.87, 2.38);
+        step(right, t, 87, 99, .88, -2.71, 2.77);
+        step(left, t, 103, 113, -.44, 2.87, 3.06);
+        step(left, t, 119, 132, 0, 0, .84);
+        step(right, t, 132, 146, 0, 0, .88);
+    }
+
+    private void tow(double t, int stopped) {
+        boolean jam = stopped > 0 && t >= stopped;
+        int end = jam ? stopped : 72;
+        double hook = hold(t, 17, 32, 79, 102), raise = hold(t, 1, 14, 21, 32);
+        double tug = hold(t, 29, 37, end, end + 19), pull = hold(t, 30, 42, end - 4, end + 14);
+        double fly = arc(t, 43, 67) * (jam ? 1 - smooth(unit(t, end, end + 6)) : 1);
+        double brake = hold(t, jam ? end : 63, end + 1, end + 11, end + 32);
+        double fraction = FoundryClock.progress(9, jam ? stopped - 1 : t);
+        double kick = strike(t, end);
+        vault = 2.12 * fly;
+        tension = tug;
+        pitch = Math.toDegrees(-.34 * tug + .34 * raise - .39 * brake);
+        roll = Math.toDegrees(-.47 * tug + .31 * raise + .33 * brake);
+        drop = 1.83 * hold(t, 21, 34, 36, 44) + 1.97 * brake + .42 * strike(t, 32) + .54 * kick;
+        yaw = Math.toDegrees(1.23 * raise - 1.39 * tug + .48 * kick);
+        shift = .86 * raise - 1.51 * pull - .69 * brake;
+        lean = .94 * tug;
+        // Subtract the chassis travel. The hooked wrist stays locked in world space while the cable reels in.
+        left.tool.target(
+            mix(-6.82, -14.6 - FoundryClock.TOW_X * fraction, hook) - 1.42 * arc(t, 17, 32),
+            3.055 + 10.91 * raise + 2.46 * arc(t, 17, 32) + 3.63 * arc(t, 79, 107),
+            mix(.88, 8.95 - FoundryClock.TOW_Z * fraction, hook) - 5.37 * raise,
+            -.82 * hook,
+            0,
+            -1.03 * raise);
+        left.tool.swing(hook);
+        right.tool.target(4.94 - 2.34 * pull, mix(3.31 + 3.5 * fly, 2.66, brake), .26 + 4.56 * tug, 0, 0, 0);
+        step(right, t, 5, 19, 1.06, -2.54, 2.47);
+        step(left, t, 26, 38, -2.43, 2.13, 2.81);
+        step(right, t, 39, 69, 1.16, 2.24, 2.71);
+        step(left, t, 43, 64, -1.43, -.81, 3.52);
+        step(right, t, 70, 78, -.51, 2.55, 1.31);
+        step(left, t, 76, 91, 0, 0, 1.09);
+        step(right, t, 92, 107, 0, 0, 1.17);
+        if (jam) {
+            double stop = smooth(unit(t, end, end + 6));
+            right.lift *= 1 - stop;
+            left.lift *= 1 - stop;
+        }
+    }
+
+    /** Pitch the complete chassis, including the ankles. The planted right arm works in world space. */
+    private void topple(double t) {
+        double rise = hold(t, 0, 35, 43, 61), tip = hold(t, 25, 61, 96, 137);
+        double prep = hold(t, 3, 22, 26, 35), jump = arc(t, 33, 62);
+        double pry = .14 * arc(t, 78, 93) + .23 * arc(t, 95, 106);
+        double fall = Math.pow(unit(t, 46, 62), 2.56) * (1 - smooth(unit(t, 104, 139))) * (1 - pry);
+        // The deck arrests the downward stroke. Two small bounces dissipate before the machine pries itself up.
+        double shock = .66 * arc(t, 62, 65.7) + .13 * arc(t, 65.7, 68.2);
+        rootPitch = -1.52 * fall + .46 * jump + .045 * shock;
+        rootRoll = .13 * jump + .16 * pry;
+        vent = .59 * hold(t, 60, 65, 74, 107);
+        // Rotate back over the toe and the extending furnace lip; neither may travel through the deck.
+        vault = (3.595 + .67 * vent) * Math.sin(1.52 * fall) + 9.13 * jump + .31 * shock;
+        drift = 1.1 * fall;
+        drop = 2.56 * prep + .81 * arc(t, 104, 133);
+        pitch = -35 * prep + 11 * rise;
+        door = .81 * tip * (1 - hold(t, 46, 62, 108, 128));
+        shift = 1.03 * prep;
+        roll = 13 * prep - 14 * jump;
+        heat = .82 * hold(t, 0, 47, 73, 120);
+        tension = .5 * tip;
+        left.tool.target(-6.82 - 2.41 * jump, 3.055 + 5.47 * jump, .88 + 5.42 * tip - 5.34 * jump, 0, 0, 0);
+        left.tool.swing(tip);
+        right.tool.target(
+            6.69 + 1.1 * rise + 2 * jump,
+            3.24 - .588 * hold(t, 0, 21, 104, 136) + 14.57 * jump,
+            1.1 + 3.45 * rise + 8.3 * fall - 6.33 * jump,
+            0,
+            0,
+            .81 * jump);
+        step(left, t, 1, 12, -1.28, -1.28, 2.15);
+        step(right, t, 12, 23, 1.28, 1.28, 2.15);
+        right.foot += 1.48 * smooth(unit(t, 35, 58));
+        step(left, t, 108, 122, 0, 0, 1.16);
+        step(right, t, 122, 137, 0, 0, 1.16);
     }
 
     /** Keep a cold housing on the unladen side. The exposed coal bed is the only white-hot surface. */
@@ -385,7 +649,11 @@ public final class FoundryMotion {
         if (bone.equals("head__glow")) return (float) (.78 * power);
         boolean cell = bone.equals("furnace__glow") || bone.equals("core__glow");
         double open = pose == null ? 0 : pose.door;
-        if (cell) return (float) (power * (.39 + .61 * open));
+        if (cell) {
+            double heat = pose == null ? 0 : pose.heat;
+            return (float) (power * (.39 + .61 * open + .39 * Math.max(0, heat) * (1 - open))
+                * (1 + Math.min(0, heat)));
+        }
         double pressure = 0;
         if (pose != null) pressure = bone.contains("_r") ? pose.right.pressure
             : bone.contains("_l") ? pose.left.pressure : Math.min(1, Math.max(0, pose.vent));
@@ -422,16 +690,25 @@ public final class FoundryMotion {
         int s = name.endsWith("_r") || name.startsWith("mantlet_r_") ? -1 : 1;
         Side limb = s < 0 ? right : left;
         switch (name) {
+            case "root" -> out.translate(0, vault, drift)
+                .rotateZ(rootRoll)
+                .rotateX(rootPitch);
             case "body" -> out.translate(0, -drop, -lean);
             case "torso" -> out.translate(shift, 0, 0)
                 .rotateZYX(toRadians(roll), toRadians(yaw), toRadians(pitch));
-            case "head" -> out.rotateYXZ(toRadians(-.55 * yaw), toRadians(nod - .44 * pitch), toRadians(-.38 * roll));
+            case "head" -> out.rotateYXZ(
+                action == 8 ? -.55 * Math.sin(toRadians(yaw)) : toRadians(-.55 * yaw),
+                toRadians(nod - .44 * pitch),
+                toRadians(-.38 * roll));
             case "furnace" -> out.translate(0, 0, -.67 * vent);
             case "door_l", "door_r" -> out.rotateY(toRadians(-s * 106 * door));
             case "foot_l", "foot_r" -> out.translate(limb.lateral, limb.lift, limb.foot);
             case "leg_l", "leg_r" -> out.rotateZ(limb.bank)
                 .rotateX(limb.thigh);
-            case "shin_l", "shin_r" -> out.rotateX(limb.knee);
+            case "shin_l", "shin_r" -> {
+                out.rotateX(limb.knee);
+                if (action > 0) seatGuard(parent, out, s);
+            }
             case "shoulder_l", "shoulder_r" -> out.rotateZ(toRadians(s * (limb.spread * .32 + 3 * fan)))
                 .rotateX(toRadians(limb.arm * .16));
             case "arm_l", "arm_r" -> {
@@ -449,10 +726,53 @@ public final class FoundryMotion {
             }
             case "ram_l", "ram_r" -> out.translate(0, 0, -.64 * limb.ram);
             default -> {
-                if (name.startsWith("mantlet_") && !name.endsWith("__glow"))
+                if (shell > 0 && name.startsWith("mantlet_") && !name.endsWith("__glow")) {
+                    lockPanel(parent, out, s, name.charAt(10) - '0');
+                } else if (name.startsWith("mantlet_") && !name.endsWith("__glow"))
                     out.rotateZ(toRadians(s * (7 + 3 * (name.charAt(10) - '0')) * fan));
+                else if (door > 0 && name.startsWith("arc_") && name.length() == 5) {
+                    double angle = (name.charAt(4) - '0') * Math.PI / 4;
+                    if (form <= 120 && petals(name)) out.rotateZ(toRadians(-92))
+                        .translate(0, 0, 1.5 * (1 - door));
+                    out.translate(.58 * Math.cos(angle) * door, .58 * Math.sin(angle) * door, -.89 * door)
+                        .rotateZ(.23 * door);
+                }
             }
         }
+    }
+
+    // Eight support points of dc-02's cast shin guard, mirrored across the bind pose.
+    private static final double[] SHIN_RIM = { 1.07, 1.299, -2.25, .552, 1.82, -2.25, .294, 3.141, -2.25, .544, .977,
+        -1.227, .922, 2.617, -2.539, .505, 3.094, -2.375, .87, .794, 1.297, .74, 2.531, -2.461 };
+
+    /** The guard retracts around the leg when its flared lower rim meets the floor. */
+    private void seatGuard(Matrix4d parent, Matrix4d out, int s) {
+        shoe.set(parent)
+            .mul(out)
+            .translate(-s * 1.54, -3.11, -.2525);
+        double low = 0;
+        for (int i = 0; i < SHIN_RIM.length; i += 3) low = Math.min(
+            low,
+            shoe.m31() + s * shoe.m01() * SHIN_RIM[i]
+                + shoe.m11() * SHIN_RIM[i + 1]
+                + shoe.m21() * SHIN_RIM[i + 2]
+                - .012);
+        if (low < 0) out.translate(-shoe.m01() * low, -shoe.m11() * low, -shoe.m21() * low);
+    }
+
+    /** Fold each of the six existing shoulder plates onto its own horizontal chest latch. */
+    private void lockPanel(Matrix4d parent, Matrix4d out, int side, int row) {
+        shoe.set(parent)
+            .invertAffine()
+            .translate(shift, 5.6 - drop, .3225 - lean)
+            .rotateZYX(toRadians(roll), toRadians(yaw), toRadians(pitch))
+            .translate(side * (5.55 - .57 * row), 2.31 + 1.17 * row, -3.72)
+            .rotateZ(-side * Math.PI * .5);
+        shoe.getNormalizedRotation(level);
+        out.translation(shoe.m30() * shell, shoe.m31() * shell, shoe.m32() * shell)
+            .rotate(
+                rotation.identity()
+                    .slerp(level, shell));
     }
 
     private double floor(RigAsset rig, double form, int side) {

@@ -1,0 +1,494 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.
+
+package com.miaokatze.gtsr.common.dimension.prosperity.echo;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.DamageSource;
+import net.minecraft.util.MathHelper;
+import net.minecraft.world.WorldServer;
+
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossCombatEffects;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EncounterDamage;
+
+/** DC-02. The trigger locks one bearing. The body, both hands and every live surface use that bearing. */
+final class FoundryCombat extends EchoIndustrialCombat {
+
+    private static final int[] DAMAGE = { 0, 39, 48, 0, 46, 46, 0, 0, 54, 0, 64, 82 };
+    private static final int[][] ROUTES = { { 1, 2, 1, 1, 2 }, { 2, 3, 4, 1, 2 }, { 5, 6, 3, 7, 6, 4, 1, 2 },
+        { 8, 9, 5, 6, 11, 8, 9, 1, 2, 10, 7, 6 } };
+    private static final CombatGeometry[] EMPTY = {};
+
+    private final EntityOldEcho owner;
+    int cooldown = 50;
+    private int serial, cursor, lastSkill, bonesCooldown, bonesTicks, stopped;
+    private boolean hot;
+    private double forwardX, forwardZ, chargeTravel;
+    private float bearing;
+    private CombatGeometry mark;
+    private Set<UUID> groupContacts;
+    private List<Ember> embers;
+
+    FoundryCombat(EntityOldEcho owner) {
+        this.owner = owner;
+    }
+
+    @Override
+    FoundryCombat nextRound() {
+        FoundryCombat next = new FoundryCombat(owner);
+        next.serial = serial;
+        owner.foundryFlags(0);
+        return next;
+    }
+
+    static boolean unlocked(int phase, int slot) {
+        if (phase < 1 || phase > 4) return false;
+        return switch (slot) {
+            case 1, 2 -> true;
+            case 3, 4 -> phase == 2 || phase == 3;
+            case 5, 6, 7 -> phase >= 3;
+            case 8, 9, 10, 11 -> phase == 4;
+            default -> false;
+        };
+    }
+
+    static int amount(int slot, int beat, int phase) {
+        return beat == 0 && slot > 0 && slot < DAMAGE.length ? DAMAGE[slot] : 0;
+    }
+
+    @Override
+    boolean brace() {
+        int tick = owner.getSkillTicks();
+        return owner.getSkillId() == 3 && tick >= FoundryClock.contact(3, 0) && tick <= FoundryClock.through(3);
+    }
+
+    boolean hot() {
+        return hot;
+    }
+
+    private void sync() {
+        owner.foundryFlags((hot ? FoundryClock.HOT : 0) | stopped << 1);
+    }
+
+    @Override
+    void tickTimers() {
+        if (cooldown > 0) cooldown--;
+        if (bonesCooldown > 0) bonesCooldown--;
+        if (bonesTicks > 0 && --bonesTicks == 0) owner.getDataWatcher()
+            .updateObject(16, 0);
+        advanceExposure(owner);
+        if (embers != null) tickEmbers();
+    }
+
+    private static final class Ember {
+
+        final EntityPlayer player;
+        int age;
+
+        Ember(EntityPlayer player) {
+            this.player = player;
+        }
+    }
+
+    private void ignite(EntityPlayer p) {
+        if (embers == null) embers = new ArrayList<>();
+        for (Ember ember : embers) if (ember.player == p) return;
+        embers.add(new Ember(p));
+    }
+
+    /** Different players may first cross the same stream 73 ticks apart. Time belongs to the victim. */
+    private void tickEmbers() {
+        for (int i = embers.size() - 1; i >= 0; i--) {
+            Ember ember = embers.get(i);
+            EntityPlayer p = ember.player;
+            if (!valid(p) || !owner.worldObj.playerEntities.contains(p)) {
+                embers.remove(i);
+                continue;
+            }
+            if (++ember.age % FoundryClock.EMBER_INTERVAL != 0) continue;
+            BossCombatEffects.pulse(
+                owner,
+                p,
+                BossCombatEffects.physical(owner)
+                    .setFireDamage(),
+                FoundryClock.EMBER_DAMAGE);
+            if (embers == null) return; // Reflected damage can cancel the whole encounter.
+            if (p instanceof EntityPlayerMP mp && mp.playerNetServerHandler != null
+                && owner.worldObj instanceof WorldServer server)
+                server.func_147487_a("flame", p.posX, p.posY + .6, p.posZ, 7, .27, .35, .27, .015);
+            if (ember.age == FoundryClock.EMBER_TICKS * FoundryClock.EMBER_INTERVAL) embers.remove(i);
+        }
+        if (embers.isEmpty()) embers = null;
+    }
+
+    private void openCore() {
+        bonesTicks = 0;
+        startExposure(owner, FoundryClock.EXPOSED);
+        cooldown = Math.max(cooldown, exposed);
+    }
+
+    @Override
+    void damaged(DamageSource source, boolean ranged) {
+        if (exposed > 0) {
+            if (owner.industrialMelee(source, ranged)) {
+                exposed = 0;
+                owner.getDataWatcher()
+                    .updateObject(16, 0);
+            }
+        } else if (ranged && bonesCooldown == 0
+            && !EncounterDamage.explosion(source)
+            && !EncounterDamage.infinity(source)
+            && !EncounterDamage.radiation(source)) {
+                bonesTicks = 160;
+                bonesCooldown = 600;
+                owner.getDataWatcher()
+                    .updateObject(16, bonesTicks);
+            }
+    }
+
+    @Override
+    void enteredPhase() {
+        lastSkill = cursor = 0;
+        cooldown = 60;
+        bonesTicks = 0;
+        owner.getDataWatcher()
+            .updateObject(16, 0);
+    }
+
+    @Override
+    void cancel() {
+        if (mark != null) signal(2, 0);
+        if (exposed > 0) owner.getDataWatcher()
+            .updateObject(16, 0);
+        exposed = 0;
+        embers = null;
+        finish();
+    }
+
+    private void finish() {
+        owner.skill(0, 0);
+        mark = null;
+        groupContacts = null;
+        stopped = 0;
+        sync();
+    }
+
+    private boolean valid(EntityPlayer player) {
+        return owner.inBattlefield(player)
+            && (owner.hasBattlefield() || owner.withinArena(player.posX, player.posZ, 48));
+    }
+
+    private boolean canSee(EntityPlayer target) {
+        return (owner.hasBattlefield()
+            || EchoCombatProjectile.loaded(owner.worldObj, owner.posX, owner.posZ, target.posX, target.posZ))
+            && owner.canEntityBeSeen(target);
+    }
+
+    private boolean canCharge(EntityPlayer target, double distance) {
+        double step = FoundryClock.CHARGE_STEP;
+        if (distance < FoundryClock.BACK || distance > FoundryClock.FRONT + FoundryClock.TRAVEL) return false;
+        double count = Math.min(FoundryClock.CHARGE_STEPS, Math.ceil((distance - FoundryClock.FRONT) / step));
+        double ratio = Math.max(0, count) * step / distance;
+        return owner.withinArena(
+            owner.posX + (target.posX - owner.posX) * ratio,
+            owner.posZ + (target.posZ - owner.posZ) * ratio,
+            23);
+    }
+
+    private boolean reaches(int slot, EntityPlayer target, double d) {
+        if (Math.abs(target.posY - owner.posY) > 5) return false;
+        return switch (slot) {
+            case 1 -> d >= 5.4 && d <= 12.6;
+            case 2 -> canCharge(target, d);
+            case 3 -> lastSkill != 3 && d <= 12.6;
+            case 4 -> d >= 6.1 && d <= 9.5;
+            case 5 -> !hot && d >= 9 && d <= 24;
+            case 6 -> hot;
+            case 7 -> !hot && d >= 4 && d <= 22;
+            case 8 -> d >= 10 && d <= 16;
+            case 9 -> lastSkill == 8 || lastSkill != 9 && d > 16 && d <= 32;
+            case 10 -> d >= 1.5 && d <= 14.5;
+            case 11 -> d <= 27;
+            default -> false;
+        };
+    }
+
+    private int choose(EntityPlayer target) {
+        int phase = owner.getCombatPhase();
+        int[] route = ROUTES[phase - 1];
+        double d = Math.hypot(target.posX - owner.posX, target.posZ - owner.posZ);
+        if (hot && phase >= 3 && lastSkill != 8) return 6;
+        if (lastSkill == 0) {
+            if (phase == 1 && d > 10) cursor = 1;
+            if (phase == 2 && d > 0
+                && owner.arenaTravel(target.posX - owner.posX, target.posZ - owner.posZ, FoundryClock.TRAVEL)
+                    < FoundryClock.TRAVEL - 1E-6)
+                cursor = 1;
+            if (phase == 3 && d < 9) cursor = 3;
+        }
+        for (int i = 0; i < route.length; i++) {
+            int index = (cursor + i) % route.length;
+            int slot = route[index];
+            if (!reaches(slot, target, d)) continue;
+            cursor = (index + 1) % route.length;
+            return slot;
+        }
+        return 0;
+    }
+
+    private void approach(EntityPlayer target) {
+        if (exposed > 0) return;
+        double dx = target.posX - owner.posX, dz = target.posZ - owner.posZ;
+        double length = Math.max(.1, Math.hypot(dx, dz));
+        double advance = Math.max(-.6, Math.min(1, (length - 7) * .35));
+        double side = (serial % 2 == 0 ? -1 : 1) * (1 - Math.abs(advance) * .85);
+        double speed = .26 + .035 * owner.getCombatPhase();
+        if (!owner
+            .arenaStep((dx * advance - dz * side) * speed / length, (dz * advance + dx * side) * speed / length, 22))
+            owner.towardsCenter(speed);
+    }
+
+    @Override
+    void begin(int slot, EntityPlayer target) {
+        if (!unlocked(owner.getCombatPhase(), slot) || hot && (slot == 5 || slot == 7)) return;
+        if (mark != null || exposed > 0) cancel();
+        lastSkill = slot;
+        cooldown = FoundryClock.end(slot);
+        owner.skill(slot, 0);
+        owner.announceSkill(slot);
+        serial = (serial + 1) % 1000000;
+        double x = owner.posX, y = owner.posY, z = owner.posZ;
+        owner.getNavigator()
+            .clearPathEntity();
+        owner.motionX = owner.motionZ = 0;
+        double dx = target.posX - x, dz = target.posZ - z, distance = Math.hypot(dx, dz);
+        forwardX = distance < .01 ? -Math.sin(Math.toRadians(owner.rotationYaw)) : dx / distance;
+        forwardZ = distance < .01 ? Math.cos(Math.toRadians(owner.rotationYaw)) : dz / distance;
+        bearing = (float) Math.toDegrees(Math.atan2(-forwardX, forwardZ));
+        groupContacts = new HashSet<>();
+        mark = switch (slot) {
+            case 1 -> FoundryClock.hammer(x, y, z, forwardX, forwardZ);
+            case 2 -> {
+                chargeTravel = owner.arenaTravel(forwardX, forwardZ, FoundryClock.TRAVEL);
+                yield FoundryClock.shoulder(x, y, z, forwardX, forwardZ, chargeTravel);
+            }
+            case 11 -> FoundryClock.sunder(x, y, z, forwardX, forwardZ);
+            // A frozen oriented origin for the moving tooling. This line never deals damage.
+            default -> new CombatGeometry(CombatGeometry.LINE, x, y, z, x + forwardX, z + forwardZ, 0, 0);
+        };
+        signal(0, FoundryClock.contact(slot, 0));
+    }
+
+    private void signal(int stage, int duration) {
+        CombatEffects.send(owner, serial * 32, stage, duration, 0, mark, owner.getSkillId(), 0);
+    }
+
+    private static int impactSpan(int slot) {
+        return switch (slot) {
+            case 1, 11 -> 10;
+            case 2 -> FoundryClock.CHARGE_STEPS + 1;
+            default -> FoundryClock.end(slot) - FoundryClock.contact(slot, 0);
+        };
+    }
+
+    @Override
+    void onStartTracking(EntityPlayerMP viewer) {
+        if (mark == null) return;
+        int slot = owner.getSkillId();
+        int elapsed = owner.getSkillTicks() - FoundryClock.contact(slot, 0);
+        int left = elapsed < 0 ? -elapsed : impactSpan(slot) - elapsed;
+        if (left <= 0 && (slot != FoundryClock.SUNDER || elapsed >= 55)) return;
+        CombatEffects.sendTo(viewer, owner, serial * 32, elapsed < 0 ? 0 : 1, Math.max(0, left), 0, mark, slot, 0);
+    }
+
+    @Override
+    void tick(EntityPlayer target) {
+        int slot = owner.getSkillId();
+        if (slot == 0) {
+            if (!canSee(target)) {
+                target = owner.acquire();
+                if (target == null) return;
+                owner.setAttackTarget(target);
+            }
+            if (cooldown > 0) approach(target);
+            else {
+                int next = choose(target);
+                if (next == 0) cooldown = 10;
+                else begin(next, target);
+            }
+            return;
+        }
+        int tick = owner.getSkillTicks() + 1;
+        owner.skill(slot, tick);
+        // Body and head travel in separate vanilla tracker packets. Preserve the original axis through contact.
+        if (slot == 9 && tick >= 103) {
+            bearing = (float) Math.toDegrees(Math.atan2(owner.posX - target.posX, target.posZ - owner.posZ));
+        }
+        float turn = MathHelper.wrapAngleTo180_float(bearing - owner.rotationYaw);
+        owner.rotationYaw += Math.max(-18F, Math.min(18F, turn));
+        owner.rotationYawHead = owner.renderYawOffset = owner.rotationYaw;
+
+        int elapsed = tick - FoundryClock.contact(slot, 0);
+        if (elapsed == 0) {
+            signal(1, impactSpan(slot));
+            if (slot == 5 || slot == 7) {
+                hot = true;
+                sync();
+            } else if (slot == 6) {
+                hot = false;
+                sync();
+                openCore();
+            }
+        }
+        if (elapsed >= 0 && tick <= FoundryClock.through(slot) && stopped == 0) {
+            switch (slot) {
+                case 2 -> charge(elapsed);
+                case 8 -> {
+                    if (FoundrySweep.blocked(owner.worldObj, mark, forwardX, forwardZ, tick)) {
+                        stopped = tick;
+                        cursor = 6; // Follow the shortened arc with a tow, then the right-hand route.
+                        sync();
+                    } else hit(mark, slot, tick);
+                }
+                case 9 -> {
+                    if (elapsed > 0) tow(tick);
+                }
+                case 1, 4, 5, 7, 10, 11 -> hit(mark, slot, tick);
+            }
+        }
+        if (tick >= FoundryClock.end(slot)) finish();
+    }
+
+    private void tow(int tick) {
+        double delta = FoundryClock.progress(9, tick) - FoundryClock.progress(9, tick - 1);
+        double dx = forwardZ * FoundryClock.TOW_X + forwardX * FoundryClock.TOW_Z;
+        double dz = -forwardX * FoundryClock.TOW_X + forwardZ * FoundryClock.TOW_Z;
+        if (!owner.arenaStep(dx * delta, dz * delta, 23)) {
+            stopped = tick;
+            sync();
+        }
+    }
+
+    private void charge(int elapsed) {
+        double step = FoundryClock.CHARGE_STEP;
+        boolean blocked = elapsed * step > chargeTravel + 1E-6;
+        if (elapsed > 0 && !blocked) blocked = !owner.arenaStep(forwardX * step, forwardZ * step, 23);
+        if (blocked) {
+            signal(2, 0);
+            mark = null;
+            owner.skill(2, FoundryClock.through(2));
+            return;
+        }
+        CombatGeometry front = FoundryClock.shoulder(owner.posX, mark.y, owner.posZ, forwardX, forwardZ, 0);
+        hit(front, 2, elapsed + FoundryClock.contact(2, 0));
+        if (owner.getSkillId() != 2 || !owner.isEntityAlive()) return;
+        if (elapsed == FoundryClock.CHARGE_STEPS && groupContacts.isEmpty()) openCore();
+    }
+
+    private boolean inside(EntityPlayer p, CombatGeometry zone, int slot, int tick) {
+        if (slot == 1 || slot == 2 || slot == FoundryClock.SUNDER) return zone.contains(p.posX, p.posY, p.posZ);
+        double x = p.posX - zone.x, z = p.posZ - zone.z;
+        return Math.abs(p.posY - zone.y) <= 5
+            && FoundryClock.covers(slot, tick, x * forwardZ - z * forwardX, x * forwardX + z * forwardZ);
+    }
+
+    private void hit(CombatGeometry zone, int slot, int tick) {
+        for (Object raw : owner.worldObj.playerEntities) {
+            EntityPlayer p = (EntityPlayer) raw;
+            if (!valid(p) || groupContacts.contains(p.getUniqueID())
+                || !inside(p, zone, slot, tick)
+                || !canSee(p)
+                || !zone.sharesFloor(owner.worldObj, p.posX, p.posY, p.posZ)) continue;
+            groupContacts.add(p.getUniqueID());
+            if (slot == 7) {
+                ignite(p);
+                continue;
+            }
+            boolean accepted = BossCombatEffects.hitFinal(owner, p, BossCombatEffects.physical(owner), DAMAGE[slot]);
+            if (owner.getSkillId() != slot || !owner.isEntityAlive()) return;
+            if (!accepted || !p.isEntityAlive() || p.worldObj != owner.worldObj) continue;
+            if (slot == 1 || slot == 5 || slot == 10) ignite(p);
+            FoundryImpact.apply(p, zone, slot, forwardX, forwardZ);
+        }
+    }
+
+    /** Centre lines for observers. The annular heads use covers() above rather than an enclosing rectangle. */
+    @Override
+    CombatGeometry[] footprints() {
+        if (mark == null || stopped != 0) return EMPTY;
+        int slot = owner.getSkillId(), tick = owner.getSkillTicks();
+        return switch (slot) {
+            case 1, 2, 11 -> new CombatGeometry[] { mark };
+            case 4 -> new CombatGeometry[] { line(-FoundryClock.jaw(tick), 6.1, 9.5, FoundryClock.JAW),
+                line(FoundryClock.jaw(tick), 6.1, 9.5, FoundryClock.JAW) };
+            case 5, 8 -> {
+                double a = Math.toRadians(FoundryClock.angle(slot, tick));
+                double dx = forwardX * Math.cos(a) + forwardZ * Math.sin(a);
+                double dz = forwardZ * Math.cos(a) - forwardX * Math.sin(a);
+                double inner = FoundryClock.inner(slot), outer = FoundryClock.outer(slot);
+                double half = .5 * (inner + outer) * Math.sin(Math.toRadians(FoundryClock.halfArc(slot)));
+                yield new CombatGeometry[] { new CombatGeometry(
+                    CombatGeometry.LINE,
+                    mark.x + dx * inner,
+                    mark.y,
+                    mark.z + dz * inner,
+                    mark.x + dx * outer,
+                    mark.z + dz * outer,
+                    half,
+                    0) };
+            }
+            case 7 -> new CombatGeometry[] { line(0, 4, 22, 2) };
+            case 10 -> new CombatGeometry[] { line(0, 1.5, 14.5, 5.5) };
+            default -> EMPTY;
+        };
+    }
+
+    private CombatGeometry line(double across, double start, double end, double half) {
+        double x = mark.x + forwardZ * across, z = mark.z - forwardX * across;
+        return new CombatGeometry(
+            CombatGeometry.LINE,
+            x + forwardX * start,
+            mark.y,
+            z + forwardZ * start,
+            x + forwardX * end,
+            z + forwardZ * end,
+            half,
+            0);
+    }
+
+    @Override
+    void write(NBTTagCompound n) {
+        n.setInteger("industrialCombatCooldown", cooldown);
+        n.setInteger("industrialLastSkill", lastSkill);
+        n.setInteger("industrialCombatSerial", serial);
+        n.setInteger("industrialBonesCooldown", bonesCooldown);
+        n.setInteger("industrialBonesTicks", bonesTicks);
+        n.setInteger("foundryRoute", cursor);
+        n.setBoolean("foundryHot", hot);
+    }
+
+    @Override
+    void read(NBTTagCompound n) {
+        cooldown = Math
+            .max(35, Math.min(FoundryClock.end(FoundryClock.SUNDER), n.getInteger("industrialCombatCooldown")));
+        lastSkill = Math.max(0, Math.min(DAMAGE.length - 1, n.getInteger("industrialLastSkill")));
+        serial = Math.max(0, Math.min(999999, n.getInteger("industrialCombatSerial")));
+        bonesCooldown = Math.max(0, Math.min(600, n.getInteger("industrialBonesCooldown")));
+        bonesTicks = Math.max(0, Math.min(160, n.getInteger("industrialBonesTicks")));
+        cursor = Math.max(0, Math.min(ROUTES[owner.getCombatPhase() - 1].length - 1, n.getInteger("foundryRoute")));
+        hot = n.getBoolean("foundryHot") && owner.getCombatPhase() >= 3;
+        exposed = 0;
+        embers = null;
+        owner.getDataWatcher()
+            .updateObject(16, bonesTicks);
+        finish();
+    }
+}

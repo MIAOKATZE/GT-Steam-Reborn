@@ -15,6 +15,8 @@ import net.minecraft.nbt.NBTTagList;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldSavedData;
 
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
+
 /** Keep just the active footprints and deferred resets. Chunk unloading alone never ends an encounter. */
 public final class BattleRounds extends WorldSavedData {
 
@@ -28,11 +30,32 @@ public final class BattleRounds extends WorldSavedData {
         final Battlefield area;
         final int serial;
         int entity = -1;
+        Map<UUID, String> losses;
 
         Round(Battlefield area, int serial) {
             this.area = area;
             this.serial = serial;
         }
+    }
+
+    /** The UUID index already belongs to the attached battle. A missing body never forces a chunk load. */
+    public static EntityOldEcho queen(World world, UUID id) {
+        if (world.perWorldStorage == null || id == null) return null;
+        Round round = get(world).rounds.get(id);
+        if (round == null || round.entity < 0) return null;
+        Entity actor = world.getEntityByID(round.entity);
+        return actor instanceof EntityOldEcho echo && id.equals(echo.getUniqueID()) ? echo : null;
+    }
+
+    /** Persist only confirmed deaths while the owning chunk sleeps. An abandoned round discards its whole ledger. */
+    public static void lost(World world, UUID id, int serial, EntityOldEcho child) {
+        if (world.perWorldStorage == null || id == null || world.isRemote) return;
+        BattleRounds data = get(world);
+        Round round = data.rounds.get(id);
+        if (round == null || round.serial != serial || queen(world, id) != null) return;
+        if (round.losses == null) round.losses = new HashMap<>();
+        if (round.losses.size() < 256 && round.losses.putIfAbsent(child.getUniqueID(), child.getKind().code) == null)
+            data.markDirty();
     }
 
     public BattleRounds(String key) {
@@ -58,6 +81,13 @@ public final class BattleRounds extends WorldSavedData {
             return false;
         }
         Round round = data.rounds.get(id);
+        if (round != null && round.serial == owner.battleRound()
+            && round.losses != null
+            && owner instanceof EntityOldEcho hive) {
+            round.losses.forEach(hive::loseBroodSeat);
+            round.losses = null;
+            data.markDirty();
+        }
         if (round == null || round.serial != owner.battleRound() || round.area != owner.battlefield) {
             round = new Round(owner.battlefield, owner.battleRound());
             data.rounds.put(id, round);
@@ -83,6 +113,7 @@ public final class BattleRounds extends WorldSavedData {
                 it.remove();
             } else if (round.area.occupied(world, boss)) continue;
             else if (boss == null) {
+                round.losses = null;
                 data.pending.put(entry.getKey(), round);
                 it.remove();
             } else {
@@ -104,7 +135,16 @@ public final class BattleRounds extends WorldSavedData {
             if (area == null) continue;
             Round round = new Round(area, Math.max(0, item.getInteger("serial")));
             UUID id = new UUID(item.getLong("most"), item.getLong("least"));
-            (item.getBoolean("pending") ? pending : rounds).put(id, round);
+            boolean deferred = item.getBoolean("pending");
+            if (!deferred && item.hasKey("losses")) {
+                NBTTagList losses = item.getTagList("losses", 10);
+                round.losses = new HashMap<>();
+                for (int j = 0; j < Math.min(256, losses.tagCount()); j++) {
+                    NBTTagCompound entry = losses.getCompoundTagAt(j);
+                    round.losses.put(new UUID(entry.getLong("m"), entry.getLong("l")), entry.getString("k"));
+                }
+            }
+            (deferred ? pending : rounds).put(id, round);
         }
     }
 
@@ -130,6 +170,17 @@ public final class BattleRounds extends WorldSavedData {
                     .getLeastSignificantBits());
             item.setInteger("serial", round.serial);
             item.setBoolean("pending", deferred);
+            if (!deferred && round.losses != null) {
+                NBTTagList losses = new NBTTagList();
+                round.losses.forEach((id, kind) -> {
+                    NBTTagCompound child = new NBTTagCompound();
+                    child.setLong("m", id.getMostSignificantBits());
+                    child.setLong("l", id.getLeastSignificantBits());
+                    child.setString("k", kind);
+                    losses.appendTag(child);
+                });
+                item.setTag("losses", losses);
+            }
             list.appendTag(item);
         }
     }

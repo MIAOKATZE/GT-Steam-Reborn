@@ -99,7 +99,7 @@ def main():
         if routes[-1]["number"] != 54:
             parser.error("--gaze requires site 54 last")
         queue = json.loads(Path(__file__).with_name("archive.json").read_text(encoding="utf8"))
-        routes[-1]["gaze"] = next(s for s in queue if s["skill"] == 6 and s.get("turn") and not s.get("eye"))
+        routes[-1]["gaze"] = next(s for s in queue if s["skill"] == 8 and s.get("turn") and not s.get("eye"))
     with args.output.open("x", encoding="utf8") as file:
         json.dump(routes, file, indent=2)
         file.write("\n")

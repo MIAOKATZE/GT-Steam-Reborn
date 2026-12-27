@@ -1,0 +1,297 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.
+
+package com.miaokatze.gtsr.client.encounter;
+
+import static com.miaokatze.gtsr.client.encounter.ObserverGlass.CRIMSON;
+import static com.miaokatze.gtsr.client.encounter.ObserverGlass.ICE;
+import static com.miaokatze.gtsr.client.encounter.ObserverGlass.PEARL;
+import static com.miaokatze.gtsr.client.encounter.ObserverGlass.TAU;
+import static com.miaokatze.gtsr.client.encounter.ObserverGlass.color;
+import static com.miaokatze.gtsr.client.encounter.ObserverGlass.sector;
+import static com.miaokatze.gtsr.client.encounter.ObserverGlass.smooth;
+import static com.miaokatze.gtsr.client.encounter.ObserverGlass.strip;
+import static com.miaokatze.gtsr.client.encounter.TechniqueLight.EDGE;
+import static com.miaokatze.gtsr.client.encounter.TechniqueLight.FLARE;
+import static com.miaokatze.gtsr.client.encounter.TechniqueLight.PRISM;
+import static com.miaokatze.gtsr.client.encounter.TechniqueLight.RAY;
+import static com.miaokatze.gtsr.client.encounter.TechniqueLight.SPARK;
+import static java.lang.Math.toRadians;
+
+import net.minecraft.client.renderer.Tessellator;
+
+import org.joml.Vector3d;
+import org.lwjgl.opengl.GL11;
+
+import com.gtnewhorizon.gtnhlib.client.renderer.shader.ShaderProgram;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverClock;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverPattern;
+
+/** Local +Z points away from the eye. Only the filled areas describe damage, on the server's frozen axes. */
+final class ObserverFields {
+
+    private static final int BLUE = 0x70b8ff, LILAC = 0xa396ff;
+    private static final double FLOOR = .065, TIP = .13;
+    private final Vector3d optic = new Vector3d(), nozzle = new Vector3d(), head = new Vector3d();
+
+    void draw(EntityOldEcho eye, CombatGeometry g, double t, double ox, double oy, double oz, float partial) {
+        int id = eye.getSkillId();
+        if (!ObserverClock.terrain(id) && id != ObserverClock.GAZE) return;
+        int linger = id == ObserverClock.VOLLEY ? 13 : id == ObserverClock.EXPOSURE ? 17 : 1;
+        if (t >= ObserverClock.last(id) + linger) return;
+        double angle = Math.atan2(g.tx - g.x, g.tz - g.z);
+        GL11.glTranslated(g.x - ox, g.y - oy, g.z - oz);
+        GL11.glRotated(Math.toDegrees(angle), 0, 1, 0);
+        double flash = id == ObserverClock.EXPOSURE ? smooth(t, 37, 44) * smooth(t, 46, 44) : 0;
+        if (flash > 0 || id == ObserverClock.GAZE) {
+            if (!BossPose.optic(eye, partial, optic)) optic.set(eye.posX, eye.posY + eye.height * .5, eye.posZ);
+            optic.sub(g.x, g.y, g.z)
+                .rotateY(-angle);
+        }
+        int contact = id == ObserverClock.VOLLEY ? ObserverClock.last(id) : ObserverClock.contact(id, 0);
+        boolean shader = t < contact && TechniqueMaterial.floor(3, PEARL, 0, 0, t, contact);
+        Tessellator b = Tessellator.instance;
+        try {
+            b.startDrawingQuads();
+            if (id == ObserverClock.EXPOSURE) {
+                color(PEARL, (.14 + .21 * smooth(t, 0, 44) + .45 * smooth(t, 39, 44)) * smooth(t, 48, 44));
+                if (t < 48) sector(0, TAU, 0, ObserverPattern.APERTURE, .038, 72);
+            } else if (id == ObserverClock.VOLLEY) lanes(null, t);
+            else arcs(null, t, id);
+            b.draw();
+        } finally {
+            if (shader) ShaderProgram.unbind();
+        }
+        try (TechniqueLight light = TechniqueLight.begin(t)) {
+            if (id == ObserverClock.EXPOSURE) shutter(light, t, flash);
+            else if (id == ObserverClock.VOLLEY) {
+                lanes(light, t);
+                volley(light, eye, g, t, angle);
+            } else arcs(light, t, id);
+        }
+    }
+
+    /** A single ribbon lies flat against the paving, including at a grazing camera angle. */
+    private static void mark(TechniqueLight light, int style, int rgb, double alpha, double x, double z, double u,
+        double v, double width) {
+        double k = width / Math.max(.0001, Math.hypot(x - u, z - v));
+        double a = (v - z) * k, c = (x - u) * k;
+        light.vertex(style, rgb, alpha, x + a, FLOOR, z + c, 0, 1);
+        light.vertex(style, rgb, alpha, x - a, FLOOR, z - c, 0, -1);
+        light.vertex(style, rgb, alpha, u - a, FLOOR, v - c, 1, -1);
+        light.vertex(style, rgb, alpha, u + a, FLOOR, v + c, 1, 1);
+    }
+
+    /** One set of UVs across an arc avoids a bead of light at each tessellation seam. */
+    static void arc(TechniqueLight light, int rgb, double alpha, double from, double to, double r, double width,
+        double y, int steps) {
+        double x = Math.sin(from), z = Math.cos(from);
+        for (int i = 1; i <= steps; i++) {
+            double u = (double) (i - 1) / steps, v = (double) i / steps, a = from + (to - from) * v;
+            double dx = Math.sin(a), dz = Math.cos(a);
+            light.vertex(EDGE, rgb, alpha, x * (r - width), y, z * (r - width), u, -1);
+            light.vertex(EDGE, rgb, alpha, x * (r + width), y, z * (r + width), u, 1);
+            light.vertex(EDGE, rgb, alpha, dx * (r + width), y, dz * (r + width), v, 1);
+            light.vertex(EDGE, rgb, alpha, dx * (r - width), y, dz * (r - width), v, -1);
+            x = dx;
+            z = dz;
+        }
+    }
+
+    private void shutter(TechniqueLight light, double t, double flash) {
+        double r = ObserverPattern.APERTURE;
+        double open = smooth(t, 61, 44);
+        // A camera flash in the iris, then the afterimage on the locked floor as the shutter closes.
+        if (flash > 0) light.pulse(ICE, 1.08 * flash, optic.x, optic.y, optic.z, 1.17, 2.47);
+        if (t >= 44 && t < 51) light.pulse(PEARL, .93 * smooth(t, 51, 44), 0, .29, 0, 1.36, 2.85);
+        arc(light, PEARL, .81 * open, 0, TAU, r - .04, .21, FLOOR, 72);
+        if (t < 45) arc(light, CRIMSON, .92, 0, TAU * Math.min(1, t / 44), r - .28, .29, FLOOR, 72);
+        double q = r * (1 - smooth(t, 11, 44));
+        for (int i = 0; i < 8; i++) {
+            double a = i * TAU / 8 - .048 * t, x = r * Math.sin(a), z = r * Math.cos(a);
+            mark(light, EDGE, PEARL, .7 * open, x, z, Math.sin(a + .6) * q, Math.cos(a + .6) * q, .19);
+            arc(light, ICE, .7 * open, a - .087, a + .087, r + .26, .29, FLOOR, 4);
+        }
+    }
+
+    private void arcs(TechniqueLight light, double t, int skill) {
+        boolean sweep = skill == ObserverClock.GAZE;
+        double outer = sweep ? ObserverPattern.GAZE_MAX : ObserverPattern.outer(t);
+        double inner = sweep ? ObserverPattern.GAZE_MIN : outer - ObserverPattern.DEPTH;
+        double half = toRadians(sweep ? ObserverPattern.HALF_GAZE : ObserverPattern.HALF_LEAF);
+        int at = ObserverClock.contact(skill, 0);
+        double wake = smooth(t, at - 11, at);
+        for (int i = 0; i < (sweep ? 1 : 8); i++) {
+            double axis = sweep ? toRadians(ObserverPattern.sweep(t)) : i * TAU / 8;
+            double a = axis - half, b = axis + half;
+            if (light == null) {
+                color(sweep ? 0xd13d4b : 0x913644, .24 + .19 * wake);
+                sector(a, b, inner, outer, .046, 12);
+                continue;
+            }
+            arc(light, 0xff997e, .88, a, b, inner + .1, .37, FLOOR, 12);
+            arc(light, CRIMSON, .76, a, b, outer - .08, .26, FLOOR, 12);
+            if (t < at) {
+                // Keep the direction cue within the blade. The gaps between adjacent leaves remain clear.
+                double q = t % 14 / 14, pulse = .84 * Math.sin(Math.PI * q);
+                if (sweep) {
+                    double heading = axis + (.98 * q - .39) * half;
+                    arrow(light, heading, 14, true, pulse);
+                    arrow(light, heading, 21, true, pulse);
+                } else arrow(light, axis, outer - 1.21 - 3.36 * q, false, pulse);
+            }
+            for (int sign = -1; sign <= 1; sign += 2) {
+                double x = Math.sin(axis + sign * half), z = Math.cos(axis + sign * half);
+                mark(light, EDGE, PEARL, .72, x * inner, z * inner, x * outer, z * outer, .18);
+            }
+            if (sweep) gaze(light, axis, inner, outer, wake);
+        }
+    }
+
+    private void gaze(TechniqueLight light, double axis, double inner, double outer, double wake) {
+        double x = Math.sin(axis), z = Math.cos(axis), r = (inner + outer) * .5;
+        // The eye focuses halfway down the real sweep. The second light grazes the paving along that bearing.
+        double power = .3 + .57 * wake;
+        light.tube(RAY, 0xff8059, power, x * r, .18, z * r, optic.x, optic.y, optic.z, .64, 2);
+        light.tube(RAY, CRIMSON, power, x * inner, .14, z * inner, x * outer, .14, z * outer, .49, 1.35);
+        light.pulse(0xffba74, power, x * r, .28, z * r, .84, 2.2);
+    }
+
+    private static void arrow(TechniqueLight light, double angle, double radius, boolean across, double alpha) {
+        double x = Math.sin(angle), z = Math.cos(angle);
+        double dx = across ? z : -x, dz = across ? -x : -z;
+        for (int sign = -1; sign <= 1; sign += 2) {
+            mark(
+                light,
+                EDGE,
+                PEARL,
+                alpha,
+                x * radius,
+                z * radius,
+                x * radius - dx * .62 + sign * dz * .47,
+                z * radius - dz * .62 - sign * dx * .47,
+                .2);
+        }
+    }
+
+    /** Every row keeps its full 2 by 6 footprint. The twin glints close on the locked column. */
+    private static void lanes(TechniqueLight light, double t) {
+        double half = ObserverPattern.HALF_WIDTH, end = ObserverPattern.HALF_LENGTH;
+        for (int k = 0; k < 3; k++) {
+            int at = ObserverClock.contact(ObserverClock.VOLLEY, k), lock = ObserverClock.lock(ObserverClock.VOLLEY, k);
+            if (t < lock || t >= at + 1) continue;
+            double hot = smooth(t, at - 15, at), converge = smooth(t, lock, at);
+            for (int i = 0; i < 5; i++) {
+                double x = ObserverPattern.column(k, i);
+                if (light == null) {
+                    color(hot > .5 ? 0xb53550 : 0x664369, .22 + .19 * hot);
+                    strip(x, -end, x, end, half, .04);
+                    continue;
+                }
+                int rim = hot > .5 ? 0xffb097 : BLUE;
+                double slide = (end - .28) * (1 - converge);
+                for (int s = -1; s <= 1; s += 2) {
+                    // Thin lateral caustics leave the ends open. Only a short inward bevel marks each corner.
+                    double edge = x + s * (half - .05);
+                    mark(light, EDGE, rim, .56 + .26 * hot, edge, -end, edge, end, .18);
+                    for (int j = -1; j <= 1; j += 2) {
+                        mark(light, SPARK, rim, .72, edge, j * (end - .06), x + s * .22, j * (end - .06), .17);
+                    }
+                    mark(light, FLARE, ICE, .62 - .29 * hot, x - .62, s * slide, x + .62, s * slide, .31);
+                }
+                mark(light, FLARE, CRIMSON, .36 + .51 * hot, x, -end, x, end, .63);
+            }
+        }
+    }
+
+    /** A flight starts at the real mirror's kick and reaches the floor on the contact tick. */
+    static double travel(double age) {
+        return Math.pow(smooth(age, -12, 0), 1.6);
+    }
+
+    static void tip(Vector3d port, double x, double travel, Vector3d result) {
+        result.set(port.x + (x - port.x) * travel, TIP + (port.y - TIP) * (1 - travel), port.z * (1 - travel));
+    }
+
+    private void volley(TechniqueLight light, EntityOldEcho eye, CombatGeometry g, double t, double angle) {
+        double dx = eye.posX - g.x, dz = eye.posZ - g.z;
+        double across = dx * Math.cos(angle) - dz * Math.sin(angle),
+            along = dz * Math.cos(angle) + dx * Math.sin(angle);
+        for (int k = 0; k < 3; k++) {
+            int at = ObserverClock.contact(ObserverClock.VOLLEY, k);
+            double age = t - at;
+            if (age < -16 || age >= 13) continue;
+            double travel = travel(age), lag = travel - travel(age - 4);
+            // At most two lights per mirror. The next row starts charging as the previous impact fades.
+            double flash = smooth(age, -16, -12) * smooth(age, -5, -12);
+            for (int i = 0; i < 5; i++) {
+                double x = ObserverPattern.column(k, i);
+                if (flash > 0) {
+                    // The flash rides the recoiling mirror. The projectile keeps the original launch position.
+                    ObserverMotion.socket(i, t, nozzle)
+                        .add(across, 0, along);
+                    light.pulse(ICE, 1.11 * flash, nozzle.x, nozzle.y, nozzle.z, .86, 2.3);
+                }
+                if (travel > 0 && age < 4) {
+                    ObserverMotion.socket(i, at - 12, nozzle)
+                        .add(across, 0, along);
+                    tip(nozzle, x, travel, head);
+                    needle(light, x, travel, lag, age);
+                }
+                if (age >= 0) fracture(light, x, age, i + 5 * k);
+            }
+        }
+    }
+
+    private void needle(TechniqueLight light, double x, double travel, double lag, double age) {
+        double dx = nozzle.x - x, dy = nozzle.y - TIP, dz = nozzle.z;
+        double span = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (lag * span < .01) return;
+        // Colour separation belongs to the volume itself. The tail follows at most four ticks of the flight.
+        double back = Math.min(6.4 / span, lag);
+        double live = smooth(age, 4, 0) * smooth(travel * span, 0, .81);
+        light.tube(
+            PRISM,
+            ICE,
+            1.14 * live,
+            head.x,
+            head.y,
+            head.z,
+            head.x + dx * back,
+            head.y + dy * back,
+            head.z + dz * back,
+            .66,
+            1.88);
+    }
+
+    /** The first spark splits along the existing ground cut. Fragments retain their incoming momentum. */
+    private static void fracture(TechniqueLight light, double x, double age, int lane) {
+        double hot = smooth(age, 6, 0), q = age / 13, fade = smooth(q, 1, .24);
+        if (hot > 0) {
+            double end = ObserverPattern.HALF_LENGTH * (.23 + .77 * smooth(age, 0, 3));
+            light.pulse(0x7edcff, 1.14 * hot, x, .26, 0, .98, 2.48);
+            for (int s = -1; s <= 1; s += 2) mark(light, SPARK, BLUE, .69 * hot, x, s * end, x, 0, .26);
+        }
+        if (q <= 0) return;
+        for (int i = 0; i < 5; i++) {
+            double a = (i + lane * .23) * 2.39996;
+            double dx = Math.cos(a) * .96, dz = Math.sin(a) * 2.8;
+            double speed = 3.2 + .91 * (i % 4), tail = Math.max(0, q - .108);
+            double y = TIP + speed * q * (1 - q);
+            light.beam(
+                PRISM,
+                i % 3 == 0 ? LILAC : ICE,
+                .54 * fade,
+                x + dx * q,
+                y,
+                dz * q,
+                x + dx * tail,
+                TIP + speed * tail * (1 - tail),
+                dz * tail,
+                .12,
+                .17);
+        }
+    }
+}

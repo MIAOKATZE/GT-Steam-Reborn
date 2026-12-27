@@ -23,6 +23,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalGravity;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalTechniques;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.SceneBossSignal;
 
 import io.netty.buffer.ByteBuf;
@@ -52,7 +53,7 @@ class TechniqueBaselineTest {
     }
 
     @Test
-    void everyBookNumberAndTailSurvivesTheWireWithoutEnablingAnUnimplementedCast() throws IOException {
+    void allBookNumbersRoundTripWithoutGivingTheUnusedSlotAnAlias() throws IOException {
         int[] kinds = { SceneBossSignal.FOUNDRY, SceneBossSignal.HIVE, SceneBossSignal.KING,
             SceneBossSignal.CAUSAL_OBSERVER, SceneBossSignal.COURT };
         int[] palettes = { 0, 3, 2, 3, 4 };
@@ -68,10 +69,11 @@ class TechniqueBaselineTest {
                 JsonObject row = entry.getValue()
                     .getAsJsonObject();
                 edge.palette = palettes[boss];
-                edge.skill = Integer.parseInt(key.substring(1));
-                assertTrue(edge.skill <= TechniqueSlots.capacity(kinds[boss]), key);
-                if (!row.get("slot")
-                    .isJsonNull()) assertTrue(TechniqueSlots.playable(kinds[boss], n(row, "slot")), key);
+                int number = Integer.parseInt(key.substring(1));
+                edge.skill = n(row, "slot");
+                assertEquals(number, TechniqueSlots.book(kinds[boss], edge.skill), key);
+                assertEquals(edge.skill, TechniqueSlots.slot(kinds[boss], number), key);
+                assertTrue(TechniqueSlots.playable(kinds[boss], edge.skill), key);
                 for (int duration : new int[] { n(row, "len"), 2400, 2401 }) {
                     edge.duration = duration;
                     edge.toBytes(buffer.clear());
@@ -85,10 +87,12 @@ class TechniqueBaselineTest {
         } finally {
             buffer.release();
         }
-        assertFalse(TechniqueSlots.playable(SceneBossSignal.KING, 12));
-        assertFalse(TechniqueSlots.playable(SceneBossSignal.COURT, 9));
-        assertFalse(TechniqueSlots.playable(SceneBossSignal.HIVE, 11));
-        assertFalse(TechniqueSlots.playable(SceneBossSignal.CAUSAL_OBSERVER, 10));
+        assertFalse(TechniqueSlots.playable(SceneBossSignal.KING, 11));
+        assertEquals(0, TechniqueSlots.slot(SceneBossSignal.KING, 10));
+        for (int kind : kinds) {
+            assertFalse(TechniqueSlots.playable(kind, 0));
+            assertFalse(TechniqueSlots.playable(kind, TechniqueSlots.capacity(kind) + 1));
+        }
     }
 
     @Test
@@ -160,15 +164,13 @@ class TechniqueBaselineTest {
     }
 
     @Test
-    void compareOnlyImplementedSlotsAgainstTheirServerClocksAndContactPredicates() throws IOException {
+    void compareAllSlotsAgainstTheirServerClocksAndContactPredicates() throws IOException {
         JsonObject book = book();
         Set<String> slots = new HashSet<>();
         int beats = 0, samples = 0;
         for (Map.Entry<String, JsonElement> entry : book.entrySet()) {
             JsonObject m = entry.getValue()
                 .getAsJsonObject();
-            if (m.get("slot")
-                .isJsonNull()) continue;
             String key = entry.getKey();
             int id = n(m, "slot");
             assertTrue(slots.add(key.substring(0, 1) + id), key);
@@ -180,19 +182,24 @@ class TechniqueBaselineTest {
                 beats++;
             }
         }
-        assertEquals(9, slots.size());
-        assertEquals(15, beats);
+        assertEquals(62, slots.size());
+        assertEquals(105, beats);
         assertEquals(77 * 72 * 16, samples);
     }
 
     private static void checkClock(String key, JsonObject m, JsonObject e, int id, int beat) {
-        int tick, end, amount, warning = 0;
+        int tick, end, amount, through, warning = 0, phase = n(m, "p");
+        String clip;
         String kind = "物理";
-        switch (key) {
-            case "F1", "F3", "F11" -> {
+        switch (key.charAt(0)) {
+            case 'F' -> {
+                clip = FoundryClock.clip(id);
+                assertTrue(FoundryCombat.unlocked(phase, id), key);
+                assertFalse(FoundryCombat.unlocked(phase - 1, id), key);
+                through = FoundryClock.through(id);
                 tick = FoundryClock.contact(id, beat);
                 end = FoundryClock.end(id);
-                if (id == 1) {
+                if (m.has("fire")) {
                     JsonObject fire = m.getAsJsonObject("fire");
                     assertEquals(n(fire, "damage"), FoundryClock.EMBER_DAMAGE);
                     assertEquals(n(fire, "interval"), FoundryClock.EMBER_INTERVAL);
@@ -200,59 +207,76 @@ class TechniqueBaselineTest {
                 } else if (id == 2) assertEquals(n(m, "missExposure"), FoundryClock.EXPOSED);
                 amount = EchoIndustrialCombat.amount(false, id, beat, n(m, "p"));
             }
-            case "H2" -> {
+            case 'H' -> {
+                clip = HiveClock.clip(id);
+                assertTrue(HiveCombat.unlocked(phase, id), key);
+                assertFalse(HiveCombat.unlocked(phase - 1, id), key);
                 tick = HiveClock.contact(id, beat);
+                through = switch (id) {
+                    case 5, 6, 9, 11, 13 -> tick + HiveClock.span(id, beat, 1) - 1;
+                    // The reference illustrates a 160-tick chorus. Killing the last ally releases the shield.
+                    case 10 -> tick + 159;
+                    default -> tick;
+                };
                 end = HiveClock.end(id);
-                warning = tick - HiveClock.WARNING;
+                warning = tick - HiveClock.span(id, beat, 0);
                 amount = EchoIndustrialCombat.amount(true, id, beat, n(m, "p"));
             }
-            case "K3" -> {
-                tick = RoyalGravity.contact(beat);
-                end = RoyalGravity.END + 1;
-                amount = RoyalGravity.amount(id, beat);
-                kind = "魔法";
-                if (beat == 1) {
-                    warning = RoyalGravity.FIRST;
-                    assertEquals("captive", label(e, "lock"));
+            case 'K' -> {
+                clip = RoyalTechniques.clip(id);
+                assertEquals(phase, RoyalTechniques.phase(id), key);
+                tick = RoyalTechniques.impact(id, beat);
+                through = RoyalTechniques.end(id, beat);
+                warning = RoyalTechniques.warning(id, beat);
+                end = RoyalTechniques.length(id);
+                amount = RoyalTechniques.amount(id, beat);
+                kind = RoyalTechniques.physical(id, beat) ? "物理" : "魔法";
+                if (key.equals("K3")) {
+                    if (beat == 1) {
+                        warning = RoyalGravity.FIRST;
+                        assertEquals("captive", label(e, "lock"));
+                    }
+                    int first = RoyalGravity.FIRST;
+                    assertEquals(n(m, "turn"), first + RoyalGravity.APEX);
+                    assertEquals(n(m, "inverted"), first + RoyalGravity.INVERTED);
+                    assertEquals(n(m, "fall"), first + RoyalGravity.FALL);
+                    assertEquals(n(m, "righting"), first + RoyalGravity.RIGHTING);
+                    assertEquals(n(m, "upright"), first + RoyalGravity.UPRIGHT);
+                    assertEquals(n(m, "protection"), RoyalGravity.PROTECTION);
+                    assertEquals(
+                        m.get("height")
+                            .getAsDouble(),
+                        RoyalGravity.HEIGHT);
+                } else if (key.equals("K11")) {
+                    if (beat == 4) assertEquals("captiveOrArea", label(e, "lock"));
+                    assertEquals(n(m, "high"), RoyalGravity.HIGH);
+                    assertEquals(n(m, "sealed"), RoyalGravity.SEALED);
+                    assertEquals(n(m, "height"), RoyalGravity.verdictHeight(RoyalGravity.HIGH, 0));
                 }
-                int first = RoyalGravity.FIRST;
-                assertEquals(n(m, "turn"), first + RoyalGravity.APEX);
-                assertEquals(n(m, "inverted"), first + RoyalGravity.INVERTED);
-                assertEquals(n(m, "fall"), first + RoyalGravity.FALL);
-                assertEquals(n(m, "righting"), first + RoyalGravity.RIGHTING);
-                assertEquals(n(m, "upright"), first + RoyalGravity.UPRIGHT);
-                assertEquals(n(m, "protection"), RoyalGravity.PROTECTION);
-                assertEquals(
-                    m.get("height")
-                        .getAsDouble(),
-                    RoyalGravity.HEIGHT);
             }
-            case "K11" -> {
-                tick = RoyalGravity.verdict(beat);
-                end = RoyalGravity.VERDICT_END + 1;
-                warning = RoyalGravity.warning(beat);
-                amount = RoyalGravity.amount(id, beat);
-                if (beat == 3) kind = "魔法";
-                if (beat == 4) assertEquals("captiveOrArea", label(e, "lock"));
-                assertEquals(n(m, "high"), RoyalGravity.HIGH);
-                assertEquals(n(m, "sealed"), RoyalGravity.SEALED);
-                assertEquals(n(m, "height"), RoyalGravity.verdictHeight(RoyalGravity.HIGH, 0));
-            }
-            case "M4" -> {
+            case 'M' -> {
+                clip = ObserverClock.clip(id);
+                assertEquals(phase, ObserverClock.phase(id), key);
                 tick = ObserverClock.contact(id, beat);
                 end = ObserverClock.end(id);
+                through = id == ObserverClock.VOLLEY ? tick : ObserverClock.last(id);
                 warning = ObserverClock.lock(id, beat);
-                amount = ObserverClock.BLADE_DAMAGE;
+                amount = ObserverClock.amount(id, beat);
                 kind = "间接魔法";
-                assertEquals("actor", label(e, "lock"));
-                assertEquals(n(m, "visual"), ObserverClock.DRAW);
+                if (ObserverClock.causal(id)) {
+                    assertEquals("actor", label(e, "lock"));
+                    assertEquals(n(m, "visual"), tick + ObserverClock.AFTER, key);
+                }
             }
-            case "C4", "C11" -> {
+            case 'C' -> {
+                clip = CourtClock.clip(id);
+                assertEquals(phase, CourtClock.phase(id), key);
+                through = CourtClock.through(id, beat);
                 tick = CourtClock.contact(id, beat);
                 end = CourtClock.end(id);
-                warning = CourtClock.WARNING;
+                warning = beat > 0 ? CourtClock.contact(id, beat - 1) : CourtClock.WARNING;
                 kind = "间接魔法";
-                amount = id == CourtClock.FOLD ? CourtClock.FOLD_DAMAGE : CourtClock.STASIS_DAMAGE;
+                amount = CourtClock.damage(id, beat);
                 if (id == CourtClock.STASIS) {
                     assertEquals("lifeAtStop", label(e, "lock"));
                     assertEquals(n(m, "cooldown"), CourtClock.COOLDOWN);
@@ -262,8 +286,7 @@ class TechniqueBaselineTest {
             }
             default -> throw new AssertionError("Unexpected implementation slot " + key);
         }
-        int through = key.equals("F3") ? tick + FoundryClock.CHARGE_STEPS
-            : key.equals("C4") ? CourtClock.FOLD_LAST : tick;
+        assertEquals(label(m, "clip"), clip, key);
         assertEquals(n(e, "a"), warning, key);
         assertEquals(n(e, "t"), tick, key);
         assertEquals(n(e, "b"), through, key);
@@ -274,6 +297,13 @@ class TechniqueBaselineTest {
 
     /** Guide disks for locked people are never treated as damage zones. Check the union's real disk only. */
     private static int checkZones(String key, JsonObject event, int id, int beat) {
+        // These chambers have a body-independent analytic surface. Moving and bound attacks run in the MC fixtures.
+        switch (key) {
+            case "F1", "F3", "F11", "H2", "K3", "K11", "C4" -> {}
+            default -> {
+                return 0;
+            }
+        }
         String lock = label(event, "lock");
         if (!lock.equals("area") && !lock.equals("captiveOrArea")) return 0;
         int samples = 0;

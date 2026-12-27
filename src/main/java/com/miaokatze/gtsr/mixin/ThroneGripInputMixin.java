@@ -24,7 +24,7 @@ public abstract class ThroneGripInputMixin {
         if (player != Minecraft.getMinecraft().thePlayer) return;
         if (CourtStasisView.restrain(player)) return;
         if (!GravityView.held(player)) {
-            GravityView.press(player);
+            GravityView.drift(player);
             return;
         }
         player.moveForward = player.moveStrafing = 0;

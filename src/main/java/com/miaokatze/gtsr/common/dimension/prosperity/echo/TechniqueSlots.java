@@ -6,15 +6,33 @@ package com.miaokatze.gtsr.common.dimension.prosperity.echo;
 import net.minecraft.entity.Entity;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalTechniques;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.SceneBossSignal;
 
-/** Reserved book numbers can round-trip without being aliases for older, playable slots. */
+/** The book and the persistent entity slots have different ordering. Zero denotes idle or an omitted page. */
 public final class TechniqueSlots {
 
     /** Longest independent timer is the hive chorus cooldown. Holds use the much shorter per-skill clocks. */
     public static final int MAX_TICKS = 120 * 20;
 
+    private static final int[] KING_BOOK = { 0, 1, 2, 8, 4, 5, 7, 6, 3, 9, 11, 0, 12 };
+
     private TechniqueSlots() {}
+
+    public static int book(int kind, int slot) {
+        if (slot <= 0 || slot > capacity(kind)) return 0;
+        if (kind == SceneBossSignal.KING) return KING_BOOK[slot];
+        if (kind == SceneBossSignal.FOUNDRY && (slot == 2 || slot == 3)) return 5 - slot;
+        return slot;
+    }
+
+    public static int slot(int kind, int book) {
+        if (kind != SceneBossSignal.KING) return book(kind, book);
+        if (book > 0) {
+            for (int i = 1; i < KING_BOOK.length; i++) if (KING_BOOK[i] == book) return i;
+        }
+        return 0;
+    }
 
     public static int capacity(int kind) {
         return switch (kind) {
@@ -31,7 +49,7 @@ public final class TechniqueSlots {
         return switch (kind) {
             case SceneBossSignal.FOUNDRY -> FoundryClock.end(id) > 0;
             case SceneBossSignal.HIVE -> HiveClock.end(id) > 0;
-            case SceneBossSignal.KING -> id <= EntitySilentKing.SKILL_VERDICT;
+            case SceneBossSignal.KING -> RoyalTechniques.length(id) > 0;
             case SceneBossSignal.CAUSAL_OBSERVER -> ObserverClock.end(id) > 0;
             case SceneBossSignal.COURT -> CourtClock.end(id) > 0;
             default -> false;
@@ -44,7 +62,7 @@ public final class TechniqueSlots {
         return source instanceof EntityOldEcho echo && playable(kind(echo.getKind()), id);
     }
 
-    static int kind(EchoKind echo) {
+    public static int kind(EchoKind echo) {
         return switch (echo) {
             case DC02 -> SceneBossSignal.FOUNDRY;
             case DC08 -> SceneBossSignal.HIVE;
@@ -65,6 +83,6 @@ public final class TechniqueSlots {
             case 4 -> SceneBossSignal.COURT;
             default -> 0;
         };
-        return id > 0 && id <= capacity(kind);
+        return book(kind, id) != 0;
     }
 }

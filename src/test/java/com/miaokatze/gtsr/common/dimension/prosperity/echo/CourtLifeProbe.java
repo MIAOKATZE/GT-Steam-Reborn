@@ -13,14 +13,32 @@ import net.minecraft.entity.DataWatcher;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.player.PlayerCapabilities;
+import net.minecraft.potion.Potion;
+import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.DamageSource;
 
+import com.miaokatze.gtsr.mixin.WeaponDamageAccess;
+
 /** An accepting, fully absorbing target. The final ordinary hit can optionally be lethal. */
-final class CourtLifeProbe extends EntityPlayerMP {
+final class CourtLifeProbe extends EntityPlayerMP implements WeaponDamageAccess {
+
+    boolean nativeWindow;
+    float accepted;
+
+    @Override
+    public float gtsr$getLastDamage() {
+        return lastDamage;
+    }
+
+    @Override
+    public void gtsr$setLastDamage(float damage) {
+        lastDamage = damage;
+    }
 
     private boolean cancel, lethal;
     private EntityOldEcho encounter;
+    private PotionEffect slow;
     int deaths, paid, ordinary;
 
     private CourtLifeProbe() {
@@ -73,8 +91,36 @@ final class CourtLifeProbe extends EntityPlayerMP {
     }
 
     @Override
+    public void addPotionEffect(PotionEffect effect) {
+        check(effect.getPotionID() == Potion.moveSlowdown.id, "unexpected potion");
+        if (slow == null) slow = effect;
+        else slow.combine(effect);
+    }
+
+    @Override
+    public PotionEffect getActivePotionEffect(Potion kind) {
+        return kind == Potion.moveSlowdown ? slow : null;
+    }
+
+    @Override
+    public void removePotionEffect(int kind) {
+        if (kind == Potion.moveSlowdown.id) slow = null;
+    }
+
+    void advanceEffects() {
+        if (slow != null && !slow.onUpdate(this)) slow = null;
+    }
+
+    @Override
     public boolean attackEntityFrom(DamageSource source, float amount) {
-        if (encounter != null && encounter.getSkillId() != CourtClock.STASIS) {
+        if (nativeWindow) {
+            if (hurtResistantTime > 10 && amount <= lastDamage) return false;
+            accepted += hurtResistantTime > 10 ? amount - lastDamage : amount;
+            if (hurtResistantTime <= 10) hurtResistantTime = 20;
+            lastDamage = amount;
+            return true;
+        }
+        if (encounter != null && (encounter.getSkillId() != CourtClock.STASIS || amount != CourtClock.STASIS_DAMAGE)) {
             ordinary++;
             return true;
         }

@@ -2,7 +2,7 @@
 # Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.
 """Build the finite combat layers. Requires ToolGT-音效工程, NumPy, SciPy and soundfile >= 0.13.
 
-By default, regenerate in memory and verify the checked-in sounds. --write publishes only these eight layers.
+By default, regenerate in memory and verify the checked-in sounds. --write publishes only the listed layers.
 --masters points to the local lossless production bank, never to shipped Oggs. --report writes measurements.
 """
 from argparse import ArgumentParser
@@ -25,7 +25,9 @@ from audio_engine import RATE, CRC
 from studio import authored, render
 
 BANK = ('colossus.bedrock', 'colossus.buckle', 'king.weight', 'king.plunge',
-        'entity.do-01.shale', 'hive.vesicle', 'entity.do-02.blade', 'entity.do-01.hush')
+        'entity.do-01.shale', 'hive.vesicle', 'entity.do-02.blade', 'entity.do-01.hush',
+        'colossus.vice', 'colossus.overload', 'colossus.pressure', 'colossus.rail',
+        'hive.shell', 'king.knuckle', 'entity.do-02.shutter', 'entity.do-01.rend')
 
 
 def encode(pcm, quality):
@@ -168,6 +170,96 @@ def layers():
         add(x,i,.19*strike[::-1])
     x += .18*signal.fftconvolve(x[::-1],room)[:len(x)][::-1]
     yield finish(x*np.minimum(1, t/.04),0,.47), 3.1
+
+    # Short gestures for the second set of techniques. Each action starts and ends at a mechanical stop.
+    # They may be interrupted or reprised at different pitches. None contains a delayed damage cue.
+    latch = contact('铸铁棘爪', 482, [(0,-51,5600,1.34), (1,-2,4800,1.38), (8,-7,930,.74),
+                              (29,-19,671,.62), (38,-5,2410,1.18), (69,-22,480,.68), (112,-58,211,.79)])
+    grain = contact('薄壳回弹', 845, [(0,-42,6100,1.2), (1,-1,3200,1.14), (4,-4,670,1.31),
+                              (6,-19,1590,.89), (9,-11,4600,1.19), (23,-27,840,.89), (49,-53,360,.63)])
+    oak = contact('木榫受压', 257, [(0,-51,3900,1.15), (1,-4,1800,.91), (7,-1,405,.68),
+                              (15,-12,216,.8), (25,-9,980,1.3), (62,-33,901,.84), (99,-60,342,.66)])
+
+    def grains(target, atom, strikes):
+        for time, gain, ratio in strikes:
+            add(target, time, gain * signal.resample(atom, round(ratio * len(atom))))
+
+    # Two sets of three armour shutters. Diagonal groups lock in opposing directions.
+    t = samples(.78)
+    y = air(t,85,590) + .34*air(t,1430,6130)
+    y *= np.interp(t,[0,.008,.15,.40,.46,.64,.8],[0,.27,.6,.11,.74,.57,0])
+    for i,sec in enumerate([.004,.094,.175,.398,.464,.521]):
+        speed = [.78,.96,1.13,1.1,1.21,1.44][i]
+        grains(y,latch,[(sec,.84,speed)])
+        add(y,sec,.66*body(t,340/speed,105/speed,.026,.107))
+        add(y,sec,.14*np.sin(2*np.pi*(1530*t+39*t*t))*np.exp(-t/.058))
+    yield finish(y,.19,.55), 1.55
+
+    # Iron pouring through an open gate. Short crackles travel over a pressure growl.
+    t = samples(1.08)
+    y = .85*air(t,54,177) + .51*air(t,450,2360) + .24*air(t,5100,9460)
+    y += .31*np.sin(2*np.pi*(62*t+16*t*t+.15*np.sin(17*t)))
+    y *= np.interp(t,[0,.031,.27,.38,.68,.85,1.07],[0,.34,.63,.49,1,.31,0])
+    grains(y,grain,[(rng.uniform(.04,.92),rng.uniform(.07,.26),rng.uniform(.88,1.54)) for _ in range(59)])
+    add(y,.142,.31*body(t,245,67,.11,.32))
+    yield finish(y,.14,.49), 1.75
+
+    # One-way steam escape. The valve snaps open, the acoustic centre sinks as the tank empties.
+    t = samples(.69)
+    y = air(t,1750,7130)*np.exp(-t/.219) + .79*air(t,261,1380)*np.exp(-t/.379)
+    y += .67*air(t,62,239)*np.exp(-t/.48) + .15*body(t,843,234,.13,.26)
+    y *= np.minimum(1,t/.024)
+    add(y,.001,.58*latch)
+    yield finish(y,.15,.50), 2.4
+
+    # Tension travels along a wound cable. A tiny metallic tick rides every passing guide.
+    t = samples(.655)
+    v = 9*t + 19*t*t
+    y = .32*air(t,430,3150) + .69*air(t,96,481)
+    y *= .7 + .3*np.cos(2*np.pi*v)
+    for n,g in [(8.18,.19),(16.9,.11),(33.2,.052),(61.67,.036)]:
+        y += g*np.sin(2*np.pi*(n*v+.042*np.sin(73*t)))
+    y *= np.interp(t,[0,.018,.43,.63,.71],[0,.51,.86,.55,0])
+    grains(y,latch,[(sec,.35,.73-.39*sec) for sec in [.014,.118,.214,.296,.367,.421,.467,.503,.533]])
+    yield finish(y,.14,.52), 1.55
+
+    # A strain of chitin passes down a line of carapaces. A dry flutter opens into a broad air cavity.
+    t = samples(.64)
+    y = air(t,102,451) + .32*air(t,1460,3310)
+    y *= np.interp(t,[0,.022,.09,.31,.77],[0,.86,.24,.61,0]) * (.72+.28*np.sin(117*t+77*t*t))
+    y += .66*body(t,327,84,.046,.19) + .39*body(t,799,139,.023,.084)
+    grains(y,grain,[(i*.035+.018*rng.random(),.8*np.exp(-i/7),.75+.079*i) for i in range(12)])
+    for n in range(5):
+        v = 2*np.pi*(154*t-43*t*t)+.21*np.sin(81*t+1.7*n)
+        y += .064*np.sin(v*(1.56+.048*n))*np.exp(-t/.41)
+    yield finish(y,.26,.54), 1.55
+
+    # A knuckle on the throne. Three short body modes and one much softer, late reflection in the canopy.
+    t = samples(.595)
+    y = .98*body(t,166,73,.014,.176)+.67*body(t,355,201,.008,.112)
+    y += .33*body(t,859,460,.002,.051)+1.08*air(t,76,349)*np.exp(-t/.101)
+    grains(y,oak,[(.001,.86,.82),(.019,.32,1.24),(.182,.14,1.57)])
+    add(y,.069,.52*body(t,96,48,.044,.258))
+    yield finish(y,.23,.63), 1.55
+
+    # The shutter makes a glass-negative copy of its own contact just before it locks.
+    t = samples(.46)
+    y = .71*air(t,140,377)*np.exp(-t/.118)
+    grains(y,latch,[(.001,.81,.71),(.153,.41,.57)])
+    grains(y,grain[::-1],[(.024,.54,1.31),(.085,.73,1.44)])
+    for f,g in [(419,.34),(1133,.21),(2620,.12),(5673,.043)]:
+        y += g*np.sin(2*np.pi*f*(t+.0016*np.sin(21*t)))*np.exp(-t/.169)
+    add(y,.149,.47*body(t,719,146,.024,.090))
+    yield finish(y,.23,.54), 1.75
+
+    # A shear across many strata. Keep the small leading impulse separate from the delayed pressure step.
+    t = samples(.98)
+    y = 1.18*air(t,49,187)*np.exp(-t/.42) + .49*air(t,217,1840)*np.exp(-t/.21)
+    y += .89*body(t,312,59,.023,.29) + .46*body(t,79,38,.21,.37)
+    grains(y,splinter,[(.001,.65,.81),(.027,.7,.61),(.041,.54,1.13),(.098,.37,1.6)])
+    for n in range(7):
+        add(y,.079+n*.076,(.42-.044*n)*air(t,59,1980)*np.exp(-t/.088))
+    yield finish(y,.26,.59), 1.55
 
 
 def db(energy):

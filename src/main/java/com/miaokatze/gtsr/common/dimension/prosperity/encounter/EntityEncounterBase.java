@@ -21,7 +21,7 @@ public abstract class EntityEncounterBase extends EntityCreature
     protected double anchorX, anchorY, anchorZ;
     Battlefield battlefield;
     private int battleRound;
-    private int serverCastAge;
+    private int serverCastAge, clientDeathAge;
     private int clientStamp, clientAge;
     private long resetAt = -1;
     private boolean roundAttached, resumeRound;
@@ -31,6 +31,25 @@ public abstract class EntityEncounterBase extends EntityCreature
     public EntityEncounterBase(World w) {
         super(w);
         func_110163_bv();
+    }
+
+    /** A routine sideways shove between allies can wait for their normal tracker tick. Keep both impulses. */
+    protected final void applyCrowdCollision(EntityEncounterBase other) {
+        boolean mine = isAirBorne, theirs = other.isAirBorne;
+        super.applyEntityCollision(other);
+        // Entity.addVelocity marks both bodies urgent. Never consume an earlier jump, hit or external push.
+        if (!worldObj.isRemote && canDeferPush() && other.canDeferPush()) {
+            isAirBorne = mine;
+            other.isAirBorne = theirs;
+        }
+    }
+
+    private boolean canDeferPush() {
+        return ridingEntity == null && riddenByEntity == null
+            && !isJumping
+            && hurtTime == 0
+            && !velocityChanged
+            && isEntityAlive();
     }
 
     public boolean hasBattlefield() {
@@ -135,9 +154,9 @@ public abstract class EntityEncounterBase extends EntityCreature
     @Override
     public void playSound(String name, float volume, float pitch) {
         if (name != null && name.startsWith("gtsr:")) {
-            boolean hurt = name.endsWith(".hurt");
-            // Vanilla replays damage/death on status 2/3. The server already sent one positional cue to all listeners.
-            if (worldObj.isRemote && (hurt || name.endsWith(".death"))) return;
+            boolean hurt = name.endsWith(".hurt"), death = name.endsWith(".death");
+            // Vanilla replays damage/death on status 2/3. Only the server selects positional voices.
+            if (worldObj.isRemote && (hurt || death)) return;
             if (hurt) {
                 boolean boss = this instanceof EntitySilentKing
                     || this instanceof EntityOldEcho echo && echo.isMajorBoss();
@@ -150,8 +169,18 @@ public abstract class EntityEncounterBase extends EntityCreature
                     || this instanceof EntitySilentKing king && king.getSkillId() != 0) return;
                 volume *= .58F;
             } else lastAction = ticksExisted;
+            if (hurt || death) {
+                float gain = damageSoundGain(death);
+                if (gain == 0) return;
+                volume *= gain;
+            }
         }
         super.playSound(name, volume, pitch);
+    }
+
+    /** Already filtered for remote replays and this actor's wound cooldown. */
+    protected float damageSoundGain(boolean death) {
+        return 1;
     }
 
     private float damageFloor, projectileLoss;
@@ -210,7 +239,12 @@ public abstract class EntityEncounterBase extends EntityCreature
 
     /** Watched corpse age, also available to renderers when local deathTime lags. */
     public int getDeathAnimationTicks() {
-        return Math.max(deathTime, dataWatcher.getWatchableObjectInt(31));
+        if (!worldObj.isRemote) return deathTime;
+        int stamp = dataWatcher.getWatchableObjectInt(31);
+        if (stamp >= 0) return clientDeathAge = Math.max(deathTime, stamp);
+        // Late trackers receive one timestamp, including the age already played before tracking began.
+        clientDeathAge = Math.max(clientDeathAge, readClock(stamp, worldObj.getTotalWorldTime()));
+        return Math.max(deathTime, clientDeathAge);
     }
 
     public int getDeathAnimationDuration() {
@@ -265,8 +299,19 @@ public abstract class EntityEncounterBase extends EntityCreature
         setDead();
     }
 
+    /** A wave of dying minions shares the world clock. Re-anchor on load, a discontinuity or each full second. */
+    static int corpseStamp(int previous, long now, int age) {
+        if (age <= 0 || age > 4095) return age;
+        if (previous < 0 && age - (previous & 4095) < 20 && readClock(previous, now) == age) return previous;
+        return encodeClock(now, age);
+    }
+
     protected void syncDeathAnimation() {
-        if (!worldObj.isRemote) dataWatcher.updateObject(31, deathTime);
+        if (!worldObj.isRemote) {
+            int stamp = dataWatcher.getWatchableObjectInt(31);
+            int next = corpseStamp(stamp, worldObj.getTotalWorldTime(), deathTime);
+            if (next != stamp) dataWatcher.updateObject(31, next);
+        }
         motionX = motionY = motionZ = 0;
         getNavigator().clearPathEntity();
     }

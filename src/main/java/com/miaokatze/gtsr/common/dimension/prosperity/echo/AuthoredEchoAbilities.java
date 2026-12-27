@@ -41,7 +41,7 @@ final class AuthoredEchoAbilities {
 
     static JsonObject profile(EchoKind kind) {
         kind = kind.canonical();
-        if (kind.isHeavy() || kind.isRitual()) return null;
+        if (!kind.isMinor()) return null;
         synchronized (PROFILES) {
             JsonObject p = PROFILES.get(kind.code);
             if (p != null) return p;
@@ -96,10 +96,16 @@ final class AuthoredEchoAbilities {
     }
 
     int cooldown(int index) {
-        return (int) number(skill(index), "cooldown", 80);
+        int ticks = (int) number(skill(index), "cooldown", 80);
+        if (owner.brood == null || !HiveBrood.enhanced(owner)) return ticks;
+        // The next attack starts after the full animation and recovery. Keep every authored contact frame.
+        int motion = duration(index);
+        return Math.max(1, Math.round(.8F * (motion + ticks)) - motion);
     }
 
     int spawnDuration() {
+        // The hive already owns a hatch, ascent or march. Do not replay an ordinary wild spawn afterwards.
+        if (HiveBrood.member(owner)) return 0;
         return (int) number(currentProfile().getAsJsonObject("spawn"), "duration", 40);
     }
 
@@ -258,7 +264,7 @@ final class AuthoredEchoAbilities {
                 + 90 * fraction;
         }
         if (mirror != null && owner.mirrorAge() == EntityOldEcho.MIRROR_WINDUP) {
-            boolean fired = EchoCombatProjectile.fire(
+            boolean fired = EchoCombatProjectile.fireTracked(
                 owner,
                 mirror.x,
                 originY + 2,
@@ -270,8 +276,7 @@ final class AuthoredEchoAbilities {
                 5,
                 mirror.radius,
                 0,
-                palette(),
-                null);
+                palette());
             if (fired) owner.playSound("gtsr:entity.di-10.return", 1.18F, 1);
             finishMirror(fired);
         }
@@ -431,6 +436,7 @@ final class AuthoredEchoAbilities {
             EntityPlayer p = (EntityPlayer) object;
             if (!p.isEntityAlive() || p.capabilities.disableDamage
                 || p.capabilities.isCreativeMode
+                || owner.hasBattlefield() && !owner.inBattlefield(p)
                 || Math.abs(p.posY - g.y) > 2
                 || !g.contains(p.posX, p.posY, p.posZ)
                 || !g.sharesFloor(owner.worldObj, p.posX, p.posY, p.posZ)

@@ -10,10 +10,55 @@ import org.joml.Vector3d;
 /** Pin the authored ram to an arena coordinate, with two sliding sleeves and a rigid striking face. */
 final class FoundryArm {
 
+    /** Bind-space bounds of the four rigid pieces. Read only their own corners, once when loading the mesh. */
+    static final class Shell {
+
+        final String bone;
+        final boolean left;
+        private final Vector3d low = new Vector3d(Double.POSITIVE_INFINITY);
+        private final Vector3d high = new Vector3d(Double.NEGATIVE_INFINITY);
+
+        Shell(RigMeshData mesh, String bone) {
+            this.bone = bone;
+            left = bone.endsWith("_l");
+            double[] v = mesh.positions();
+            int[] indices = mesh.groups()
+                .get(bone);
+            for (int i = 0; i < indices.length; i += 2) {
+                int j = 3 * indices[i];
+                low.set(Math.min(low.x, v[j]), Math.min(low.y, v[j + 1]), Math.min(low.z, v[j + 2]));
+                high.set(Math.max(high.x, v[j]), Math.max(high.y, v[j + 1]), Math.max(high.z, v[j + 2]));
+            }
+        }
+
+        /** Return to rig space before measuring the gap: the telescoping forearm has non-uniform scale. */
+        double gap(Matrix4d world, Vector3d eye, Matrix4d inverse, Vector3d closest) {
+            world.invertAffine(inverse)
+                .transformPosition(eye, closest);
+            closest.max(low)
+                .min(high);
+            return world.transformPosition(closest)
+                .distance(eye);
+        }
+    }
+
+    static Shell[] shells(RigMeshData mesh) {
+        return mesh.groups()
+            .keySet()
+            .stream()
+            .filter(name -> switch (name) {
+            case "forearm_l", "hand_l", "breaker_l", "ram_l", "forearm_r", "hand_r", "breaker_r", "ram_r" -> true;
+            default -> false;
+            })
+            .map(name -> new Shell(mesh, name))
+            .toArray(Shell[]::new);
+    }
+
     private final Vector3d hand = new Vector3d(), elbow = new Vector3d(), upper = new Vector3d();
     private final Vector3d pivot = new Vector3d(), axis = new Vector3d(), normal = new Vector3d();
     private final Quaterniond turn = new Quaterniond();
     private double yaw, pitch, bank, hook;
+    private boolean swinging;
     boolean active, detached;
 
     void target(double x, double y, double z, double yaw, double pitch, double bank) {
@@ -22,12 +67,26 @@ final class FoundryArm {
         this.yaw = yaw;
         this.pitch = pitch;
         this.bank = bank;
+        swinging = false;
         active = true;
     }
 
     void detach(double hook) {
         detached = true;
         this.hook = hook;
+    }
+
+    /** Turn the severed sleeve with the striking head, so the cable stays on the inboard socket. */
+    void swing(double hook) {
+        detach(hook);
+        swinging = true;
+    }
+
+    boolean anchors(Vector3d root, Vector3d end) {
+        if (!active || !detached) return false;
+        root.set(upper);
+        end.set(elbow);
+        return true;
     }
 
     void arm(Matrix4d parent, Matrix4d out, int side, double floor) {
@@ -45,10 +104,15 @@ final class FoundryArm {
             .fma(.47 * length, axis)
             .fma(bow, normal);
         if (detached) {
-            // During the extraction the broken left forearm leaves the upper arm on the chassis.
+            // Only the left forearm and its tooling leave the chassis.
             upper.set(pivot)
                 .add(1.11, -2.88, -1.06);
-            elbow.set(hand)
+            if (swinging) {
+                upper.y = Math.max(1.2, upper.y);
+                elbow.set(-.64 * (1 - hook), 2.83 - 2.51 * hook, 1.46 + 1.25 * hook)
+                    .rotateY(yaw)
+                    .add(hand);
+            } else elbow.set(hand)
                 .add(-.64, 2.83 - 2.51 * hook, 1.46);
         } else upper.set(elbow);
         sleeve(parent, out, pivot, upper, side, 3.4, .10);

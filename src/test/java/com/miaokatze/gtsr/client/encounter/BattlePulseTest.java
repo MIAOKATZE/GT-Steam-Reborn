@@ -11,9 +11,8 @@ import org.junit.jupiter.api.Test;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
-import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalCrush;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalGravity;
-import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalSilence;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalTechniques;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.SceneBossSignal;
 
 class BattlePulseTest {
@@ -28,36 +27,34 @@ class BattlePulseTest {
     }
 
     @Test
-    void hiveRepliesDrawInThenResolveOnceWithoutPulsingThroughMissingVoices() {
+    void hiveProtectionBreathesOnceAndSpawningAnArmyNeverShakesTheCamera() {
         begin();
         for (int i = 0; i < 40; i++) pulse.tick(scene);
-        pulse.hive(10, 1, 1, -4);
+        pulse.hive(10, 0, 1, -4);
         pulse.tick(scene);
-        float first = pulse.widen(.85F);
-        assertTrue(first < 0 && pulse.roll(.85F) < 0);
+        assertTrue(pulse.widen(.85F) < 0);
+        assertEquals(0, pulse.lift(.85F));
+        assertEquals(0, pulse.roll(.85F));
         for (int i = 0; i < 24; i++) pulse.tick(scene);
         assertFalse(pulse.moving());
-        pulse.hive(10, 5, 1, 4);
-        pulse.tick(scene);
-        assertTrue(pulse.widen(.85F) < first && pulse.roll(.85F) > 0);
-        pulse.hive(10, 6, 1, -4);
-        pulse.tick(scene);
-        assertTrue(pulse.widen(.85F) > 2.5F);
-        assertEquals(0, pulse.roll(.85F));
-        for (int i = 0; i < 12; i++) pulse.tick(scene);
-        pulse.hive(10, 7, 1, 1);
+        for (int id : new int[] { 1, 5, 7, 8, 11, 12, 13 })
+            for (int beat = 0; beat < 5; beat++) pulse.hive(id, beat, 1, -4);
+        pulse.hive(10, 1, 1, 4);
         pulse.hive(6, 0, 0, 1);
         pulse.tick(scene);
         assertFalse(pulse.moving());
+        pulse.hive(14, 2, 1, -3);
+        pulse.tick(scene);
+        assertTrue(pulse.widen(.85F) > 1 && pulse.lift(.85F) > 0);
     }
 
     @Test
     void silkUsesStrongerWallOnlyAndWingsBankFromTheirActualSide() {
         begin();
         for (int i = 0; i < 40; i++) pulse.tick(scene);
-        pulse.hive(9, 2, .1, 5);
-        pulse.hive(9, 2, 1, -5);
-        pulse.hive(9, 2, .1, 5);
+        pulse.hive(9, 0, .1, 5);
+        pulse.hive(9, 0, 1, -5);
+        pulse.hive(9, 0, .1, 5);
         pulse.tick(scene);
         assertEquals(0, pulse.lift(.85F));
         assertTrue(pulse.roll(.85F) < 0 && pulse.widen(.85F) < 0);
@@ -71,30 +68,30 @@ class BattlePulseTest {
     }
 
     @Test
-    void eachFootprintResolvesBeforeTheNextAndGazeDoesNotBank() {
+    void observerReactsOnlyToRealWoundsAndKeepsGazeLevel() {
         begin();
         for (int i = 0; i < 40; i++) pulse.tick(scene);
-        float last = 0;
-        for (int step = 0; step < 5; step++) {
-            pulse.eye(7, step, 1, 8);
+        for (int id : new int[] { 2, 3, 9 }) pulse.eye(id, 0, 1, 8);
+        pulse.tick(scene);
+        assertFalse(pulse.moving());
+        for (int id : new int[] { 4, 5, 7, 11 }) {
+            pulse.eye(id, 0, 1, 0);
             pulse.tick(scene);
-            assertTrue(pulse.widen(.85F) < last);
-            last = pulse.widen(.85F);
+            assertTrue(pulse.impact(.85F) > 0);
             for (int t = 1; t < 12; t++) pulse.tick(scene);
+            pulse.eye(id, 1, 1, 0);
+            pulse.tick(scene);
             assertFalse(pulse.moving());
         }
-        pulse.eye(6, 1, 1, 10);
+        pulse.eye(8, 0, 1, 8);
         pulse.tick(scene);
         assertTrue(pulse.widen(.85F) < 0);
         assertEquals(0, pulse.roll(.85F));
         assertEquals(0, pulse.lift(.85F));
-        pulse.eye(8, 4, 1, 8);
-        pulse.tick(scene);
-        assertTrue(pulse.widen(.85F) > 2);
     }
 
     @Test
-    void courtSwingsOverAPlaneButBothFinalBladesShareOneUprightSeal() {
+    void courtSwingsOverAFoldButAllThreeFinalRiftsShareOneVerticalImpulse() {
         begin();
         for (int i = 0; i < 40; i++) pulse.tick(scene);
         pulse.court(4, 0, 1, -3.125);
@@ -103,17 +100,36 @@ class BattlePulseTest {
         assertEquals(0, pulse.lift(.85F));
         for (int i = 0; i < 8; i++) pulse.tick(scene);
         assertEquals(0, pulse.impact(0));
-        pulse.court(8, 2, .08, -3.125);
-        pulse.court(8, 3, 1, 3.125);
-        pulse.court(8, 2, .08, -3.125);
+        pulse.court(10, 2, .08, -3.125);
+        pulse.court(10, 3, 1, 3.125);
+        pulse.court(10, 4, .08, -3.125);
         pulse.tick(scene);
         assertEquals(.086F, pulse.lift(.85F), .001F);
         assertEquals(0, pulse.roll(.85F));
         assertEquals(2.32F, pulse.widen(.8F), .001F);
         for (int i = 0; i < 8; i++) pulse.tick(scene);
-        pulse.court(8, 4, 1, 1);
+        pulse.court(10, 5, 1, 1);
+        pulse.court(5, 0, 1, 1);
+        pulse.court(13, 0, 1, 1);
         pulse.tick(scene);
         assertEquals(0, pulse.impact(.8F));
+    }
+
+    @Test
+    void courtChecksTheActualShapeAtTheFirstContactOnly() {
+        CombatGeometry axis = new CombatGeometry(CombatGeometry.LINE, 10, 32, 0, 40, 0, 36, 0);
+        assertEquals(-1, BattlePulse.courtZone(6, 0, 90, axis, 10, 32, 0));
+        assertEquals(1, BattlePulse.courtZone(6, 0, 90, axis, 10, 32, -6));
+        assertEquals(-1, BattlePulse.courtZone(15, 0, 64, axis, 10, 32, -6));
+        assertEquals(1, BattlePulse.courtZone(15, 0, 64, axis, 10, 32, -14));
+        assertEquals(-1, BattlePulse.courtZone(15, 0, 64, axis, 24, 32, -14));
+        assertEquals(-1, BattlePulse.courtZone(15, 0, 82, axis, 21, 32, -14));
+        assertEquals(-1, BattlePulse.courtZone(12, 0, 58, axis, 24, 32, -4));
+        assertEquals(2, BattlePulse.courtZone(12, 0, 58, axis, 24, 32, -9));
+        assertEquals(-1, BattlePulse.courtZone(4, 0, 58, axis, 31, 32, 0));
+        assertEquals(0, BattlePulse.courtZone(4, 0, 58, axis, 12, 32, 0));
+        assertEquals(4, BattlePulse.courtZone(8, 4, 118, axis, 24, 32, 0));
+        assertEquals(-1, BattlePulse.courtZone(11, 0, 108, axis, 24, 32, 0));
     }
 
     @Test
@@ -135,9 +151,9 @@ class BattlePulseTest {
         pulse.tick(scene);
         double hammer = pulse.lift(.85F);
         assertTrue(hammer > .14);
-        pulse.foundry(6, 0, .32, 1);
-        pulse.foundry(6, 0, .9, -3);
-        pulse.foundry(6, 0, .68, 2);
+        pulse.foundry(4, 0, .32, 1);
+        pulse.foundry(4, 0, .9, -3);
+        pulse.foundry(4, 0, .68, 2);
         pulse.queue(1, 90);
         pulse.tick(scene);
         assertTrue(pulse.widen(.85F) < 0);
@@ -147,6 +163,39 @@ class BattlePulseTest {
         assertEquals(0, pulse.widen(.5F));
         assertEquals(0, pulse.lift(.5F));
         assertEquals(0, pulse.roll(.5F));
+    }
+
+    @Test
+    void furnaceSupportsAreSilentAndOnlyTheMovingFaceKicks() {
+        begin();
+        for (int i = 0; i < 40; i++) pulse.tick(scene);
+        for (int slot : new int[] { 3, 6, 7, 9 }) {
+            pulse.foundry(slot, 0, 1, 3);
+            pulse.tick(scene);
+            assertEquals(0, pulse.impact(.8F));
+        }
+        CombatGeometry origin = new CombatGeometry(CombatGeometry.LINE, 10, 32, 0, 11, 0, 0, 0);
+        assertEquals(0, BattlePulse.tooling(4, 62, origin, 17.8, 32, 0));
+        assertEquals(1, BattlePulse.tooling(4, 63, origin, 17.8, 32, 0));
+        assertEquals(0, BattlePulse.tooling(8, 73, origin, 19.99, 32, 0));
+        assertEquals(1, BattlePulse.tooling(8, 73, origin, 23, 32, 0));
+        assertEquals(0, BattlePulse.tooling(10, 62, origin, 24.51, 32, 0));
+        assertEquals(1, BattlePulse.tooling(10, 62, origin, 24.5, 32, 0));
+    }
+
+    @Test
+    void toolPressureArrivesFromTheTravellingHeadAndCancelsAtTheJawSeam() {
+        CombatGeometry axis = new CombatGeometry(CombatGeometry.LINE, 4, 32, 8, 4, 9, 0, 0);
+        for (int slot : new int[] { 5, 8 }) {
+            assertEquals(-3.125, BattlePulse.toolBearing(slot, axis, 4, 20, 0), 1E-8);
+            assertEquals(3.125, BattlePulse.toolBearing(slot, axis, 4, 20, Math.PI), 1E-8);
+            assertEquals(0, BattlePulse.toolBearing(slot, axis, 4, 20, Math.PI / 2), 1E-8);
+        }
+        assertEquals(0, BattlePulse.toolBearing(4, axis, 4, 15.8, 0), 1E-8);
+        assertEquals(-BattlePulse.toolBearing(4, axis, 5, 15.8, 0), BattlePulse.toolBearing(4, axis, 3, 15.8, 0), 1E-8);
+        assertEquals(1, BattlePulse.tooling(4, 42, axis, 15.51, 32, 15.8));
+        assertEquals(0, BattlePulse.tooling(4, 43, axis, 15.51, 32, 15.8));
+        assertEquals(0, BattlePulse.tooling(4, 42, axis, 15.51, 37.01, 15.8));
     }
 
     @Test
@@ -177,93 +226,30 @@ class BattlePulseTest {
     }
 
     @Test
-    void crushHandFloorAndVictimShareBothContactTicks() {
-        for (int beat = 0; beat < 2; beat++) {
-            int contact = beat == 0 ? 30 : 58, duration = beat == 0 ? 30 : 28;
-            int sequence = 320 + 4 * beat;
-            assertEquals(contact, RoyalCrush.contact(beat));
-            assertEquals(contact + 14, RoyalCrush.end(beat + 1));
-            for (int t = -8; t <= 74; t++) {
-                assertEquals(
-                    Math.max(0, Math.min(duration, contact - t)),
-                    RoyalCrush.remaining(sequence, true, duration, t));
-                assertEquals(Math.max(0, Math.min(12, contact + 12 - t)), RoyalCrush.remaining(sequence, false, 12, t));
-            }
-            CrushFeedback body = new CrushFeedback();
-            float last = 0;
-            for (int t = 0; t <= RoyalCrush.LOAD; t++) {
-                int until = RoyalCrush.LOAD - t;
-                assertFalse(body.release(until, until > 0));
-                assertEquals(last, body.sample(0), 1e-6);
-                last = body.sample(1);
-                assertEquals(RoyalCrush.pressure(t), last, 1e-6);
-            }
-            assertEquals(1, last);
-            for (int i = 0; i < 6; i++) {
-                body.release(28 - i, false);
-                assertTrue(body.sample(.5F) <= last);
-                last = body.sample(1);
-            }
-            assertEquals(0, last);
-            assertTrue(body.release(21, false));
+    void crushBracesOnlyOverTheOneContactAndFullyReleases() {
+        int contact = RoyalTechniques.impact(EntitySilentKing.SKILL_ECHO, 0);
+        assertEquals(40, contact);
+        assertEquals(1, RoyalTechniques.count(EntitySilentKing.SKILL_ECHO));
+        float previous = 0;
+        for (int i = 0; i <= 340; i++) {
+            double age = i * .25;
+            float brace = CrushFeedback.compression(age);
+            if (age <= 32 || age >= 47) assertEquals(0, brace);
+            if (age == contact) assertEquals(1, brace);
+            assertTrue(age <= contact ? previous <= brace : previous >= brace);
+            previous = brace;
         }
-        double previous = 0;
-        for (int frame = -10; frame <= 210; frame++) {
-            double compression = RoyalCrush.pressure(frame / 10D);
-            assertTrue(compression >= previous && compression <= 1);
-            previous = compression;
-        }
-        assertEquals(.60, RoyalCrush.pressure(9), 1e-8);
-        assertEquals(.69, RoyalCrush.pressure(13), 1e-8);
-        assertEquals(1, RoyalCrush.pressure(16));
-    }
-
-    @Test
-    void repeatedContactTickDoesNotHoldTheViewDown() {
-        CrushFeedback body = new CrushFeedback();
-        for (int i = RoyalCrush.LOAD; i >= 0; i--) body.release(i, true);
-        assertEquals(1, body.sample(1));
-        for (int i = 0; i < 6; i++) body.release(0, true);
-        assertEquals(0, body.sample(1));
-    }
-
-    @Test
-    void steppingOutJustBeforeContactNeverPullsTheViewDownAgain() {
-        for (int escape = 1; escape < RoyalCrush.LOAD; escape++) {
-            CrushFeedback body = new CrushFeedback();
-            for (int i = RoyalCrush.LOAD; i > escape; i--) body.release(i, true);
-            for (int i = escape; i >= -6; i--) {
-                body.release(i, false);
-                assertTrue(body.sample(1) <= body.sample(0));
-            }
-            assertEquals(0, body.sample(1));
-        }
-    }
-
-    @Test
-    void crushKeepsOtherZoomAndReleasesWithoutAnotherHurtTilt() {
-        for (double speed : new double[] { 0, .05, .1, .13, .4 }) {
-            double slow = speed * .625;
-            double vanilla = (1 + slow / .1) / 2;
-            for (double zoom : new double[] { .4, .76, 1, 1.1 }) assertEquals(
-                zoom * (1 + speed / .1) / 2,
-                zoom * vanilla * CrushFeedback.opticalCorrection(slow, .1, .625),
-                1e-6);
-        }
-        assertEquals(1, CrushFeedback.opticalCorrection(.1, 0, .625));
-        for (int beat = 0; beat < 2; beat++) {
-            begin();
-            pulse.queue(.94, 1);
-            pulse.crush(1, beat == 1);
-            pulse.tick(scene);
-            float strike = pulse.lift(.85F);
-            assertEquals(.107F * (beat == 0 ? .88F : 1), strike, 1e-6F);
-            pulse.queue(1, -1);
-            pulse.tick(scene);
-            assertEquals(0, pulse.roll(.5F), 1e-6F);
-            pulse.tick(scene);
-            assertEquals(-.26F * strike, pulse.lift(.85F), 1e-6F);
-        }
+        begin();
+        pulse.queue(.94, 1);
+        pulse.crush(1);
+        pulse.tick(scene);
+        float strike = pulse.lift(.85F);
+        assertEquals(.107F * .88F, strike, 1e-6F);
+        pulse.queue(1, -1);
+        pulse.tick(scene);
+        assertEquals(0, pulse.roll(.5F), 1e-6F);
+        pulse.tick(scene);
+        assertEquals(-.26F * strike, pulse.lift(.85F), 1e-6F);
     }
 
     @Test
@@ -392,7 +378,7 @@ class BattlePulseTest {
     void eachRoyalStrokeUsesItsOwnAxisAndSettlesWithoutMovingTheAim() {
         for (int skill : new int[] { EntitySilentKing.SKILL_PULSE, EntitySilentKing.SKILL_SHOCK,
             EntitySilentKing.SKILL_SWEEP, EntitySilentKing.SKILL_SEAL, EntitySilentKing.SKILL_ORBIT,
-            EntitySilentKing.SKILL_EDICT, EntitySilentKing.SKILL_VERDICT }) {
+            EntitySilentKing.SKILL_EDICT, EntitySilentKing.SKILL_VERDICT, EntitySilentKing.SKILL_WELL }) {
             for (int axis : new int[] { -1, 1 }) {
                 begin();
                 pulse.royal(skill, 0, 1, axis);
@@ -407,29 +393,6 @@ class BattlePulseTest {
                 for (int i = 0; i < 8; i++) pulse.tick(scene);
                 assertEquals(0F, pulse.impact(.85F));
             }
-        }
-    }
-
-    @Test
-    void listeningAndRotatingMarksStayOnTheServerBeatEvenWhenJoiningLate() {
-        for (int t = -2; t <= RoyalSilence.LISTEN + 1; t++) {
-            assertEquals(1, RoyalSilence.hush(t) + RoyalSilence.hush(RoyalSilence.LISTEN - t), 1e-8);
-            assertTrue(RoyalSilence.hush(t + 1) >= RoyalSilence.hush(t));
-        }
-        for (int beat = 0; beat < 4; beat++) {
-            for (int part = 0; part < 4; part++) {
-                int sequence = 64 + beat * 4 + part;
-                assertEquals(beat % 2 == 0 ? 1 : -1, RoyalCue.aisle(sequence));
-                assertEquals(-RoyalCue.aisle(sequence), RoyalCue.aisle(sequence + 32));
-                if (beat > 1) continue;
-                int hit = RoyalSilence.contact(beat);
-                for (int t = hit - 12; t <= hit; t++) {
-                    assertEquals(hit - t, RoyalSilence.remaining(sequence, true, 12, t));
-                    assertEquals(12 - (hit - t), RoyalSilence.remaining(sequence, false, 12, hit + hit - t));
-                }
-            }
-            for (int sign : new int[] { -1, 1 })
-                assertEquals(.8, RoyalCue.firstAngle(.8 + sign * beat * Math.PI / 2, beat, sign < 0), 1e-10);
         }
     }
 

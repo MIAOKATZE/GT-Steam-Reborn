@@ -277,6 +277,7 @@ public class ClientProxy extends CommonProxy {
         com.miaokatze.gtsr.client.echo.CombatEffectsClient.register();
         com.miaokatze.gtsr.client.echo.TechniqueAudio.register();
         com.miaokatze.gtsr.client.encounter.CausalBlade.register();
+        com.miaokatze.gtsr.client.echo.CourtHeat.register();
         com.miaokatze.gtsr.client.encounter.CourtStasisView.register();
         com.miaokatze.gtsr.client.singularity.SingularityRenderer.register();
 

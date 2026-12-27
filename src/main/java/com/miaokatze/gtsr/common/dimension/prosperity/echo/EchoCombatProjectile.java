@@ -17,11 +17,8 @@ import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossCombatEffect
 public final class EchoCombatProjectile extends Entity
     implements cpw.mods.fml.common.registry.IEntityAdditionalSpawnData {
 
-    // A DR-11 bolt shares palette 3. Preserve the palette in NBT and use one watcher bit only in flight.
-    private static final int HIVE_SPORE = 1 << 8;
     private EntityOldEcho owner;
     private int round;
-    private HiveSpores spores;
     private float damage;
     private double blastRadius, gravity;
     private double lineTicks = Double.POSITIVE_INFINITY;
@@ -34,24 +31,22 @@ public final class EchoCombatProjectile extends Entity
 
     public static void fire(EntityOldEcho owner, double x, double y, double z, double tx, double ty, double tz,
         double speed, float damage, double radius, double gravity, int palette) {
-        fire(owner, x, y, z, tx, ty, tz, speed, damage, radius, gravity, palette, null);
+        fireTracked(owner, x, y, z, tx, ty, tz, speed, damage, radius, gravity, palette);
     }
 
-    static boolean fire(EntityOldEcho owner, double x, double y, double z, double tx, double ty, double tz,
-        double speed, float damage, double radius, double gravity, int palette, HiveSpores spores) {
+    static boolean fireTracked(EntityOldEcho owner, double x, double y, double z, double tx, double ty, double tz,
+        double speed, float damage, double radius, double gravity, int palette) {
         if (owner.worldObj.isRemote) return false;
         EchoCombatProjectile bolt = new EchoCombatProjectile(owner.worldObj);
-        bolt.spores = spores;
         bolt.owner = owner;
         bolt.round = owner.battleRound();
         bolt.damage = damage;
         bolt.blastRadius = Math.max(.5, Math.min(6, radius));
         bolt.gravity = Math.max(0, Math.min(.1, gravity));
-        boolean hive = owner.getKind() == EchoKind.DC08 && palette == 3;
-        bolt.dataWatcher.updateObject(20, hive ? palette | HIVE_SPORE : palette);
+        bolt.dataWatcher.updateObject(20, palette);
         bolt.setPosition(x, y, z);
         double dx = tx - x, dy = ty - y, dz = tz - z, len = Math.max(.01, Math.sqrt(dx * dx + dy * dy + dz * dz));
-        // A straight minor bolt has a warned endpoint. Lobbed crystals and hive spores keep their native flight.
+        // A straight minor bolt has a warned endpoint. Lobbed crystals keep their native flight.
         if (owner.getKind()
             .isMinor() && bolt.gravity == 0
             && speed > 0) bolt.lineTicks = len / speed;
@@ -84,11 +79,7 @@ public final class EchoCombatProjectile extends Entity
     }
 
     public int getPalette() {
-        return dataWatcher.getWatchableObjectInt(20) & ~HIVE_SPORE;
-    }
-
-    public boolean isHiveSpore() {
-        return (dataWatcher.getWatchableObjectInt(20) & HIVE_SPORE) != 0;
+        return dataWatcher.getWatchableObjectInt(20);
     }
 
     public boolean canBeCollidedWith() {
@@ -121,8 +112,7 @@ public final class EchoCombatProjectile extends Entity
             || owner.hasBattlefield()
                 && (worldObj.getEntityByID(owner.getEntityId()) != owner || owner.battleOwner() == null)
             || owner.getPhaseLockTicks() > 0
-            || owner.getKind() == EchoKind.DO02
-            || spores != null && !spores.active()) {
+            || owner.getKind() == EchoKind.DO02) {
             setDead();
             return;
         }
@@ -193,19 +183,12 @@ public final class EchoCombatProjectile extends Entity
             16,
             getPalette(),
             new CombatGeometry(CombatGeometry.CIRCLE, posX, posY, posZ, 0, 0, blastRadius, 0));
-        if (spores != null) spores.burst(posX, posY, posZ);
-        else if (owner.getKind() == EchoKind.DR14) {
+        if (owner.getKind() == EchoKind.DR14) {
             worldObj.playSoundEffect(posX, posY, posZ, "gtsr:entity.dr-14.splash", .67F, 1);
         } else if (owner.getKind() == EchoKind.DI10) {
             worldObj.playSoundEffect(posX, posY, posZ, "gtsr:entity.di-10.shatter", .78F, 1);
         } else {
-            worldObj.playSoundEffect(
-                posX,
-                posY,
-                posZ,
-                "gtsr:echo.projectile.explode",
-                owner.getKind() == EchoKind.DC08 ? .28F : .8F,
-                .8F);
+            worldObj.playSoundEffect(posX, posY, posZ, "gtsr:echo.projectile.explode", .8F, .8F);
         }
         for (Object object : worldObj.playerEntities) {
             EntityPlayer p = (EntityPlayer) object;
@@ -222,26 +205,7 @@ public final class EchoCombatProjectile extends Entity
                 || worldObj.rayTraceBlocks(origin, head) != null) continue;
             boolean accepted = BossCombatEffects
                 .hit(owner, p, DamageSource.causeIndirectMagicDamage(this, owner), damage);
-            if (!owner.isEntityAlive() || owner.getPhaseLockTicks() > 0 || spores != null && !spores.active()) break;
-            if (accepted && owner.getKind() == EchoKind.DC08 && getPalette() == 3) {
-                // The second typed hit must pass the vanilla hurt-resistance gate independently.
-                int resistance = p.hurtResistantTime;
-                p.hurtResistantTime = 0;
-                try {
-                    BossCombatEffects.hit(
-                        owner,
-                        p,
-                        new net.minecraft.util.EntityDamageSourceIndirect("mob", this, owner).setProjectile(),
-                        6);
-                } finally {
-                    p.hurtResistantTime = Math.max(resistance, p.hurtResistantTime);
-                }
-                if (!owner.isEntityAlive() || owner.getPhaseLockTicks() > 0 || spores != null && !spores.active())
-                    break;
-                p.addPotionEffect(new net.minecraft.potion.PotionEffect(net.minecraft.potion.Potion.poison.id, 200, 0));
-                p.addPotionEffect(
-                    new net.minecraft.potion.PotionEffect(net.minecraft.potion.Potion.weakness.id, 200, 0));
-            }
+            if (!owner.isEntityAlive() || owner.getPhaseLockTicks() > 0) break;
             if (accepted) {
                 double len = Math.max(.1, Math.sqrt(dx * dx + dz * dz));
                 p.addVelocity(dx / len * .25, .12, dz / len * .25);

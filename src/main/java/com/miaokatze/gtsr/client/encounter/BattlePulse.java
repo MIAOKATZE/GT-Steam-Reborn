@@ -5,6 +5,7 @@ package com.miaokatze.gtsr.client.encounter;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CourtClock;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.FoundryClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.HiveClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossVitality;
@@ -28,28 +29,23 @@ final class BattlePulse {
         HIT(.98F, 0, 0),
         DROP(1.68F, .107F, .46F),
         LIFT(-.9F, -.045F, 0),
-        HUSH(-.7F, .019F, 0),
+        DRIFT(-.7F, .019F, 0),
         METEOR(3.45F, .165F, 0),
         OUT(2.8F, -.072F, 0),
         IN(-2.1F, .036F, 0),
-        PULL(-2.25F, -.044F, .68F),
         CUT(1.52F, .056F, 1.32F),
         ORBIT(.65F, 0, .95F),
         WALL(-.92F, 0, .71F),
         FINAL(2.45F, .14F, 0),
         HAMMER(2.85F, .157F, .64F),
         RAM(2.21F, .053F, 1.38F),
-        STEP(1.46F, .098F, .31F),
         SHEAR(.85F, .026F, 1.04F),
         VISE(-1.67F, .041F, .62F),
-        BROOD(1.38F, -.06F, .34F),
         POD(1.85F, .081F, .44F),
         WING(.91F, .021F, 1.55F),
         SILK(-1.32F, 0, .61F),
-        ANSWER(-1.08F, 0, .26F),
-        CHOIR(2.57F, -.085F, 0),
+        CHOIR(-1.08F, 0, 0),
         BLINK(-1.95F, 0, 0),
-        RECALL(-1.42F, -.028F, .31F),
         FRACTURE(1.14F, 0, .95F),
         ERASE(2.13F, .069F, 0),
         PLANE(-.71F, 0, 1.26F),
@@ -95,8 +91,8 @@ final class BattlePulse {
         ground((float) (proximity * force * force), bearing, (beat & 1) == 0 ? Accent.LIFT : Accent.DROP);
     }
 
-    void crush(double proximity, boolean second) {
-        if (proximity > 0) ground((float) (proximity * (second ? 1 : .88)), 0, Accent.DROP);
+    void crush(double proximity) {
+        if (proximity > 0) ground((float) (proximity * .88), 0, Accent.DROP);
     }
 
     private void ground(float impulse, double bearing, Accent accent) {
@@ -111,23 +107,25 @@ final class BattlePulse {
     void royal(int skill, int beat, double proximity, double axis) {
         if (proximity <= 0) return;
         double strength = switch (skill) {
-            case EntitySilentKing.SKILL_PULSE -> .57;
+            case EntitySilentKing.SKILL_PULSE -> .32;
+            case EntitySilentKing.SKILL_WELL -> .24;
             case EntitySilentKing.SKILL_CROWN -> 1;
-            case EntitySilentKing.SKILL_SHOCK -> beat == 0 ? .86 : .73;
+            case EntitySilentKing.SKILL_SHOCK -> .54;
             case EntitySilentKing.SKILL_SWEEP -> .68;
-            case EntitySilentKing.SKILL_SEAL -> beat == 0 ? .63 : .93;
+            case EntitySilentKing.SKILL_SEAL -> .67;
             case EntitySilentKing.SKILL_ORBIT -> .61;
-            case EntitySilentKing.SKILL_EDICT -> .47;
+            case EntitySilentKing.SKILL_EDICT -> .34;
             case EntitySilentKing.SKILL_VERDICT -> beat == 4 ? 1 : .42 + beat * .105;
             default -> 0;
         };
         float impulse = (float) (proximity * strength);
         if (impulse <= 0 || queuedGround && queued >= impulse) return;
         Accent accent = switch (skill) {
-            case EntitySilentKing.SKILL_PULSE -> Accent.HUSH;
+            case EntitySilentKing.SKILL_PULSE -> Accent.DRIFT;
+            case EntitySilentKing.SKILL_WELL -> Accent.LIFT;
             case EntitySilentKing.SKILL_CROWN -> Accent.METEOR;
-            case EntitySilentKing.SKILL_SHOCK -> beat == 0 ? Accent.OUT : Accent.IN;
-            case EntitySilentKing.SKILL_SWEEP -> Accent.PULL;
+            case EntitySilentKing.SKILL_SHOCK -> Accent.OUT;
+            case EntitySilentKing.SKILL_SWEEP -> Accent.DROP;
             case EntitySilentKing.SKILL_SEAL -> Accent.CUT;
             case EntitySilentKing.SKILL_ORBIT -> Accent.ORBIT;
             case EntitySilentKing.SKILL_EDICT -> Accent.WALL;
@@ -138,83 +136,128 @@ final class BattlePulse {
     }
 
     void foundry(int skill, int beat, double proximity, double bearing) {
-        if (proximity <= 0) return;
+        if (proximity <= 0 || beat != 0) return;
         Accent accent = switch (skill) {
-            case 1 -> beat == 0 ? Accent.HAMMER : Accent.STEP;
+            case 1, 10, 11 -> Accent.HAMMER;
             case 2 -> Accent.RAM;
-            case 3 -> Accent.STEP;
-            case 4, 7, 8 -> Accent.SHEAR;
-            case 6, 9 -> Accent.VISE;
-            case 10 -> beat == 2 || beat == 3 || beat == 5 ? Accent.HAMMER : Accent.SHEAR;
-            default -> Accent.HAMMER;
+            case 4 -> Accent.VISE;
+            case 5, 8 -> Accent.SHEAR;
+            default -> null;
         };
+        if (accent == null) return;
         double weight = switch (skill) {
-            case 1 -> beat == 0 ? 1 : .69;
-            case 3 -> .70 + .085 * beat;
-            case 6, 9 -> .55 + .10 * beat;
-            case 7, 8 -> .71;
-            case 10 -> beat == 5 ? 1 : .60 + .065 * beat;
+            case 1, 10 -> 1;
+            case 4 -> .75;
+            case 5 -> .52;
+            case 8 -> .85;
             default -> .89;
         };
         ground((float) Math.min(1, proximity * weight), bearing, accent);
     }
 
-    /** Each live reply briefly draws the lens in. Only the mother's closing note releases it. */
+    /** New foundry tools send one oriented origin. Only the current edge can reach the local viewpoint. */
+    static double tooling(int slot, int tick, CombatGeometry g, double x, double feet, double z) {
+        double dx = g.tx - g.x, dz = g.tz - g.z, length = Math.hypot(dx, dz);
+        if (Math.abs(feet - g.y) > 5 || length < .001) return 0;
+        double across = ((x - g.x) * dz - (z - g.z) * dx) / length;
+        double along = ((x - g.x) * dx + (z - g.z) * dz) / length;
+        return FoundryClock.covers(slot, tick, across, along) ? 1 - Math.abs(feet - g.y) / 6 : 0;
+    }
+
+    /** Project the incoming tool onto the view's lateral axis, independently of the machine's position. */
+    static double toolBearing(int slot, CombatGeometry g, double x, double z, double yaw) {
+        double px = x - g.x, pz = z - g.z, c = Math.cos(yaw), s = Math.sin(yaw);
+        if (slot == 5 || slot == 8) {
+            // At the centre of the sweep the shaft is straight ahead, but the head arrives from the side.
+            return 3.125 * (px * s - pz * c) / Math.max(.001, Math.hypot(px, pz));
+        }
+        if (slot == 4) {
+            double dx = g.tx - g.x, dz = g.tz - g.z, len = Math.max(.001, Math.hypot(dx, dz));
+            double side = (px * dz - pz * dx) / (len * FoundryClock.JAW);
+            return 3.125 * Math.max(-1, Math.min(1, side)) * (dz * c - dx * s) / len;
+        }
+        return -px * c - pz * s;
+    }
+
+    /** No impact on recruiting a child. The chorus is one breath and the silk pulls without an explosion. */
     void hive(int skill, int beat, double proximity, double bearing) {
         if (proximity <= 0 || HiveClock.contact(skill, beat) < 0) return;
         Accent accent = switch (skill) {
-            case 1, 5, 7, 8 -> Accent.BROOD;
-            case 6 -> beat < 2 ? Accent.WING : Accent.POD;
-            case 9 -> beat < 4 ? Accent.SILK : Accent.POD;
-            case HiveClock.CHORUS -> beat == 0 || beat == HiveClock.FINAL ? Accent.CHOIR : Accent.ANSWER;
-            default -> Accent.POD;
+            case 2, 3, 4, 14 -> Accent.POD;
+            case 6 -> Accent.WING;
+            case 9 -> Accent.SILK;
+            case HiveClock.CHORUS -> Accent.CHOIR;
+            default -> null;
         };
+        if (accent == null) return;
         double weight = switch (accent) {
-            case BROOD -> .54 + .06 * beat;
             case WING -> .84;
-            case SILK -> .76;
-            case ANSWER -> .45 + .045 * beat;
-            case CHOIR -> beat == 0 ? .65 : 1;
+            case SILK -> .46;
+            case CHOIR -> .65;
             default -> .78;
         };
         ground((float) Math.min(1, weight * proximity), bearing, accent);
     }
 
-    /** The gaze closes in place. Rewinding a marked step never inverts the player's horizon. */
+    /** The delayed cause only explains the first wound. It never triggers a second camera hit. */
     void eye(int skill, int beat, double proximity, double bearing) {
-        if (proximity <= 0 || ObserverClock.contact(skill, beat) < 0) return;
+        int damage = ObserverClock.amount(skill, beat);
+        if (proximity <= 0 || damage <= 0) return;
         Accent accent = switch (skill) {
-            case 1 -> beat == 0 ? Accent.BLINK : Accent.ERASE;
-            case 2, 4, 5 -> Accent.FRACTURE;
-            case 3 -> beat == 1 ? Accent.DROP : Accent.LIFT;
-            case 6 -> Accent.BLINK;
-            case 7 -> Accent.RECALL;
-            default -> switch (beat) {
-                    case 0, 3 -> Accent.BLINK;
-                    case 2 -> Accent.FRACTURE;
-                    default -> Accent.ERASE;
-                };
+            case ObserverClock.EXPOSURE, ObserverClock.GAZE -> Accent.BLINK;
+            case ObserverClock.CINDER -> Accent.OUT;
+            case ObserverClock.IMPLOSION -> Accent.VISE;
+            case ObserverClock.ECLIPSE -> Accent.CUT;
+            case ObserverClock.LANCE -> Accent.ERASE;
+            default -> Accent.FRACTURE;
         };
-        double force = skill == 7 ? .43 + .124 * beat : skill == 8 && beat == 4 ? 1 : skill == 4 ? .57 : .81;
+        double force = Math.min(1, .36 + damage / 250D);
         ground((float) Math.min(1, force * proximity), bearing, accent);
     }
 
-    /** A plane rotates the horizon. The crest of a tide and the last seal land squarely on axis. */
+    /**
+     * A stage-one signal carries a coordinate frame. Only a current contact in the union of this beat may shake
+     * the camera. Late trackers and the empty middle of a book or breaker receive no impulse.
+     */
+    static int courtZone(int skill, int zone, int age, CombatGeometry g, double x, double feet, double z) {
+        int beat = CourtClock.beat(skill, zone);
+        if (beat < 0 || age != CourtClock.contact(skill, beat)
+            || CourtClock.damage(skill, beat) == 0
+            || skill == CourtClock.STASIS
+            || Math.abs(feet - g.y) > 5) return -1;
+        double dx = g.tx - g.x, dz = g.tz - g.z, length = Math.hypot(dx, dz);
+        if (length < .001) return -1;
+        double across = ((x - g.x) * dz - (z - g.z) * dx) / length;
+        double along = ((x - g.x) * dx + (z - g.z) * dz) / length;
+        int end = CourtClock.firstZone(skill, beat + 1);
+        for (int i = CourtClock.firstZone(skill, beat); i < end; ++i) if (CourtClock.area(skill, i)
+            .contains(across, along, 0)) return i;
+        return -1;
+    }
+
     void court(int skill, int zone, double proximity, double bearing) {
         int beat = CourtClock.beat(skill, zone);
-        if (beat < 0 || proximity <= 0) return;
+        if (beat < 0 || proximity <= 0 || CourtClock.damage(skill, beat) == 0) return;
         Accent accent = switch (skill) {
-            case 1, 4, 5, 7 -> Accent.PLANE;
-            case 2 -> beat == 0 ? Accent.IN : Accent.OUT;
-            case 3 -> Accent.SEAL;
-            case 6 -> beat == 0 ? Accent.OUT : Accent.IN;
-            default -> beat == 0 ? Accent.IN : beat == 1 ? Accent.OUT : Accent.SEAL;
+            case CourtClock.GATE, CourtClock.FOLD -> Accent.PLANE;
+            case CourtClock.SPIKES, CourtClock.RAIN -> Accent.LIFT;
+            case CourtClock.BOLT -> beat == 0 ? Accent.LIFT : Accent.OUT;
+            case CourtClock.BOOK -> Accent.VISE;
+            case CourtClock.FALL -> Accent.METEOR;
+            case CourtClock.CROSS -> Accent.CUT;
+            case CourtClock.SURGE -> beat == 1 ? Accent.OUT : Accent.IN;
+            case CourtClock.RIFT -> beat == 0 ? Accent.IN : beat == 1 ? Accent.OUT : Accent.SEAL;
+            case CourtClock.BOUNCE -> Accent.DROP;
+            case CourtClock.TIDE -> Accent.WALL;
+            default -> Accent.SEAL;
         };
         double force = switch (skill) {
-            case 3 -> .48 + .15 * beat;
-            case 4 -> .31 + .069 * beat;
-            case 7 -> .52 + .12 * beat;
-            case 8 -> .58 + .21 * beat;
+            case CourtClock.BOLT -> .48 + .15 * beat;
+            case CourtClock.FOLD -> .31;
+            case CourtClock.RAIN -> .28;
+            case CourtClock.CROSS -> .49 + .16 * beat;
+            case CourtClock.BOUNCE -> .52 + .12 * beat;
+            case CourtClock.RIFT -> .58 + .21 * beat;
             default -> .76;
         };
         ground((float) Math.min(1, proximity * force), bearing, accent);
@@ -296,7 +339,7 @@ final class BattlePulse {
     float roll(float partial) {
         if (hit >= HIT || side == 0 || ground && gesture.bank == 0) return 0;
         if (ground) {
-            boolean sustained = gesture == Accent.ORBIT || gesture == Accent.PULL;
+            boolean sustained = gesture == Accent.ORBIT;
             return side * gesture.bank * (sustained ? impact(partial) : stroke(partial));
         }
         return (float) (.66 * side * impact(partial) * Math.sin((hit + partial) * 1.18));

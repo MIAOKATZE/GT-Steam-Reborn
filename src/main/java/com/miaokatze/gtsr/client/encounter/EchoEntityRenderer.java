@@ -41,14 +41,20 @@ public final class EchoEntityRenderer extends Render {
                 facing = BossRigMotion.facing(echo.prevRotationYawHead, echo.rotationYawHead, partial);
             else if (echo.isMajorBoss() && echo.getEncounterState() != EntityOldEcho.IDLE)
                 facing = BossRigMotion.facing(echo.prevRotationYaw, echo.rotationYaw, partial);
+            if (com.miaokatze.gtsr.common.dimension.prosperity.echo.HiveBrood.member(echo))
+                facing = BossRigMotion.facing(echo.prevRenderYawOffset, echo.renderYawOffset, partial);
             GL11.glRotatef(180 - facing, 0, 1, 0);
             GL11.glEnable(GL11.GL_NORMALIZE);
             RigAsset.light(entity.getBrightnessForRender(partial), echo.isMajorBoss() || echo.isApparition());
+            if (HiveRetinue.render(echo, asset, partial)) return;
             String clip = echo.getVisualClip();
             double tick = echo.getVisualTicks(partial);
-            if (observer || court) {
-                // Match the suspended body to its server hitbox. The articulated rim extends beyond it.
-                float scale = echo.height / (court ? 45.5F : 40F);
+            if (court) {
+                // The origin of the restored law rings is their shared hollow centre.
+                GL11.glTranslated(0, 6, 0);
+                GL11.glScalef(.79F, .79F, .79F);
+            } else if (observer) {
+                float scale = echo.height / 40F;
                 GL11.glScalef(scale, scale, scale);
             } else if (echo.isApparition()) {
                 // Pivot the 40-unit rig about its center. Local -Z now looks down at the starter.
@@ -116,6 +122,9 @@ public final class EchoEntityRenderer extends Render {
                 form,
                 observer && echo.isExposed() ? EXPOSED_EYE : asset.texture,
                 pose);
+            if (pose != null && pose.foundry != null) pose.foundry.cable(echo, partial);
+            if (echo.getKind() == EchoKind.DC08) HiveRetinue.veil(echo, partial);
+            if (observer) ObserverOptics.draw(echo, partial);
         }
         Minecraft mc = Minecraft.getMinecraft();
         if (!echo.isApparition() && (echo.isCourtBattle() || !echo.getKind()

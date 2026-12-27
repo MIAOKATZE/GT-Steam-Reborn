@@ -59,14 +59,12 @@ public final class EncounterEntityRenderer extends Render {
                 int skill = king.getSkillId();
                 if (king.isExposed()) {
                     clip = "exposed";
+                    if (skill == EntitySilentKing.SKILL_CROWN)
+                        time = Math.max(0, king.getSkillTicks() + partial - EntitySilentKing.METEOR_IMPACT_TICKS);
                 } else if (skill != 0) {
                     action = skill;
                     clip = BossRigMotion.kingClip(skill);
                     time = RoyalSkillVisual.poseTime(skill, king.getSkillTicks() + partial);
-                } else if (king.getMeteorTicks() >= 0) {
-                    action = EntitySilentKing.SKILL_CROWN;
-                    clip = "crown_gaze";
-                    time = king.getMeteorTicks() + partial;
                 }
             }
         } else if (entity instanceof EntityResidualOathguard) {
@@ -74,6 +72,10 @@ public final class EncounterEntityRenderer extends Render {
             if (guard.getHealth() <= 0) {
                 clip = "death";
                 time = Math.min(48, guard.getDeathAnimationTicks() + partial);
+            } else if (guard.royalSeat() >= 0 && (guard.isKingSummonDormant() || guard.saluteAge() < 16)) {
+                clip = "kneel";
+                time = guard.isKingSummonDormant() ? 36
+                    : 36 * BossRigMotion.smooth(1 - (guard.saluteAge() + partial) / 16);
             } else
                 if (guard.getEncounterState() == 1 && guard.getVisualPhaseTicks() < EntityResidualOathguard.RECOVERED) {
                     clip = "attack";
@@ -92,12 +94,18 @@ public final class EncounterEntityRenderer extends Render {
                         ? ((EntityResidualOathguard) entity).getHomeYaw()
                         : yaw;
             GL11.glRotatef(180 - facing, 0, 1, 0);
+            if (entity instanceof EntityResidualOathguard guard && guard.royalSeat() >= 0)
+                GL11.glScalef(.82F, .82F, .82F);
             GL11.glEnable(GL11.GL_NORMALIZE);
             RigAsset.light(entity.getBrightnessForRender(partial), entity instanceof EntitySilentKing);
             BossPose pose = entity instanceof EntitySilentKing king
                 ? BossPose.of(king, code, clip, time, action, facing, partial)
                 : null;
             asset.render(clip, time, alpha * CubeRuneParticle.spawnAlpha(entity, partial), form, asset.texture, pose);
+            if (entity instanceof EntitySilentKing king) {
+                RoyalInk.ward(king.getGuardCount(), king.ticksExisted + partial);
+                if ("exposed".equals(clip)) RoyalInk.exposed(pose, asset, time, form);
+            }
         }
         Minecraft mc = Minecraft.getMinecraft();
         if (mc.objectMouseOver != null && mc.objectMouseOver.entityHit == entity) {

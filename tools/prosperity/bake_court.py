@@ -1,71 +1,58 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""DO-01. Cut brass, enamel and a cracked imperial seal on a single ToolGT atlas."""
+"""Rebuild only DO-01 corner AO. Its three independently rotating rings keep their acae5115 UVs."""
 import argparse
+import hashlib
 
-from rig_bake import ROOT, Finish, paint_armor, publish
+from rig_bake import ROOT, corner_shadows
 import numpy as np
-
-COURT = Finish({
-    'ink': '171524', 'slate': '282737', 'blue': '323746', 'patina': '34595c',
-    'copper': '716052', 'steel': '627578', 'silver': 'b6c5bd', 'ivory': 'dfdacc',
-    'umber': '674036', 'bronze': '996643', 'gilt': 'bd8a4a', 'gold': 'e1b96b',
-    'jade': '65cdbf', 'topaz': 'ffd174', 'frost': '9be3da',
-}, emissive=['jade', 'topaz', 'frost'], contact=-20,
-    polish=['blue', 'patina', 'silver', 'steel', 'bronze', 'gilt', 'gold', 'ivory'])
+from PIL import Image
 
 
-# Prevent orbiting arms casting permanent stripes across the moving face.
-def separate(family):
-    offset = np.zeros((len(family), 3))
-    for i, part in enumerate(['reliquary', 'zenith', 'archon', 'verdict', 'ephemeris'], 1):
-        offset[family == part, 2] = 48 * i
-    return offset
-
-
-def shade(pos, normal, mat, family, ao, edge):
-    pos = pos - separate(family)
-    delta = COURT.light(pos, normal, mat, ao, edge)
-    # Untextured facets keep their pigment across the diagonal of the original quad.
-    if not np.any(edge):
-        return COURT.indices(mat, delta)
-    x, y, z = pos.T
-    y = y - 22.75
-
-    def chamfer(d, width):
-        v = d / width
-        return 21 * np.maximum(0, 1 - abs(v + 1)) - 30 * np.maximum(0, 1 - abs(v))
-
-    # Engraved square stamp, broken through a single corner. Its spalled lip is slightly burnished.
-    centre = family == 'reliquary'
-    cut = abs(x) + .48 * abs(y + .31)
-    lip = chamfer(cut - 2.47, .17) + chamfer(cut - 4.08, .18)
-    crack = x - np.interp(y, [-10, -5, -2, -.4, 1.6, 2.6, 3.3, 5, 10],
-                          [5, 4.8, 4.8, 4.04, 4.11, 3.46, 2.47, 2.08, 1.5])
-    lip += chamfer(crack, .23) * (z < -4.7) * (y > -.9)
-    # Cut graduation lines across the circumference of nested armillary bands in rest space.
-    sector = np.arctan2(y, x) * 32 / np.pi
-    divisions = chamfer(sector % 1 - .51, .072) + .47 * chamfer(sector % 1 - .68, .042)
-    rail = np.isin(family, ['meridian', 'fold', 'horizon', 'ephemeris'])
-    # Twin transverse ridges reinforce the thickness of the outer arms at grazing angles.
-    profile = chamfer(abs(z - 3) - 1.26, .19) + .6 * chamfer(abs(z - 3) - 1.62, .15)
-    divisions += np.where((family == 'ephemeris') & (abs(normal[:, 2]) < .45), profile, 0)
-    delta += np.where(centre, lip, np.where(rail, divisions, chamfer(cut % 3 - .91, .14)))
-    # Narrow reflection runs along the ruling of the brass rather than through the open gaps.
-    stroke = abs(x) + y * .39 - z * .13
-    delta += (20 * edge + 14 * np.maximum(0, 1 - abs(stroke % 4.96 - 1.54) / .72)) * (1 - ao)
-    delta += 3.5 * np.sin(7 * stroke + 1.6 * y) + 2.7 * np.cos(12 * (y - .07 * x))
-    return COURT.indices(mat, delta)
+def source(path, sha):
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != sha:
+        raise ValueError(f'{path.name} differs from the three-ring reference (acae5115)')
+    return data
 
 
 def bake(write):
-    obj = ROOT / 'model/assets/gtsr/liminal/do-01/models/do-01.obj'
-    png = ROOT / 'src/main/resources/assets/gtsr/liminal/do-01/textures/model/do-01.png'
-    lines = obj.read_text('ascii').splitlines()
+    folder = ROOT / 'src/main/resources/assets/gtsr/liminal/do-01'
+    obj = source(ROOT / 'model/assets/gtsr/liminal/do-01/models/do-01.obj',
+                 '91ffe5be158508abbf8764d5afb7efb151963d68f45e1a58ab6588873fbfa5dd')
+    source(folder / 'models/rig_animation.json', '414824df892af0cfdf4451376dbbbd1a467d3067aaec5599e906f19abcf95e40')
+    source(folder / 'textures/model/do-01.png', 'dc00f7fd35ac3d4c1bd0383206b9fa6c6b5821f620dfed69e02e1c2b0b48f719')
+    vertices, groups = [], {}
+    for line in obj.decode('utf-8-sig').splitlines():
+        if line.startswith('v '):
+            vertices.append(tuple(map(float, line.split()[1:4])))
+        elif line.startswith('g '):
+            group = line.split()[1]
+        elif line.startswith('f '):
+            face = [vertices[int(v.split('/')[0]) - 1] for v in line.split()[1:]]
+            groups.setdefault(group, []).append(face)
 
-    uv, atlas, palette, ao = paint_armor(lines, COURT.names, COURT.palette(), 5, 512, 2.8, shade,
-                                         displace=separate)
-    size = publish(obj, png, lines, uv, atlas, palette, write, ao)
-    print(f'DO-01 {len(uv)} triangles, {len(atlas)}x{len(atlas)}, {size} PNG bytes including corner AO')
+    # MiaoModel draws groups in first-face order. An emissive inlay must not cast a permanent shadow,
+    # and two passing arcs can only shade each other in motion, never in a static corner map.
+    corners = []
+    for name, tris in groups.items():
+        if name.endswith('__glow'):
+            corners.append(np.zeros((len(tris), 3)))
+            continue
+        p = np.asarray(tris)
+        normals = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
+        normals /= np.linalg.norm(normals, axis=1)[:, None]
+        corners.append(corner_shadows(p, normals, .79))
+    ao = np.concatenate(corners).ravel()
+    pixels = np.zeros(((32 + len(ao) + 255) // 256, 256), 'u1')
+    pixels.flat[:32] = np.frombuffer(hashlib.sha256(obj).digest(), 'u1')
+    pixels.flat[32:32 + len(ao)] = np.rint(ao * 255).astype('u1')
+    path = folder / 'textures/model/do-01_ao.png'
+    if write:
+        Image.fromarray(pixels).save(path, 'PNG', optimize=True)
+    with Image.open(path) as current:
+        if current.mode != 'L' or not np.array_equal(np.asarray(current), pixels):
+            raise SystemExit('DO-01 corner map is stale. Bake with --write.')
+    print(f'DO-01 three rings: {len(ao) // 3} triangles, {len(ao)} corners, {path.stat().st_size} bytes')
 
 
 if __name__ == '__main__':

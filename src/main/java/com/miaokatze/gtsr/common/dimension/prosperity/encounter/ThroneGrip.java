@@ -10,6 +10,7 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.util.AxisAlignedBB;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoCombatProjectile;
 
 /**
  * One server-side catch. Sample from the original feet so neither client motion nor a low ceiling accumulates drift.
@@ -18,6 +19,14 @@ final class ThroneGrip {
 
     final int sequence;
     private double x, y, z, toX, toZ, floor, lastX, lastY, lastZ;
+
+    /** Choose stairs instead of a lift when the intended player's column is already obstructed. */
+    static boolean clearAbove(EntityPlayer player) {
+        AxisAlignedBB column = player.boundingBox.addCoord(0, RoyalGravity.HEIGHT, 0);
+        return EchoCombatProjectile.loaded(player.worldObj, column.minX, column.minZ, column.maxX, column.maxZ)
+            && player.worldObj.getCollidingBoundingBoxes(player, column)
+                .isEmpty();
+    }
 
     ThroneGrip(EntityPlayer player, int sequence) {
         this.sequence = sequence;
@@ -48,6 +57,26 @@ final class ThroneGrip {
     /** Compare against the last collision-resolved feet, including a hold clipped by a low ceiling. */
     boolean atHeight(EntityPlayer player) {
         return Math.abs(player.posY - lastY) <= 1;
+    }
+
+    /** Lower only our last airborne pose. Never recall a rescue, issue S08, or guess the floor over a void. */
+    void landOffline(EntityPlayerMP player) {
+        if (Math.abs(player.posX - lastX) > .125 || Math.abs(player.posZ - lastZ) > .125
+            || Math.abs(player.posY - lastY) > .25) return;
+        AxisAlignedBB body = player.boundingBox;
+        if (!EchoCombatProjectile.loaded(player.worldObj, body.minX, body.minZ, body.maxX, body.maxZ)) return;
+        double sweep = Math.min(0, floor - player.posY) - 8, dy = sweep;
+        // Only terrain can support the saved position. A passing boat or another player may be gone at login.
+        for (AxisAlignedBB block : player.worldObj.func_147461_a(body.addCoord(0, sweep, 0)))
+            dy = block.calculateYOffset(body, dy);
+        if (dy == sweep) return;
+        AxisAlignedBB destination = body.getOffsetBoundingBox(0, dy, 0);
+        if (!player.worldObj.getCollidingBoundingBoxes(player, destination)
+            .isEmpty() || player.worldObj.isAnyLiquid(destination)) return;
+        player.setPosition(player.posX, player.posY + dy, player.posZ);
+        player.motionX = player.motionY = player.motionZ = 0;
+        player.fallDistance = 0;
+        player.onGround = true;
     }
 
     void move(EntityPlayer player, int tick, boolean release) {

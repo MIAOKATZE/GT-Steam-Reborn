@@ -11,6 +11,7 @@ import static com.miaokatze.gtsr.ContractSupport.invoke;
 import static com.miaokatze.gtsr.ContractSupport.nested;
 import static com.miaokatze.gtsr.ContractSupport.set;
 
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -18,11 +19,10 @@ import java.util.UUID;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.SharedMonsterAttributes;
-import net.minecraft.entity.ai.attributes.AttributeModifier;
-import net.minecraft.entity.ai.attributes.IAttributeInstance;
 import net.minecraft.entity.item.EntityBoat;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.init.Blocks;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.NetHandlerPlayServer;
 import net.minecraft.network.NetworkManager;
@@ -36,18 +36,22 @@ import net.minecraft.world.World;
 import net.minecraft.world.storage.MapStorage;
 
 import com.miaokatze.gtsr.client.encounter.RoyalSkillVisual;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatEffects.GravitySignal;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ArenaFlight;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BattleRounds;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EncounterProgress;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntityResidualOathguard;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterData;
-import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalCrush;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalGravity;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalTechniques;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalTraction;
 import com.miaokatze.gtsr.common.weapons.EntityWeaponSingularity;
 import com.miaokatze.gtsr.common.weapons.WeaponDamageSource;
 import com.miaokatze.gtsr.common.weapons.WeaponKind;
 import com.mojang.authlib.GameProfile;
 
+import cpw.mods.fml.common.gameevent.PlayerEvent;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 
@@ -74,7 +78,10 @@ final class SilentKingSkillContracts {
         king.initialize("court", -1, -4, 40, 0);
         king.setHomeYaw(-90);
         NBTTagCompound n = save();
-        n.setBoolean("initialGuards", true);
+        if (phase == 4) {
+            n.setInteger("royalDecree", 2);
+            n.setLong("royalDeadSeats", (1L << RoyalTechniques.SEATS) - 1);
+        }
         n.setInteger("state", EntitySilentKing.ACTIVE);
         n.setInteger("kingPhase", phase);
         n.setFloat("HealF", EntitySilentKing.MAX_HEALTH * .25F * (5 - phase));
@@ -83,47 +90,31 @@ final class SilentKingSkillContracts {
 
     static void verify() throws Exception {
         for (int phase = 1; phase <= 4; phase++) new SilentKingSkillContracts(phase).rotation(phase);
-        for (int phase = 2; phase <= 4; phase++) {
-            new SilentKingSkillContracts(phase).seal(false);
-            new SilentKingSkillContracts(phase).seal(true);
+        for (int slot : new int[] { 1, 2, 3, 4, 5, 6, 7, 12 }) {
+            for (int mode = 0; mode < 3; mode++) new SilentKingSkillContracts(3).royal(slot, mode);
+            new SilentKingSkillContracts(3).interrupt(slot);
         }
-        new SilentKingSkillContracts(2).crossCut(false);
-        new SilentKingSkillContracts(2).crossCut(true);
-        for (int phase = 3; phase <= 4; phase++) {
-            new SilentKingSkillContracts(phase).orbit(phase, false);
-            new SilentKingSkillContracts(phase).orbit(phase, true);
-            new SilentKingSkillContracts(phase).meteor();
-        }
-        for (int phase : new int[] { 2, 4 })
-            for (int id : new int[] { 4, 5 }) new SilentKingSkillContracts(phase).traditional(phase, id);
-        for (int phase = 1; phase <= 4; phase++) new SilentKingSkillContracts(phase).silence(phase);
-        new SilentKingSkillContracts(1).escapeSilence();
-        new SilentKingSkillContracts(2).interruptSilence();
-        for (int direction = 1; direction <= 5; direction++) new SilentKingSkillContracts(2).slide(direction);
-        for (int direction = 2; direction <= 5; direction++) new SilentKingSkillContracts(1).slideEdge(direction);
-        new SilentKingSkillContracts(1).slideUp(false);
-        new SilentKingSkillContracts(1).slideUp(true);
-        new SilentKingSkillContracts(1).slideDeparture(false);
-        new SilentKingSkillContracts(1).slideDeparture(true);
-        new SilentKingSkillContracts(1).slideWall();
-        new SilentKingSkillContracts(3).interruptSlide();
-        for (int phase = 1; phase <= 4; phase++) new SilentKingSkillContracts(phase).crush(phase);
-        new SilentKingSkillContracts(2).escapeCrush();
-        new SilentKingSkillContracts(1).crushStride();
-        new SilentKingSkillContracts(1).crushReentry();
-        new SilentKingSkillContracts(2).crushAudience();
-        new SilentKingSkillContracts(1).crushSupport();
-        new SilentKingSkillContracts(1).crushEdge();
-        new SilentKingSkillContracts(3).interruptCrush();
-        new SilentKingSkillContracts(3).cancel();
-        new SilentKingSkillContracts(4).death();
+        for (int i = 0; i < 16; ++i) new SilentKingSkillContracts(3).oriented(i * Math.PI / 8);
+        for (int slot : new int[] { 2, 4, 12 }) new SilentKingSkillContracts(2).driftWire(slot, false);
+        new SilentKingSkillContracts(1).driftWire(2, true);
+        new SilentKingSkillContracts(1).sidewaysBoundary();
+        new SilentKingSkillContracts(1).reverseSlide();
+        new SilentKingSkillContracts(1).oneRepel();
+        new SilentKingSkillContracts(2).lowCeiling();
+        new SilentKingSkillContracts(3).movingWheel();
+        new SilentKingSkillContracts(3).gatheredStairs();
+        new SilentKingSkillContracts(3).sevenNails();
+        new SilentKingSkillContracts(3).oath();
+        new SilentKingSkillContracts(3).blockedAisles();
+        new SilentKingSkillContracts(3).blockedReserve();
+        new SilentKingSkillContracts(3).march();
+        new SilentKingSkillContracts(3).removedCourt();
+        new SilentKingSkillContracts(3).decreeReload();
+        new SilentKingSkillContracts(3).vanishedSeat();
+        new SilentKingSkillContracts(3).transferredSeat();
         new SilentKingSkillContracts(4).fixedThrone();
-        new SilentKingSkillContracts(4).overlap();
-        new SilentKingSkillContracts(3).reflection();
-        new SilentKingSkillContracts(2).reactive();
-        new SilentKingSkillContracts(3).domain();
-        new SilentKingSkillContracts(3).missedMeteor();
-        new SilentKingSkillContracts(3).meteorForces();
+        new SilentKingSkillContracts(4).death();
+        new SilentKingSkillContracts(4).reflection();
         new SilentKingSkillContracts(4).counters();
         new SilentKingSkillContracts(2).throne(false);
         new SilentKingSkillContracts(2).throne(true);
@@ -131,18 +122,18 @@ final class SilentKingSkillContracts {
         new SilentKingSkillContracts(2).thronePlatforms();
         new SilentKingSkillContracts(4).landingGrace();
         new SilentKingSkillContracts(4).throneAudience();
-        new SilentKingSkillContracts(3).throneInterrupts();
+        new SilentKingSkillContracts(2).throneInterrupts();
         new SilentKingSkillContracts(2).staleGrip(false);
         new SilentKingSkillContracts(2).staleGrip(true);
         new SilentKingSkillContracts(2).closedSession();
         new SilentKingSkillContracts(2).gravityWire();
         new SilentKingSkillContracts(4).gravityForecasts();
-        new SilentKingSkillContracts(3).edictWalls();
         new SilentKingSkillContracts(4).verdictMarks();
         new SilentKingSkillContracts(4).verdictCeiling();
         new SilentKingSkillContracts(4).verdictAudience();
         new SilentKingSkillContracts(4).interruptVerdict();
         for (int id : new int[] { 8, 10 }) {
+            new SilentKingSkillContracts(4).logout(id);
             new SilentKingSkillContracts(4).rider(id);
             new SilentKingSkillContracts(4).rescue(id);
             new SilentKingSkillContracts(4).deckBlink(id);
@@ -150,14 +141,8 @@ final class SilentKingSkillContracts {
             new SilentKingSkillContracts(4).reloadBeforeImpact(id);
         }
         new SilentKingSkillContracts(4).escapeVerdict();
-        new SilentKingSkillContracts(3).edict(false);
-        new SilentKingSkillContracts(3).edict(true);
         new SilentKingSkillContracts(4).singularity();
-        new SilentKingSkillContracts(4).audience();
-        new SilentKingSkillContracts(4).interruptCombo();
-        new SilentKingSkillContracts(4).afterMeteor();
-        new SilentKingSkillContracts(4).rotatedFields();
-        System.out.println("SILENT KING PASS 10 skills across 4 phases");
+        System.out.println("SILENT KING PASS 11 techniques, 50 seats across 4 phases");
     }
 
     private void tick() throws Exception {
@@ -188,504 +173,417 @@ final class SilentKingSkillContracts {
     }
 
     private void rotation(int phase) throws Exception {
-        int[][] rotations = { { 1, 5, 2 }, { 8, 6, 2, 5, 1 }, { 9, 3, 6, 7, 8, 1, 2, 5 },
-            { 10, 5, 9, 2, 3, 6, 8, 7, 1 } };
-        int[] order = rotations[phase - 1];
-        int[] seen = new int[11];
+        int[][] order = { { 1, 2 }, { 12, 8, 1, 5, 2 }, { 7, 2, 6, 1, 3, 8, 5, 12 }, { 7, 8, 12, 1, 10, 6, 2, 3, 5 } };
         set(king, "nextSkill", 1);
-        for (int step = 0; step < order.length * 2; step++) {
-            int id = order[step % order.length];
-            int before = king.getSkillAnnouncementSerial();
-            // Remain visible but move clear as soon as either warning is locked.
-            for (int i = 0; i < RoyalGravity.VERDICT_END + 120 && before == king.getSkillAnnouncementSerial(); i++) {
-                player.setPosition(king.getSkillId() == 0 ? 24 : 36, 40, 0);
+        for (int id : order[phase - 1]) {
+            player.setPosition(10, 40, 0);
+            tick();
+            check(king.getSkillId() == id && king.getSkillTicks() == 0, "royal opener phase " + phase + ": " + id);
+            check(RoyalTechniques.phase(id) <= phase, "no early unlock");
+            for (int t = 1; t < RoyalTechniques.length(id); ++t) {
                 tick();
-            }
-            seen[id]++;
-            for (int skill = 1; skill <= 10; skill++) check(
-                king.getSkillCastSerial(skill) == seen[skill],
-                "phase " + phase + " slot " + step + " id " + skill);
-            check(king.posX == -4 && king.posY == 40 && king.posZ == 0, "fixed throne in phase " + phase);
-        }
-    }
-
-    private void seal(boolean dodge) throws Exception {
-        cast(6);
-        CombatGeometry first = field(0);
-        check(first.shape == CombatGeometry.LINE && first.contains(10, 40, 0), "locked first cut");
-        for (int tick = 1; tick <= 72; tick++) {
-            if (dodge) player.setPosition(10, 40, 6);
-            tick();
-            if (tick == 32) {
-                CombatGeometry second = field(0);
-                double dot = (first.tx - first.x) * (second.tx - second.x)
-                    + (first.tz - first.z) * (second.tz - second.z);
-                check(
-                    second.shape == CombatGeometry.LINE && Math.abs(dot) < .001 && second.contains(10, 40, 0),
-                    "perpendicular cuts share original center");
-            }
-            check(damage() == (dodge || tick < 32 ? 0 : tick < 52 ? 33 : 78), "seal impact tick " + tick);
-            check(king.getSkillId() == (tick == 72 ? 0 : 6), "seal follow-through");
-        }
-        check(king.isExposed() == dodge, "full dodge exposes seal");
-        if (dodge) {
-            for (int t = 1; t <= 70; t++) {
-                tick();
-                check(king.isExposed() == (t < 70), "70 tick riposte window");
+                check((king.getSkillId() == id) == (t < RoyalTechniques.length(id) - 1), "full recovery " + id);
             }
         }
     }
 
-    private void crossCut(boolean covered) throws Exception {
-        EntityPlayer second = join();
-        cast(6);
-        player.setPosition(10, 40, 1);
-        second.setPosition(13, 40, -2);
-        for (int t = 1; t <= 52; t++) {
-            if (covered && (t == 32 || t == 33)) set(world, "wall", t == 32);
-            if (t == 52) player.motionX = player.motionZ = 0;
-            tick();
-            if (t == 32) {
-                check(!second.velocityChanged, "missing first edge gives no pull");
-                check((player.motionX > 0 && player.motionZ < 0) != covered, "first cut draws along the normal");
-            }
-        }
-        check((float) get(second, "damage") == 45 && second.motionX < 0 && second.motionZ < 0, "single return cut");
-        check(damage() == (covered ? 45 : 78), "cover blocks the first mark");
-        check(covered ? player.motionX == second.motionX : player.motionX > -second.motionX, "reverse on double cut");
-        check(((Map<?, ?>) get(king, "seals")).isEmpty(), "both cuts release marks at contact");
-    }
-
-    private void orbit(int phase, boolean dodge) throws Exception {
-        cast(7);
-        // The simulated player has no chat socket for the first rear trespass warning.
-        @SuppressWarnings("unchecked")
-        java.util.Map<UUID, Integer> trespass = (java.util.Map<UUID, Integer>) get(king, "behindTicks");
-        trespass.put(player.getUniqueID(), 1);
-        float total = 0;
-        for (int tick = 1; tick <= 104; tick++) {
-            CombatGeometry ring = field(0), point = field(1);
-            if (tick >= 42 && tick <= 90 && (tick - 42) % 16 == 0) {
-                player.motionX = player.motionY = player.motionZ = 0;
-                player.velocityChanged = false;
-                int beat = (tick - 42) / 16;
-                check(
-                    ring.shape == CombatGeometry.RING && ring.inner == (beat % 2 == 0 ? 13 : 5.5),
-                    "alternating annuli");
-                check(
-                    point.shape == CombatGeometry.POINT && Math.abs(Math.hypot(point.x + 4, point.z) - 14) < .001,
-                    "locked satellite radius");
-                if (beat == 1) check(phase == 4 ? point.z < -13 : point.z > 13, "final phase reverses");
-                if (dodge) player.setPosition(0, 40, 0);
-                else if (beat % 2 == 0) {
-                    player.setPosition(point.x, 40, point.z);
-                    total += 32;
-                } else {
-                    player.setPosition(7, 40, 0);
-                    total += 24;
-                }
-            }
-            tick();
-            check(damage() == total, "orbit impact tick " + tick);
-            if (dodge) check(!player.velocityChanged, "clear pocket avoids orbital drag");
-            else if (tick == 42 || tick == 74)
-                check(player.motionX * (player.posX - king.posX) > 0 && player.motionY > 0, "point flings outward");
-            else if (tick == 58 || tick == 90) check(
-                player.motionX == 0 && player.motionY == 0 && (phase == 4 ? player.motionZ < 0 : player.motionZ > 0),
-                "orbit carries along the phase-specific tangent");
-            check(king.getSkillId() == (tick == 104 ? 0 : 7), "orbit follow-through");
-        }
-        check(king.isExposed() == dodge, "full dodge exposes orbit");
-    }
-
-    private void meteor() throws Exception {
-        invoke(king, "startMeteor", new Class<?>[] { EntityPlayer.class }, player);
-        for (int t = 1; t <= 84; t++) {
-            if (t == 28) player.setPosition(20, 40, 0);
-            if (t == 29) player.setPosition(10, 40, 0);
-            if (t == 84) player.setPosition(20, 40, 0);
-            tick();
-            check(king.getMeteorTicks() == (t == 84 ? -1 : t), "meteor clock");
-            check(damage() == (t == 84 ? 102 : 0), "meteor at last tracked point");
-            if (t == 84) check(player.motionX > 1 && player.velocityChanged, "ground zero launches away from throne");
-        }
-    }
-
-    private void meteorForces() throws Exception {
-        EntityPlayer edge = join(), outside = join();
-        edge.setPosition(18, 40, 0);
-        outside.setPosition(18.01, 40, 0);
-        invoke(king, "startMeteor", new Class<?>[] { EntityPlayer.class }, player);
+    private void royal(int slot, int mode) throws Exception {
+        if (slot == 4) player.setPosition(1.5, 40, 0);
+        cast(slot);
         EntityPlayer late = join();
-        late.setPosition(14, 40, 0);
-        for (int t = 1; t <= 84; t++) {
-            if (t == 29) player.setPosition(14, 40, 0);
-            if (t == 32 || t == 33) set(world, "wall", t == 32);
+        if (mode == 1) player.setPosition(30, 40, 19);
+        int touch = switch (slot) {
+            case 1 -> 40;
+            case 2 -> 42;
+            case 3 -> 124;
+            case 4 -> 32;
+            case 5 -> 86;
+            case 6 -> 96;
+            case 7 -> 71;
+            default -> 54;
+        };
+        int damage = switch (slot) {
+            case 1 -> 26;
+            case 3 -> 54;
+            case 5 -> 28;
+            case 6 -> 22;
+            case 7 -> 34;
+            default -> 0;
+        };
+        double startX = player.posX, startZ = player.posZ;
+        for (int t = 1; t < RoyalTechniques.length(slot); ++t) {
+            if (mode == 2 && t == touch - 1) player.setPosition(30, 40, 19);
             tick();
-            if (t < 28) check(!edge.velocityChanged, "no drag during tracking");
-            if (t == 28) check(edge.motionX < 0 && player.motionX == 0, "locked field pulls only off-centre");
-            if (t == 32) check(player.motionX == 0, "cover blocks attraction");
-            if (t == 36) check(player.motionX < 0, "attraction resumes at locked point");
-            if (t < 84) check(damage() == 0 && player.motionX >= -.241, "bounded drag before touchdown");
-            check(!late.velocityChanged && !outside.velocityChanged, "only warned targets within eight blocks");
+            check(damage() == (t >= touch && mode == 0 ? damage : 0), "one unscaled impact " + slot + "/" + t);
+            check((int) get(player, "effects") == 0, "retired silence, slowness and marks must stay retired");
+            check(king.isExposed() == (slot == 3 && mode != 0 && t >= 124 && t < 194), "only a star miss opens armour");
+            if (mode == 0 && t < touch)
+                check(player.posX == startX && player.posZ == startZ, "force before contact " + slot);
+            if (slot != 6) check((float) get(late, "damage") == 0, "a later connection did not see the warning");
         }
-        check(damage() == 102 && (float) get(edge, "damage") == 102, "unchanged two-part meteor damage");
-        check(player.motionX > edge.motionX && edge.motionX > 0, "radial kick falls off at rim");
-        check((float) get(late, "damage") == 0 && (float) get(outside, "damage") == 0, "meteor avoids bystanders");
+        if (mode == 0 && slot == 2) check(Math.abs(player.posZ - 4) < 1e-6, "wrist moves left exactly four blocks");
+        if (mode == 0 && slot == 4) check(Math.abs(player.posX - 5.5) < 1e-6, "sleeve impulse ends beyond its disk");
+        if (mode == 0 && slot == 12)
+            check(player.posZ > 2 && player.posY == 40 && player.motionY == 0, "moving centre pulls sideways only");
+        if (slot == 6) check((float) get(late, "damage") == 22, "a later connection can see a later nail");
+        check(king.getSkillId() == 0 && field(0) == null && field(6) == null, "all warnings released");
+    }
+
+    private void interrupt(int slot) throws Exception {
+        if (slot == 4) player.setPosition(1.5, 40, 0);
+        cast(slot);
+        int cut = RoyalTechniques.impact(slot, 0) + (slot == 2 || slot == 4 || slot == 12 ? 5 : -1);
+        for (int t = 0; t < cut; t++) tick();
+        double x = player.posX, z = player.posZ;
+        check(king.pullBySingularity() && king.getSkillId() == 0 && field(0) == null, "clean interrupt " + slot);
+        for (int t = 0; t < 10; t++) tick();
+        check(damage() == 0 && x == player.posX && z == player.posZ && !king.isExposed(), "no late force " + slot);
+    }
+
+    private void oriented(double angle) {
+        double dx = Math.cos(angle), dz = Math.sin(angle);
+        for (int i = 0; i < 3; i++) {
+            CombatGeometry step = RoyalTechniques.mark(5, i, 5, 44, 8, angle, 0);
+            double x = 5 + dx * 6 * (i - 1), z = 8 + dz * 6 * (i - 1);
+            check(step.contains(x + 8.999 * dz + 1.99 * dx, 44, z - 8.999 * dx + 1.99 * dz), "full stair");
+            check(!step.contains(x + 9.001 * dz, 44, z - 9.001 * dx), "stair outside");
+        }
+        for (int i = 0; i < 7; ++i) {
+            CombatGeometry nail = RoyalTechniques.mark(6, i, 5, 44, 8, angle, 0);
+            double across = (nail.x - 5) * dz - (nail.z - 8) * dx;
+            check(Math.abs(across - RoyalTechniques.toothX(i)) < 1e-7, "correct aisle order");
+        }
+    }
+
+    private void sidewaysBoundary() throws Exception {
+        deck(40);
+        player.setPosition(34.5, 40, -13.5);
+        cast(2);
+        player.setPosition(42.6, 40, -13.5);
+        for (int t = 1; t < 85; ++t) {
+            tick();
+            BattleRounds.finish(world);
+            check(king.inBattlefield(player) && king.battleRound() == 0, "wrist never ejects a solo player");
+        }
+        check(damage() == 0 && player.posX > 42.9 && player.posX < 43, "sideways direction relative to target");
+        player.setPosition(44, 40, -13.5);
+        BattleRounds.finish(world);
+        check(king.battleRound() == 1, "walking off the deck still resets it");
+    }
+
+    private void reverseSlide() throws Exception {
+        player.setPosition(1.6, 40, 14);
+        king.initialize("court", -1, 1.6, 40, 0);
+        cast(2);
+        set(world, "parapet", true);
+        for (int i = 0; i < 66; ++i) tick();
+        check(Math.abs(player.posX - 1.3) < 1e-6 && damage() == 0, "wall clips a harmless slide");
+    }
+
+    private void oneRepel() throws Exception {
+        set(king, "nextSkill", 1);
+        player.setPosition(1.5, 40, 0);
+        tick();
+        check(king.getSkillId() == 4, "sleeve reacts to the approach");
+        for (int t = 1; t <= 94; ++t) {
+            player.setPosition(1.5, 40, 0);
+            tick();
+        }
+        check(king.getSkillId() == 1 && king.getSkillCastSerial(4) == 1, "continuous proximity does not retrigger");
+    }
+
+    private void lowCeiling() throws Exception {
+        player.setPosition(5.5, 40, .5);
+        set(world, "eastBlocked", true);
+        set(king, "rotation", 1);
+        set(king, "nextSkill", 1);
+        tick();
+        check(king.getSkillId() == 5 && king.getSkillCastSerial(8) == 0, "stairs replace an obstructed lift");
+    }
+
+    private void movingWheel() throws Exception {
+        EntityPlayer left = join(), right = join();
+        left.setPosition(10, 40, 10);
+        right.setPosition(10, 40, -10);
+        cast(7);
+        for (int t = 1; t < 159; t++) {
+            tick();
+            check((float) get(left, "damage") == (t < 58 ? 0 : 34), "left first");
+            check((float) get(right, "damage") == (t < 90 ? 0 : 34), "right last");
+            if (t >= 58 && t <= 96) left.setPosition(10, 40, -RoyalTechniques.wheelX(t));
+        }
+        check(damage() == 34, "wheel never strikes on return");
+    }
+
+    private void gatheredStairs() throws Exception {
+        cast(5);
+        for (int t = 1; t < 163; t++) {
+            player.setPosition(t <= 64 ? 4 : t <= 86 ? 10 : 16, 40, 0);
+            tick();
+            check(
+                damage() == 28 * ((t >= 64 ? 1 : 0) + (t >= 86 ? 1 : 0) + (t >= 108 ? 1 : 0)),
+                "three separate landings");
+        }
+    }
+
+    private void sevenNails() throws Exception {
+        cast(6);
+        EntityPlayer late = null;
+        for (int t = 1; t < 193; ++t) {
+            int i = Math.min(6, Math.max(0, (t - 49) / 12));
+            player.setPosition(field(i).x, 40, field(i).z);
+            if (t == 17) late = join();
+            if (late != null) late.setPosition(player.posX, 40, player.posZ);
+            tick();
+            check(damage() == Math.min(7, Math.max(0, (t - 48) / 12)) * 22, "one hit per tooth");
+        }
+        check((float) get(late, "damage") == 6 * 22, "only forewarned nails can hit");
+    }
+
+    private EntityResidualOathguard[] row() {
+        EntityResidualOathguard[] row = new EntityResidualOathguard[50];
+        for (Object e : world.loadedEntityList) {
+            if (!(e instanceof EntityResidualOathguard g) || !g.isEntityAlive() || !g.isKingSummon(king.getUniqueID()))
+                continue;
+            int seat = g.royalSeat();
+            check(
+                seat >= 0 && seat < 50 && row[seat] == null && king.ownsSummonedGuard(g.getUniqueID()),
+                "no duplicate or unowned royal body");
+            row[seat] = g;
+        }
+        return row;
+    }
+
+    private EntityResidualOathguard[] fourth() throws Exception {
+        deck(40);
+        player.setPosition(20.5, 40, .5);
+        tick();
+        EntityResidualOathguard[] row = row();
+        Set<UUID> identities = new HashSet<>();
+        for (EntityResidualOathguard g : row) {
+            check(
+                g != null && identities.add(g.getUniqueID())
+                    && g.isKingSummonDormant()
+                    && g.isEntityInvulnerable()
+                    && !g.canBeCollidedWith()
+                    && !g.canBePushed(),
+                "fifty distinct silent soldiers");
+            check(!g.attackEntityFrom(DamageSource.generic, 10000), "dormant guard ignores damage");
+            g.setHealth(0);
+            check(g.isEntityAlive(), "premature execution cannot break a seat");
+        }
+        check(king.getGuardCount() == 0 && !king.isEntityInvulnerable(), "dormant ranks grant no shield");
+        king.setHealth(0);
+        for (int t = 1; t <= 60; ++t) {
+            tick();
+            check(king.isEntityInvulnerable() && !king.pullBySingularity(), "no vulnerable frame on IV transition");
+            if (t < 60) check(king.getSkillId() == 0, "phase lock first");
+        }
+        check(
+            king.getSkillId() == 9 && king.getSkillTicks() == 0 && king.getGuardCount() == 50,
+            "first IV order is mandatory");
+        return row;
+    }
+
+    private void oath() throws Exception {
+        EntityResidualOathguard[] row = fourth();
+        for (int t = 1; t <= 240; ++t) {
+            tick();
+            check(!king.pullBySingularity() && king.getGuardCount() == 50, "command and shield cannot be interrupted");
+            if (t == 39 || t == 40) {
+                EntityResidualOathguard[] now = row();
+                for (int i = 0; i < now.length; i++)
+                    check(now[i] == row[i] && now[i].isKingSummonDormant() == (t < 40), "wake the same body at 40");
+            }
+        }
+        for (int t = 0; t < 1000; ++t) {
+            tick();
+            int id = king.getSkillId();
+            check(id == 0 || id == 1 || id == 2 || id == 4, "guarded IV uses only first-phase attacks");
+            check(king.isEntityInvulnerable() && !king.pullBySingularity(), "no legacy timeout or interrupt");
+        }
+        float hp = king.getHealth();
+        king.setHealth(0);
+        check(king.getHealth() == hp, "shield blocks a direct health write");
+        king.summonedGuardDied(UUID.randomUUID());
+        check(king.getGuardCount() == 50, "unrelated deaths are ignored");
+        for (int i = 0; i < row.length; ++i) {
+            if (i == 49) {
+                king.readEntityFromNBT(save());
+                check(king.getGuardCount() == 1 && king.isEntityInvulnerable(), "one surviving seat persists");
+            }
+            EntityResidualOathguard g = row[(i * 23) % 50];
+            check(g.attackEntityFrom(DamageSource.generic, 10000) && !g.isEntityAlive(), "real death " + i);
+            king.summonedGuardDied(g.getUniqueID());
+            check(
+                king.getGuardCount() == 49 - i && king.isEntityInvulnerable() == (i != 49),
+                "unlock on the last actual death, never double-count a body");
+        }
+        king.readEntityFromNBT(save());
+        set(king, "nextSkill", 1);
+        tick();
+        check(
+            king.getSkillId() == 7 && !king.isEntityInvulnerable() && king.getSkillCastSerial(9) == 1,
+            "return to phase IV only once");
+        for (EntityResidualOathguard g : row()) check(g == null, "no replacement wave");
+        player.setPosition(50, 40, 0);
+        BattleRounds.finish(world);
+        check(
+            king.battleRound() == 1 && king.getGuardCount() == 0 && king.getCombatPhase() == 1,
+            "full departure clears the retinue");
+    }
+
+    private void removedCourt() throws Exception {
+        EntityResidualOathguard[] original = fourth();
+        king.setDead();
+        for (EntityResidualOathguard g : original)
+            check(g.isDead && !king.ownsSummonedGuard(g.getUniqueID()), "dismiss kneeling guards on forced removal");
+    }
+
+    private void blockedAisles() throws Exception {
+        world.factory = (x, y, z) -> y < 0 || Math.abs(z) >= 12 && y <= 8;
+        deck(40);
+        player.setPosition(20.5, 40, .5);
+        tick();
+        EntityResidualOathguard[] bodies = row();
+        for (int i = 0; i < bodies.length; ++i) {
+            EntityResidualOathguard g = bodies[i];
+            check(g != null, "missing obstructed aisle seat " + i);
+            check(g.posY == 40 && Math.abs(g.posZ) < 12, "unsafe fallback " + i + " at " + g.posY + "/" + g.posZ);
+            check(g.isKingSummonDormant(), "a fallback seat cannot wake early");
+        }
+    }
+
+    private void blockedReserve() throws Exception {
+        EntityResidualOathguard lost = fourth()[3];
+        for (int t = 1; t <= 40; ++t) tick();
+        float remaining = lost.getHealth() * .375F;
+        lost.setHealth(remaining);
+        world.loadedEntityList.remove(lost);
+        world.factory = (x, y, z) -> y <= 8;
+        for (int t = 0; t < 160; ++t) tick();
+        check(
+            row()[3] == null && king.getGuardCount() == 50 && king.ownsSummonedGuard(lost.getUniqueID()),
+            "a sealed court cannot spend a vacant seat");
+        Object court = get(king, "court");
+        int cursor = (int) get(court, "reserveCursor");
+        check(cursor != 0 && (int) get(court, "probes") == 0, "bounded reserve search");
+        // All eight fixed candidates stay blocked. Only a narrow strip at the west edge reopens.
+        world.factory = (x, y, z) -> y < 0 || x >= 8 && y <= 8;
+        int next = 40 - (int) get(king, "combatTicks") % 40;
+        for (int t = 1; t < next; ++t) tick();
+        check((int) get(court, "reserveCursor") == cursor, "no per-tick retries");
+        tick();
+        EntityResidualOathguard restored = row()[3];
+        check(
+            restored != null && restored != lost
+                && restored.posX < 8
+                && restored.posY == 40
+                && !restored.isKingSummonDormant()
+                && restored.getHealth() == remaining
+                && !king.ownsSummonedGuard(lost.getUniqueID()),
+            "new safe floor, same awake seat and remaining health");
+        check(king.getGuardCount() == 50 && king.isEntityInvulnerable(), "no phantom death on repair");
+    }
+
+    private void march() {
+        class Marcher extends EntityResidualOathguard {
+
+            int steps;
+
+            Marcher(World world) {
+                super(world);
+            }
+
+            @Override
+            public void playSound(String sound, float volume, float pitch) {
+                check(sound.equals(Blocks.planks.stepSound.getStepResourcePath()), "native wood sound");
+                steps++;
+            }
+
+            void step(int signedSeat) {
+                getDataWatcher().updateObject(25, signedSeat);
+                func_145780_a(0, 39, 0, Blocks.planks);
+            }
+        }
+        Marcher g = new Marcher(world);
+        for (int i = 1; i <= 50; ++i) g.step(-i);
+        check(g.steps == 0, "kneeling soldiers are silent");
+        for (int i = 1; i <= 50; ++i) g.step(i);
+        check(g.steps == 7, "one footfall per file of eight");
+        g.step(0);
+        check(g.steps == 8, "ordinary platform guard still uses native footsteps");
+    }
+
+    private void decreeReload() throws Exception {
+        EntityResidualOathguard[] before = fourth();
+        for (int t = 0; t < 30; t++) tick();
+        king.readEntityFromNBT(save());
+        for (int t = 0; t < 41; ++t) tick();
+        EntityResidualOathguard[] after = row();
+        for (int i = 0; i < 50; ++i) check(
+            before[i] == after[i] && !after[i].isKingSummonDormant(),
+            "reconcile a mid-decree save without waking a second wave");
+        check(king.getGuardCount() == 50 && king.getSkillCastSerial(9) == 1, "do not replay the decree");
+    }
+
+    private void vanishedSeat() throws Exception {
+        EntityResidualOathguard[] before = fourth();
+        for (int i = 0; i < 40; ++i) tick();
+        EntityResidualOathguard seat = before[3];
+        world.loadedEntityList.remove(seat);
+        for (int i = 0; i < 60; i++) tick();
+        check(king.getGuardCount() == 50 && king.ownsSummonedGuard(seat.getUniqueID()), "unload is not a death");
+        world.loadedEntityList.add(seat);
+        for (int i = 0; i < 80; i++) tick();
+        check(row()[3] == seat, "late guard chunk keeps its actor");
+    }
+
+    private void transferredSeat() throws Exception {
+        EntityResidualOathguard g = fourth()[3];
+        for (int i = 0; i < 40; ++i) tick();
+        g.setHealth(91);
+        double x = g.posX, z = g.posZ;
+        g.setLocationAndAngles(-2048, 40, 0, 0, 0);
+        check(g.posX == x && g.posZ == z, "guard rejects an out-of-court teleport");
+        g.setPosition(-2048, 40, 0);
+        for (int i = 0; i < 40; ++i) tick();
+        check(g.posX == x && g.posZ == z && g.getHealth() == 91, "court retrieves the actual guard");
+
+        NBTTagCompound copy = new NBTTagCompound();
+        g.writeEntityToNBT(copy);
+        EntityResidualOathguard twin = new EntityResidualOathguard(world);
+        twin.readEntityFromNBT(copy);
+        set(Entity.class, twin, "entityUniqueID", g.getUniqueID());
+        world.spawnEntityInWorld(twin);
+        check(twin.battleOwner() == null && !twin.attackEntityFrom(DamageSource.generic, 10000), "duplicate seat");
+        world.loadedEntityList.remove(twin);
+        EchoSquadArena other = EchoSquadArena.create();
+        other.provider.dimensionId = world.provider.dimensionId + 1;
+        EntityResidualOathguard foreign = new EntityResidualOathguard(other);
+        foreign.readEntityFromNBT(copy);
+        check(foreign.isDead && king.getGuardCount() == 50, "no foreign combatant or death credit");
+
+        g.setPosition(-8, 40, 0); // Chunk -1 is unavailable. The ledger must retain a local seat.
+        g.isDead = true;
+        world.loadedEntityList.remove(g);
+        set(world, "missingNeighbor", true); // The foreign destination is never loaded by the court.
+        for (int i = 0; i < 160; ++i) tick();
+        EntityResidualOathguard replacement = row()[3];
+        check(
+            replacement != null && replacement.getHealth() == 91
+                && !king.ownsSummonedGuard(g.getUniqueID())
+                && king.getGuardCount() == 50,
+            "replace the lost body at its previous health");
+        check(
+            replacement.attackEntityFrom(DamageSource.generic, 10000) && king.getGuardCount() == 49,
+            "only the replacement can spend this seat");
     }
 
     private static void initSpeed(EntityPlayer p) {
         p.getAttributeMap()
             .registerAttribute(SharedMonsterAttributes.movementSpeed)
             .setBaseValue(.1);
-    }
-
-    private static boolean weighted(EntityPlayer p) {
-        return p.getEntityAttribute(SharedMonsterAttributes.movementSpeed)
-            .getModifier(RoyalCrush.WEIGHT) != null;
-    }
-
-    private void crush(int phase) throws Exception {
-        IAttributeInstance speed = player.getEntityAttribute(SharedMonsterAttributes.movementSpeed);
-        speed.applyModifier(new AttributeModifier("existing equipment", .25, 2));
-        cast(1);
-        player.setPosition(10, 44, 0);
-        int end = phase == 1 ? 44 : 72;
-        for (int t = 1; t <= end; t++) {
-            boolean ring = phase > 1 && t > 30;
-            CombatGeometry g = field(0);
-            check(g.x == 10 && g.y == 40 && g.z == 0 && field(1) == null, "crush keeps one locked centre");
-            check(
-                ring ? g.shape == CombatGeometry.RING && g.inner == 2.75 && g.radius == 12
-                    : g.shape == CombatGeometry.POINT && g.inner == 0 && g.radius == 3.25,
-                "crush footprint");
-            if (t == 19) {
-                player.setPosition(10, 45, 0);
-                player.motionY = .42;
-                player.fallDistance = 5;
-            }
-            if (ring && t == 31) player.setPosition(16, 40, 0);
-            tick();
-            boolean heavy = t >= 14 && t < 30 || ring && t >= 42 && t < 58;
-            check(weighted(player) == heavy && grips() == 0, "crush weight without a grab " + t);
-            check(Math.abs(speed.getAttributeValue() - .125 * (heavy ? .625 : 1)) < 1e-7, "equipment preserved");
-            if (heavy) check(
-                !speed.getModifier(RoyalCrush.WEIGHT)
-                    .isSaved(),
-                "the pressure is temporary");
-            if (t >= 14 && t < 17) check(player.posY == 44, "allow movement to report the descent");
-            if (t == 17) check(player.posY == 42.75, "a stalled descent triggers the server correction");
-            if (t >= 19) check(player.motionY == 0 && player.fallDistance == 0, "no jump or second fall hit");
-            if (t >= 29) check(player.posY == 40, "crush stops at the floor");
-            check(damage() == (t < 30 ? 0 : t < 58 ? 52 : 74), "peak height paid once per beat " + t);
-            check(king.getSkillId() == (t < end ? 1 : 0), "crush recovery " + t);
-        }
-        check(!king.isExposed() && field(0) == null, "successful crush releases the field");
-    }
-
-    private void escapeCrush() throws Exception {
-        cast(1);
-        for (int t = 1; t <= 72; t++) {
-            if (t >= 10 && t <= 30) player.setPosition(player.posX + .165, 40, 0);
-            if (t > 42 && t <= 50) player.setPosition(player.posX - .165, 40, 0);
-            tick();
-            if (t == 14 || t == 42) check(weighted(player), "both warnings threaten the runner");
-            if (t == 29 || t == 50) check(!weighted(player), "crossing the edge releases pressure immediately");
-        }
-        check(damage() == 0 && king.isExposed(), "a runner can evade both contacts and counter");
-    }
-
-    private void crushStride() throws Exception {
-        cast(1);
-        for (int t = 1; t < 14; t++) tick();
-        for (int age = 0; age <= 16; age++) {
-            double x = 10 + .125 * age, y = Math.max(40, 45 - .62 * age);
-            player.setPosition(x, y, 0);
-            player.motionX = .125;
-            player.fallDistance = .62F;
-            tick();
-            check(player.posX == x && player.motionX == .125 && player.posY == y, "accept normal steering and descent");
-            check(!player.velocityChanged && player.fallDistance == 0, "no lateral velocity packet or fall buildup");
-        }
-        check(damage() == 52 && !weighted(player), "normal descent still pays its starting height once");
-    }
-
-    private void crushReentry() throws Exception {
-        cast(1);
-        for (int t = 1; t <= 30; t++) {
-            if (t == 14) player.setPosition(10, 45, 0);
-            if (t == 15 || t == 16) set(world, "wall", t == 15);
-            if (t == 17) player.setPosition(14, 43, 0);
-            if (t == 18) player.setPosition(10, 40, 0);
-            tick();
-            if (t >= 14 && t <= 18) check(weighted(player) == (t % 2 == 0), "cover and exit both shed weight");
-        }
-        check(damage() == 22, "re-entry starts with a fresh height");
-    }
-
-    private void crushAudience() throws Exception {
-        cast(1);
-        for (int i = 0; i < 14; i++) tick();
-        check(weighted(player), "weight begins at the cue");
-        set(world, "wall", true);
-        tick();
-        check(!weighted(player), "cover interrupts the load");
-        set(world, "wall", false);
-        tick();
-        check(weighted(player), "visible re-entry resumes pressure");
-        world.loadedEntityList.remove(player);
-        world.playerEntities.remove(player);
-        EntityPlayer replacement = join();
-        set(Entity.class, replacement, "entityUniqueID", player.getUniqueID());
-        for (int t = 17; t <= 30; t++) {
-            tick();
-            check(!weighted(player) && !weighted(replacement), "the old session cannot pass on a warning");
-        }
-        check(damage() == 0 && (float) get(replacement, "damage") == 0, "no hidden impact for a reconnect");
-    }
-
-    private void crushSupport() throws Exception {
-        set(world, "eastBlocked", true);
-        player.setPosition(5.5, 49, .5);
-        cast(1);
-        for (int i = 0; i < 30; i++) {
-            tick();
-            check(player.posY >= 47, "do not press through an elevated support");
-        }
-        check(player.posY == 47 && damage() == 34, "only the two blocks above the support count");
-    }
-
-    private void crushEdge() throws Exception {
-        // Use a vanilla collision provider to model a slab under only the outer .05 blocks of a foot.
-        EntityBoat support = new EntityBoat(world);
-        support.boundingBox.setBounds(10.25, 40, -.5, 11.25, 40.5, .5);
-        world.loadedEntityList.add(support);
-        player.setPosition(10, 41.5, 0);
-        cast(1);
-        for (int t = 1; t <= 30; t++) {
-            tick();
-            check(player.posY >= 40.5, "a partial support must stop the whole body");
-        }
-        check(player.posY == 40.5 && damage() == 28, "height measured from the nearest support under either foot");
-    }
-
-    private void interruptCrush() throws Exception {
-        for (int i = 0; i < 6; i++) {
-            cast(1);
-            for (int t = 0; t < 14; t++) tick();
-            check(weighted(player), "pressure active before interruption " + i);
-            if (i == 0) check(king.pullBySingularity(), "1017 interrupts the load");
-            else if (i == 1) king.readEntityFromNBT(save());
-            else if (i == 2 || i == 3) {
-                if (i == 2) player.dimension++;
-                else player.isDead = true;
-                tick();
-                check(!weighted(player), "death or transfer clears a live player's modifier");
-                player.dimension = king.dimension;
-                player.isDead = false;
-                king.readEntityFromNBT(save());
-            } else if (i == 4) king.setHealth(0);
-            else king.setDead();
-            check(!weighted(player) && king.getSkillId() == 0 && damage() == 0, "clean pressure cancellation " + i);
-            if (i == 4) for (int t = 0; t < 60; t++) tick();
-        }
-    }
-
-    private void silence(int phase) throws Exception {
-        EntityPlayer quiet = join(), sneak = join(), swing = join(), escaping = join();
-        sneak.setSneaking(true);
-        cast(2);
-        EntityPlayer late = join();
-        int end = phase == 1 ? 50 : 74;
-        for (int t = 1; t <= end; t++) {
-            CombatGeometry g = field(0);
-            boolean inner = phase >= 2 && t > 36;
-            check(g.inner == (inner ? 0 : 9) && g.radius == (inner ? 11 : 25), "silence warning " + t);
-            if (t == 23) {
-                quiet.setPosition(11, 40, 0);
-                quiet.isSwingInProgress = true;
-            }
-            if (t == 24) {
-                quiet.swingProgressInt++;
-                player.setPosition(10.2, 40, 0);
-                late.setPosition(10.2, 40, 0);
-                escaping.setPosition(10.2, 40, 0);
-            }
-            if (t == 35) swing.isSwingInProgress = true;
-            if (t == 36) {
-                escaping.setPosition(2, 40, 0);
-                player.motionX = player.motionZ = .3;
-            }
-            if (inner && t == 37) {
-                player.setPosition(2, 40, 0);
-                swing.setPosition(2, 40, 0);
-                swing.isSwingInProgress = false;
-            }
-            if (inner && t == 48) {
-                player.setPosition(2, 40.42, 0);
-                player.motionY = .42;
-            }
-            sneak.setPosition(sneak.posX + .065, 40, 0);
-            tick();
-            check(king.getSkillId() == (t == end ? 0 : 2), "silence recovery " + t);
-            check(damage() == (t < 36 ? 0 : t < 60 ? 22 : 44), "step and jump heard on separate beats " + t);
-            check((float) get(swing, "damage") == (t < 36 ? 0 : 22), "last-tick swing charged once");
-            if (t == 36) check(player.motionX == 0 && player.motionZ == 0 && player.velocityChanged, "arrest drift");
-            if (t == 60) check(player.motionY < 0 && player.posY == 40.42, "press by velocity only");
-        }
-        check((int) get(player, "effects") == (phase == 1 ? 2 : 4), "weakness and slowness per breach");
-        for (EntityPlayer p : new EntityPlayer[] { quiet, sneak, escaping, late })
-            check((float) get(p, "damage") == 0 && (int) get(p, "effects") == 0, "no silent or unwarned hit");
-    }
-
-    private void escapeSilence() throws Exception {
-        cast(2);
-        for (int t = 1; t <= 50; t++) {
-            if (t == 24) player.isSwingInProgress = true;
-            if (t == 36) set(world, "wall", true);
-            tick();
-        }
-        check(damage() == 0 && king.isExposed(), "cover before closing the palm breaks the verdict");
-    }
-
-    private void interruptSilence() throws Exception {
-        cast(2);
-        for (int t = 1; t <= 25; t++) {
-            if (t == 24) player.setPosition(10.2, 40, 0);
-            tick();
-        }
-        check(king.pullBySingularity(), "interrupt the listening king");
-        check(((Map<?, ?>) get(king, "listening")).isEmpty() && damage() == 0, "interruption drops all breaches");
-    }
-
-    private void slide(int direction) throws Exception {
-        cast(5);
-        set(king, "pullDirection", direction);
-        double dx = direction == 2 ? -1 : direction == 3 ? 1 : 0;
-        double dy = direction == 1 ? 1 : 0;
-        double dz = direction == 4 ? -1 : direction == 5 ? 1 : 0;
-        double previous = 0;
-        for (int t = 1; t <= 21; t++) {
-            if (t == 16) {
-                player.setPosition(player.posX + (dx == 0 ? .2 : 0), player.posY, player.posZ + (dx == 0 ? 0 : .2));
-                double projected = (player.posX - 10) * dx + (player.posY - 40) * dy + player.posZ * dz;
-                check(projected == previous, "strafing must not reset the first slide step");
-            }
-            tick();
-            double distance = (player.posX - 10) * dx + (player.posY - 40) * dy + player.posZ * dz;
-            if (t <= 14) check(distance == 0, "no instant displacement");
-            else if (t <= 20) check(distance > previous && distance - previous < 2.5, "one traction step");
-            if (t >= 16) check(Math.abs((dx == 0 ? player.posX - 10 : player.posZ) - .2) < .001, "retain strafe");
-            previous = distance;
-        }
-        check(Math.abs(previous - 10) < .001 && damage() == 20, "ten-block limit in direction " + direction);
-    }
-
-    private void slideEdge(int direction) throws Exception {
-        deck(40);
-        int dx = direction == 2 ? -1 : direction == 3 ? 1 : 0;
-        int dz = direction == 4 ? -1 : direction == 5 ? 1 : 0;
-        player.setPosition(dx < 0 ? 5.5 : dx > 0 ? 40.5 : 20.5, 40, dz == 0 ? .5 : dz * 30.5);
-        cast(5);
-        set(king, "pullDirection", direction);
-        for (int t = 1; t <= 20; t++) {
-            tick();
-            BattleRounds.finish(world);
-            check(king.inBattlefield(player) && king.battleRound() == 0, "forced step stays inside " + direction);
-        }
-        check(
-            damage() == 20 && !king.battlefieldContains(player.posX + dx * .01, 40, player.posZ + dz * .01),
-            "an open edge stops the slide without wall damage " + direction);
-        player.setPosition(player.posX + dx * .25, 40, player.posZ + dz * .25);
-        BattleRounds.finish(world);
-        check(king.battleRound() == 1 && king.awaitingChallenge(), "walking out still ends the battle");
-    }
-
-    private void slideUp(boolean ceiling) throws Exception {
-        set(world, "pit", ceiling);
-        set(world, "eastBlocked", ceiling);
-        int floor = ceiling ? 37 : 40;
-        deck(floor);
-        player.setPosition(5.5, floor, .5);
-        cast(5);
-        set(king, "pullDirection", 1);
-        double velocity = 0;
-        for (int t = 1; t <= 38; t++) {
-            if (t > 20) {
-                velocity = (velocity - .08) * .98;
-                player.setPosition(player.posX, Math.max(floor, player.posY + velocity), player.posZ);
-            }
-            tick();
-            BattleRounds.finish(world);
-            check(king.inBattlefield(player) && king.battleRound() == 0, "the last victim stays in play " + t);
-            if (t == 20) check(
-                Math.abs(player.posY - (ceiling ? 44.2 : 50)) < .001 && damage() == (ceiling ? 62 : 20),
-                "keep the full lift or hit the real ceiling once");
-        }
-        check(player.posY == floor, "ordinary gravity finishes the sweep");
-        player.setPosition(player.posX, floor + 6, player.posZ);
-        check(!king.inBattlefield(player), "returning to deck height retires the lift");
-    }
-
-    private void slideDeparture(boolean leave) throws Exception {
-        deck(40);
-        player.setPosition(20.5, 40, .5);
-        cast(5);
-        set(king, "pullDirection", 1);
-        for (int t = 1; t <= 18; t++) {
-            tick();
-            BattleRounds.finish(world);
-        }
-        check(player.posY > 47 && king.pullBySingularity(), "interrupt while above the ordinary deck");
-        BattleRounds.finish(world);
-        check(king.battleRound() == 0, "interrupting a lift must allow the natural descent");
-        if (leave) {
-            player.setPosition(1.5, player.posY, player.posZ);
-            BattleRounds.finish(world);
-        } else for (int t = 0; t < 25 && king.battleRound() == 0; t++) {
-            tick();
-            BattleRounds.finish(world);
-        }
-        check(king.battleRound() == 1, leave ? "leaving in midair is immediate" : "hovering cannot extend a lift");
-    }
-
-    private void slideWall() throws Exception {
-        cast(5);
-        set(king, "pullDirection", 2);
-        for (int t = 1; t <= 38; t++) {
-            if (t == 15) set(world, "wall", true);
-            tick();
-            check(damage() == (t < 14 ? 0 : t < 19 ? 20 : 62), "one clipped wall impact " + t);
-        }
-        check(Math.abs(player.boundingBox.minX - 1) < .001 && king.getSkillId() == 0, "stop flush with wall");
-    }
-
-    private void interruptSlide() throws Exception {
-        cast(5);
-        set(king, "pullDirection", 3);
-        for (int t = 1; t <= 16; t++) tick();
-        double x = player.posX;
-        check(x > 10 && king.pullBySingularity(), "stop an active slide");
-        for (int t = 0; t < 6; t++) tick();
-        check(player.posX == x && damage() == 20, "no delayed collision or displacement after 1017");
-    }
-
-    private void traditional(int phase, int id) throws Exception {
-        if (id == 4) player.setPosition(1, 40, 0);
-        cast(id);
-        int first = id == 4 ? 24 : 14;
-        int end = id == 5 ? 44 : first + 24;
-        for (int t = 1; t <= end; t++) {
-            if (t == first + 7) {
-                check(damage() > 0, "first hit " + id);
-                player.setPosition(id == 4 ? 6 : 15, 40, 0);
-            }
-            float old = damage();
-            tick();
-            boolean hit = t == first || (phase == 4 || id != 4) && t == first + 24;
-            check((damage() > old) == hit, "gravity phase " + phase + " skill " + id + " tick " + t);
-            check(king.getSkillId() == (t == end ? 0 : id), "gravity recovery");
-        }
     }
 
     /** Only a warned lift acquires a target. Its press consumes that grip, never another spatial query. */
@@ -877,7 +775,8 @@ final class SilentKingSkillContracts {
         EntityResidualOathguard guard = new EntityResidualOathguard(world);
         guard.initialize("court", 0, 9, 40, 0);
         guard.configureKingSummon(king.getUniqueID(), false, false);
-        ((Set<UUID>) get(king, "pendingGuards")).add(guard.getUniqueID());
+        ((Map<UUID, Integer>) get(get(king, "court"), "roster")).put(guard.getUniqueID(), 0);
+        check(world.spawnEntityInWorld(guard) && guard.battleOwner() == king, "a live guard owns the strike");
         set(guard, "swing", new CombatGeometry(CombatGeometry.LINE, 9, 40, 0, 11, 0, 1, 0));
         for (int t = 89; t <= 123; t++) tick();
         invoke(guard, "strike", NO_ARGS);
@@ -925,10 +824,131 @@ final class SilentKingSkillContracts {
             check(king.getSkillId() == 0 && field(0) == null && grips() == 0, "no stale gravity grip or warning");
             check(player.posY == 40 && player.fallDistance == 0 && damage() == 24 * (i + 1), "safe release " + i);
             if (i == 2) {
-                check(king.getCombatPhase() == 4, "phase change interrupts gravity");
-                for (int t = 0; t < 60; t++) tick();
+                check(king.getCombatPhase() == 3, "phase change interrupts gravity");
+                for (int t = 0; t < 59; t++) tick();
+                check(king.getLockTicks() == 1, "one remaining transition beat");
+                set(king, "nextSkill", 10);
+                tick();
             }
         }
+    }
+
+    private void driftWire(int slot, boolean atBoundary) throws Exception {
+        deck(40);
+        king.setEntityId(73);
+        player.setEntityId(82);
+        player.setPosition(slot == 4 ? 30.5 : atBoundary ? 34.5 : 20.5, 40, atBoundary ? -13.5 : .5);
+        cast(slot);
+        if (atBoundary) player.setPosition(42.6, 40, -13.5);
+        int first = RoyalTechniques.impact(slot, 0), last = RoyalTechniques.end(slot, 0);
+        CombatEffects.GravitySignal signal = new CombatEffects.GravitySignal();
+        ByteBuf wire = Unpooled.buffer();
+        try {
+            new CombatEffects.GravitySignal((EntityPlayerMP) player, king, slot, first, true).toBytes(wire);
+            check(wire.readableBytes() == 50, "compact local drift frame");
+            for (int i = 0; i < 50; ++i) {
+                signal.fromBytes(wire.slice(0, i));
+                check(!signal.valid, "incomplete drift permit");
+            }
+            for (int i = 0; i < 256; ++i) {
+                signal.fromBytes(
+                    wire.setByte(49, i)
+                        .duplicate());
+                check(signal.valid == (i >= first && i <= last), "reject out-of-window force " + slot);
+            }
+            wire.setByte(49, first);
+            for (int i = 0; i < 128; ++i) {
+                signal.fromBytes(
+                    wire.setByte(48, i)
+                        .duplicate());
+                boolean window = i == 2 && first >= 42 && first <= 66 || i == 4 && first >= 32 && first <= 49
+                    || i == 12 && first >= 54 && first <= 137;
+                check(signal.valid == window, "only documented drift slots may authorize a slide");
+            }
+            signal.fromBytes(
+                wire.setByte(48, slot | 128)
+                    .duplicate());
+            check(
+                signal.valid && signal.edge == 0
+                    && signal.drift == slot
+                    && signal.start == first
+                    && signal.deck
+                    && signal.recipient.equals(player.getUniqueID())
+                    && signal.victim.equals(signal.recipient)
+                    && signal.entity == 73
+                    && signal.target == 82,
+                "only the subject can inherit this slide");
+        } finally {
+            wire.release();
+        }
+        // A local client feeds the drift into normal movement once, regardless of duplicate inputs or clock rewinds.
+        set(World.class, world, "isRemote", true);
+        king.getDataWatcher()
+            .updateObject(26, first);
+        RoyalTraction local = RoyalTraction.local(player, king, signal);
+        double originX = player.posX, originZ = player.posZ;
+        player.rotationYaw = 35;
+        player.rotationPitch = -18;
+        player.motionX = .17;
+        for (int t = first; t <= last; t++) {
+            king.getDataWatcher()
+                .updateObject(26, t);
+            local.predict(player);
+            double x = player.posX, z = player.posZ;
+            local.predict(player);
+            check(
+                x == player.posX && z == player.posZ
+                    && player.motionX == .17
+                    && player.rotationYaw == 35
+                    && player.rotationPitch == -18
+                    && player.posY == 40,
+                "no duplicate travel, aim snap or stolen input");
+            check(king.battlefieldContains(player.posX, 40, player.posZ), "native edge clips local force too");
+        }
+        double distance = Math.hypot(player.posX - originX, player.posZ - originZ);
+        if (atBoundary) check(distance > .3 && distance < .4, "local drift ends at the same west boundary");
+        else if (slot == 12) check(distance > 1, "moving well applies its own curve");
+        else check(Math.abs(distance - 4) < 1e-6, "one four-block slide per cast");
+        if (!atBoundary) {
+            king.getDataWatcher()
+                .updateObject(26, first);
+            player.setPosition(originX, 40, originZ);
+            RoyalTraction resumed = RoyalTraction.local(player, king, signal);
+            resumed.predict(player);
+            double x = player.posX, z = player.posZ;
+            king.getDataWatcher()
+                .updateObject(26, first + 1);
+            player.ridingEntity = new EntityBoat(world);
+            check(resumed.current(player), "a short ride does not revoke the cast");
+            resumed.predict(player);
+            player.ridingEntity = null;
+            resumed.predict(player);
+            check(player.posX == x && player.posZ == z, "a mounted tick cannot move the vehicle or be replayed");
+            king.getDataWatcher()
+                .updateObject(26, first + 5);
+            resumed.predict(player);
+            double step = Math.hypot(player.posX - x, player.posZ - z);
+            check(step > 0 && step <= .223, "resume one step without catching up skipped ticks");
+            if (slot == 4) {
+                world.factory = (bx, by, bz) -> by < 0 || bx == 28;
+                for (int t = first + 6; t <= last; ++t) {
+                    king.getDataWatcher()
+                        .updateObject(26, t);
+                    resumed.predict(player);
+                }
+                check(
+                    Math.abs(player.boundingBox.minX - 29) < 1e-5 && originX - player.posX <= 4,
+                    "a clock jump cannot carry an outward impulse through a real wall");
+            }
+        }
+        king.getDataWatcher()
+            .updateObject(26, last + 1);
+        check(!local.current(player), "drift expires at the very end of contact");
+        king.getDataWatcher()
+            .updateObject(26, first);
+        king.getDataWatcher()
+            .updateObject(18, signal.sequence + 1);
+        check(!local.current(player) && RoyalTraction.local(player, king, signal) == null, "stale cast cannot move");
     }
 
     private void gravityWire() throws Exception {
@@ -938,12 +958,12 @@ final class SilentKingSkillContracts {
         ByteBuf bytes = Unpooled.buffer();
         try {
             for (int sequence : new int[] { 0, 12, 31999968, 31999980 }) {
-                for (boolean caught : new boolean[] { true, false }) {
-                    new CombatEffects.GravitySignal(observer, king, player, sequence, caught).toBytes(bytes.clear());
+                for (int edge : new int[] { GravitySignal.CAUGHT, GravitySignal.CANCEL, GravitySignal.LANDED }) {
+                    new GravitySignal(observer, king, player, sequence, edge).toBytes(bytes.clear());
                     check(bytes.readableBytes() == 65, "fixed gravity frame");
                     read.fromBytes(bytes.duplicate());
                     check(
-                        read.valid && read.caught == caught
+                        read.valid && read.edge == edge
                             && read.sequence == sequence
                             && read.dimension == observer.dimension
                             && read.entity == king.getEntityId()
@@ -962,22 +982,25 @@ final class SilentKingSkillContracts {
                 bytes.writeByte(0)
                     .duplicate());
             check(!read.valid, "reject oversized gravity edge");
-            read.fromBytes(
-                bytes.setByte(64, 2)
-                    .slice(0, 65));
-            check(!read.valid, "reject unknown gravity edge");
+            for (int sequence : new int[] { 32, 44 }) for (int edge = 3; edge < 256; ++edge) {
+                new GravitySignal(observer, king, player, sequence, edge).toBytes(bytes.clear());
+                read.fromBytes(bytes);
+                check(
+                    read.valid == (sequence == 32 && edge >= 128 && edge < 145),
+                    "only K3 t88..104 can send a recovery pose " + edge);
+            }
             for (int low = 0; low < 32; low++) {
-                new CombatEffects.GravitySignal(observer, king, player, 32 + low, true).toBytes(bytes.clear());
+                new GravitySignal(observer, king, player, 32 + low, GravitySignal.CAUGHT).toBytes(bytes.clear());
                 read.fromBytes(bytes);
                 check(read.valid == (low == 0 || low == 12), "only lift slots can bind " + low);
             }
             for (int sequence : new int[] { -32, 32000000 }) {
-                new CombatEffects.GravitySignal(observer, king, player, sequence, true).toBytes(bytes.clear());
+                new GravitySignal(observer, king, player, sequence, GravitySignal.CAUGHT).toBytes(bytes.clear());
                 read.fromBytes(bytes);
                 check(!read.valid, "reject non-capture sequence " + sequence);
             }
             player.setEntityId(king.getEntityId());
-            new CombatEffects.GravitySignal(observer, king, player, 32, true).toBytes(bytes.clear());
+            new GravitySignal(observer, king, player, 32, GravitySignal.CAUGHT).toBytes(bytes.clear());
             read.fromBytes(bytes);
             check(!read.valid, "caster cannot capture itself");
         } finally {
@@ -1133,6 +1156,57 @@ final class SilentKingSkillContracts {
         check(damage() == 24 && (float) get(second, "damage") == 24, "rescue does not apply a late impact");
     }
 
+    private void logout(int id) throws Exception {
+        king.setEntityId(501);
+        deck(40);
+        EntityPlayer shifted = join(), rescue = join(), transfer = join(), voidBelow = join(), other = join();
+        for (EntityPlayer p : new EntityPlayer[] { player, shifted, rescue, transfer, voidBelow, other })
+            p.setPosition(20.5, 40, .5);
+        cast(id);
+        for (int t = 1; t <= (id == 8 ? 74 : 196); ++t) tick();
+        check(grips() == 6 && player.posY > 47, "logout at the apex");
+        double height = player.posY;
+        shifted.setPosition(21.25, height, .5);
+        rescue.setPosition(20.5, 41, .5);
+        transfer.dimension++;
+        EncounterProgress progress = new EncounterProgress();
+        for (EntityPlayer p : new EntityPlayer[] { shifted, rescue, transfer })
+            progress.logout(new PlayerEvent.PlayerLoggedOutEvent(p));
+        check(
+            shifted.posY == height && rescue.posY == 41 && transfer.posY == height,
+            "never undo a rescue, horizontal teleport or dimension change");
+        world.factory = (x, y, z) -> false;
+        progress.logout(new PlayerEvent.PlayerLoggedOutEvent(voidBelow));
+        check(voidBelow.posY == height, "do not lower into a void");
+        world.factory = (x, y, z) -> y < 0 || y == 1;
+        EntityPlayerMP old = (EntityPlayerMP) player;
+        MotionWire wire = allocate(MotionWire.class);
+        MotionLink link = allocate(MotionLink.class);
+        link.closed = true;
+        set(wire, "netManager", link);
+        wire.playerEntity = old;
+        old.playerNetServerHandler = wire;
+        old.motionY = -.4;
+        old.fallDistance = 9;
+        try {
+            progress.logout(new PlayerEvent.PlayerLoggedOutEvent(old));
+            check(
+                old.posY == 42 && old.boundingBox.minY == 42
+                    && old.motionY == 0
+                    && old.fallDistance == 0
+                    && old.onGround
+                    && wire.locations == 0
+                    && wire.held == 0,
+                "save on the new solid floor without S08");
+            check(grips() == 1 && other.posY == height && damage() == 24, "leave the other player captured");
+            old.setPosition(30, 45, 2);
+            progress.logout(new PlayerEvent.PlayerLoggedOutEvent(old));
+            check(old.posY == 45, "logout is consumed exactly once");
+        } finally {
+            old.playerNetServerHandler = null;
+        }
+    }
+
     private void staleGrip(boolean replaced) throws Exception {
         cast(8);
         for (int t = 1; t <= 60; t++) tick();
@@ -1155,7 +1229,9 @@ final class SilentKingSkillContracts {
             old.playerNetServerHandler = null;
         }
         for (int t = 62; t <= 88; t++) tick();
-        check(damage() == 24 && player.posY == 47.5, "no late slam or teleport through a stale session");
+        check(
+            damage() == 24 && player.posY == (replaced ? 47.5 : 40),
+            "lower a closed connection locally but never change a replaced body");
     }
 
     private void closedSession() throws Exception {
@@ -1290,115 +1366,6 @@ final class SilentKingSkillContracts {
         check(damage() == 110 && (float) get(second, "damage") == 48, "no post-interrupt impact");
     }
 
-    private void edictWalls() throws Exception {
-        EntityPlayer right = join(), centre = join();
-        cast(9);
-        for (int t = 1; t <= 61; t++) {
-            double gap = (field(0).z + field(1).z) * .5;
-            player.setPosition(10, 40, gap - 1.5);
-            right.setPosition(10, 40, gap + 1.5);
-            centre.setPosition(10, 40, gap);
-            player.motionX = right.motionX = .12;
-            tick();
-            if (t == 19 || t == 33 || t == 47) {
-                check(player.motionZ < 0 && right.motionZ > 0 && right.motionZ < .2, "each wall yields a short shove");
-                check(player.motionY == 0 && right.motionY == 0, "keep footing between walls");
-            }
-        }
-        check(player.motionX == .12 && right.motionX == .12, "retain motion parallel to wall");
-        check(player.motionZ == 0 && right.motionZ == 0, "last wall stops normal drift");
-        check(damage() == 104 && (float) get(right, "damage") == 104, "each wall resolves once");
-        check((float) get(centre, "damage") == 0 && !centre.velocityChanged, "open aisle is walkable");
-    }
-
-    /** A legal sprint between successive pockets must suffice without teleporting or jumping. */
-    private void edict(boolean dodge) throws Exception {
-        int id = 9;
-        cast(id);
-        int[] ticks = { 19, 33, 47, 61 };
-        int slots = 2;
-        float total = 0;
-        int time = 0;
-        for (int beat = 0; beat < ticks.length; beat++) {
-            boolean even = (beat & 1) == 0;
-            CombatGeometry locked = field(0);
-            double x = 10, z = 0;
-            if (dodge) z = even ? -1.65 : 1.65;
-            boolean threat = false;
-            for (int i = 0; i < 4; i++) {
-                check((field(i) != null) == (i < slots), "warning count");
-                if (i < slots) threat |= field(i).contains(x, 40, z);
-            }
-            check(threat != dodge, "the displayed pocket decides the hit");
-            int steps = ticks[beat] - time;
-            double dx = (x - player.posX) / steps, dz = (z - player.posZ) / steps;
-            if (dodge) check(Math.hypot(dx, dz) < .26, "reachable next pocket");
-            for (int step = 1; step <= steps; step++) {
-                time++;
-                player.setPosition(player.posX + dx, 40, player.posZ + dz);
-                check(field(0) == locked, "no retarget after warning");
-                if (!dodge && step == steps) total += 26;
-                tick();
-                check(damage() == total, "one strike per warned beat " + id + "/" + time);
-            }
-            int pose = even ? 32 : 52;
-            check(RoyalSkillVisual.poseTime(id, time) == pose, "articulated impact pose");
-        }
-        for (int i = 0; i < 12; i++) tick();
-        check(king.isExposed() == dodge && king.getSkillId() == 0 && field(0) == null, "combo recovery");
-    }
-
-    /** Round trip the full warning on oblique axes as well as the nominal east-facing fixture. */
-    private void rotatedFields() throws Exception {
-        ByteBuf bytes = Unpooled.buffer();
-        try {
-            for (int i = 0; i < 13; i++) {
-                double a = i * Math.PI * 2 / 13;
-                player.setPosition(king.posX + Math.cos(a) * 18, 40, king.posZ + Math.sin(a) * 18);
-                for (int id = 8; id <= 10; id++) {
-                    cast(id);
-                    int count = id == 8 ? 1 : id == 9 ? 2 : 5;
-                    for (int j = 0; j < count; j++) {
-                        CombatGeometry area = id == 10 ? ((CombatGeometry[]) get(king, "verdictFields"))[j] : field(j);
-                        int sequence = id == 10 ? j * 4 : j;
-                        CombatEffects.Signal signal = new CombatEffects.Signal(
-                            (EntityPlayerMP) player,
-                            king,
-                            sequence,
-                            0,
-                            EntitySilentKing.royalImpact(id, 0),
-                            2,
-                            area,
-                            id,
-                            0);
-                        signal.toBytes(bytes.clear());
-                        CombatEffects.Signal read = new CombatEffects.Signal();
-                        read.fromBytes(bytes);
-                        check(read.valid && read.skill == id && read.sequence == sequence, "royal field survives wire");
-                        for (int n = -32; n <= 32; n++) {
-                            double x = player.posX - Math.sin(a) * n * .25;
-                            double z = player.posZ + Math.cos(a) * n * .25;
-                            check(read.geometry.contains(x, 40, z) == area.contains(x, 40, z), "same world footprint");
-                        }
-                    }
-                    invoke(king, "cancelAttacks", NO_ARGS);
-                }
-            }
-        } finally {
-            bytes.release();
-        }
-    }
-
-    private void afterMeteor() throws Exception {
-        invoke(king, "startMeteor", new Class<?>[] { EntityPlayer.class }, player);
-        for (int i = 1; i <= 100; i++) {
-            if (i == 29) player.setPosition(16, 40, 0);
-            tick();
-            check(damage() == (i >= 84 ? 102 : 0), "miss both cuts but take meteor");
-        }
-        check(!king.isExposed() && king.getSkillId() == 0, "meteor participates in combined riposte");
-    }
-
     private EntityPlayer join() throws Exception {
         EntityPlayer late = allocate(player.getClass());
         invoke(late, "init", new Class<?>[] { EchoSquadArena.class }, world);
@@ -1407,32 +1374,6 @@ final class SilentKingSkillContracts {
         late.setPosition(10, 40, 0);
         world.loadedEntityList.add(late);
         return late;
-    }
-
-    private void audience() throws Exception {
-        cast(10);
-        EntityPlayer late = join();
-        player.setPosition(10, 40, 8);
-        late.setPosition(10, 40, 8);
-        for (int i = 0; i < 52; i++) tick();
-        check(damage() == 24 && (float) get(late, "damage") == 0, "joining after the lock skips the hidden beat");
-        player.setPosition(10, 40, -8);
-        late.setPosition(10, 40, -8);
-        for (int i = 52; i < 78; i++) tick();
-        check(damage() == 48 && (float) get(late, "damage") == 24, "next warning covers both players");
-        king.readEntityFromNBT(save());
-        check(king.getSkillId() == 0 && field(0) == null && king.getSkillCastSerial(10) == 1, "reload drops verdict");
-    }
-
-    private void interruptCombo() throws Exception {
-        invoke(king, "startMeteor", new Class<?>[] { EntityPlayer.class }, player);
-        for (int i = 0; i < 28; i++) tick();
-        check(king.getSkillId() == 6 && king.getSkillTicks() == 0 && king.getMeteorTicks() == 28, "double lock");
-        check(king.pullBySingularity() && king.isEnraged(), "interrupt both tracks");
-        check(king.getSkillId() == 0 && king.getMeteorTicks() < 0 && field(0) == null, "combo clears");
-        set(world, "wall", true);
-        for (int i = 0; i < 100; i++) tick();
-        check(damage() == 0, "cancelled combo cannot resume");
     }
 
     private float meleeLoss(EntityPlayer attacker) {
@@ -1476,38 +1417,6 @@ final class SilentKingSkillContracts {
             "refresh party vulnerability without stacking");
     }
 
-    private void cancel() throws Exception {
-        cast(6);
-        set(world, "wall", true);
-        for (int i = 0; i < 72; i++) tick();
-        check(damage() == 0 && king.isExposed(), "wall blocks both cuts");
-        set(world, "wall", false);
-        for (int i = 0; i < 70; i++) tick();
-        cast(7);
-        for (int i = 0; i < 44; i++) tick();
-        NBTTagCompound n = save();
-        king.readEntityFromNBT(n);
-        check(
-            king.getSkillCastSerial(6) == 1 && king.getSkillCastSerial(7) == 1 && king.getSkillCastSerial(1) == 0,
-            "independent announcement counters survive save");
-        check(king.getSkillId() == 0 && field(0) == null && field(1) == null, "reload cancels orbit");
-        cast(7);
-        world.loadedEntityList.remove(player);
-        world.playerEntities.remove(player);
-        tick();
-        check(king.getSkillId() == 0 && field(0) == null && field(1) == null, "no unannounced attack after returning");
-        world.loadedEntityList.add(player);
-        world.playerEntities.add(player);
-        cast(10);
-        king.setHealth(0);
-        check(
-            king.getCombatPhase() == 4 && king.getLockTicks() == 60
-                && king.getSkillId() == 0
-                && field(0) == null
-                && field(3) == null,
-            "phase cancels verdict");
-    }
-
     private void death() throws Exception {
         cast(10);
         king.setHealth(0);
@@ -1517,62 +1426,13 @@ final class SilentKingSkillContracts {
             "death clears verdict");
     }
 
-    private void overlap() throws Exception {
-        player.setPosition(14, 40, 0);
-        cast(7);
-        check(field(0).contains(14, 40, 0) && field(1).contains(14, 40, 0), "both shapes locked to the same point");
-        for (int i = 0; i < 42; i++) tick();
-        check(damage() == 32, "ring and point share one damage opportunity");
-    }
-
     private void reflection() throws Exception {
         set(player, "reflect", true);
         cast(6);
-        for (int i = 0; i < 52; i++) tick();
+        for (int i = 0; i < 96; i++) tick();
         check(
-            king.isDead && king.getSkillId() == 0 && field(0) == null && damage() == 33,
-            "reflected removal cancels the second cut");
-    }
-
-    private void domain() throws Exception {
-        EntityPlayer outside = join(), rim = join();
-        player.setPosition(1, 40, 0);
-        rim.setPosition(2, 40, 0);
-        outside.setPosition(13.01, 40, 0);
-        cast(4);
-        for (int t = 1; t <= 48; t++) {
-            if (t == 25) player.setPosition(6, 40, 0);
-            if (t == 4 || t == 28) set(world, "wall", true);
-            if (t == 5 || t == 29) set(world, "wall", false);
-            player.motionX = rim.motionX = 0;
-            player.velocityChanged = rim.velocityChanged = false;
-            tick();
-            boolean outward = t == 8 || t == 12 || t == 16 || t == 24;
-            boolean inward = t == 32 || t == 36 || t == 40 || t == 48;
-            check((player.motionX > 0) == outward && (player.motionX < 0) == inward, "domain force " + t);
-            check(player.posX == (t < 25 ? 1 : 6) && !outside.velocityChanged, "velocity only within the field");
-            if (t >= 25) check(!rim.velocityChanged, "stop at inner edge");
-            if (t == 48) check(player.motionX < -.8, "closing hand pulls harder than its wind-up");
-            check(damage() == (t < 24 ? 0 : t < 48 ? 24 : 48), "domain damage clock");
-        }
-        check((float) get(rim, "damage") == 48 && (float) get(outside, "damage") == 0, "both inclusive edges");
-    }
-
-    private void reactive() throws Exception {
-        player.setPosition(1, 40, 0);
-        tick();
-        check(king.getSkillId() == 4, "body perimeter triggers proximity shock");
-        player.setPosition(10, 40, 0);
-        for (int i = 0; i < 48; i++) tick();
-        check(king.isExposed() && damage() == 0, "evaded proximity shock");
-    }
-
-    private void missedMeteor() throws Exception {
-        invoke(king, "startMeteor", new Class<?>[] { EntityPlayer.class }, player);
-        for (int i = 0; i < 28; i++) tick();
-        player.setPosition(20, 40, 0);
-        for (int i = 28; i < 100; i++) tick();
-        check(king.isExposed() && damage() == 0, "a missed meteor permits a riposte");
+            king.isDead && king.getSkillId() == 0 && field(0) == null && damage() == 22,
+            "reflected removal cancels the following teeth");
     }
 
     private void counters() throws Exception {
@@ -1589,7 +1449,7 @@ final class SilentKingSkillContracts {
         for (int id = 8; id <= EntitySilentKing.CAST_SLOTS; id++) {
             king.readEntityFromNBT(save());
             check(king.getSkillCastSerial(id) == 63, "persist royal serial " + id);
-            if (id <= 10) cast(id);
+            if (id == 8 || id == 10 || id == 12) cast(id);
             else invoke(king, "announceSkill", new Class<?>[] { int.class }, id);
             for (int i = 1; i <= EntitySilentKing.CAST_SLOTS; i++)
                 check(king.getSkillCastSerial(i) == (i < 6 || i > id ? 63 : 0), "independent 6-bit serial " + i);
@@ -1600,6 +1460,7 @@ final class SilentKingSkillContracts {
         world.spawnEntityInWorld(king);
         king.setPosition(-2, 40, 1);
         set(king, "nextSkill", 16);
+        set(king, "rotation", 4);
         for (int i = 0; i < 16; i++) {
             tick();
             check(king.posX == -4 && king.posY == 40 && king.posZ == 0, "restore throne and hold before verdict");

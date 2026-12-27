@@ -23,7 +23,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossReadout;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossVitality;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalGravity;
-import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalSilence;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalTechniques;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.SceneBossSignal;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.SceneBossSignal.State;
 
@@ -122,7 +122,7 @@ public final class EchoBossOverlay extends Gui {
     private static String cue(String code, Entity subject, SceneBossSignal scene, int marks) {
         if ("dc-10".equals(code)) {
             String key = royalWarning(subject, scene);
-            return key == null ? null : "king." + key;
+            return key == null || key.isEmpty() ? key : "king." + key;
         }
         EntityOldEcho boss = subject instanceof EntityOldEcho e ? e : null;
         int id = boss != null ? boss.getSkillId() : scene == null ? 0 : scene.skill;
@@ -136,15 +136,20 @@ public final class EchoBossOverlay extends Gui {
             if (id == CourtClock.FOLD) return tick <= CourtClock.FOLD_LAST ? "ridge" : "";
             if (marks == CourtClock.LIMIT - 1 && id == 0) return "last";
         }
-        if ("do-02".equals(code) && id == ObserverClock.BLADE) {
-            if (tick >= ObserverClock.WOUND) return "";
-            return boss != null && boss.isConvulsing() ? "missing" : "fate";
+        if ("do-02".equals(code)) {
+            if (ObserverClock.causal(id)) {
+                if (tick >= ObserverClock.contact(id, 0)) return "";
+                return boss != null && (CausalBlade.lost(boss) || boss.isConvulsing()) ? "missing" : "fate";
+            }
+            if (id == ObserverClock.SKIP || id == ObserverClock.NEGATIVE || id == ObserverClock.REVERSE) return "";
         }
         if ("dc-02".equals(code)) {
+            if (id == 3 || id == 6 || id == 9) return "";
             if (id == 1) return tick < FoundryClock.contact(id, 0) ? "fist" : "";
             if (id == 2) return tick < FoundryClock.contact(id, 0) + FoundryClock.CHARGE_STEPS ? "shoulder" : "";
             if (id == FoundryClock.SUNDER) return tick < FoundryClock.contact(id, 0) ? "beam" : "";
         }
+        if ("dc-08".equals(code) && (id == 1 || id == 5 || id == 7 || id == 8 || id >= 10 && id <= 12)) return "";
         if ("dc-08".equals(code) && id == HiveClock.SPORE) {
             if (tick < HiveClock.contact(id, 0)) return "sac";
             return tick < HiveClock.contact(id, 1) ? "split" : "";
@@ -152,60 +157,33 @@ public final class EchoBossOverlay extends Gui {
         return null;
     }
 
-    /** Site snapshots carry both titles, but only a tracked king supplies clocks and the next pull direction. */
     private static String royalWarning(Entity subject, SceneBossSignal scene) {
         EntitySilentKing king = subject instanceof EntitySilentKing k ? k : null;
         if (king == null && (scene == null || scene.kind != SceneBossSignal.KING)) return null;
         int skill = king == null ? scene.skill : king.getSkillId();
-        int star = king == null ? -1 : king.getMeteorTicks();
-        if (star >= 0 || king == null && scene.secondary == EntitySilentKing.SKILL_CROWN) {
-            if (star >= EntitySilentKing.METEOR_IMPACT_TICKS - 10) return "impact";
-            if (skill == EntitySilentKing.SKILL_SEAL) return "crossfall";
-            if (star >= EntitySilentKing.METEOR_TRACKING_TICKS) return "locked";
-            return star < 0 ? "star" : "shadow";
-        }
-        if (skill == EntitySilentKing.SKILL_NONE) return null;
-        int t = king == null ? -1 : king.getSkillTicks();
-        int phase = king == null ? 0 : king.getCombatPhase();
-        int first = EntitySilentKing.impactTick(skill, 0);
-        switch (skill) {
-            case EntitySilentKing.SKILL_ECHO:
-                return phase >= 2 && t >= first ? "spread" : "crush";
-            case EntitySilentKing.SKILL_PULSE:
-                int contact = RoyalSilence.contact(phase >= 2 && t >= first ? 1 : 0);
-                if (t >= contact - RoyalSilence.LISTEN && t < contact) return RoyalCue.heard() ? "heard" : "listen";
-                return "silence";
-            case EntitySilentKing.SKILL_SHOCK:
-                if (king == null) return "domain";
-                return phase >= 3 && t >= first ? "inward" : "outward";
-            case EntitySilentKing.SKILL_SWEEP:
-                // The landed slide can continue while a different direction is already being announced.
-                if (king == null || t >= EntitySilentKing.impactTick(skill, phase >= 2 ? 1 : 0)) return "pull";
-                return switch (king.getGravityDirection()) {
-                    case 1 -> "up";
-                    case 2 -> "west";
-                    case 3 -> "east";
-                    case 4 -> "north";
-                    case 5 -> "south";
-                    default -> "pull";
-                };
-            case EntitySilentKing.SKILL_SEAL:
-                return t >= 0 && t < first ? "blade" : "cross";
-            case EntitySilentKing.SKILL_ORBIT:
-                return king == null ? "orbit" : phase == 4 ? "reverse" : "clockwise";
-            case EntitySilentKing.SKILL_THRONE:
-                if (king == null) return "throne";
-                int age = t - RoyalGravity.FIRST;
-                if (age < 0) return "tilt";
-                if (age >= RoyalGravity.HOLD) return "landed";
-                return age < RoyalGravity.FALL ? "throne" : "fall";
-            case EntitySilentKing.SKILL_EDICT:
-                return t < first ? "walls" : "return";
-            case EntitySilentKing.SKILL_VERDICT:
-                return t >= RoyalGravity.GATHER ? "verdict" : "seals";
-            default:
-                return null;
-        }
+        int tick = king == null ? -1 : king.getSkillTicks();
+        if (skill <= 0) return null;
+        if (tick > RoyalTechniques.end(skill, RoyalTechniques.count(skill) - 1)
+            && skill != EntitySilentKing.SKILL_THRONE
+            && skill != EntitySilentKing.SKILL_VERDICT) return "";
+        return switch (skill) {
+            case EntitySilentKing.SKILL_ECHO -> "crush";
+            case EntitySilentKing.SKILL_PULSE -> "slope";
+            case EntitySilentKing.SKILL_CROWN -> tick >= EntitySilentKing.METEOR_IMPACT_TICKS - 11 ? "impact" : "star";
+            case EntitySilentKing.SKILL_SWEEP -> "stairs";
+            case EntitySilentKing.SKILL_SHOCK -> "outward";
+            case EntitySilentKing.SKILL_SEAL -> "nails";
+            case EntitySilentKing.SKILL_ORBIT -> "orbit";
+            case EntitySilentKing.SKILL_THRONE -> {
+                int age = tick - RoyalGravity.FIRST;
+                yield age < 0 ? "tilt"
+                    : age < RoyalGravity.FALL ? "throne" : age < RoyalGravity.HOLD ? "fall" : "landed";
+            }
+            case EntitySilentKing.SKILL_EDICT -> "wake";
+            case EntitySilentKing.SKILL_VERDICT -> tick >= RoyalGravity.GATHER ? "verdict" : "seals";
+            case EntitySilentKing.SKILL_WELL -> "pull";
+            default -> "";
+        };
     }
 
     private void render(RenderGameOverlayEvent.Post event, String code, Entity subject, float hp, float maximum,

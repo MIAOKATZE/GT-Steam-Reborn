@@ -36,7 +36,7 @@ class FoundryContactTest {
             CombatGeometry g = skill == 1 ? DIE : skill == 2 ? SKIDS : GIRDER;
             int span = skill == 2 ? FoundryClock.CHARGE_STEPS + 1 : 10;
             for (int frame = 0; frame < 4 * span; frame++) {
-                m.build(Style.FOUNDRY, g, skill, 1, frame * .25, span, low, 0, 0);
+                m.build(Style.FOUNDRY, g, skill, 1, frame * .25, span, low, 0);
                 assertTrue(m.size <= (low ? BossFieldMesh.COMPACT_LIMIT : BossFieldMesh.LIMIT));
                 assertTrue(m.size > m.solid && m.solid > m.fill);
                 assertEquals(0, m.size % 3);
@@ -50,7 +50,7 @@ class FoundryContactTest {
                 }
                 if (frame <= 12) assertTrue(bright);
             }
-            m.build(Style.FOUNDRY, g, skill, 1, span, span, low, 0, 0);
+            m.build(Style.FOUNDRY, g, skill, 1, span, span, low, 0);
             assertEquals(0, m.size);
         }
     }
@@ -59,15 +59,15 @@ class FoundryContactTest {
     void evenMinimalParticlesReadAsThreeDifferentImpacts() {
         BossFieldMesh m = new BossFieldMesh((x, y, z) -> y);
         m.eye(-23, 89, -8);
-        m.build(Style.FOUNDRY, DIE, 1, 1, 3, 10, true, 0, 0);
+        m.build(Style.FOUNDRY, DIE, 1, 1, 3, 10, true, 0);
         boolean lofted = false;
         for (int i = m.solid; i < m.size; i++) lofted |= m.y[i] > DIE.y + 1.4 && m.alpha[i] > .2;
         assertTrue(lofted);
-        m.build(Style.FOUNDRY, SKIDS, 2, 1, 19, 31, true, 0, 0);
+        m.build(Style.FOUNDRY, SKIDS, 2, 1, 19, 31, true, 0);
         boolean trailing = false;
         for (int i = m.solid; i < m.size; i++) trailing |= m.z[i] < -1 && m.y[i] > SKIDS.y + .25 && m.alpha[i] > .2;
         assertTrue(trailing);
-        m.build(Style.FOUNDRY, GIRDER, FoundryClock.SUNDER, 1, 1.75, 10, true, 0, 0);
+        m.build(Style.FOUNDRY, GIRDER, FoundryClock.SUNDER, 1, 1.75, 10, true, 0);
         int sides = 0;
         for (int i = m.solid; i < m.size; i++) {
             if (m.y[i] > GIRDER.y + .5 && m.alpha[i] > .2 && Math.abs(m.x[i]) > 3.85) sides |= m.x[i] < 0 ? 1 : 2;
@@ -79,11 +79,11 @@ class FoundryContactTest {
     void crossingHotScaleDimsOnlyNearTheEyeAndKeepsTheFarEdge() {
         BossFieldMesh m = new BossFieldMesh((x, y, z) -> y);
         m.eye(-23, 89, -8);
-        m.build(Style.FOUNDRY, GIRDER, FoundryClock.SUNDER, 1, 2, 10, false, 0, 0);
+        m.build(Style.FOUNDRY, GIRDER, FoundryClock.SUNDER, 1, 2, 10, false, 0);
         int count = m.size;
         float[] observer = m.alpha.clone();
         m.eye(5, 85.62, 11);
-        m.build(Style.FOUNDRY, GIRDER, FoundryClock.SUNDER, 1, 2, 10, false, 0, 0);
+        m.build(Style.FOUNDRY, GIRDER, FoundryClock.SUNDER, 1, 2, 10, false, 0);
         assertEquals(count, m.size);
         boolean dim = false, far = false;
         for (int i = 0; i < count; i++) {

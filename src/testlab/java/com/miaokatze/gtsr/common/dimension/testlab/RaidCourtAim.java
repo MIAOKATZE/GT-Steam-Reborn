@@ -185,8 +185,7 @@ public final class RaidCourtAim {
             || !(mc.theWorld.getEntityByID(signal.entity) instanceof EntitySilentKing king)
             || king.getSkillId() != signal.skill) return;
         int tick = king.getSkillTicks();
-        int impact = signal.skill == EntitySilentKing.SKILL_EDICT ? EntitySilentKing.royalImpact(signal.skill, 0)
-            : EntitySilentKing.GRAVITY_WINDUP_TICKS;
+        int impact = EntitySilentKing.royalImpact(signal.skill, 0);
         if (tick < 1 || tick >= impact) return;
         try {
             RaidClient.frame("aim-84");

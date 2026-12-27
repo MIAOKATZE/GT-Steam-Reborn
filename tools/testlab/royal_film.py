@@ -7,7 +7,7 @@ Use --boss roster --shot tools/testlab/roster.json for a single-player queue of 
 Roster ranges are from the sole player's start. The lead looks down +Z and the player looks down -Z.
 Cast is the take clock. Read server.clock or frames.clientSkillTick for the skill's actual native age.
 Only a T20 shot marked wounded starts its DI04 at 26% health. Hurt rows precede final HP reductions.
-Use --boss dc-08 --shot tools/testlab/hive.json to include a T20 counter during the chorus.
+Use --boss dc-08 --shot tools/testlab/hive.json for all fourteen casts, including breaking an egg and clearing the chorus.
 Use --boss dc-02 --shot tools/testlab/foundry.json for the generated foundry.
 Use --shot tools/testlab/royal-court.json to replay the court queue in one client.
 Use --boss terminal without --shot for the calibration and alloy receipt plus native UI screenshots.
@@ -88,7 +88,7 @@ def read_shots(paths, boss="dc-10"):
     if boss == "techniques":
         require(1 <= len(shots) <= 32, "Expected 1-32 technique cameras")
         for shot in shots:
-            require(isinstance(shot, dict) and type(shot.get("index")) is int and 0 <= shot["index"] < 10
+            require(isinstance(shot, dict) and type(shot.get("index")) is int and 0 <= shot["index"] < 63
                     and type(shot.get("side", False)) is bool and type(shot.get("armed", False)) is bool,
                     "Invalid technique camera")
         return shots
@@ -123,7 +123,8 @@ def read_shots(paths, boss="dc-10"):
             if "gaze" in route:
                 probe = route["gaze"]
                 require(route is shots[-1] and route["number"] == 54 and isinstance(probe, dict)
-                        and probe.get("skill") == 6 and probe.get("turn") is True, "Invalid archive follow-up")
+                        and probe.get("skill") == 8 and probe.get("phase") == 4
+                        and probe.get("turn") is True, "Invalid archive follow-up")
         return shots
     require(1 <= len(shots) <= 32 and all(isinstance(row, dict) for row in shots), "Expected 1-32 shot objects")
     for shot in shots:
@@ -134,13 +135,11 @@ def read_shots(paths, boss="dc-10"):
             require(type(shot.get("third", False)) is bool and (shot.get("third") or not shot.get("eye"))
                     and type(shot.get("mode", 0)) is int and 0 <= shot.get("mode", 0) < (3 if weapon == "qlz04" else 2),
                     "Invalid weapon setup")
-        limit = {"dc-02": 11, "do-01": 11, "do-02": 8}.get(boss, 10)
+        limit = {"dc-02": 11, "dc-08": 14, "dc-10": 12, "do-01": 15, "do-02": 11}[boss]
         for key, default, low, high in (("skill", None, 0 if weapon else 1, limit), ("end", None, 12, 2400), ("phase", 2, 1, 4)):
             value = shot.get(key, default)
             require(type(value) is int and low <= value <= high, f"Invalid shot {key}")
-        voice = shot.get("breakVoice", 0)
-        require(type(voice) is int and (voice == 0 or
-                boss == "dc-08" and shot["skill"] == 10 and 1 <= voice <= 5), "Invalid hive singer")
+        require(boss != "dc-10" or shot["skill"] != 11, "Unused king slot")
         start = shot.get("bossX", 0)
         shot_at = shot.get("qlzAt", -1)
         require(type(start) in (int, float) and (start == 0 or
@@ -151,7 +150,8 @@ def read_shots(paths, boss="dc-10"):
         chase = shot.get("chase", False)
         require(chase is False, "Weapon noise no longer retargets the court")
         phase = shot.get("phase", 2)
-        require(boss != "do-01" or shot["skill"] <= 8 or (shot["skill"] == 11 and phase == 4), "Invalid court skill")
+        require(not shot.get("turn") or plaza and shot["skill"] == 8 and phase == 4, "Invalid gaze turn")
+        require(boss != "do-01" or shot["skill"] != 11 or phase == 4, "Invalid court skill")
         beam, blast = shot.get("fieldAt", -1), shot.get("reactorAt", -1)
         require(type(beam) is int and (beam == -1 or
                 plaza and (phase == 3 or phase == 4 and shot["skill"] == 4)
@@ -185,7 +185,8 @@ def capture(args):
     root.mkdir(parents=True, exist_ok=False)
     run = str(uuid.uuid4())
     plan = root / "plan.json"
-    health = args.health_boost or {"dc-10": 11, "dc-02": 32, "roster": 18}.get(args.boss, 64)
+    health = args.health_boost or {"dc-10": 42, "dc-02": 32, "roster": 18, "do-01": 120, "dc-08": 120,
+                                   "techniques": 120}.get(args.boss, 64)
     plan_fields = dict(scriptOnly="gtsr-royal-film-v1", runId=run, boss=args.boss, healthBoost=health,
                        shots=shots, review=args.review)
     if args.boss == "passage":

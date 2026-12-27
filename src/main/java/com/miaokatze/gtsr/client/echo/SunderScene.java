@@ -3,18 +3,22 @@
 
 package com.miaokatze.gtsr.client.echo;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.entity.Entity;
 
 import org.joml.Vector3d;
+import org.lwjgl.opengl.GL11;
 
 import com.miaokatze.gtsr.client.echo.RuinBatch.Skin;
 import com.miaokatze.gtsr.client.encounter.FoundryMotion;
 import com.miaokatze.gtsr.client.encounter.SunderPose;
+import com.miaokatze.gtsr.client.encounter.TechniqueLight;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatEffects;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.FoundryClock;
 import com.miaokatze.miaokatzecore.api.animation.MiaoBlockMotion;
 import com.miaokatze.miaokatzecore.client.animation.render.BlockMotionSample;
+import com.miaokatze.miaokatzecore.client.render.GlScope;
 
 /** A torn cross-beam, still attached to the far elbow. Its impact throws the actual lane shoulders outwards. */
 final class SunderScene extends BattlefieldScenes.Scene {
@@ -23,7 +27,10 @@ final class SunderScene extends BattlefieldScenes.Scene {
     private static final int TRENCH = 27 * 6;
     private final BlockMotionSample[] paving = new BlockMotionSample[TRENCH + 30 * 14];
     private final Vector3d stump = new Vector3d(), elbow = new Vector3d();
-    private int cursor;
+    private final double[] rim = new double[120], glow = new double[60];
+    private int cursor, detail;
+    private double sampledAt;
+    private SunderPose beam;
 
     SunderScene(CombatEffects.Signal signal) {
         super(signal);
@@ -57,6 +64,9 @@ final class SunderScene extends BattlefieldScenes.Scene {
         SunderPose pose = SunderPose.at(t);
         tether(b, pose, t);
         if (t < 23 || t >= 163) return;
+        beam = pose;
+        sampledAt = t;
+        detail = b.detail;
         if (t < 146) SunderBeam.draw(b, pose, t);
         if (b.detail < 2 && t < 111) sparks(b, pose, t);
         if (t < 64 || t >= IMPACT) {
@@ -69,7 +79,7 @@ final class SunderScene extends BattlefieldScenes.Scene {
 
     private static void sparks(RuinBatch b, SunderPose pose, double t) {
         double force = arc(t, 23, 111);
-        for (int i = 0; i < (48 >> b.detail); i++) {
+        for (int i = 0; i < (8 >> b.detail); i++) {
             double along = (i * .618033989 % 1) * 29 - 2.7, rim = (i & 1) == 0 ? 3.39 : -3.39;
             double u = (t * .039 + i * .41421356) % 1;
             double x = pose.frame.m00() * along + pose.frame.m10() * rim + pose.x + u * .53;
@@ -79,7 +89,7 @@ final class SunderScene extends BattlefieldScenes.Scene {
             b.transform.translation(x, y, z)
                 .rotateY(i * 2.4 + .08 * t)
                 .rotateZ(.13);
-            b.card(Skin.EMBER, .082 * force, force * (.11 + .48 * u), i % 3 == 0 ? 0xFF8447 : 0xFFEAAA);
+            b.card(Skin.IRON, .082 * force, force * (.11 + .32 * u), i % 3 == 0 ? 0xD36E3C : 0x834736);
         }
     }
 
@@ -106,21 +116,26 @@ final class SunderScene extends BattlefieldScenes.Scene {
         }
     }
 
-    private static void fissure(RuinBatch b, double t, boolean dig) {
+    private void fissure(RuinBatch b, double t, boolean dig) {
         for (int i = 0; i < 60; i++) {
             double along = .5 * i;
             double age = dig ? t - 23 - .21 * along : t - IMPACT - along / 1.5;
             double open = smooth(age, 0, 6) * (1 - smooth(age, 18, 33));
-            if (open < .006) continue;
             double half = (3.8 + .44 * Math.sin(i * 4.12) + .24 * Math.sin(i * .9)) * open * (dig ? .38 : 1);
             double split = .29 * Math.sin(i * 1.54);
+            rim[i] = split - half;
+            rim[i + 60] = split + half;
+            glow[i] = open * (.28 + .71 * (1 - smooth(age, 5, 13)));
+            if (open < .006) continue;
             for (int side = -1; side <= 1; side += 2) {
                 b.transform.translation(dig ? 9.7 : 0, .023, dig ? 2.74 : 12)
                     .rotateY(dig ? Math.PI * .5 + .17 : 0)
                     .translate(split + side * half * .5, 0, along - 14.75);
-                b.box(Skin.GRAPHITE, null, half, .012, .5, .33, .11 * open);
-                b.transform.translate(side * half * .48, .016, 0);
-                b.box(Skin.EMBER, null, .12 * open, .026, .5, .83, 1);
+                b.box(Skin.GRAPHITE, null, half, .012, .5, .33, .17 * open);
+                if (detail >= 2) {
+                    b.transform.translate(side * half * .48, .016, 0);
+                    b.box(Skin.EMBER, null, .12 * open, .026, .5, .83, 1);
+                }
             }
         }
     }
@@ -150,8 +165,126 @@ final class SunderScene extends BattlefieldScenes.Scene {
         }
     }
 
+    /** Keep the fracture and its heat on the very same lips, first across the bay and then down the lane. */
+    void heat(Minecraft mc, double ox, double oy, double oz, float partial) {
+        double t = tick + partial;
+        if (mc.gameSettings.particleSetting >= 2 || detail >= 2 || beam == null || t != sampledAt || t >= 161) return;
+        try (GlScope ignored = new GlScope()) {
+            GL11.glTranslated(x - ox, y - oy, z - oz);
+            GL11.glRotated(Math.toDegrees(Math.atan2(fx, fz)), 0, 1, 0);
+            try (TechniqueLight light = TechniqueLight.begin(t)) {
+                if (t < IMPACT) rails(light, t);
+                if (t < 64 || t >= IMPACT) rift(light, t, t < 64);
+            }
+        }
+    }
+
+    private void rails(TechniqueLight l, double t) {
+        // The continuous flange on the actual beam is y=4, z=±1.5 after the panel offset.
+        double pass = unit(t, 46, 86) * 34 - 3;
+        double power = smooth(t, 33, 55) * (1 - smooth(t, 106, 108));
+        if (power < .003) return;
+        for (int side = -1; side <= 1; side += 2) {
+            double a = Math.min(27, Math.max(-1.63, pass)), b = Math.max(-3, a - 2.34);
+            double x = beam.x + beam.frame.m10() * 4.06 + side * 1.5 * beam.frame.m20();
+            double y = beam.y + beam.frame.m11() * 4.06 + side * 1.5 * beam.frame.m21();
+            double z = beam.z + beam.frame.m12() * 4.06 + side * 1.5 * beam.frame.m22();
+            double dx = beam.frame.m00(), dy = beam.frame.m01(), dz = beam.frame.m02();
+            l.tube(
+                TechniqueLight.HEAT,
+                0xFFAB50,
+                .91 * power,
+                x + a * dx,
+                y + a * dy,
+                z + a * dz,
+                x + b * dx,
+                y + b * dy,
+                z + b * dz,
+                .67,
+                2.21);
+            if (t < 35 || t > 103) continue;
+            for (int i = 0; i < (6 >> detail); i++) {
+                double u = (t * .054 + i * .61803 + side * .1) % 1;
+                double along = -2.84 + 29.64 * (i * .437 % 1), past = Math.max(0, u - .096);
+                double px = x + dx * along, py = y + dy * along, pz = z + dz * along;
+                if (py - 9 * u * u <= .1) continue;
+                l.beam(
+                    TechniqueLight.SPARK,
+                    0xFFC064,
+                    .66 * power * (1 - u),
+                    px + u * side,
+                    py - 9 * u * u,
+                    pz,
+                    px + past * side,
+                    py - 9 * past * past,
+                    pz,
+                    .104,
+                    .033);
+            }
+        }
+    }
+
+    private void rift(TechniqueLight l, double t, boolean dig) {
+        double dx = dig ? Math.cos(.17) : 0, dz = dig ? -Math.sin(.17) : 1;
+        double cx = dig ? 9.7 : 0, cz = dig ? 2.74 : 12;
+        double front = (t - IMPACT) * 1.5;
+        for (int side = -1; side <= 1; side += 2) {
+            // The two leading contacts follow the same propagation clock as the displaced masonry.
+            if (!dig && front < 31) {
+                double a = Math.max(.18, Math.min(29.5, front));
+                double b = Math.max(0, a - 2.65);
+                l.tube(
+                    TechniqueLight.HEAT,
+                    0xFFB45D,
+                    1.02 * (1 - smooth(front, 26, 31)),
+                    4.07 * side,
+                    .32,
+                    a - 2.75,
+                    4.14 * side,
+                    .19,
+                    b - 2.75,
+                    .83,
+                    2.72);
+            }
+            // Follow a hot spot on each ragged bank. Interpolate the sampled opening, including its closure.
+            double along = dig ? (t - 25) * 1.32 : front - 7.8;
+            if (along < 0 || detail > 0 && !dig) continue;
+            double row = Math.min(59, 2 * along);
+            int n = Math.min(58, (int) row), j = side < 0 ? n : n + 60;
+            double q = row - n;
+            double power = (glow[n] + q * (glow[n + 1] - glow[n])) * smooth(along, 0, 2.5);
+            if (power < .02) continue;
+            double edge = rim[j] + q * (rim[j + 1] - rim[j]);
+            double offset = .5 * row - 14.75;
+            l.pulse(0xFF913B, .85 * power, cx + dz * edge + dx * offset, .28, cz - dx * edge + dz * offset, .72, 2.17);
+        }
+        // Molten splinters follow the travelling fracture front. Heavier masonry follows behind.
+        for (int i = 0; i < (24 >> detail); i++) {
+            double along = 29.5 * (i * .61803 % 1);
+            double age = dig ? t - 25 - .21 * along : t - IMPACT - along / 1.5;
+            double q = age / (9 + i % 6);
+            if (q <= 0 || q >= 1) continue;
+            double side = (i & 1) * 2 - 1, height = 5 + i % 13, past = Math.max(0, q - .16);
+            double off = side * (dig ? 1.28 : 3.84), speed = side * (3 + i % 5);
+            double x = cx + dz * off + dx * (along - 14.75), z = cz - dx * off + dz * (along - 14.75);
+            l.beam(
+                TechniqueLight.SPARK,
+                i % 3 == 0 ? 0xFFE598 : 0xFF8139,
+                .8 * (1 - q * q),
+                x + dz * speed * q,
+                .16 + height * q * (1 - q),
+                z - dx * speed * q,
+                x + dz * speed * past,
+                .16 + height * past * (1 - past),
+                z - dx * speed * past,
+                .147,
+                .035);
+        }
+    }
+
     private static void fragments(RuinBatch b, double t, boolean dig) {
         for (int i = 0; i < (dig ? 95 : 204) >> b.detail; i++) {
+            if (i % 3 == 0) continue;
             double f = (i * .6180339887) % 1, g = (i * .41421356) % 1;
             double x = 25 * f - 4.63, z = -2.3 + (i % 17) * 1.75;
             double side = (i & 1) == 0 ? 1 : -1;
@@ -163,8 +296,7 @@ final class SunderScene extends BattlefieldScenes.Scene {
             double size = (.12 + .39 * g) * (1 - q);
             b.transform.translation(x, h, z)
                 .rotateXYZ(q * 6, i, q * 4);
-            if (i % 3 == 0) b.box(Skin.EMBER, null, .058, .09, .54 * (1 - q), 1, 1);
-            else b.box(Skin.HULL, null, size, size * .64, size, 1, .16);
+            b.box(Skin.HULL, null, size, size * .64, size, 1, .16);
         }
     }
 }

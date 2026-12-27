@@ -3,7 +3,7 @@
 
 package com.miaokatze.gtsr.common.dimension.prosperity.echo;
 
-/** DC-02 cast ticks. Simultaneous footprints share a beat. Optional beats keep their original index. */
+/** DC-02 cast ticks and live surfaces. Local x runs across the tooling and z follows the locked bearing. */
 public final class FoundryClock {
 
     public static final int LOCK = 8, SUNDER = 11, CHARGE_STEPS = 30, EXPOSED = 55;
@@ -11,21 +11,85 @@ public final class FoundryClock {
     public static final double CHARGE_STEP = .6, SHOULDER = 3.5, BACK = 1.5, FRONT = 4.5;
     public static final double TRAVEL = CHARGE_STEPS * CHARGE_STEP;
 
-    private static final int[][] CONTACTS = { {}, { 40 }, { 40 }, { 40, 56, 72, 82 }, { 40, 56, 72 }, { 40, 60, 80 },
-        { 36, 54, 72, 86 }, { 50, 70, 90, 104 }, { 30, 45, 60, 75, 90 }, { 30, 45, 60, 76, 91 },
-        { 36, 50, 66, 82, 98, 112 }, { 108 } };
-    private static final int[] END = { 0, 87, 126, 84, 84, 84, 96, 112, 104, 104, 128, 193 };
+    public static final double JAW = 2.12, JAW_START = 9.4, JAW_Z = 7.8, JAW_DEPTH = 1.7;
+    public static final double TOW_X = -9, TOW_Z = 6;
+    public static final int HOT = 1;
+
+    // Slots 2 and 3 are the shoulder (F3) and closing armour (F2) respectively.
+    private static final int[] FIRST = { 0, 40, 40, 32, 42, 46, 32, 42, 46, 36, 62, 108 };
+    private static final int[] LAST = { 0, 40, 70, 79, 63, 102, 86, 115, 100, 72, 62, 108 };
+    private static final int[] END = { 0, 87, 126, 116, 114, 151, 123, 154, 155, 111, 143, 193 };
 
     private FoundryClock() {}
 
+    public static String clip(int slot) {
+        return switch (slot) {
+            case 1 -> "seismic_impact";
+            case 2, 9 -> "walk";
+            case 3, 6 -> "exposed";
+            case 4 -> "pincer";
+            case 5, 7 -> "overload";
+            case 8 -> "fault_line";
+            case 10, 11 -> "terminal_quake";
+            default -> "idle";
+        };
+    }
+
     /** The first shoulder sample is stationary at tick 40. The thirtieth step ends the sweep at tick 70. */
     public static int contact(int skill, int beat) {
-        if (skill < 1 || skill >= CONTACTS.length || beat < 0 || beat >= CONTACTS[skill].length) return -1;
-        return CONTACTS[skill][beat];
+        return skill > 0 && skill < FIRST.length && beat == 0 ? FIRST[skill] : -1;
+    }
+
+    public static int through(int skill) {
+        return skill > 0 && skill < LAST.length ? LAST[skill] : -1;
     }
 
     public static int end(int skill) {
         return skill > 0 && skill < END.length ? END[skill] : -1;
+    }
+
+    /** The steel edge advances linearly, even when the shoulder or hip winds up nonlinearly. */
+    public static double progress(int skill, double tick) {
+        int first = FIRST[skill];
+        return Math.max(0, Math.min(1, (tick - first) / Math.max(1, LAST[skill] - first)));
+    }
+
+    public static double jaw(double tick) {
+        return JAW + (JAW_START - JAW) * (1 - progress(4, tick));
+    }
+
+    public static double angle(int skill, double tick) {
+        return (skill == 5 ? 58 : 100) * (2 * progress(skill, tick) - 1);
+    }
+
+    public static double halfArc(int skill) {
+        return skill == 5 ? 6 : 9.5;
+    }
+
+    public static int inner(int skill) {
+        return skill == 5 ? 9 : 10;
+    }
+
+    public static int outer(int skill) {
+        return skill == 5 ? 24 : 16;
+    }
+
+    /** Both jaws belong to one hit. Neither the cable nor the cooling wake is a contact. */
+    public static boolean covers(int skill, int tick, double across, double along) {
+        if (tick < contact(skill, 0) || tick > through(skill)) return false;
+        return switch (skill) {
+            case 4 -> Math.abs(Math.abs(across) - jaw(tick)) <= JAW + 1E-8
+                && Math.abs(along - JAW_Z) <= JAW_DEPTH + 1E-8;
+            case 5, 8 -> {
+                double d2 = across * across + along * along;
+                yield d2 >= inner(skill) * inner(skill) - 1E-8 && d2 <= outer(skill) * outer(skill) + 1E-8
+                    && Math.abs(Math.toDegrees(Math.atan2(across, along)) - angle(skill, tick))
+                        <= halfArc(skill) + 1E-8;
+            }
+            case 7 -> Math.abs(across) <= 2 + 1E-8 && Math.abs(along - 13) <= 9 + 1E-8;
+            case 10 -> Math.abs(across) <= 5.5 + 1E-8 && Math.abs(along - 8) <= 6.5 + 1E-8;
+            default -> false;
+        };
     }
 
     static CombatGeometry hammer(double x, double y, double z, double dx, double dz) {

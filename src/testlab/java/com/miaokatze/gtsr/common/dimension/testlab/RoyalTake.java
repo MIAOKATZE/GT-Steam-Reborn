@@ -22,10 +22,10 @@ import com.miaokatze.gtsr.common.weapons.WeaponMode;
 final class RoyalTake {
 
     transient String arenaCode;
+    String key;
 
     int skill, phase = 2, before = 20, end, warm = 55;
     int qlzAt = -1, fieldAt = -1, reactorAt = -1;
-    int breakVoice;
     boolean turn;
     boolean chase;
     String weapon;
@@ -39,7 +39,7 @@ final class RoyalTake {
         if (armed) return WeaponKind.T20;
         if (gun != null) return gun;
         if (fieldAt >= 0) return WeaponKind.CONTAINMENT;
-        return breakVoice != 0 ? WeaponKind.T20 : qlzAt >= 0 ? WeaponKind.QLZ04 : null;
+        return qlzAt >= 0 ? WeaponKind.QLZ04 : null;
     }
 
     double x = -14, z = 3;
@@ -75,12 +75,9 @@ final class RoyalTake {
             if (!json.has("yaw")) t.yaw = -172;
             if (!json.has("look")) t.look = new double[] { 0, 4, 6 };
         }
-        require(
-            t.breakVoice == 0
-                || arena == RaidArena.Arena.HIVE && t.skill == 10 && t.breakVoice >= 1 && t.breakVoice <= 5,
-            "Invalid hive voice");
-        require(!t.turn || arena == RaidArena.Arena.CAUSAL_OBSERVER && t.skill == 6, "Invalid gaze turn");
         boolean plaza = arena == RaidArena.Arena.CAUSAL_OBSERVER;
+        require(!t.turn || plaza && t.skill == ObserverClock.GAZE, "Invalid gaze turn");
+        require(!plaza || t.phase >= ObserverClock.phase(t.skill), "Observer skill before unlock");
         require(t.skill == 0 || TechniqueSlots.playable(arena.kind, t.skill), "Invalid encounter slot");
         require(
             arena != RaidArena.Arena.TRIBUNAL || t.skill != CourtClock.STASIS || t.phase == 4,

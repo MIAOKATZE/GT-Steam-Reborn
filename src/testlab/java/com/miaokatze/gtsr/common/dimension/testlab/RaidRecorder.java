@@ -31,6 +31,7 @@ import javax.imageio.stream.MemoryCacheImageOutputStream;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.audio.ISound;
 import net.minecraft.client.audio.SoundCategory;
+import net.minecraft.client.gui.GuiIngameMenu;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
@@ -42,8 +43,11 @@ import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL21;
 
 import com.miaokatze.gtsr.client.echo.CombatEffectsClient;
+import com.miaokatze.gtsr.client.encounter.CourtStasisView;
 import com.miaokatze.gtsr.client.encounter.EncounterSignals;
+import com.miaokatze.gtsr.client.encounter.TechniqueLight;
 import com.miaokatze.gtsr.client.encounter.TechniqueMaterial;
+import com.miaokatze.gtsr.client.encounter.WorldRadiance;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntityEncounterBase;
 import com.miaokatze.gtsr.config.Config;
 import com.miaokatze.gtsr.main.GTSteamReborn;
@@ -70,7 +74,8 @@ final class RaidRecorder {
         .toFile();
     private static final int BUFFERS = RaidSync.TECHNIQUES ? 16 : 3;
     private final ArrayBlockingQueue<ByteBuffer> free = new ArrayBlockingQueue<>(BUFFERS);
-    private ThreadPoolExecutor writer;
+    private ThreadPoolExecutor writer, frames;
+    private final ThreadLocal<BufferedImage> scratch = new ThreadLocal<>();
     private volatile boolean failed;
     private int clip, slot, casting, firstCast;
     private long start;
@@ -95,6 +100,14 @@ final class RaidRecorder {
             thread.setDaemon(true);
             return thread;
         });
+        // Keep frame and audio indices in render order. Dark, high detail scenes need two JPEG workers.
+        // Each queued job owns one readback buffer until its copy completes, so even a slow disk stays bounded.
+        if (CAPTURE && RaidSync.TECHNIQUES)
+            frames = new ThreadPoolExecutor(2, 2, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(BUFFERS), job -> {
+                Thread t = new Thread(job, "Raid frame");
+                t.setDaemon(true);
+                return t;
+            });
         if (CAPTURE) for (int i = 0; i < BUFFERS; i++) free.add(
             ByteBuffer.allocateDirect(MAX_PIXELS * 4)
                 .order(ByteOrder.LITTLE_ENDIAN));
@@ -109,7 +122,7 @@ final class RaidRecorder {
                 "clip\tstep\tms\ttick\tboss\tskill\tcast\tframeNs\treadNs\tdropped\tx\ty\tz\tyaw\tpitch\tfov\tcamera\tview\thp"
                     + "\tdraws\tvertices\tculled\ttiles\tstoneGL\tglassGL\tsteelGL\t"
                     + TechniqueTraffic.COLUMNS
-                    + "\trenderNs\tfloorGL");
+                    + "\trenderNs\tfloorGL\tcourtGL\tlightGL\tlightAtlas\tlightVertices\tvolumeDraws\tvolumeSources\tvolumeDropped\tstillCaptures\tstillPasses\tbladePasses");
             append("sounds.tsv", "clip\tstep\tms\ttick\tkey\tx\ty\tz\tgain\tpitch\tloop\tlx\tly\tlz\tyaw\tlookPitch");
         });
     }
@@ -237,6 +250,26 @@ final class RaidRecorder {
             .append(renderNs)
             .append('\t')
             .append(TechniqueMaterial.FLOOR.uses())
+            .append('\t')
+            .append(TechniqueMaterial.COURT.uses())
+            .append('\t')
+            .append(TechniqueMaterial.LIGHT.uses())
+            .append('\t')
+            .append(TechniqueLight.atlasDraws())
+            .append('\t')
+            .append(TechniqueLight.vertices())
+            .append('\t')
+            .append(WorldRadiance.batches())
+            .append('\t')
+            .append(WorldRadiance.sources())
+            .append('\t')
+            .append(WorldRadiance.dropped())
+            .append('\t')
+            .append(CourtStasisView.captureCount())
+            .append('\t')
+            .append(CourtStasisView.stillnessPasses())
+            .append('\t')
+            .append(CourtStasisView.bladePasses())
             .append('\n');
         previousFrame = stamp;
         if (samples.length() >= 32768) flushSamples();
@@ -256,7 +289,7 @@ final class RaidRecorder {
         directing = false;
     }
 
-    private int elapsed(int step) {
+    private int elapsed(int step, boolean audio) {
         boolean range = !RaidSync.TECHNIQUES && !RaidSync.BOSS && step >= 100 && step <= RaidRange.LAST;
         int scene = RaidSync.TECHNIQUES ? (technique >= 0 && step == 100 + technique ? step : 0)
             : range ? step : RaidSync.TREE && step >= 70 && step <= RaidSync.TREE_RETURN ? step : switch (step) {
@@ -267,8 +300,9 @@ final class RaidRecorder {
             case 61, 62, 63 -> 61;
             default -> 0;
             };
+        // The multiplayer input-lock probe opens Esc while the world and sound mixer keep running.
         if (scene == 0 || scene < clip
-            || mc.currentScreen != null
+            || mc.currentScreen != null && !(audio && RaidSync.TECHNIQUES && mc.currentScreen instanceof GuiIngameMenu)
             || mc.theWorld == null
             || mc.thePlayer == null
             || mc.thePlayer.dimension != (range ? 0 : Config.prosperityDimId)
@@ -301,7 +335,7 @@ final class RaidRecorder {
         else if (!key.equals("gtsr:scene.entry") && (event.category == null || event.category == SoundCategory.MUSIC
             || event.category == SoundCategory.RECORDS)) return;
         int step = RaidSync.active;
-        int ms = elapsed(step);
+        int ms = elapsed(step, true);
         if (ms < 0 || !EVENT.matcher(key)
             .matches()) return;
         EntityPlayer p = mc.thePlayer;
@@ -349,7 +383,7 @@ final class RaidRecorder {
     void render() {
         if (writer == null || failed) return;
         int step = RaidSync.active;
-        int ms = elapsed(step);
+        int ms = elapsed(step, false);
         int rate = RaidSync.TECHNIQUES ? 30 : RaidSync.TREE && step < 82 ? 5 : 15;
         if (ms < 0) return;
         long stamp = System.nanoTime();
@@ -358,11 +392,13 @@ final class RaidRecorder {
             if (technique >= 0) diagnostic(step, ms, stamp, 0);
             return;
         }
-        if (ms * rate / 1000 == slot) {
+        // At the 30 FPS cap, integer time slots otherwise discard alternating frames around each boundary.
+        int sample = RaidSync.TECHNIQUES ? ms : ms * rate / 1000;
+        if (RaidSync.TECHNIQUES ? slot >= 0 && sample - slot < 19 : sample == slot) {
             if (technique >= 0) diagnostic(step, ms, stamp, 0);
             return;
         }
-        slot = ms * rate / 1000;
+        slot = sample;
         int w = mc.displayWidth, h = mc.displayHeight;
         if (w < 1 || h < 1 || (long) w * h > MAX_PIXELS) return;
         ByteBuffer pixels = free.poll();
@@ -397,7 +433,14 @@ final class RaidRecorder {
             long wall = System.currentTimeMillis(), bytes = wave.length();
             String line = stamp(step, ms) + file + "\t" + gain + "\t" + wall;
             submit(() -> {
-                encode(pixels, w, h, file);
+                if (frames == null) encode(pixels, w, h, file);
+                else frames.execute(() -> {
+                    try {
+                        encode(pixels, w, h, file);
+                    } catch (IOException | RuntimeException failure) {
+                        fail(failure);
+                    }
+                });
                 append("frames.tsv", line);
                 append("audio.tsv", file + "\t" + wall + "\t" + bytes);
             });
@@ -408,8 +451,11 @@ final class RaidRecorder {
 
     private void encode(ByteBuffer pixels, int w, int h, String file) throws IOException {
         if (RaidSync.TECHNIQUES) {
-            if (scaled == null || scaled.getWidth() != w || scaled.getHeight() != h)
+            BufferedImage scaled = scratch.get();
+            if (scaled == null || scaled.getWidth() != w || scaled.getHeight() != h) {
                 scaled = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+                scratch.set(scaled);
+            }
             // Native BGRA is little-endian RGB. Flip the rows during the one mandatory copy.
             int[] rgb = ((DataBufferInt) scaled.getRaster()
                 .getDataBuffer()).getData();
@@ -501,12 +547,17 @@ final class RaidRecorder {
                 GTSteamReborn.LOG.warn("Raid film still draining");
                 return "DRAIN_TIMEOUT";
             }
+            if (frames != null) {
+                frames.shutdown();
+                if (!frames.awaitTermination(5, TimeUnit.SECONDS)) return "FRAME_TIMEOUT";
+            }
             return failed ? "WRITE_ERROR" : "DRAINED";
         } catch (InterruptedException interrupted) {
             Thread.currentThread()
                 .interrupt();
             return "INTERRUPTED";
         } finally {
+            if (frames != null) frames.shutdown();
             writer = null;
         }
     }

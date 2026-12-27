@@ -159,7 +159,12 @@ TREE_STEPS = {"tree": range(70, 91), "tree-focus": (70, *range(81, 87), 90)}
 FIRE_STEPS = (101, 103, 105, 108, 111, 113, 115)
 WAVE_HELPER = WORKSPACE / "GT-Monolithic-Dominion/tools/test-client/av_capture/wave_output.py"
 PAIR_LANES = ("all", "guns", "boss", "techniques", "verdict", *TREE_STEPS)
-# Independent live contract: slot, phase, mandatory pilot hits and identifying heard cues.
+# The worker is uploaded as a single script. Only the Windows verifier needs the local test fixture.
+if SCRIPT.parent.parent.name != "runs":
+    sys.path.insert(0, str(SCRIPT.parent))
+    import technique_cases as cases
+
+# Exact role-specific pilot hits and signature cues for the original nine casts.
 TECHNIQUES = (
     ("F1", "dc-02", 1, 1, ((40, 40, 39), (60, 60, 4), (80, 80, 4), (100, 100, 4)),
      ("colossus.lock", "colossus.bedrock")),
@@ -173,6 +178,9 @@ TECHNIQUES = (
     ("C11", "do-01", 11, 4, ((108, 108, 180),), ("entity.do-01.hush", "entity.do-01.sentence")),
     ("C11-side", "do-01", 11, 4, ((108, 108, 180),), ("entity.do-01.hush", "entity.do-01.sentence")),
 )
+SIGNATURES = TECHNIQUES
+if SCRIPT.parent.parent.name != "runs":
+    TECHNIQUES = cases.select("", SIGNATURES)
 # Reproduces late GT ore generation at the 37-block radiation target on an ordinary stone floor.
 RANGE_SEED = "-2335762560064843289"
 
@@ -222,7 +230,7 @@ def align_materials(path, server, output):
     require(after == server, "TGregworks material-ID mismatch after isolated merge")
 
 
-def stage(source, profile, artifacts, replaced, server, music):
+def stage(source, profile, artifacts, replaced, server, music, master=1.0):
     """Copy runtime inputs only. No links, accounts, player data, logs, or existing worlds."""
     profile.mkdir()
     directories = ["config", "mods", "scripts", "falsepattern"]
@@ -255,10 +263,15 @@ def stage(source, profile, artifacts, replaced, server, music):
     if not server:
         for name in ("Roaming", "Local"):
             (profile / "AppData" / name).mkdir(parents=True)
+        # Keep the local map out of the shot while preserving vanilla HUD and the boss bar.
+        maps = profile / "journeymap/config/5.2"
+        maps.mkdir(parents=True, exist_ok=True)
+        for key in ("minimap", "minimap2"):
+            (maps / f"journeymap.{key}.config").write_text('{"enabled": false}\n', encoding="ascii")
         # 1.7.10 stores (degrees - 70) / 40 in options.txt.
         (profile / "options.txt").write_text(
             "fullscreen:false\npauseOnLostFocus:false\nguiScale:2\nlang:zh_CN\nrenderDistance:5\n"
-            f"fov:0.0\nmaxFps:30\nenableVsync:false\nsoundCategory_master:1.0\nsoundCategory_music:{int(music)}.0\n",
+            f"fov:0.0\nmaxFps:30\nenableVsync:false\nsoundCategory_master:{master}\nsoundCategory_music:{int(music)}.0\n",
             encoding="ascii")
 
 
@@ -274,7 +287,7 @@ def lease(item, private, output, run, active, cleanup):
 
 
 @contextmanager
-def profiles(item, private, output, run, artifacts, children, cleanup, *, server=False, music=True):
+def profiles(item, private, output, run, artifacts, children, cleanup, *, server=False, music=True, master=1.0):
     source = item["_path"]
     private = host.unredirected(private)
     require(not private.exists() and not host.recovery_pending(item), "Profile exists or recovery is pending")
@@ -298,7 +311,7 @@ def profiles(item, private, output, run, artifacts, children, cleanup, *, server
             names = ["dedicated"] if server else ACTORS
             copies = {name: private / name for name in names}
             for folder in copies.values():
-                stage(source, folder, artifacts, replaced, server, music)
+                stage(source, folder, artifacts, replaced, server, music, master)
             yield copies, owner, lock
         finally:
             require(not active() and host.unredirected(private) == private
@@ -311,8 +324,9 @@ def profiles(item, private, output, run, artifacts, children, cleanup, *, server
 
 def common_flags(args, output, profile):
     return ["-Xmx4G", f"-Djava.io.tmpdir={profile / 'tmp'}", f"-Duser.home={profile}",
+            *(["-Dgtsr.testlab.raid.journey=true"] if getattr(args, "journey", False) else []),
             f"-Dgtsr.testlab.raid.run={args.run}", f"-Dgtsr.testlab.raid.receipts={output}",
-            f"-Dgtsr.testlab.raid.lane={args.lane}", "-Dmiaotest.host.enabled=true",
+            f"-Dgtsr.testlab.raid.lane={args.lane}", f"-Dgtsr.testlab.raid.takes={getattr(args, 'takes', '')}", "-Dmiaotest.host.enabled=true",
             "-Dmiaotest.host.module=gtsr", "-Dmiaotest.host.profile=prosperity.raid",
             f"-Dmiaotest.host.runId={args.run}", f"-Dmiaotest.host.receiptDir={output}",
             f"-Dmiaotest.host.timeoutMillis={args.timeout * 1000}"]
@@ -354,6 +368,8 @@ def server_process(args, directory, item, copies, owner, lock, children, state):
                "-Djava.awt.headless=true", "-Duser.language=en", "-Dmiaotest.host.environment=true",
                f"-Dmiaotest.host.worldPath={world}", f"-Dgtsr.testlab.raid.world={world}",
                "@java9args.txt", "-jar", "lwjgl3ify-forgePatches.jar", "nogui"]
+    if getattr(args, "sample_server", False):
+        command.insert(1, "-Dgtsr.testlab.raid.sampleTicks=true")
     if native:
         # This dedicated-only run uses the ordinary command queue. No TCP actors or raid step driver.
         command = [flag for flag in command if not flag.startswith("-Dgtsr.testlab.raid.")]
@@ -518,12 +534,12 @@ def check_verdict(receipts):
 def check_techniques(receipts):
     server = receipts["server"]
     for i, (key, code, slot, phase, impacts, _) in enumerate(TECHNIQUES):
-        prep, shot = f"step-{120 + i}", f"step-{100 + i}"
+        prep, shot = f"step-{cases.PREPARE + i}", f"step-{100 + i}"
         row = server[shot]
         require((row["key"], row["code"], row["skill"], row["phase"]) == (key, code, slot, phase),
                 f"{key}: wrong live action")
-        full = {"F11": 160000, "H2": 100000, "K11": 240000, "M4": 500000, "C11-side": 999000}.get(key)
-        if full:
+        full = cases.FULL[key[0]]
+        if i + 1 == len(TECHNIQUES) or TECHNIQUES[i+1][1] != code:
             require(0 < row["beforeExit"] == row["oneSurvivor"] < row["fullHealth"] == full
                     and row["roundAfter"] == row["roundBefore"] + 1
                     and row["resetAfter"] == 1 and row["emptyTicks"] >= 4,
@@ -536,12 +552,14 @@ def check_techniques(receipts):
         require(row["entity"] > 0 and row["site"] and row["uuid"]
                 and all(row[k] == server[prep][k] for k in ("key", "entity", "uuid", "site", "phase", "code")),
                 f"{key}: body changed during rendezvous")
-        if key in ("M4", "C4"):
+        if code.startswith("do-") and (i == 0 or TECHNIQUES[i-1][1] != code):
             require(server[prep].get("expandedPlaza") is True, f"{key}: missing expanded site verification")
         for hit in row["damage"]:
             require(hit["actor"] in ("pilot", "watch") and 0 < hit["after"] < hit["before"]
                     and math.isclose(hit["before"] - hit["after"], hit["amount"], abs_tol=.001)
                     and hit["tick"] == row["start"] + hit["age"], f"{key}: inconsistent life sample {hit}")
+        cases.check_mechanics(key, row)
+        cases.check_damage(key, row)
         stasis = key in ("C11", "C11-side")
         secondary = impacts if stasis else {"H2": ((72, 72, 20),), "K11": ((52, 52, 24),)}.get(key, ())
         for role, expected_hits in (("pilot", impacts), ("watch", secondary)):
@@ -550,7 +568,8 @@ def check_techniques(receipts):
                 taken = [h for h in hits if lo <= h["age"] <= hi]
                 require(len(taken) == 1 and math.isclose(taken[0]["amount"], expected, abs_tol=.01),
                         f"{key}: expected {expected} HP at {lo}..{hi} on {role}, got {hits}")
-            require(len(hits) == len(expected_hits), f"{key}: unexpected repeat hit on {role}")
+            if impacts:
+                require(len(hits) == len(expected_hits), f"{key}: unexpected repeat hit on {role}")
             if key == "K11":
                 require(all(h["age"] != 126 for h in hits), "K11: gather dealt damage")
         if stasis:
@@ -572,12 +591,15 @@ def check_techniques(receipts):
             seen = receipts[name][shot]
             self_view = name == "GtsrPilot" or key == "C11"
             require(seen.get("serial") == row["serial"], f"{key}: cast serial changed for {name}")
-            last_cast_hit = impacts[0][0] if key == "F1" else impacts[-1][0]
+            events = cases.beats(key)
+            first_hit = events[0]["t"]
+            last_cast_hit = min(events[-1]["t"], 38) if key == "H10" else events[-1]["t"]
             require(receipts[name][prep]["recipient"] == identity and seen["respawns"] == 0
                     and seen["camera"] == ("self" if self_view else "other")
-                    and 0 <= seen["firstCast"] < impacts[0][0] and seen["lastCast"] >= last_cast_hit,
+                    and 0 <= seen["firstCast"] < first_hit and seen["lastCast"] >= last_cast_hit,
                     f"{key}: wrong cast or perspective for {name}")
-            if self_view or secondary:
+            role = "pilot" if name == "GtsrPilot" else "watch"
+            if any(h["actor"] == role for h in row["damage"]):
                 require(seen["minimumHp"] < seen["hp"], f"{key}: {name} did not observe its own injury")
             if stasis:
                 require(seen.get("heldTicks", 0) > 0 and seen["stop"] < seen["resume"],
@@ -605,10 +627,10 @@ def check_pair(receipts, run, lane):
 
     if lane == "techniques":
         for i in range(len(TECHNIQUES)):
-            fields[120 + i] = "key code entity site uuid phase"
-            fields[100 + i] = fields[120 + i] + " skill"
+            fields[cases.PREPARE + i] = "key code entity site uuid phase"
+            fields[100 + i] = fields[cases.PREPARE + i] + " skill"
     if lane == "verdict":
-        fields[128] = "key code entity site uuid phase"
+        fields[cases.PREPARE + cases.ORDER.index("C11")] = "key code entity site uuid phase"
         fields.update({step: "" for step in range(140, 152)})
     if lane in TREE_STEPS:
         for step in TREE_STEPS[lane]:
@@ -838,7 +860,7 @@ def index_techniques(folder, receipts, actor):
         require(all(tag in sounds for tag in cues), f"{actor} {key}: missing {set(cues) - sounds.keys()}")
         if key == "M4":
             require(sounds[cues[0]][0] < sounds[cues[1]][0], f"{actor}: M4 cut sounded before the wound")
-        ages = {h["age"] for h in server["damage"]}
+        ages = {h["age"] for h in server["damage"]} | {e["t"] for e in cases.beats(key)}
         if key in ("C11", "C11-side"):
             ages.update((48, 108))
         if key == "M4":
@@ -959,13 +981,25 @@ def check_results(args, output, state):
                 step = f"step-{100+i}"
                 require(pilot[step].get("shaderPack") is False and watch[step].get("shaderPack") is True,
                         f"{step}: the observer's shader pack must actually be active")
-            prison, still = pilot["step-105"], pilot["step-108"]
-            require(154 <= prison["reload"] < prison["restored"] < 216 and 55 <= still["menu"] < 75
-                    and still["attackPresses"] >= 15, "Missing in-cast reload, menu or sustained attack probe")
+            views = {entry[0]:pilot[f"step-{100+i}"] for i,entry in enumerate(TECHNIQUES)}
+            if "K11" in views:
+                prison = views["K11"]
+                require(154 <= prison["reload"] < prison["restored"] < 216, "Missing in-cast reload")
+            if "C11" in views:
+                still = views["C11"]
+                require(55 <= still["menu"] < 75 and still["attackPresses"] >= 15, "Missing menu or attack probe")
+                require(65 <= still["dropBlocked"] <= still["hotbarBlocked"] <= 95, "Missing same-tick keyboard probe")
         actors = {name: host.read(output / name / "techniques.json") for name in ACTORS} if getattr(args, "record", False) else {}
         joined = {}
         for i, (key, *_) in enumerate(TECHNIQUES):
-            server = receipts["server"][f"step-{100 + i}"]
+            step = f"step-{100 + i}"
+            server = receipts["server"][step]
+            if getattr(args, "journey", False):
+                cases.check_journey(key, server, [receipts[name][step] for name in ACTORS])
+                for name in ACTORS:
+                    for phase in range(1, 5):
+                        shot = output / name / f"{server['code']}-phase{phase}.png"
+                        require(shot.stat().st_size > 10000, f"{name}: empty phase capture {shot.name}")
             joined[key] = dict(server=server, clients={name: data[key] for name, data in actors.items()})
         host.write(output / "techniques.json", joined)
         state["techniques"] = "techniques.json"
@@ -1028,7 +1062,9 @@ def dedicated(args, output, lock, state):
                 "Linux worker digest mismatch")
         submitted = True
         connection.start_job(unit, ["python3", "-B", worker, "--serve", "--run", args.run,
-                                    "--lane", args.lane, "--timeout", str(args.timeout)],
+                                    "--lane", args.lane, "--timeout", str(args.timeout), *(["--takes", args.takes] if args.takes else []),
+                                    *(["--journey"] if getattr(args, "journey", False) else []),
+                                    *(["--sample-server"] if getattr(args, "sample_server", False) else [])],
                              runtime=STARTUP + args.timeout + 450)
         ready = wait_ready(box, lock)
         require(ready["instance"] == str(connection.code / "Testlab/instances/GTSR/服务端")
@@ -1185,7 +1221,12 @@ def clients(args, output, box, port, materials, spec, copies, children, lock, st
         align_materials(profile / TGREG, materials, output / name)
         if name == "GtsrWatch" and getattr(args, "watch_shader", None):
             state["watchShader"] = watch_shader(profile, args.watch_shader)
-        if (args.lane in TREE_STEPS or args.lane == "techniques") and getattr(args, "record", False):
+        journey = getattr(args, "journey", False)
+        if journey and name == "GtsrWatch":
+            # Both players fight on foot in the phase run. Widen the second view to 94 degrees.
+            options = host.unredirected(profile / "options.txt")
+            options.write_bytes(options.read_bytes().replace(b"fov:0.0", b"fov:0.6"))
+        if journey or ((args.lane in TREE_STEPS or args.lane == "techniques") and getattr(args, "record", False)):
             hud = host.unredirected(profile / "config/InGameInfoXML.cfg")
             if hud.is_file():
                 preparation.apply_config(hud, {"category": "general", "properties": {"ShowHUD": ("B", "false")}},
@@ -1226,8 +1267,9 @@ def execute(args, item, spec, artifacts):
             state["status"] = "PASS"
             return 0
         client_memory()
+        # Reserve headroom for crowds in the private WAV. Hodgepodge's logarithmic slider squares 0.5 to 0.25.
         with profiles(item, private, output, args.run, artifacts, children, state["cleanup"],
-                      music=args.lane != "guns") as (copies, _, lock):
+                      music=args.lane != "guns", master=0.5 if args.lane == "techniques" else 1.0) as (copies, _, lock):
             with dedicated(args, output, lock, state) as (box, port, materials):
                 clients(args, output, box, port, materials, spec, copies, children, lock, state)
         check_results(args, output, state)
@@ -1247,8 +1289,12 @@ def main(argv=None):
     parser.add_argument("--evidence", type=Path)
     parser.add_argument("--run", type=uuid.UUID, default=uuid.uuid4())
     parser.add_argument("--lane", choices=(*PAIR_LANES, "tree-server"), default="all")
+    parser.add_argument("--takes", default="", help="Comma-separated IDs from the book, C11-side or H12-clear stress shot (techniques only)")
     parser.add_argument("--timeout", type=int, default=1200, help="Client and fixture deadline in seconds")
     parser.add_argument("--record", action="store_true", help="Record bounded battle clips on both private clients")
+    parser.add_argument("--sample-server", action="store_true", help="Sample only the dedicated tick thread on a separate diagnostic run")
+    parser.add_argument("--journey", action="store_true",
+                        help="After each empty-arena reset, play through all four phases on the same body")
     parser.add_argument("--watch-shader", type=Path, help="Test a local shader pack ZIP on the private observer only")
     parser.add_argument("--execute", action="store_true", help="Launch the registered TestLab pair")
     parser.add_argument("--serve", action="store_true", help=argparse.SUPPRESS)
@@ -1256,8 +1302,18 @@ def main(argv=None):
     args.run = str(args.run)
     if not 1 <= args.timeout <= 3600:
         parser.error("--timeout must be within 1..3600 seconds")
+    if args.sample_server and (args.lane != "techniques" or args.record or args.watch_shader):
+        parser.error("Server sampling requires a separate, unrecorded techniques run")
+    if args.journey and (args.lane != "techniques" or args.record or args.watch_shader or args.sample_server
+                         or not args.takes or len({k[:1] for k in args.takes.split(",")}) != len(args.takes.split(","))):
+        parser.error("Use --journey on its own techniques run with one opening take per arena")
+    if args.takes and (args.lane != "techniques" or not re.fullmatch(r"[FHKMC]\d{1,2}(?:-side|-clear)?(?:,[FHKMC]\d{1,2}(?:-side|-clear)?){0,63}", args.takes)):
+        parser.error("Invalid technique IDs")
     if args.serve:
         return serve(args)
+    if args.takes:
+        global TECHNIQUES
+        TECHNIQUES = cases.select(args.takes, SIGNATURES)
     if not args.bundle or not args.evidence:
         parser.error("--bundle and --evidence are required")
     if args.watch_shader and args.lane != "techniques":

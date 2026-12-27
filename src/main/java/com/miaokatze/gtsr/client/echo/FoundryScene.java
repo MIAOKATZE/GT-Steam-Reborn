@@ -1,0 +1,628 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.
+
+package com.miaokatze.gtsr.client.echo;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.WorldClient;
+import net.minecraft.client.renderer.OpenGlHelper;
+import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.entity.Entity;
+import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.util.IIcon;
+
+import org.joml.Vector3d;
+import org.joml.Vector4d;
+import org.lwjgl.opengl.GL11;
+
+import com.miaokatze.gtsr.client.echo.RuinBatch.Skin;
+import com.miaokatze.gtsr.client.encounter.FoundryMotion;
+import com.miaokatze.gtsr.client.encounter.TechniqueLight;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatEffects;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.FoundryClock;
+import com.miaokatze.miaokatzecore.api.animation.MiaoBlockMotion;
+import com.miaokatze.miaokatzecore.client.animation.render.BlockMotionSample;
+import com.miaokatze.miaokatzecore.client.render.GlScope;
+
+/** One anchored batch for moving steel and flowing metal. No world edit, persistent particle or timer. */
+final class FoundryScene extends BattlefieldScenes.Scene {
+
+    private static final int OXIDE = 0x723B2C, RIM = 0xFF8539, EDGE = 0xFFDC83;
+    private final FoundryMotion motion;
+    private final MoltenCut lipA, lipB;
+    private final Vector3d tip = new Vector3d(), head = new Vector3d();
+    private final Vector4d basis = new Vector4d();
+    private final BlockMotionSample[] paving;
+    private final double[] start;
+    private final double[] pose = new double[12];
+    private final int first, last;
+    private EntityOldEcho owner;
+    private int cursor, detail;
+    private double pouredAt, flow;
+
+    FoundryScene(CombatEffects.Signal signal) {
+        super(signal);
+        first = FoundryClock.contact(skill, 0);
+        last = FoundryClock.through(skill);
+        motion = skill >= 5 && skill <= 7 ? new FoundryMotion() : null;
+        lipA = skill == 5 || skill == 7 ? new MoltenCut() : null;
+        lipB = lipA == null ? null : new MoltenCut();
+        int count = switch (skill) {
+            case 4 -> 39;
+            case 5 -> 14;
+            case 7 -> 18;
+            case 8 -> 20;
+            case 10 -> 29;
+            default -> 0;
+        };
+        paving = new BlockMotionSample[count];
+        start = new double[count];
+    }
+
+    @Override
+    void orient(Entity e) {
+        super.orient(e);
+        owner = (EntityOldEcho) e;
+    }
+
+    private int stop() {
+        return owner == null ? 0 : owner.foundryFlags() >>> 1;
+    }
+
+    @Override
+    int probe(WorldClient world, int budget) {
+        int before = cursor;
+        while (cursor < paving.length && cursor - before < budget) {
+            int n = cursor++;
+            double s = (n & 1) == 0 ? -1 : 1, a, z;
+            if (skill == 4) {
+                a = (n / 3 - 6) * 1.68;
+                z = 7.8 + (n % 3 - 1) * 1.33;
+                start[n] = first + Math.min(21, 2.32 * (10.1 - Math.abs(a))) + .35 * (n % 3);
+            } else if (skill == 7) {
+                a = 2.3 * s;
+                z = 4.5 + n;
+                start[n] = first + n * .09;
+            } else if (skill == 10) {
+                a = n < 22 ? 5.67 * s : (n - 25) * 1.48;
+                z = n < 22 ? 2 + n / 2 * 1.2 : 14.64;
+                start[n] = first + .25 * (n % 6);
+            } else {
+                double u = (n + .5) / paving.length;
+                start[n] = first + u * (last - first);
+                double angle = Math.toRadians(FoundryClock.angle(skill, start[n]));
+                double radius = FoundryClock.inner(skill) + .95
+                    + (FoundryClock.outer(skill) - FoundryClock.inner(skill) - 2) * ((.618 * n) % 1);
+                a = radius * Math.sin(angle);
+                z = radius * Math.cos(angle);
+            }
+            paving[n] = sample(world, a, z);
+        }
+        return cursor - before;
+    }
+
+    @Override
+    void draw(RuinBatch b, double t) {
+        detail = b.detail;
+        flow = 0;
+        int stop = stop();
+        if (skill == 4 || skill == 7 || skill == 10) {
+            double w = skill == 4 ? 11.52 : skill == 7 ? 2 : 5.5;
+            double lo = skill == 4 ? 6.1 : skill == 7 ? 4 : 1.5, hi = skill == 4 ? 9.5 : skill == 7 ? 22 : 14.5;
+            if (t < first) boundary(b, w, lo, hi, t);
+            if (skill == 4) press(b, t);
+            else if (skill == 7) channel(b, t);
+            else if (t >= first && t < first + 15) spall(b, t - first);
+        } else if (skill == 5 || skill == 8) {
+            sweep(b, t, stop);
+        }
+        for (int i = 0; i < cursor; i++) {
+            if (paving[i] == null || t <= start[i] || stop > 0 && start[i] >= stop) continue;
+            double age = (t - start[i]) / (skill == 5 || skill == 7 ? 6.5 : 7.5);
+            if (age < 1) lift(b, paving[i], MiaoBlockMotion.pulse(age));
+        }
+    }
+
+    /** Transform the native sample basis back into the cast frame. The block keeps its own grid alignment. */
+    private void lift(RuinBatch b, BlockMotionSample tile, double u) {
+        double a = (tile.centerX - x) * ux + (tile.centerZ - z) * uz;
+        double along = (tile.centerX - x) * fx + (tile.centerZ - z) * fz;
+        double dx = skill == 4 ? -a : skill == 8 ? along : a;
+        double dz = skill == 10 ? along - 8 : skill == 5 ? along : skill == 8 ? -a : 0;
+        double wx = dx * ux + dz * fx, wz = dx * uz + dz * fz;
+        double height = skill == 10 ? 2.45 : skill == 4 ? 1.38 : skill == 8 ? 1.13 : .37;
+        if (!tile.motion.sample(height * u, 27 * height * u, wx, wz)) return;
+        AxisAlignedBB cell = tile.box(0);
+        double cx = tile.centerX, cy = (cell.minY + cell.maxY) * .5, cz = tile.centerZ;
+        double w = cell.maxX - cell.minX, h = cell.maxY - cell.minY, d = cell.maxZ - cell.minZ;
+        tile.motion.transform(cx, cy, cz, pose, 0);
+        tile.motion.transform(cx + 1, cy, cz, pose, 3);
+        tile.motion.transform(cx, cy + 1, cz, pose, 6);
+        tile.motion.transform(cx, cy, cz + 1, pose, 9);
+        b.transform.translation(a, tile.top - y + .008, along)
+            .rotateY(-Math.atan2(fx, fz));
+        b.box(Skin.IRON, tile, w, .013, d, 1 - u * .77, 0);
+        for (int i = 3; i < pose.length; i += 3) {
+            double mx = pose[i] - pose[0], mz = pose[i + 2] - pose[2];
+            b.transform.setColumn(i / 3 - 1, basis.set(mx * ux + mz * uz, pose[i + 1] - pose[1], mx * fx + mz * fz, 0));
+        }
+        b.transform.setTranslation(a, pose[1] - y, along);
+        if (skill == 4) b.transform.m30(a - Math.copySign(.65 * u, a));
+        if (skill == 10 && b.detail > 0 && Math.hypot(b.eyeX - a, b.eyeZ - along) > 22) {
+            b.transform.translate(0, (h - .09) * .5, 0);
+            h = .09;
+        }
+        b.box(Skin.IRON, tile, w, h, d, 1, skill == 7 || skill == 5 ? u * .5 : 0);
+    }
+
+    private void boundary(RuinBatch b, double half, double lo, double hi, double t) {
+        double width = .082 + .066 * smooth(t, first - 12, first);
+        for (int side = -1; side <= 1; side += 2) {
+            stroke(b, side * half, lo, side * half, hi, width, .046, RIM);
+            stroke(b, -half, side < 0 ? lo : hi, half, side < 0 ? lo : hi, width, .049, RIM);
+            for (int i = 0; i < 3; i++) {
+                double u = (t * .033 + i / 3D) % 1;
+                if (skill == 4) {
+                    double x = side * (half - .9 - (half - 1.15) * u);
+                    stroke(b, x + side * .74, lo + .81, x, 7.8, width, .055, EDGE);
+                    stroke(b, x + side * .74, hi - .81, x, 7.8, width, .055, EDGE);
+                } else {
+                    double z = lo + .86 + (hi - lo - 2) * u;
+                    stroke(b, side * (half - .34), z - .58, side * (half - .34), z + .58, width, .059, EDGE);
+                }
+            }
+        }
+    }
+
+    private static void press(RuinBatch b, double t) {
+        if (t < 42 || t >= 76) return;
+        double x = Math.max(.07, FoundryClock.jaw(t) - FoundryClock.JAW);
+        double cool = 1 - smooth(t, 63, 75);
+        for (int side = -1; side <= 1; side += 2) {
+            if (t < 64) stroke(b, side * x, 6.1, side * x, 9.5, .12, .124, RIM);
+            for (int j = 0; j < 4; j++) {
+                double z = 6.12 + 1.11 * j, tail = side * Math.min(11.52, x + 3.65 + .68 * Math.sin(j * 8));
+                stroke(b, side * x, z, tail, z, .113 * cool, .055, t < 64 ? RIM : OXIDE);
+            }
+        }
+    }
+
+    private void sweep(RuinBatch b, double t, int stopped) {
+        boolean jet = skill == 5;
+        double inner = FoundryClock.inner(skill), outer = FoundryClock.outer(skill);
+        double half = FoundryClock.halfArc(skill);
+        double limit = FoundryClock.angle(skill, last) + half;
+        double angle = FoundryClock.angle(skill, stopped > 0 ? stopped - 1 : t);
+        if (stopped > 0) return;
+        if (t >= last + (jet ? 10 : 1)) return;
+        if (t < last + 1) {
+            double left = angle - half;
+            for (int k = 0; k < 2; k++) {
+                double r = k == 0 ? inner : outer;
+                double da = b.detail < 2 ? 4 : 7;
+                for (double a = left; a < limit; a += da) {
+                    double lo = Math.toRadians(a), hi = Math.toRadians(Math.min(a + da, limit));
+                    stroke(
+                        b,
+                        r * Math.sin(lo),
+                        r * Math.cos(lo),
+                        r * Math.sin(hi),
+                        r * Math.cos(hi),
+                        .117,
+                        .059,
+                        a < angle + half ? EDGE : RIM);
+                }
+            }
+            radial(b, limit, inner, outer, .112, RIM);
+            if (t < first) radial(b, left, inner, outer, .15, EDGE);
+        }
+        if (jet && t >= first - 10 && t < last + 1) stream(b, t);
+        if (t < first) return;
+        if (jet) {
+            // The spent side sheds disconnected scales. Only fresh metal has an unbroken, luminous perimeter.
+            for (int i = 0; i < 36; i++) {
+                double u = i / 35D, age = t - first - u * (last - first);
+                if (age < .3 || age >= 10) continue;
+                double dir = Math.toRadians(FoundryClock.angle(5, first + u * (last - first)) - half);
+                b.transform.rotationY(dir);
+                for (int j = 0; j < (b.detail == 2 ? 2 : 5); j++) {
+                    int salt = i * 17 + j * 13;
+                    double r = inner + 1.1 + (outer - inner - 2.2) * ((salt * .618) % 1);
+                    scale(b, 0, r, .28 + .31 * (salt * .437 % 1), 1 - age / 10, salt);
+                }
+            }
+            if (t >= last + 1) return;
+            melt(b, t, angle, inner, outer);
+        } else {
+            radial(b, angle + half, inner, outer, .19, EDGE);
+            radial(b, angle - half, inner, outer, .11, RIM);
+        }
+    }
+
+    private void channel(RuinBatch b, double t) {
+        if (t < 28 || t >= 141) return;
+        if (t < 78) stream(b, t);
+        if (t >= first && t < last + 1) {
+            melt(b, t, 0, 4, 22);
+            return;
+        }
+        b.transform.identity();
+        for (int i = 0; i < 18; i++) {
+            if (t < 29 + i * .72) break;
+            double cool = smooth(t, last + 1, 136 + (17 - i) * .26);
+            double width = (1.51 + .15 * Math.sin(i * 5)) * (1 - cool);
+            if (width < .015) continue;
+            for (int j = -1; j <= 1; j++)
+                scale(b, j * .78 * width, 4.5 + i, .34, (t < first ? .42 : .91) * (1 - cool), i * 7 + j);
+        }
+    }
+
+    private static void scale(RuinBatch b, double x, double z, double w, double heat, int seed) {
+        if (b.full()) return;
+        IIcon metal = b.icon(Skin.GRAPHITE);
+        double h = .48 * heat, lean = .21 * Math.sin(seed * 9.43);
+        b.face(0xB000F0);
+        b.vertex(metal, x - w, .031, z - h * .56, 0, 0, OXIDE);
+        b.vertex(metal, x + lean, .047, z - h, 1, 0, RIM);
+        b.vertex(metal, x + w, .031, z + h * .81, 1, 1, OXIDE);
+        b.vertex(metal, x - lean, .046, z + h, 0, 1, heat > .63 ? RIM : OXIDE);
+    }
+
+    /**
+     * A pair of transverse cuts tiles the animated surface at block scale. The crests stay inside
+     * the server's annular sector or channel, leaving a broken, cooling lip on each bank.
+     */
+    private void melt(RuinBatch b, double t, double degrees, double from, double to) {
+        b.transform.rotationY(Math.toRadians(degrees));
+        double spread = skill == 5 ? Math.sin(Math.toRadians(FoundryClock.halfArc(5))) : 0;
+        int pieces = (int) Math.ceil((to - from) * (b.detail == 2 ? .8 : 1.4));
+        pouredAt = t;
+        MoltenCut a = lipA, c = lipB;
+        a.sample(t, from, spread, true);
+        for (int i = 1; i <= pieces; i++) {
+            c.sample(t, from + i * (to - from) / pieces, spread, i == pieces);
+            for (int j = 0; j < 9; j++) {
+                if (b.full()) return;
+                if ((j == 0 || j == 8) && (i + j) % 3 == 0) continue;
+                boolean rim = j == 1 || j == 7, core = j == 4;
+                IIcon icon = b.icon(rim || core ? Skin.EMBER : Skin.MELT);
+                int rgb = rim ? 0xFFD798 : core ? 0xFFAD48 : j == 0 || j == 8 ? 0x9F5743 : 0xFFC77C;
+                b.face(0xF000F0);
+                a.emit(b, icon, j, 0, 0, rgb);
+                a.emit(b, icon, j + 1, 1, 0, rgb);
+                c.emit(b, icon, j + 1, 1, 1, rgb);
+                c.emit(b, icon, j, 0, 1, rgb);
+            }
+            MoltenCut swap = a;
+            a = c;
+            c = swap;
+        }
+    }
+
+    private static final class MoltenCut {
+
+        static final double WAVE = 2.23, SPEED = .78, PITCH = 2 * Math.PI / WAVE;
+        final double[] x = new double[10];
+        final double[] z = new double[10];
+        double surge;
+
+        void sample(double t, double r, double spread, boolean end) {
+            double w = spread == 0 ? 2 : r * spread;
+            double drift = Math.sin(1.84 * r - .42 * t), roll = Math.sin(4.31 * r - .29 * t);
+            surge = .5 + .5 * Math.sin(WAVE * r - SPEED * t);
+            double line = w * (.13 * drift + .042 * roll), vein = w * (.078 + .098 * surge);
+            x[4] = line - vein;
+            x[5] = line + vein;
+            for (int side = -1; side <= 1; side += 2) {
+                int p = side == -1 ? 0 : 9;
+                double cut = .5 + .5 * Math.sin(5.47 * r + side * 2.18 - .23 * t);
+                double bank = .89 - .13 * cut + side * .054 * roll;
+                x[p] = side * w;
+                x[p - side] = side * w * bank;
+                x[p - 2 * side] = side * w * (bank - .063 - .042 * surge);
+                x[p - 3 * side] = side * w * (.43 + .052 * cut) + line * .33;
+            }
+            for (int i = 0; i < x.length; i++) {
+                double v = x[i] / w;
+                if (end) x[i] *= 1 - .31 * v * v;
+                z[i] = spread == 0 ? r : Math.sqrt(r * r - x[i] * x[i]);
+            }
+        }
+
+        void emit(RuinBatch b, IIcon icon, int i, double u, double v, int rgb) {
+            double h = i == 0 || i == 9 ? .032 : i == 4 || i == 5 ? .129 + .085 * surge : .086;
+            b.vertex(icon, x[i], h, z[i], u, v, rgb);
+        }
+    }
+
+    /** Record the two ends of the same arc submitted to the block batch. */
+    private void stream(RuinBatch b, double t) {
+        double angle = skill == 5 ? FoundryClock.angle(5, t) : 0;
+        double radius = skill == 5 ? FoundryClock.inner(5) : 4.8 + 17.1 * smooth(t, 29, first);
+        motion.nozzle(skill, t, owner == null ? 3 : owner.getCombatPhase(), tip);
+        pouredAt = t;
+        double u = smooth(t, first - (skill == 5 ? 10 : 14), first);
+        double end = skill == 7 ? 1 - smooth(t, 57, 78) : 1;
+        if (u * end <= .001) return;
+        double a = Math.toRadians(angle), dx = radius * Math.sin(a) - tip.x;
+        double dz = radius * Math.cos(a) - tip.z;
+        head.set(tip.x + u * dx, tip.y * (1 - u * u) + .26, tip.z + u * dz);
+        flow = smooth(u, 0, .32) * end;
+        int pieces = detail == 2 ? 8 : 16;
+        for (int i = 0; i < pieces; i++) {
+            double q = i * u / pieces, next = (i + 1) * u / pieces;
+            double x = tip.x + q * dx, z = tip.z + q * dz;
+            double y = tip.y * (1 - q * q) + .1;
+            double vx = (next - q) * dx, vz = (next - q) * dz, vy = -tip.y * (next * next - q * q);
+            double width = end * (1.32 - .48 * q + .18 * Math.sin(q * 32 - t * .74));
+            double span = Math.sqrt(vx * vx + vy * vy + vz * vz);
+            b.transform.translation(x + .5 * vx, y + .5 * vy, z + .5 * vz)
+                .rotateY(Math.atan2(vx, vz))
+                .rotateX(Math.atan2(-vy, Math.hypot(vx, vz)));
+            b.box(Skin.HULL, null, width * .85, width * .36, span + .05, .41, .68);
+            b.box(Skin.EMBER, null, width * .58, width * .43, span + .063, .93, .36);
+        }
+    }
+
+    private static void spall(RuinBatch b, double age) {
+        if (age < 0 || age >= 14 || b.detail >= 2) return;
+        int count = 54 >> b.detail;
+        for (int i = 0; i < count; i++) {
+            double u = age / (8.4 + 5.6 * (i * .618 % 1));
+            if (u >= 1) continue;
+            double span = 6 + 9 * u * (2 - u), a = i * 2.39996;
+            double h = .08 + u * (1 - u) * (.9 + (i * .496 % 1) * 6);
+            b.transform.translation(span * Math.sin(a), h, 8 + span * Math.cos(a))
+                .rotateY(a)
+                .rotateX((u - .5) * 2);
+            b.box(Skin.IRON, null, .16, .16, .11 + .51 * (1 - u), .99, 0);
+        }
+    }
+
+    private static void radial(RuinBatch b, double degrees, double inner, double outer, double width, int rgb) {
+        double a = Math.toRadians(degrees);
+        stroke(b, inner * Math.sin(a), inner * Math.cos(a), outer * Math.sin(a), outer * Math.cos(a), width, .146, rgb);
+    }
+
+    private static void stroke(RuinBatch b, double ax, double az, double bx, double bz, double width, double y,
+        int rgb) {
+        if (b.full() || width < .005) return;
+        double length = Math.hypot(bx - ax, bz - az);
+        if (length < .001) return;
+        double x = (bz - az) * .5 * width / length, z = (ax - bx) * .5 * width / length;
+        IIcon icon = b.icon(Skin.IRON);
+        b.transform.identity();
+        b.face(0xF000F0);
+        b.vertex(icon, ax - x, y, az - z, 0, 0, rgb);
+        b.vertex(icon, ax + x, y, az + z, 1, 0, rgb);
+        b.vertex(icon, bx + x, y, bz + z, 1, 1, rgb);
+        b.vertex(icon, bx - x, y, bz - z, 0, 1, rgb);
+    }
+
+    /** Light the furnace mouth, the head of the pour and two crests of the actual molten surface. */
+    private void current(TechniqueLight l, double t) {
+        if (flow > .01) {
+            l.pulse(0xFF863B, .75 * flow, tip.x, tip.y + .12, tip.z, .82, 2.04);
+            l.pulse(0xFFBA58, .92 * flow, head.x, head.y, head.z, .93, 2.42);
+        }
+        if (t < first) return;
+        boolean jet = skill == 5;
+        double angle = jet ? Math.toRadians(FoundryClock.angle(5, t)) : 0;
+        double sin = Math.sin(angle), cos = Math.cos(angle);
+        double spread = jet ? Math.sin(Math.toRadians(FoundryClock.halfArc(5))) : 0;
+        double from = jet ? FoundryClock.inner(5) : 4, extent = (jet ? FoundryClock.outer(5) : 22) - from;
+        int waves = (int) (extent / MoltenCut.PITCH);
+        double span = waves * MoltenCut.PITCH;
+        double crest = (MoltenCut.SPEED * t + Math.PI * .5) / MoltenCut.WAVE - from;
+        for (int i = 0; i < (detail == 0 ? 2 : 1); i++) {
+            double u = ((crest + i * (waves / 2) * MoltenCut.PITCH) % span) / span;
+            double power = smooth(u, 0, .16) * (1 - smooth(u, .85, 1)) * (1 - smooth(t, last - 5, last + 1));
+            if (power < .01) continue;
+            double r = from + u * span;
+            lipA.sample(t, r, spread, false);
+            lipB.sample(t, Math.max(from, r - 2.17), spread, false);
+            double ax = (lipA.x[4] + lipA.x[5]) * .5, az = (lipA.z[4] + lipA.z[5]) * .5;
+            double bx = (lipB.x[4] + lipB.x[5]) * .5, bz = (lipB.z[4] + lipB.z[5]) * .5;
+            l.tube(
+                TechniqueLight.HEAT,
+                RIM,
+                .84 * power,
+                ax * cos + az * sin,
+                .23 + .085 * lipA.surge,
+                az * cos - ax * sin,
+                bx * cos + bz * sin,
+                .21 + .085 * lipB.surge,
+                bz * cos - bx * sin,
+                .61,
+                1.85);
+        }
+    }
+
+    /** A few incandescent filings, each drawn from the head back along its own ballistic path. */
+    private void filings(TechniqueLight l, double age, double x, double z, double direction, double reach) {
+        if (age < 0 || age >= 13) return;
+        for (int i = 0; i < (10 >> detail); i++) {
+            double seed = (i * .61803 + .27) % 1, u = (age - i % 3 * .75) / (6 + 5 * seed);
+            if (u <= 0 || u >= 1) continue;
+            double a = direction + 1.83 * (seed - .5), past = Math.max(0, u - .21);
+            double span = reach * (.62 + .57 * (i * .31 % 1)), lift = 2.42 + 8.5 * (i * .437 % 1);
+            double dx = span * Math.sin(a), dz = span * Math.cos(a);
+            l.beam(
+                TechniqueLight.SPARK,
+                i % 3 == 0 ? EDGE : RIM,
+                .75 * (1 - u * u),
+                x + dx * u,
+                .12 + lift * u * (1 - u),
+                z + dz * u,
+                x + dx * past,
+                .12 + lift * past * (1 - past),
+                z + dz * past,
+                .08 + .068 * seed,
+                .034);
+        }
+    }
+
+    private void forge(TechniqueLight l, double t) {
+        double age = t - last;
+        for (int side = -1; side <= 1; side += 2) {
+            if (age < 0) {
+                // Move with the inner face. Lower the heat as both sources converge on the seam.
+                double x = side * (FoundryClock.jaw(t) - FoundryClock.JAW);
+                double power = (.52 + .3 * smooth(Math.abs(x), 0, 1.5)) * smooth(t, first, first + 2);
+                l.tube(TechniqueLight.HEAT, RIM, power, x, .22, 6.37, x, .22, 9.23, .54, 1.86);
+            } else {
+                double z = 7.8 + side * 1.7;
+                if (age < 8) l.pulse(0xFFBC64, 1.05 * (1 - smooth(age, 0, 8)), 0, .63, z, .93, 2.43);
+                filings(l, age, 0, z, side < 0 ? Math.PI : 0, 4.8);
+            }
+        }
+    }
+
+    /** Only the loaded teeth generate heat. On a jam their last contact cools in place. */
+    private void grind(TechniqueLight l, double t, int stop) {
+        double end = stop > 0 ? stop - 1 : last;
+        double head = Math.min(t, end);
+        double angle = Math.toRadians(FoundryClock.angle(8, head) + FoundryClock.halfArc(8));
+        double x = 15.67 * Math.sin(angle), z = 15.67 * Math.cos(angle);
+        if (t >= end) filings(l, t - end, x, z, angle + Math.PI * .5, 4.36);
+        if (t >= end + 8) return;
+        double power = smooth(t, first, first + 2) * (1 - smooth(t, end, end + 8));
+        double tail = angle - .15;
+        l.tube(
+            TechniqueLight.HEAT,
+            0xFFAD4D,
+            .9 * power,
+            x,
+            .26,
+            z,
+            15.67 * Math.sin(tail),
+            .13,
+            15.67 * Math.cos(tail),
+            .63,
+            2.18);
+        if (detail == 0) l.pulse(RIM, .61 * power, 11.42 * Math.sin(tail), .27, 11.42 * Math.cos(tail), .46, 1.56);
+    }
+
+    private void crush(TechniqueLight l, double age) {
+        if (age >= 13) return;
+        for (int side = -1; side <= 1; side += 2) {
+            filings(l, age, side * 4.7, 14.47, side * .73, 5.25);
+            if (age < 7) l.pulse(0xFFBE70, 1 - smooth(age, 0, 7), side * 4.7, .36, 14.47, 1.02, 2.88);
+            // The front of the chassis bites first. The two shoulders heat up as its weight settles.
+            double z = 10.9 - 7.4 * smooth(age, 0, 8);
+            double power = smooth(age, 0, 2.2) * (1 - smooth(age, 5, 13));
+            l.tube(TechniqueLight.HEAT, RIM, .81 * power, side * 5.52, .21, z, side * 5.65, .12, z + 2.42, .66, 2.23);
+        }
+    }
+
+    void plume(Minecraft mc, double ox, double oy, double oz, float partial) {
+        double t = tick + partial;
+        if (mc.gameSettings.particleSetting >= 2 || detail >= 2) return;
+        int stop = stop();
+        double strike = switch (skill) {
+            case 3 -> t < 80 ? 32 : 80;
+            case 4 -> t < 63 ? 42 : 63;
+            case 6 -> 32;
+            case 8 -> stop > 0 ? stop : 100;
+            case 9 -> t < (stop > 0 ? stop : 72) ? 32 : stop > 0 ? stop : 72;
+            case 10 -> 62;
+            default -> -1;
+        };
+        double age = t - strike;
+        boolean dust = strike >= 0 && age > 0 && age <= (skill == 6 ? 57 : skill == 10 ? 31 : 16);
+        boolean hot = switch (skill) {
+            case 4 -> t >= first && t < last + 13;
+            case 5, 7 -> pouredAt == t && t >= first - (skill == 5 ? 10 : 14) && t < last + 1;
+            case 8 -> t > first && t < strike + 12;
+            case 9 -> t > 32 && t < 45;
+            case 10 -> age > 0 && age < 15;
+            default -> false;
+        };
+        if (!dust && !hot) return;
+        try (GlScope ignored = new GlScope()) {
+            GL11.glTranslated(x - ox, y - oy, z - oz);
+            GL11.glRotated(Math.toDegrees(Math.atan2(fx, fz)), 0, 1, 0);
+            if (hot) try (TechniqueLight light = TechniqueLight.begin(t)) {
+                switch (skill) {
+                    case 4 -> forge(light, t);
+                    case 5, 7 -> current(light, t);
+                    case 8 -> grind(light, t, stop);
+                    case 9 -> {
+                        if (t < 39) light.pulse(RIM, .91 * (1 - smooth(t, 32, 39)), -14.6, .28, 8.95, .77, 2.27);
+                        filings(light, t - 32, -14.6, 8.95, -.82, 3.61);
+                    }
+                    case 10 -> crush(light, age);
+                }
+            }
+            if (!dust) return;
+            OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
+            GL11.glDisable(GL11.GL_TEXTURE_2D);
+            GL11.glDisable(GL11.GL_ALPHA_TEST);
+            GL11.glDisable(GL11.GL_CULL_FACE);
+            GL11.glDisable(GL11.GL_LIGHTING);
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            GL11.glDepthMask(false);
+            Tessellator v = Tessellator.instance;
+            v.startDrawingQuads();
+            if (skill == 6) {
+                motion.nozzle(skill, t, owner == null ? 3 : owner.getCombatPhase(), tip);
+                for (int side = -1; side <= 1; side += 2) steam(v, tip, side, age);
+            } else if (skill == 10) {
+                ash(v, 0, 8, age / 31, 4.7, 13, 2.14);
+                ash(v, 0, 8, age / 31, 3.6, 9.4, 1.19);
+            } else if (skill == 8) {
+                double a = Math.toRadians(FoundryClock.angle(8, strike));
+                ash(v, 13 * Math.sin(a), 13 * Math.cos(a), age / 16, 1.7, 4, 1.5);
+            } else if (skill == 9) {
+                double u = FoundryClock.progress(9, strike - (stop > 0 ? 1 : 0));
+                ash(v, strike == 32 ? -14.6 : -9 * u, strike == 32 ? 8.95 : 6 * u, age / 16, 1.7, 4, 1.5);
+            } else {
+                for (int s = -1; s <= 1; s += 2) {
+                    double x = skill == 4 && strike == 42 ? 9.4 : 2.2;
+                    ash(v, x * s, skill == 4 ? 7.8 : .2, age / 16, 1.34, 2.7, skill == 4 ? 1.42 : .73);
+                }
+            }
+            v.draw();
+        }
+    }
+
+    private static void steam(Tessellator v, Vector3d lip, double side, double t) {
+        int segments = 22;
+        double length = smooth(t, 0, 9) * (1 - smooth(t, 29, 57));
+        for (int i = 0; i < segments; i++) {
+            double u = i / (double) segments, q = (i + 1D) / segments;
+            for (int k = 0; k < 2; k++) {
+                for (int j = 0; j < 4; j++) {
+                    double f = j == 0 || j == 3 ? u : q;
+                    double x = lip.x + side * (1.46 + 8.4 * f * length);
+                    double y = lip.y + .86 + 3.22 * f * f * length + .15 * f * Math.sin(t * .64 - f * 14);
+                    double h = .12 + 1.21 * f * length;
+                    int edge = j >= 2 ? 0 : (k == 0 ? -1 : 1);
+                    double alpha = edge == 0 ? .54 * (1 - f * f) * length : 0;
+                    v.setColorRGBA_F(.91F, .91F, .85F, (float) alpha);
+                    v.addVertex(x, y + edge * h, lip.z - 1.34 + edge * h * .73);
+                }
+            }
+        }
+    }
+
+    /** Two fading pressure fronts, transparent on the inside and at the crest. */
+    private static void ash(Tessellator v, double x, double z, double u, double start, double distance, double rise) {
+        double span = start + distance * u * (2 - u), opacity = .39 * (1 - u) * smooth(u, 0, .075);
+        for (int i = 0; i < 44; i++) {
+            for (int k = 0; k < 2; k++) {
+                for (int j = 0; j < 4; j++) {
+                    double a = (i + (j == 0 || j == 3 ? 0 : 1)) * Math.PI / 22;
+                    double ripple = .76 + .13 * Math.sin(a * 7 + u * 3) + .11 * Math.sin(a * 11 - u * 6);
+                    int edge = j >= 2 ? 0 : k == 0 ? -1 : 1;
+                    double r = span + .73 * ripple + (edge < 0 ? -2.18 : edge * .54);
+                    double h = edge > 0 ? rise * ripple * (1 - u) : edge == 0 ? .25 * rise : .03;
+                    v.setColorRGBA_F(.66F, .59F, .53F, edge == 0 ? (float) opacity : 0);
+                    v.addVertex(x + r * Math.sin(a), h, z + r * Math.cos(a));
+                }
+            }
+        }
+    }
+}

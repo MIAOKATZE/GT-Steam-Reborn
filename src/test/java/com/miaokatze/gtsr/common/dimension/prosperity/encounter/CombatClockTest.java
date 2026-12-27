@@ -22,6 +22,27 @@ import io.netty.buffer.Unpooled;
 class CombatClockTest {
 
     @Test
+    void aHundredTickDeathHasFiveEdgesAndLateTrackingReadsTheSameAge() {
+        for (long start : new long[] { 0, 524280, Integer.MAX_VALUE, 1L << 39 }) {
+            int stamp = 0, edges = 0;
+            for (int age = 1; age <= 100; age++) {
+                long now = start + age;
+                int next = EntityEncounterBase.corpseStamp(stamp, now, age);
+                if (next != stamp) edges++;
+                stamp = next;
+                assertEquals(age, EntityEncounterBase.readClock(stamp, now));
+                assertEquals(next, EntityEncounterBase.corpseStamp(next, now, age));
+                int reload = EntityEncounterBase.corpseStamp(0, now + 140, age);
+                assertEquals(age, EntityEncounterBase.readClock(reload, now + 140));
+            }
+            assertEquals(5, edges);
+            assertEquals(0, EntityEncounterBase.corpseStamp(stamp, start + 101, 0));
+            int jump = EntityEncounterBase.corpseStamp(stamp, start + 104, 17);
+            assertEquals(17, EntityEncounterBase.readClock(jump, start + 104));
+        }
+    }
+
+    @Test
     void aWorldTimeCorrectionCannotReplayTheSlamOrPreventANewCast() {
         for (long start : new long[] { 0, 5327, 524280, Integer.MAX_VALUE, 1L << 39 }) {
             int stamp = EntityEncounterBase.encodeClock(start, 60);

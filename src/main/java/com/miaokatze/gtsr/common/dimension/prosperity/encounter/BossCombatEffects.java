@@ -11,6 +11,7 @@ import net.minecraft.util.EntityDamageSourceIndirect;
 import net.minecraft.world.EnumDifficulty;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
+import com.miaokatze.gtsr.common.util.IndependentDamage;
 
 /** Shared player damage boundary for active prosperity bosses, including their projectiles. */
 public final class BossCombatEffects {
@@ -60,12 +61,23 @@ public final class BossCombatEffects {
 
     /** Authored encounters specify final pre-mitigation damage. Keep Forge, armour and absorption in the path. */
     public static boolean hitFinal(Entity attacker, EntityPlayer target, DamageSource source, float amount) {
+        return apply(attacker, target, source, amount, false);
+    }
+
+    /** An active status can tick through another strike. Neither hit can consume the other's damage. */
+    public static boolean pulse(Entity attacker, EntityPlayer target, DamageSource source, float amount) {
+        return apply(attacker, target, source, amount, true);
+    }
+
+    private static boolean apply(Entity attacker, EntityPlayer target, DamageSource source, float amount,
+        boolean pulse) {
         if (attacker instanceof EntityEncounterBase actor) {
             EntityEncounterBase owner = actor.battleOwner();
             if (owner == null || owner.hasBattlefield() && !owner.inBattlefield(target)) return false;
         }
         float before = target.getHealth();
-        boolean accepted = target.attackEntityFrom(source, amount);
+        boolean accepted = pulse ? IndependentDamage.apply(target, source, amount)
+            : target.attackEntityFrom(source, amount);
         float after = target.getHealth();
         // Absorption, cancellation and invulnerability can accept a hit without costing any actual HP.
         if (isBoss(attacker) && !target.worldObj.isRemote && after < before && after > 0 && target.isEntityAlive()) {

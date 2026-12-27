@@ -6,6 +6,7 @@ package com.miaokatze.gtsr.common.dimension.prosperity.encounter;
 import java.util.Objects;
 import java.util.UUID;
 
+import net.minecraft.block.Block;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.player.EntityPlayer;
@@ -17,6 +18,7 @@ import net.minecraft.world.World;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatEffects;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoCombatProjectile;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.LoreRegistry;
 
 public class EntityResidualOathguard extends EntityEncounterBase {
@@ -35,6 +37,13 @@ public class EntityResidualOathguard extends EntityEncounterBase {
         super(w);
         setSize(1.2F, 2.5F);
         setCustomNameTag("(旧日虚影)残誓兵");
+    }
+
+    @Override
+    protected void entityInit() {
+        super.entityInit();
+        dataWatcher.addObject(25, 0);
+        dataWatcher.addObject(26, 0);
     }
 
     protected void applyEntityAttributes() {
@@ -66,6 +75,22 @@ public class EntityResidualOathguard extends EntityEncounterBase {
         return "gtsr:oathguard.death";
     }
 
+    @Override
+    protected float damageSoundGain(boolean death) {
+        if (kingOwner == null) return 1;
+        // Long tails overlap even when adjacent soldiers fall on different ticks.
+        float gain = death ? .60F : .75F;
+        if (king == null || king.isDead || king.worldObj != worldObj) return gain;
+        return gain * king.court.voices.gain(worldObj.getTotalWorldTime(), death);
+    }
+
+    /** One audible marcher per eight seats on both sides. Keep native platform guards and block hooks intact. */
+    @Override
+    protected void func_145780_a(int x, int y, int z, Block block) {
+        int seat = royalSeat();
+        if (seat < 0 || (seat & 7) == 0 && !isKingSummonDormant()) super.func_145780_a(x, y, z, block);
+    }
+
     public int getDeathAnimationDuration() {
         return 260;
     }
@@ -83,13 +108,93 @@ public class EntityResidualOathguard extends EntityEncounterBase {
     }
 
     public boolean isKingSummonDormant() {
-        return kingOwner != null && kingDormant;
+        return dataWatcher.getWatchableObjectInt(25) < 0;
+    }
+
+    /** Negative = kneeling, positive = awake, zero = unrelated platform guard. */
+    public int royalSeat() {
+        return Math.abs(dataWatcher.getWatchableObjectInt(25)) - 1;
+    }
+
+    @Override
+    public int getVisualPhaseTicks() {
+        return castAge(22);
+    }
+
+    public int saluteAge() {
+        return (int) worldObj.getTotalWorldTime() - dataWatcher.getWatchableObjectInt(26);
+    }
+
+    void takeSeat(EntitySilentKing owner, int slot) {
+        kingOwner = owner.getUniqueID();
+        king = owner;
+        ordinal = slot;
+        kingDormant = true;
+        dataWatcher.updateObject(25, -(slot + 1));
+    }
+
+    @Override
+    public void setLocationAndAngles(double x, double y, double z, float yaw, float pitch) {
+        if (kingOwner != null && !worldObj.isRemote
+            && worldObj.getEntityByID(getEntityId()) == this
+            && (king == null || !king.battlefieldContains(x, y, z))) return;
+        super.setLocationAndAngles(x, y, z, yaw, pitch);
+    }
+
+    boolean onDeck() {
+        return !isDead && king != null && king.battlefieldContains(posX, posY, posZ);
+    }
+
+    /** A transferred body may no longer tick, even while its owner still sees its entity ID. */
+    void recall(EntitySilentKing owner) {
+        king = owner;
+        if (onDeck()
+            || !EchoCombatProjectile.loaded(worldObj, anchorX - .61, anchorZ - .61, anchorX + .61, anchorZ + .61))
+            return;
+        cancelSwing();
+        setPositionAndUpdate(anchorX, anchorY, anchorZ);
+        motionX = motionY = motionZ = 0;
+        fallDistance = 0;
+        getNavigator().clearPathEntity();
+    }
+
+    void restoreSeatHealth(float health) {
+        if (Float.isFinite(health) && health > 0) super.setHealth(Math.min(health, getMaxHealth()));
+    }
+
+    @Override
+    public void setHealth(float health) {
+        if (kingDormant && health < getHealth()) return;
+        super.setHealth(health);
+    }
+
+    @Override
+    public boolean canBeCollidedWith() {
+        return !isKingSummonDormant() && super.canBeCollidedWith();
+    }
+
+    @Override
+    public boolean canBePushed() {
+        return !isKingSummonDormant() && super.canBePushed();
+    }
+
+    @Override
+    public void applyEntityCollision(net.minecraft.entity.Entity other) {
+        if (isKingSummonDormant()) return;
+        if (kingOwner != null && onGround
+            && swing == null
+            && other instanceof EntityResidualOathguard guard
+            && guard.onGround
+            && guard.swing == null
+            && fellow(guard)) applyCrowdCollision(guard);
+        else super.applyEntityCollision(other);
     }
 
     public void configureKingSummon(UUID owner, boolean dormant, boolean elite) {
         kingOwner = owner;
         king = null;
         kingDormant = dormant;
+        dataWatcher.updateObject(25, dormant ? -1 : 1);
         kingElite = elite;
         applyKingBuffs();
     }
@@ -104,8 +209,12 @@ public class EntityResidualOathguard extends EntityEncounterBase {
     }
 
     public void activateKingSummon(EntityPlayer player) {
+        if (kingDormant) {
+            dataWatcher.updateObject(25, ordinal + 1);
+            dataWatcher.updateObject(26, (int) worldObj.getTotalWorldTime() + RoyalTechniques.salute(ordinal));
+        }
         kingDormant = false;
-        anger(player);
+        if (player != null) anger(player);
     }
 
     public boolean isEntityInvulnerable() {
@@ -132,10 +241,11 @@ public class EntityResidualOathguard extends EntityEncounterBase {
     public EntityEncounterBase battleOwner() {
         if (kingOwner == null) return this;
         EntitySilentKing owner = king();
-        return owner != null && owner.isEntityAlive() && owner.ownsSummonedGuard(getUniqueID()) ? owner : null;
+        return owner != null && owner.isEntityAlive() && owner.court.accepts(this) ? owner : null;
     }
 
     private boolean validPlayer(EntityPlayer p) {
+        if (kingOwner != null && king == null) return false; // The staggered owner lookup already ran.
         EntityEncounterBase owner = battleOwner();
         return owner != null && owner.inBattlefield(p);
     }
@@ -150,7 +260,9 @@ public class EntityResidualOathguard extends EntityEncounterBase {
     }
 
     public boolean attackEntityFrom(DamageSource s, float a) {
-        if (isKingSummonDormant() || kingOwner != null && s.getEntity() instanceof EntityPlayer p && !validPlayer(p))
+        if (s == null || isKingSummonDormant()
+            || kingOwner != null
+                && (battleOwner() == null || s.getEntity() instanceof EntityPlayer p && !validPlayer(p)))
             return false;
         // A braced sweep faces the announced direction. Thrusts and recovery leave the shield open.
         if (swing != null && swing.shape == CombatGeometry.CONE
@@ -194,6 +306,19 @@ public class EntityResidualOathguard extends EntityEncounterBase {
     }
 
     public void onLivingUpdate() {
+        // A seated soldier has no navigation, potion or contact work. The owner wakes these exact bodies.
+        if (isKingSummonDormant()) {
+            if (!worldObj.isRemote && (ticksExisted == 1 || (ticksExisted + getEntityId()) % 40 == 0)) {
+                EntitySilentKing owner = king();
+                if (owner != null && !owner.court.accepts(this) || ForgottenLakeEncounterData.get(worldObj)
+                    .kingDead(getEncounterId())) setDead();
+                else if (owner != null && owner.guardsAwake()) activateKingSummon(null);
+                if (posX != anchorX || posY != anchorY || posZ != anchorZ) setPosition(anchorX, anchorY, anchorZ);
+            }
+            motionX = motionY = motionZ = 0;
+            faceHome();
+            return;
+        }
         super.onLivingUpdate();
         if (worldObj.isRemote || !isEntityAlive()) return;
         if (kingOwner != null) {
@@ -204,19 +329,16 @@ public class EntityResidualOathguard extends EntityEncounterBase {
             }
             if (king != null || ticksExisted == 1 || (ticksExisted + getEntityId()) % 20 == 0) {
                 EntitySilentKing owner = king();
-                if (owner != null && !owner.ownsSummonedGuard(getUniqueID())) {
+                if (owner != null && !owner.court.accepts(this)) {
                     setDead();
                     return;
                 }
             }
-            if (kingDormant) {
-                cancelSwing();
-                if (getAttackTarget() != null) setAttackTarget(null);
-                getNavigator().clearPathEntity();
-                motionX = motionY = motionZ = 0;
+            if (saluteAge() < 16) {
                 faceHome();
                 return;
             }
+            if (king != null && (ticksExisted + ordinal) % 20 == 0) recall(king);
             if (getAttackTarget() == null || !getAttackTarget().isEntityAlive()) {
                 cancelSwing();
                 EntityPlayer nearest = null;
@@ -278,7 +400,8 @@ public class EntityResidualOathguard extends EntityEncounterBase {
         if (swing != null) {
             getLookHelper().setLookPosition(swing.tx, swing.y + 1, swing.tz, 35, 30);
             int tick = getVisualPhaseTicks() + 1;
-            phase(tick);
+            // Fifty guards use the existing cast clock. Only start, checkpoint and release dirty the watcher.
+            castClock(22, tick, kingOwner != null && tick < RECOVERED);
             if (tick == WINDUP) strike();
             if (tick >= RECOVERED) {
                 swing = null;
@@ -302,16 +425,29 @@ public class EntityResidualOathguard extends EntityEncounterBase {
             swing = swingArea(thrust, posX, posY, posZ, dx, dz);
             getNavigator().clearPathEntity();
             swingSerial = swingSerial >= 50000000 ? 1 : swingSerial + 1;
-            phase(0);
+            castClock(22, 0, kingOwner != null);
             CombatEffects.send(this, swingSerial * 32, 0, WINDUP, 0, swing);
             playSound("gtsr:oathguard.attack", .55F, getSoundPitch());
             return;
         }
-        if ((ticksExisted + getEntityId()) % 10 != 0) return;
+        if ((ticksExisted + getEntityId()) % (kingOwner == null ? 10 : 19) != 0) return;
+        if (d < 3 && canEntityBeSeen(target)) {
+            getNavigator().clearPathEntity();
+            return;
+        }
         double side = (slot & 1) == 0 ? 1.25 : -1.25;
-        if (d < 3 && canEntityBeSeen(target)) getNavigator().clearPathEntity();
-        else if (!getNavigator().tryMoveToXYZ(target.posX + dz / d * side, target.posY, target.posZ - dx / d * side, 1))
-            getNavigator().tryMoveToEntityLiving(target, 1);
+        double x = target.posX + dz / d * side, z = target.posZ - dx / d * side;
+        if (kingOwner != null) {
+            // Spread the formation over both flanks and avoid fifty simultaneous long A* requests.
+            double spread = Math.min(5, d * .22) * Math.sin(ordinal * 2.4);
+            x += dz / d * spread;
+            z -= dx / d * spread;
+            if (d > 12) {
+                x -= dx * (d - 12) / d;
+                z -= dz * (d - 12) / d;
+            }
+        }
+        if (!getNavigator().tryMoveToXYZ(x, target.posY, z, 1)) getNavigator().tryMoveToEntityLiving(target, 1);
     }
 
     static CombatGeometry swingArea(boolean thrust, double x, double y, double z, double dx, double dz) {
@@ -380,7 +516,7 @@ public class EntityResidualOathguard extends EntityEncounterBase {
     }
 
     public void onDeath(DamageSource s) {
-        if (dead || deathRecorded) return;
+        if (dead || deathRecorded || isKingSummonDormant()) return;
         super.onDeath(s);
         if (!dead && !worldObj.isRemote && getHealth() <= 0) {
             // Forge cancellation does not restore health. Keep this unique guardian alive and retryable.
@@ -391,7 +527,7 @@ public class EntityResidualOathguard extends EntityEncounterBase {
         if (dead && !worldObj.isRemote) cancelSwing();
         if (dead && !worldObj.isRemote && kingOwner != null) {
             EntitySilentKing owner = king();
-            if (owner != null) owner.summonedGuardDied(getUniqueID());
+            if (owner != null && owner.court.accepts(this)) owner.summonedGuardDied(getUniqueID());
         }
         if (dead && !worldObj.isRemote && !deathRecorded && kingOwner == null && !getEncounterId().isEmpty()) {
             deathRecorded = true;
@@ -412,7 +548,10 @@ public class EntityResidualOathguard extends EntityEncounterBase {
         super.writeEntityToNBT(n);
         n.setInteger("ordinal", ordinal);
         n.setInteger("oathSwingSerial", swingSerial);
-        if (kingOwner != null) n.setString("kingOwner", kingOwner.toString());
+        if (kingOwner != null) {
+            n.setString("kingOwner", kingOwner.toString());
+            n.setInteger("kingDimension", worldObj.provider.dimensionId);
+        }
         n.setBoolean("kingDormant", kingDormant);
         n.setBoolean("kingElite", kingElite);
         n.setInteger("healthSchema", 3);
@@ -428,9 +567,17 @@ public class EntityResidualOathguard extends EntityEncounterBase {
             kingOwner = null;
         }
         king = null;
-        kingDormant = n.getBoolean("kingDormant");
+        if (kingOwner != null && n.hasKey("kingDimension")
+            && n.getInteger("kingDimension") != worldObj.provider.dimensionId) {
+            super.setDead();
+            return;
+        }
+        kingDormant = kingOwner != null && n.getBoolean("kingDormant");
         kingElite = n.getBoolean("kingElite");
         ordinal = n.getInteger("ordinal");
+        if (kingOwner != null) ordinal = Math.max(0, Math.min(RoyalTechniques.SEATS - 1, ordinal));
+        dataWatcher.updateObject(25, kingOwner == null ? 0 : (kingDormant ? -1 : 1) * (ordinal + 1));
+        dataWatcher.updateObject(26, (int) worldObj.getTotalWorldTime() - 30);
         swingSerial = Math.max(0, Math.min(50000000, n.getInteger("oathSwingSerial")));
         swing = null;
         swingCooldown = 12;

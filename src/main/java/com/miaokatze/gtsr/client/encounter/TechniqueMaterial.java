@@ -25,7 +25,9 @@ public enum TechniqueMaterial {
     GLASS("glass"),
     STEEL("steel"),
     FLOOR("floor"),
-    RUIN("ruin");
+    RUIN("ruin"),
+    COURT("court"),
+    LIGHT("light");
 
     private final String path;
     private ShaderProgram program;
@@ -53,6 +55,7 @@ public enum TechniqueMaterial {
             return;
         }
         clock = program.getUniformLocation("clock");
+        if (this == LIGHT) atlas = program.getUniformLocation("profileTex");
         if (this == FLOOR) {
             origin = program.getUniformLocation("origin");
             motif = program.getUniformLocation("motif");
@@ -68,10 +71,11 @@ public enum TechniqueMaterial {
         return true;
     }
 
-    boolean bind(double tick, double strength) {
+    public boolean bind(double tick, double strength) {
         try {
             if (!begin()) return false;
             GL20.glUniform2f(clock, (float) tick, (float) strength);
+            if (this == LIGHT) GL20.glUniform1i(atlas, 0);
             return true;
         } catch (RuntimeException | LinkageError error) {
             return fallback(error);
@@ -102,6 +106,10 @@ public enum TechniqueMaterial {
         }
     }
 
+    boolean owns(int id) {
+        return id != 0 && program != null && id == program.getProgram();
+    }
+
     public int uses() {
         return uses;
     }
@@ -126,8 +134,11 @@ public enum TechniqueMaterial {
     public static void reload() {
         if (!Minecraft.getMinecraft()
             .func_152345_ab()) return;
+        TechniqueLight.release();
+        WorldRadiance.release();
         for (TechniqueMaterial material : values()) material.close();
         if (!available()) return;
+        WorldRadiance.warm();
         for (TechniqueMaterial material : values()) {
             try {
                 material.link();

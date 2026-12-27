@@ -31,7 +31,8 @@ import com.miaokatze.gtsr.config.Config;
 /** A separate rendezvous before each take keeps world generation and client loading out of the live cast. */
 final class RaidTechniques {
 
-    static final int FILM = 100, PREPARE = 120, TAIL = 6;
+    // The sync discriminator is unsigned. Keep both 63-step lists disjoint and below FINISH (255).
+    static final int FILM = 100, PREPARE = 170, TAIL = 6;
 
     private final RaidVerdict verdict = RaidSync.VERDICT ? new RaidVerdict() : null;
     private WorldServer world;
@@ -46,6 +47,8 @@ final class RaidTechniques {
     private double[] pilotLock, watchLock;
     private int pilotMarks, watchMarks;
     private long tickStart;
+    private RaidTickProfile profile;
+    private RaidPhases journey;
     private long nextStasis;
     private List<Long> tickMicros;
     private List<int[]> chunkChanges;
@@ -55,6 +58,7 @@ final class RaidTechniques {
     private List<int[]> positions;
 
     void startTick() {
+        if (profile != null) profile.ticking = true;
         tickStart = System.nanoTime();
     }
 
@@ -106,6 +110,7 @@ final class RaidTechniques {
             identify(report);
             damage = new ArrayList<>();
             report.put("damage", damage);
+            if (Boolean.getBoolean(RaidSync.KEY + "sampleTicks")) profile = new RaidTickProfile(report, world);
             tickMicros = new ArrayList<>(shot.before + shot.end + TAIL);
             report.put("tickMicros", tickMicros);
             chunkChanges = new ArrayList<>();
@@ -135,7 +140,9 @@ final class RaidTechniques {
     }
 
     private void leave(EntityPlayerMP pilot, EntityPlayerMP watch) throws Exception {
-        scene.retire();
+        // A genuine victory already ended the archive battle. Never run the fixture's abort path on a win.
+        if (journey == null) scene.retire();
+        journey = null;
         int[] anchor = scene.site.anchor();
         int x = anchor[0] - 64, z = anchor[2];
         RaidServer.pad(world, x, 250, z);
@@ -156,7 +163,9 @@ final class RaidTechniques {
         if (player.worldObj != world)
             transfer(player, world, x + (king ? -10 : scene.hive() ? 7 : 10), anchor[1] + 1, z, -83, -14);
         transfer(player, world, x, anchor[1] + 1, z, king ? -102 : scene.hive() ? -175 : -6, -14);
-        player.addPotionEffect(new PotionEffect(Potion.field_76434_w.id, 36000, 59, true));
+        // The three cuts of C8, C10 and C14 can land on one player. Preserve each real hit in the same life.
+        int boost = verdict == null && (scene.tribunal() || scene.hive()) ? 119 : 59;
+        player.addPotionEffect(new PotionEffect(Potion.field_76434_w.id, 36000, boost, true));
         player.addPotionEffect(new PotionEffect(Potion.heal.id, 1, 8, true));
     }
 
@@ -201,6 +210,34 @@ final class RaidTechniques {
         // The observer's body occupies a child sac, while its camera still sees the entire split.
         double baseX = stasis ? 6 : king ? -16 : scene.hive() ? 5 : 14;
         double baseZ = stasis ? 26 : king ? -11 : scene.hive() ? 15 : scene.arena == RaidArena.Arena.FOUNDRY ? -12 : 12;
+        if (scene.tribunal()) {
+            switch (shot.skill) {
+                case 3 -> {
+                    baseX = 8;
+                    baseZ = 14;
+                }
+                case 6 -> {
+                    baseX = 0;
+                    baseZ = 14;
+                }
+                case 9 -> {
+                    baseX = 0;
+                    baseZ = 20;
+                }
+                case 10 -> {
+                    baseX = 0;
+                    baseZ = 4;
+                }
+                case 14 -> {
+                    baseX = -6;
+                    baseZ = 14;
+                }
+                case 15 -> {
+                    baseX = 6;
+                    baseZ = 14;
+                }
+            }
+        }
         for (int i = 0; i < 25; i++) {
             double dx = baseX + ((i % 5 + 2) % 5 - 2), dz = baseZ + ((i / 5 + 2) % 5 - 2);
             double wy = surface(watch, x + dx, anchor[1], z + dz);
@@ -249,9 +286,9 @@ final class RaidTechniques {
         }
         if (!pilot.onGround || !watch.onGround || waiting(pilot) || waiting(watch)) return false;
         // The full tree streams far more chunks than the other three sites. Match the solo camera warmup.
-        int minimum = scene.arena == RaidArena.Arena.KING && index > 0
-            && !TechniqueTakes.code(index - 1)
-                .equals(TechniqueTakes.code(index)) ? 340 : shot.warm;
+        boolean entering = index == 0 || !TechniqueTakes.code(index - 1)
+            .equals(TechniqueTakes.code(index));
+        int minimum = scene.arena == RaidArena.Arena.KING && entering ? 340 : shot.warm;
         if (++warm < minimum) return false;
         require(scene.skill() == 0 && scene.phase() == shot.phase, "An unexpected cast began during setup");
         identify(report);
@@ -308,6 +345,7 @@ final class RaidTechniques {
         require(pilot.isEntityAlive() && watch.isEntityAlive(), "Lost a survival actor");
         if (preparing(step)) return prepare(step, pilot, watch, report);
         if (observed) return afterTake(pilot, watch, report, ticks);
+        if (profile != null) profile.ticking = false;
         // Both views share the server tick. Exclude inter-tick sleep and this fixture's reporting work.
         tickMicros.add((System.nanoTime() - tickStart) / 1000);
         // A hit can push a player across a streaming boundary. Keep the original spike and its context.
@@ -364,6 +402,11 @@ final class RaidTechniques {
             report.put("zones", zones = new ArrayList<>());
             report.put("centiblocks", positions = new ArrayList<>(shot.end + 1));
         }
+        scene.sample(shot, pilot, age, report);
+        if (scene.hive() || scene.arena == RaidArena.Arena.FOUNDRY) {
+            live = scene.footprints();
+            if (live.length > lastZone.length) lastZone = Arrays.copyOf(lastZone, live.length);
+        }
         trace(age, pilot, watch);
         pilotHealth = sample("pilot", pilot, pilotHealth, age);
         watchHealth = sample("watch", watch, watchHealth, age);
@@ -387,6 +430,10 @@ final class RaidTechniques {
         report.put("endMs", System.currentTimeMillis());
         report.put("pilotEnd", pose(pilot));
         report.put("watchEnd", pose(watch));
+        if (profile != null) {
+            profile.finish(report, world);
+            profile = null;
+        }
         observed = true;
         return afterTake(pilot, watch, report, ticks);
     }
@@ -424,6 +471,7 @@ final class RaidTechniques {
     /** Leave through the upper boundary. No fixture cleanup or terrain edit until the actual round has reset. */
     private boolean afterTake(EntityPlayerMP pilot, EntityPlayerMP watch, Map<String, Object> report, int ticks)
         throws Exception {
+        if (journey != null) return journey.tick();
         if (exitStage == 0) {
             scene.idle();
             if (!RaidSync.both()) return false;
@@ -489,6 +537,18 @@ final class RaidTechniques {
         report.put("fullHealth", boss.getHealth());
         report.put("home", new double[] { x, y, z });
         report.put("emptyTicks", ticks - exitTick);
-        return ticks - exitTick >= 4;
+        if (ticks - exitTick < 4) return false;
+        if (!RaidSync.JOURNEY) return true;
+        // Return to the measured floor marks on the same body. Do not stage a phase or a cast on this pass.
+        returnToMark(pilot, (double[]) report.get("pilotMark"));
+        returnToMark(watch, (double[]) report.get("watchMark"));
+        journey = new RaidPhases(scene, pilot, watch, report);
+        return false;
+    }
+
+    private void returnToMark(EntityPlayerMP player, double[] mark) {
+        transfer(player, world, mark[0], mark[1], mark[2], (float) mark[3], (float) mark[4]);
+        player.addPotionEffect(new PotionEffect(Potion.field_76434_w.id, 36000, 119, true));
+        player.addPotionEffect(new PotionEffect(Potion.heal.id, 1, 8, true));
     }
 }

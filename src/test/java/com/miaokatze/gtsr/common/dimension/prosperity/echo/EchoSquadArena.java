@@ -84,6 +84,7 @@ import cpw.mods.fml.relauncher.Side;
 final class EchoSquadArena extends WorldServer {
 
     private Target victim;
+    com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterArenaContracts.Floor factory;
     private boolean wall, loaded, eastBlocked, missingNeighbor, courtObstruction, pit, parapet;
     private boolean forbidMissingReads;
     private TileRemasterNode starter;
@@ -1372,6 +1373,7 @@ final class EchoSquadArena extends WorldServer {
     public Block getBlock(int x, int y, int z) {
         if (forbidMissingReads && missingNeighbor && (x >> 4) == -1)
             throw new AssertionError("sight ray read an unloaded column");
+        if (factory != null) return factory.solid(x, y - 40, z) ? Blocks.stone : Blocks.air;
         if (vault != null && getTileEntity(x, y, z) == vault) return ForgottenLakeEncounterRegistry.sealedChest;
         if (cage != null && getTileEntity(x, y, z) == cage)
             return cage instanceof TileEntityMobSpawner ? Blocks.mob_spawner

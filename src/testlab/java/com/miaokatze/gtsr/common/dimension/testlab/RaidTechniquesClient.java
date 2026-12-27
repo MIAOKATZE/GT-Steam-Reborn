@@ -5,6 +5,7 @@ package com.miaokatze.gtsr.common.dimension.testlab;
 
 import static com.miaokatze.gtsr.common.dimension.testlab.CenterGraphTcpFixture.require;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -27,6 +28,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.encounter.SceneBossSignal;
 import com.miaokatze.gtsr.config.Config;
 import com.mojang.authlib.GameProfile;
 
+import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
@@ -138,8 +140,7 @@ final class RaidTechniquesClient {
             eye.lastTickPosY = eye.prevPosY = eye.posY;
             eye.lastTickPosZ = eye.prevPosZ = eye.posZ;
             eye.prevRotationYaw = eye.rotationYaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90);
-            eye.prevRotationPitch = eye.rotationPitch = (float) Math
-                .toDegrees(Math.atan2(origin[1] - target[1], Math.hypot(dx, dz)));
+            eye.prevRotationPitch = eye.rotationPitch = TechniqueTakes.spectatorPitch(shot, 0);
             mc.gameSettings.fovSetting = TechniqueTakes.spectatorFov(index);
         }
         sample.put("fov", mc.gameSettings.fovSetting);
@@ -182,8 +183,7 @@ final class RaidTechniquesClient {
                 eye.prevRotationPitch = eye.rotationPitch;
                 eye.rotationPitch = TechniqueTakes.spectatorPitch(shot, last);
             }
-            if (pilot && code.equals("do-01") && clock < 43)
-                mc.thePlayer.rotationPitch = TechniqueTakes.lookDown(shot, clock);
+            if (pilot) TechniqueTakes.follow(shot, clock, mc.thePlayer);
             sample.put("lastCast", last);
         }
         if (pilot && !stasis()) {
@@ -227,6 +227,20 @@ final class RaidTechniquesClient {
         KeyBinding attack = mc.gameSettings.keyBindAttack;
         int presses = (int) sample.getOrDefault("attackPresses", 0);
         if (presses > 0) require(!attack.getIsKeyPressed() && !attack.isPressed(), "Attack leaked from stasis");
+        // Vanilla queues then dispatches the key in the same tick, before consuming drop/hotbar.
+        // Waiting until the next client tick would miss this entire input window.
+        if (presses == 2 || presses == 4) {
+            boolean drop = presses == 2;
+            KeyBinding key = drop ? mc.gameSettings.keyBindDrop : mc.gameSettings.keyBindsHotbar[1];
+            int code = key.getKeyCode();
+            KeyBinding.setKeyBindState(code, true);
+            KeyBinding.onTick(code);
+            require(key.getIsKeyPressed(), "Stasis input probe is unbound");
+            FMLCommonHandler.instance()
+                .fireKeyInput();
+            require(!key.getIsKeyPressed() && !key.isPressed(), "Stasis leaked a keyboard action before vanilla");
+            sample.put(drop ? "dropBlocked" : "hotbarBlocked", last);
+        }
         KeyBinding.setKeyBindState(attack.getKeyCode(), true);
         KeyBinding.onTick(attack.getKeyCode());
         sample.put("attackPresses", presses + 1);
@@ -236,6 +250,37 @@ final class RaidTechniquesClient {
         if (eye == null) return;
         mc.renderViewEntity = before ? eye : mc.thePlayer;
         mc.gameSettings.thirdPersonView = before ? 1 : 0;
+    }
+
+    /** Once the film has been acknowledged, the server may run a fresh, uninterrupted four-phase battle. */
+    void phaseFrame(Map<String, Object> sample) throws Exception {
+        if (body == null || !body.isEntityAlive() || mc.theWorld != body.worldObj || mc.currentScreen != null) return;
+        int skill = RaidArena.skill(body);
+        if (skill <= 0) return;
+        int phase = body instanceof EntitySilentKing king ? king.getCombatPhase()
+            : ((EntityOldEcho) body).getCombatPhase();
+        String stage = "phase" + phase;
+        if (sample.containsKey(stage)) return;
+        int age = FilmStage.clientClock(body, skill);
+        if (age < 12) {
+            // The native selector can move the chassis away from the previous take's scripted axis.
+            RaidClient.faceBoss(mc, body);
+            return;
+        }
+        int serial = body instanceof EntitySilentKing king ? king.getSkillAnnouncementSerial()
+            : ((EntityOldEcho) body).getSkillAnnouncementSerial();
+        Map<String, Object> seen = new LinkedHashMap<>();
+        seen.put("entity", body.getEntityId());
+        seen.put(
+            "uuid",
+            body.getUniqueID()
+                .toString());
+        seen.put("skill", skill);
+        seen.put("serial", serial);
+        seen.put("age", age);
+        seen.put("hp", body.getHealth());
+        RaidClient.frame(code + "-" + stage);
+        sample.put(stage, seen);
     }
 
     void release() {

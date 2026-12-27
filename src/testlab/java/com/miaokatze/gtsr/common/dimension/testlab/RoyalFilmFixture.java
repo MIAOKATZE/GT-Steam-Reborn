@@ -26,7 +26,6 @@ import net.minecraft.client.audio.ISound;
 import net.minecraft.client.audio.SoundCategory;
 import net.minecraft.client.entity.EntityOtherPlayerMP;
 import net.minecraft.client.gui.GuiMainMenu;
-import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.potion.Potion;
@@ -55,9 +54,9 @@ import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatEffects;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverClock;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverPattern;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterData;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.LifeDisintegrationPotion;
-import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalCrush;
 import com.miaokatze.gtsr.common.weapons.PortableWeapons;
 import com.miaokatze.gtsr.common.weapons.Snapshot;
 import com.miaokatze.gtsr.common.weapons.WeaponKind;
@@ -96,6 +95,7 @@ public final class RoyalFilmFixture {
     private final Path save, root;
     private final File wave;
     private final Map<String, Object> report = new LinkedHashMap<>();
+    private Map<String, Object> observations;
     private volatile Throwable failure;
     private volatile int take, cast = -1, nextTake = 1, ready;
     private volatile int rejected;
@@ -301,7 +301,7 @@ public final class RoyalFilmFixture {
                 if (station.has("gaze")) {
                     require(walk.number == 54, "Expected the archive at the last stop");
                     RoyalTake followUp = RoyalTake.parse(station.getAsJsonObject("gaze"), scene.arena);
-                    require(followUp.skill == 6 && followUp.turn, "Expected the gaze control");
+                    require(followUp.skill == ObserverClock.GAZE && followUp.turn, "Expected the gaze control");
                     queue.add(followUp);
                 }
             }
@@ -338,13 +338,13 @@ public final class RoyalFilmFixture {
         append(
             "server",
             "take\tcast\twallMs\tskill\tclock\tx\ty\tz\thp\tweight\tground\tmeteor\tphase"
-                + "\tbossX\tbossY\tbossZ\texposure\tshots\tbrood\tpending\tsinger\twarning\tsingerHP\tbossHP\tunstableTicks");
-        if (scene.tribunal()) append("judgment", "cast\tclip\tprovoked\ttracking\tsentences\tcount\tplanes");
+                + "\tbossX\tbossY\tbossZ\texposure\tshots\tbroodShield\tbossHP\tunstableTicks");
+        if (scene.tribunal()) append("judgment", "cast\tclip\tsentences\tskill\tage\tbasis");
         if (scene.observer()) append("archive", "cast\tclip\thp\tconvulsion\tresistant\tscar\tlocked\tmarks");
         if (current.gun != null) append(
             "weapon",
             "take\tcast\twallMs\tinput\tkind\tmode\tammo\tloaded\treserve\tserial\treload\tfocus\theat\tspin\tcharge\tbeam\thit\tremote\tflight\tfocusing\tdraw\tduration\tswap\tspent");
-        if (current.turn) append("gaze", "cast\tyaw\tpitch\tinside\tsameFloor\tfacing\thp");
+        if (current.turn) append("gaze", "cast\tyaw\tpitch\tinside\tsameFloor\taxisDegrees\thp");
         append("sounds", "take\tcast\twallMs\twaveBytes\tsound");
     }
 
@@ -856,33 +856,29 @@ public final class RoyalFilmFixture {
                     "The weapon probe needs a loaded T20");
             }
         }
+        if (current.gun == null && cast >= 0) scene.sample(current, actor, cast, observations);
         if (scene.tribunal()) append("judgment", scene.judgment(cast, actor));
         if (scene.observer()) append("archive", scene.archive(cast, current));
-        if (techniques && current.eye == null && scene.tribunal() && cast >= 0 && cast < 43)
-            mc.thePlayer.rotationPitch = TechniqueTakes.lookDown(current, cast);
+        if (techniques && current.eye == null && cast >= 0) TechniqueTakes.follow(current, cast, mc.thePlayer);
         if (techniques && current.eye != null && eye != null) {
             eye.prevRotationPitch = eye.rotationPitch;
             eye.rotationPitch = TechniqueTakes.spectatorPitch(current, cast);
         }
-        if (current.turn) {
-            for (int beat = 0; beat < 2; beat++) if (cast == ObserverClock.contact(6, beat)) {
-                Object owner = TestLabReflect.field(scene.boss, "observer");
-                CombatGeometry mark = ((CombatGeometry[]) TestLabReflect.field(owner, "marks"))[beat];
-                append(
-                    "gaze",
-                    row(
-                        cast,
-                        actor.rotationYaw,
-                        actor.rotationPitch,
-                        mark != null && mark.contains(actor.posX, actor.posY, actor.posZ),
-                        mark != null && mark.sharesFloor(court, actor.posX, actor.posY, actor.posZ),
-                        ObserverClock
-                            .facing(scene.boss.posX - actor.posX, scene.boss.posZ - actor.posZ, actor.rotationYaw),
-                        actor.getHealth()));
-            }
+        if (current.turn && cast >= ObserverClock.contact(ObserverClock.GAZE, 0)
+            && cast <= ObserverClock.last(ObserverClock.GAZE)) {
+            CombatGeometry mark = scene.footprints()[0];
+            require(mark != null, "Missing gaze basis");
+            append(
+                "gaze",
+                row(
+                    cast,
+                    actor.rotationYaw,
+                    actor.rotationPitch,
+                    ObserverPattern.covers(mark, ObserverClock.GAZE, cast, actor.posX, actor.posY, actor.posZ),
+                    mark.sharesFloor(court, actor.posX, actor.posY, actor.posZ),
+                    ObserverPattern.sweep(cast),
+                    actor.getHealth()));
         }
-        boolean weight = actor.getEntityAttribute(SharedMonsterAttributes.movementSpeed)
-            .getModifier(RoyalCrush.WEIGHT) != null;
         append(
             "server",
             row(
@@ -895,7 +891,7 @@ public final class RoyalFilmFixture {
                 actor.posY,
                 actor.posZ,
                 actor.getHealth(),
-                weight,
+                actor.isPotionActive(Potion.moveSlowdown),
                 actor.onGround,
                 scene.meteor(),
                 scene.phase(),
@@ -904,15 +900,11 @@ public final class RoyalFilmFixture {
                 scene.boss.posZ,
                 scene.exposure(),
                 RaidRange.serial(actor) - serial,
-                scene.initialBrood(),
                 scene.pending(),
-                scene.target,
-                scene.warning(),
-                scene.targetHealth(),
                 scene.boss.getHealth(),
                 current.gun != null ? TestLabReflect.field(scene.boss, "singularityWindow") : 0));
         if (++elapsed > current.end) {
-            require(scene.skill() == 0 && scene.meteor() < 0 && !weight, "Capture ended during an attack");
+            require(scene.skill() == 0 && scene.meteor() < 0, "Capture ended during an attack");
             if (current.armed && !stasisTake()) require(RaidRange.serial(actor) == serial, "Unexpected shot");
             else if (current.weapon() != null) require(RaidRange.serial(actor) > serial, "Weapon did not fire");
             if (current.fieldAt >= 0) {
@@ -921,7 +913,6 @@ public final class RoyalFilmFixture {
                 if (techniques && current.skill == ObserverClock.BLADE)
                     require((actor.getHealth() < shooterStart) == (current.phase == 4), "Unexpected blade damage");
             }
-            if (current.breakVoice != 0) require(scene.targetHealth() <= 0, "Singer survived");
             System.out.println("ROYAL END " + take);
             take = 0;
         }
@@ -954,6 +945,7 @@ public final class RoyalFilmFixture {
     private void stage(int index) throws Exception {
         releaseKit();
         open(index);
+        if (current.gun == null) report.put("observations" + index, observations = new LinkedHashMap<>());
         markX = x + .5 + current.x;
         markZ = z + .5 + current.z;
         double y = surface();
@@ -1075,7 +1067,7 @@ public final class RoyalFilmFixture {
             else if (circuit != null) circuit.begin(mc.gameSettings);
             else {
                 mc.gameSettings.setSoundLevel(SoundCategory.MUSIC, 0);
-                mc.gameSettings.setSoundLevel(SoundCategory.MASTER, .8F);
+                mc.gameSettings.setSoundLevel(SoundCategory.MASTER, techniques ? .63F : .8F);
                 mc.gameSettings.hideGUI = false;
                 mc.gameSettings.limitFramerate = 75;
                 mc.gameSettings.enableVsync = false;
@@ -1188,8 +1180,7 @@ public final class RoyalFilmFixture {
                 WeaponNetwork.sendControls(
                     emptySlot,
                     current.armed ? stasisTake() && (cast >= 66 && cast < 90 || cast >= 128 && cast < 132)
-                        : current.fieldAt >= 0 ? fieldAim()
-                            : current.breakVoice > 0 ? singerAim() : cast >= current.qlzAt && cast < current.qlzAt + 3,
+                        : current.fieldAt >= 0 ? fieldAim() : cast >= current.qlzAt && cast < current.qlzAt + 3,
                     false,
                     reload,
                     false,
@@ -1200,8 +1191,12 @@ public final class RoyalFilmFixture {
         if (ready != seen) {
             mc.thePlayer.inventory.currentItem = emptySlot;
             if (mc.theWorld.getEntityByID(scene.boss.getEntityId()) == null) return;
-            int minimum = seen == walks.size() + 1
-                ? Math.max(scene.arena == RaidArena.Arena.KING ? 340 : 140, current.warm)
+            // Travelling to a different site can leave the integrated server catching up on chunk generation.
+            // Warm the first shot of every new arena, even when several sites share this one world.
+            boolean arriving = seen == walks.size() + 1
+                || techniques && !scene.arena.code.equals(queue.get(seen - 2).arenaCode);
+            int minimum = arriving
+                ? Math.max(scene.arena == RaidArena.Arena.KING ? 340 : techniques ? 200 : 140, current.warm)
                 : current.warm;
             if (scripted) minimum = Math.max(120, minimum);
             if (firearms != null && PortableWeapons.kind(mc.thePlayer.getHeldItem()) != current.gun) return;
@@ -1213,8 +1208,8 @@ public final class RoyalFilmFixture {
             ready = seen;
         }
         if (current.turn) {
-            // A sidestep and a half turn between the two live gaze contacts. Vanilla C05/C06 carries the view.
-            int elapsedTurn = cast - ObserverClock.contact(6, 0) - 4;
+            // Opposite views at the same position must take the same hit.
+            int elapsedTurn = cast - ObserverClock.contact(ObserverClock.GAZE, 0) - 4;
             mc.thePlayer.rotationYaw = current.yaw + 15F * Math.min(12, Math.max(0, elapsedTurn));
         }
         inputs = current.keys(cast, Math.hypot(mc.thePlayer.posX - markX, mc.thePlayer.posZ - markZ));
@@ -1270,16 +1265,6 @@ public final class RoyalFilmFixture {
         return cast >= current.fieldAt && !body.resistsConvulsion() && !body.isConvulsing();
     }
 
-    private boolean singerAim() {
-        // Use the selected client's tracked target. No entity writes, teleports, artificial damage or forced removal.
-        int open = 28 + 12 * (current.breakVoice - 1);
-        if (cast < open - 10 || cast >= open + 15 || scene.target < 0) return false;
-        if (!(mc.theWorld.getEntityByID(scene.target) instanceof EntityOldEcho child) || !child.isEntityAlive())
-            return false;
-        aim(child);
-        return child.hiveVoice() == current.breakVoice && cast >= open + 3;
-    }
-
     private void aim(EntityOldEcho child) {
         double dx = child.posX - mc.thePlayer.posX;
         double dz = child.posZ - mc.thePlayer.posZ;
@@ -1290,6 +1275,7 @@ public final class RoyalFilmFixture {
 
     private void sideCamera() {
         sideCamera(current.eye, current.look);
+        if (techniques) eye.prevRotationPitch = eye.rotationPitch = TechniqueTakes.spectatorPitch(current, 0);
     }
 
     private void sideCamera(double[] origin, double[] target) {

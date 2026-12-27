@@ -30,6 +30,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionNetwork;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.gameevent.InputEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -40,8 +41,21 @@ public final class CourtStasisView {
 
     private static final Map<Integer, Group> GROUPS = new HashMap<>();
 
+    public static int captureCount() {
+        return CourtStillness.captures;
+    }
+
+    public static int stillnessPasses() {
+        return CourtStillness.backgrounds;
+    }
+
+    public static int bladePasses() {
+        return CourtStillness.blades;
+    }
+
     public static void register() {
         CourtStasisView view = new CourtStasisView();
+        CourtStillness.register();
         FictionNetwork.courtReceiver = CourtStasisView::receive;
         CourtStasis.clientHeld = CourtStasisView::paused;
         FMLCommonHandler.instance()
@@ -72,6 +86,18 @@ public final class CourtStasisView {
             || !CourtClock.inFlightVolume(x - cast.x, height, z - cast.z, cast.radius);
     }
 
+    /**
+     * The STRIKE packet can run immediately before one or two client ticks. Keep the first
+     * displayed stroke, then recover the authoritative clock in the fading afterimage.
+     * Never replay a stale strike or extend a hold, an input lock or the life of a group.
+     */
+    static double strikeAge(double firstFrame, double elapsed) {
+        if (firstFrame >= 3 || elapsed >= 7) return elapsed;
+        double shown = Math.max(0, elapsed - firstFrame);
+        double recovery = Math.max(0, (shown - 1.5) / (5.5 - firstFrame));
+        return shown + firstFrame * recovery * recovery * (3 - 2 * recovery);
+    }
+
     private static final class Group {
 
         final ClientRecipientIdentity.Audience audience;
@@ -82,6 +108,7 @@ public final class CourtStasisView {
         boolean active;
         int tick = CourtClock.STOP, previous = CourtClock.STOP, stoppedAt, idle, after = -1, grace;
         float limbSwing, stride, swing, torso;
+        double firstStrikeFrame = -1;
 
         Group(ClientRecipientIdentity.Audience audience, Subject subject, CourtSignal cast) {
             this.audience = audience;
@@ -95,6 +122,13 @@ public final class CourtStasisView {
             return cast.entity == s.entity && cast.round == s.round
                 && cast.serial == s.serial
                 && cast.source.equals(s.source);
+        }
+
+        double visualTime(float partial) {
+            if (after < 0) return previous + (tick - previous) * partial;
+            double elapsed = after + partial;
+            if (local && firstStrikeFrame < 0) firstStrikeFrame = elapsed;
+            return CourtClock.RESUME + (local ? strikeAge(firstStrikeFrame, elapsed) : elapsed);
         }
 
         boolean bind(Minecraft mc) {
@@ -184,6 +218,7 @@ public final class CourtStasisView {
             for (Subject subject : s.subjects) {
                 Group old = GROUPS.get(subject.entity());
                 if (old != null && !old.audience.current()) {
+                    if (old.local) CourtStillness.clear();
                     GROUPS.remove(subject.entity());
                     old = null;
                 }
@@ -197,7 +232,10 @@ public final class CourtStasisView {
                     if (s.stage == CourtSignal.STRIKE && old.active && old.bind(mc)) {
                         old.after = 0;
                         if (old.local) BattleCamera.stasis(mc.thePlayer);
-                    } else GROUPS.remove(subject.entity());
+                    } else {
+                        if (old.local) CourtStillness.clear();
+                        GROUPS.remove(subject.entity());
+                    }
                     continue;
                 }
                 if (old != null && old.same(s)) continue;
@@ -212,6 +250,25 @@ public final class CourtStasisView {
         if (p == null || GROUPS.isEmpty()) return null;
         Group g = GROUPS.get(p.getEntityId());
         return g != null && g.active && g.after < 0 && g.actor == p && g.eligible(p) ? g : null;
+    }
+
+    /** A single sound cue uses the actual nearest victim of this caster, including for bystanders. */
+    public static Subject nearest(int casterId, Entity listener) {
+        if (listener == null || GROUPS.isEmpty()) return null;
+        Subject closest = null;
+        double limit = Double.POSITIVE_INFINITY;
+        for (Group g : GROUPS.values()) {
+            if (g.cast.entity != casterId || group(g.actor) != g
+                || !g.audience.current()
+                || g.actor.worldObj != listener.worldObj) continue;
+            Subject s = g.subject;
+            double d = listener.getDistanceSq(s.x(), s.feet(), s.z());
+            if (d < limit) {
+                limit = d;
+                closest = s;
+            }
+        }
+        return closest;
     }
 
     /** Weapon effect packets may arrive before that player's first weapon snapshot. */
@@ -255,7 +312,7 @@ public final class CourtStasisView {
         }
     }
 
-    private static void flush(GameSettings keys) {
+    static void flush(GameSettings keys) {
         release(keys.keyBindAttack);
         release(keys.keyBindUseItem);
         release(keys.keyBindPickBlock);
@@ -265,10 +322,32 @@ public final class CourtStasisView {
         for (KeyBinding key : keys.keyBindsHotbar) release(key);
     }
 
+    // Vanilla queues keyboard presses after START and consumes hotbar/drop before END.
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public void keyboard(InputEvent.KeyInputEvent event) {
+        if (GROUPS.isEmpty()) return;
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc.currentScreen == null && group(mc.thePlayer) != null) flush(mc.gameSettings);
+    }
+
+    /** Cancelled mouse events skip vanilla's key-state update. Preserve movement holds without queuing clicks. */
+    static void mouseButton(GameSettings keys, int button, boolean down) {
+        if (button < 0) return;
+        int code = button - 100;
+        if (!down || keys.keyBindForward.getKeyCode() == code
+            || keys.keyBindBack.getKeyCode() == code
+            || keys.keyBindLeft.getKeyCode() == code
+            || keys.keyBindRight.getKeyCode() == code
+            || keys.keyBindSneak.getKeyCode() == code) KeyBinding.setKeyBindState(code, down);
+    }
+
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public void mouse(MouseEvent event) {
+        if (GROUPS.isEmpty()) return;
         Minecraft mc = Minecraft.getMinecraft();
-        if (mc.currentScreen == null && group(mc.thePlayer) != null) event.setCanceled(true);
+        if (mc.currentScreen != null || group(mc.thePlayer) == null) return;
+        mouseButton(mc.gameSettings, event.button, event.buttonstate);
+        event.setCanceled(true);
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
@@ -277,34 +356,54 @@ public final class CourtStasisView {
         Minecraft mc = Minecraft.getMinecraft();
         if (mc.theWorld == null || mc.thePlayer == null) {
             GROUPS.clear();
+            CourtStillness.clear();
             return;
         }
         if (group(mc.thePlayer) != null) flush(mc.gameSettings);
-        if (event.phase == TickEvent.Phase.END && !mc.isGamePaused()) GROUPS.values()
-            .removeIf(g -> !g.advance(mc));
+        if (event.phase == TickEvent.Phase.END && !mc.isGamePaused()) {
+            GROUPS.values()
+                .removeIf(g -> !g.advance(mc));
+            Group local = GROUPS.get(mc.thePlayer.getEntityId());
+            if (local == null || local.after >= 7) CourtStillness.clear();
+        }
     }
 
     @SubscribeEvent
     public void unload(WorldEvent.Unload event) {
-        if (event.world.isRemote) GROUPS.clear();
+        if (event.world.isRemote) {
+            GROUPS.clear();
+            CourtStillness.clear();
+        }
     }
 
     @SubscribeEvent
     public void render(RenderWorldLastEvent event) {
+        CourtStillness.startFrame();
         if (GROUPS.isEmpty() || com.miaokatze.gtsr.client.singularity.SingularityShaderCompat.isRenderingShadowPass())
             return;
         Minecraft mc = Minecraft.getMinecraft();
         if (mc.theWorld == null || mc.renderViewEntity == null) return;
+        Group eyes = mc.gameSettings.thirdPersonView == 0 ? GROUPS.get(mc.renderViewEntity.getEntityId()) : null;
+        if (eyes != null && eyes.local
+            && eyes.active
+            && eyes.audience.current()
+            && mc.renderViewEntity == eyes.actor
+            && eyes.eligible(eyes.actor)) {
+            double t = eyes.visualTime(event.partialTicks);
+            if (!CourtStillness.draw(eyes.subject, t)) {
+                try (GlScope ignored = new GlScope()) {
+                    CourtFront.horizon(t);
+                }
+            }
+        } else {
+            eyes = null;
+            CourtStillness.clear();
+        }
         for (Group g : GROUPS.values()) {
             if (!g.active || !g.audience.current()) continue;
-            double t = g.after >= 0 ? CourtClock.RESUME + g.after + event.partialTicks
-                : g.previous + (g.tick - g.previous) * event.partialTicks;
+            double t = g.visualTime(event.partialTicks);
             double dist = mc.renderViewEntity.getDistanceSq(g.subject.x(), g.subject.feet(), g.subject.z());
-            if (dist <= 100 * 100) CourtBlades.draw(
-                g.subject,
-                t,
-                g.local && mc.gameSettings.thirdPersonView == 0 && mc.renderViewEntity == g.actor,
-                dist);
+            if (dist <= 100 * 100) CourtBlades.draw(g.subject, t, g == eyes, dist);
         }
     }
 }

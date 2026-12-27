@@ -63,14 +63,14 @@ final class CourtFront {
             double arch = 4 * u * (1 - u);
             double radius = 1.14 + u * (2 - u) * c.travel + age * .52;
             double x = c.x * radius, z = c.z * radius;
-            double size = c.scale * arch, y = .10 + arch * (c.height + .06 * age);
+            double size = .49 * c.scale * arch, y = .10 + arch * (c.height + .06 * age);
             double rx = size * c.x, rz = size * c.z;
             for (int sign = -1; sign <= 1; sign += 2) {
-                b.setColorOpaque_I(sign > 0 ? 0xB1F3F6 : 0x27748B);
+                b.setColorOpaque_I(sign > 0 ? 0xAEC8CF : 0x31444D);
                 b.addVertex(x - rx, y + .14 * size, z - rz);
                 b.addVertex(x + rz * .48, y, z - rx * .48);
                 b.addVertex(x + rx, y + sign * .57 * size, z + rz);
-                b.setColorOpaque_I(sign > 0 ? 0x416576 : 0xD6AF7D);
+                b.setColorOpaque_I(sign > 0 ? 0x416576 : 0x657B84);
                 b.addVertex(x - rx, y + .14 * size, z - rz);
                 b.addVertex(x - rz * .48, y + .18 * size, z + rx * .48);
                 b.addVertex(x + rx, y + sign * .57 * size, z + rz);
@@ -101,13 +101,14 @@ final class CourtFront {
         }
     }
 
-    /** Affect the 3D view before the hand and HUD. Never copy or replace the scene framebuffer. */
+    /** A shader pack owns the scene. Keep its colours and details under a quiet peripheral shadow. */
     static void horizon(double tick) {
-        double power = Math.min(1, Math.min((tick - CourtClock.STOP) / 3, (121 - tick) / 12));
+        double power = Math.min(1, Math.min((tick - CourtClock.STOP + 1) / 4, (115 - tick) / 7));
         if (power <= 0) return;
-        double delta = Math.max(0, tick - CourtClock.RESUME);
-        double shine = tick < CourtClock.RESUME ? .42 * Math.max(0, 1 - (tick - CourtClock.STOP) / 7)
-            : Math.max(0, 1 - delta / 4);
+        FineRuneRenderer.unlit();
+        GL11.glDisable(GL11.GL_FOG);
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        GL11.glShadeModel(GL11.GL_SMOOTH);
         GL11.glMatrixMode(GL11.GL_MODELVIEW);
         GL11.glPushMatrix();
         GL11.glMatrixMode(GL11.GL_PROJECTION);
@@ -123,9 +124,9 @@ final class CourtFront {
             Tessellator b = Tessellator.instance;
             b.startDrawing(GL11.GL_TRIANGLE_FAN);
             b.setBrightness(0xF000F0);
-            b.setColorRGBA_I(shine > 0 ? 0xC4FAFF : 0x164E5F, (int) (power * 84 + 68 * shine));
+            b.setColorRGBA_I(0x263847, (int) (power * 36));
             b.addVertex(0, 0, 0);
-            b.setColorRGBA_I(shine > 0 ? 0x4995B0 : 0x011D2B, (int) (power * 189));
+            b.setColorRGBA_I(0x071625, (int) (power * 165));
             for (int i = 0; i < SIN.length; i++) b.addVertex(1.45 * SIN[i], 1.45 * COS[i], 0);
             b.draw();
         } finally {

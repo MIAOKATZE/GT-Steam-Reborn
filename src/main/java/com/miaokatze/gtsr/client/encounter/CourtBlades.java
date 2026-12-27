@@ -9,6 +9,7 @@ import java.util.List;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.entity.RenderManager;
 
+import org.joml.Vector3d;
 import org.lwjgl.opengl.GL11;
 
 import com.github.bsideup.jabel.Desugar;
@@ -121,13 +122,23 @@ final class CourtBlades {
                 GL11.glDisable(GL11.GL_ALPHA_TEST);
                 GL11.glDisable(GL11.GL_LIGHTING);
                 GL11.glDisable(GL11.GL_TEXTURE_2D);
-                if (firstPerson) CourtFront.horizon(tick);
                 GL11.glTranslated(
                     actor.x() - RenderManager.renderPosX,
                     actor.feet() - RenderManager.renderPosY,
                     actor.z() - RenderManager.renderPosZ);
                 GL11.glRotatef(-actor.yaw(), 0, 1, 0);
-                if (distanceSquared < 48 * 48) CourtFront.ground(tick, distant);
+                if (distanceSquared < 48 * 48) {
+                    CourtFront.ground(tick, distant);
+                    double stop = ease(1 - (tick - CourtClock.STOP) / 8);
+                    double release = tick < CourtClock.RESUME ? 0 : ease(1 - (tick - CourtClock.RESUME) / 6);
+                    if (stop + release > .002 && !CourtStillness.captured())
+                        try (TechniqueLight light = TechniqueLight.begin(tick)) {
+                            // World floor only. The blades in the optical near field must never cast room-sized lights.
+                            double r = stop > 0 ? 2.35 + 3 * (1 - stop) : 2.27 + 2.63 * (1 - release);
+                            for (int sign = -1; sign <= 1; sign += 2) light
+                                .pulse(release > 0 ? 0xFFE7B3 : ICE, .54 * stop + release, r * sign, .36, r, .73, 2.8);
+                        }
+                }
                 if (tick <= 49) return;
                 GL11.glTranslated(0, actor.eye(), 0);
                 GL11.glRotatef(actor.pitch(), 1, 0, 0);
@@ -135,11 +146,15 @@ final class CourtBlades {
                 GL11.glDepthMask(true);
                 GL11.glDisable(GL11.GL_BLEND);
                 Tessellator t = Tessellator.instance;
+                if (firstPerson) {
+                    closeUp(actor, tick, t);
+                    return;
+                }
                 t.startDrawing(GL11.GL_TRIANGLES);
                 t.setBrightness(0xF000F0);
                 for (int i = 0; i < BANK.length; i++) {
                     if (distant && (i & 1) != 0) continue;
-                    blade(t, i, tick, firstPerson, distant);
+                    blade(t, i, tick, distant);
                 }
                 boolean bound = !distant && TechniqueMaterial.STEEL.bind(tick, ease(1 - Math.abs(tick - 108.5) / 3.5));
                 try {
@@ -151,6 +166,131 @@ final class CourtBlades {
             } finally {
                 GL11.glPopMatrix();
             }
+        }
+    }
+
+    // Directions in the captive's eye frame. The eight forward blades reveal their full facets as they arrive.
+    // The remaining blades surround the actor behind the camera and remain part of the world-space formation.
+    private static final Approach[] FRONT = { new Approach(0, .103, .179, .57, .84),
+        new Approach(1, .286, .081, 1.08, .54), new Approach(2, -.42, .122, -1.31, .44),
+        new Approach(3, .573, -.057, 1.84, -.33), new Approach(4, -.537, -.042, -1.76, -.27),
+        new Approach(5, .184, -.117, 1.01, -.72), new Approach(6, -.241, -.17, -.81, -.79),
+        new Approach(17, -.043, .033, -.65, .69) };
+
+    private static final class Approach {
+
+        final int slot;
+        final double[] key;
+        final Vector3d rest, launch, axis, tip = new Vector3d(), forward = new Vector3d(), side = new Vector3d(),
+            normal = new Vector3d();
+        double gain, size, breadth;
+
+        Approach(int slot, double x, double y, double dx, double dy) {
+            this.slot = slot;
+            key = BANK[slot];
+            rest = new Vector3d(x, y, 1).normalize(key[2]);
+            launch = new Vector3d(.66 * x + .26 * dx, .66 * y + .26 * dy, 1).normalize(key[5]);
+            axis = new Vector3d(dx, dy, 1).normalize();
+        }
+
+        void pose(double tick) {
+            double u = unit((tick - key[6]) / 8);
+            gain = ease((tick - 49 - slot % 4) / (key[6] - 50 - slot % 4));
+            double behind = 1 - ease(u);
+            // Spread the tenfold change of apparent size over the flight. The final sample stops dead.
+            double travel = Math.pow(key[2] / key[5], u * u);
+            double left = (key[5] * travel - key[2]) / (key[5] - key[2]);
+            tip.set(rest)
+                .lerp(launch, left);
+            forward.set(axis)
+                .add(-.27 * axis.x * behind, .24 * behind, -.13 * (1 - behind))
+                .normalize();
+            side.set(-forward.y, forward.x, 0)
+                .normalize();
+            normal.set(forward)
+                .cross(side);
+            double roll = key[7] * .47 + behind * (1.16 + .031 * slot);
+            double c = Math.cos(roll), s = Math.sin(roll);
+            side.mul(c)
+                .fma(s, normal);
+            normal.set(forward)
+                .cross(side);
+            size = key[4] * gain * (.73 + 2.2 * behind);
+            breadth = size * (slot == 17 ? 1.02 : .76);
+            if (tick >= CourtClock.RESUME) {
+                // Pass through in one stroke. Collapse the bevel before it can cross the viewpoint.
+                double strike = unit(.39 + (tick - CourtClock.RESUME) / 2.14);
+                double focus = (1 - strike) * (1 - strike);
+                tip.mul(focus, focus, 1 - .67 * strike);
+                breadth *= 1 - ease((strike - .58) / .42);
+            }
+        }
+
+        void mesh(Tessellator t) {
+            if (breadth < .002) return;
+            for (Vertex v : MESH) {
+                double x = breadth * v.x, y = breadth * v.y, z = size * v.z;
+                t.setColorOpaque_I(v.color);
+                t.addVertexWithUV(
+                    tip.x + x * side.x + y * normal.x + z * forward.x,
+                    tip.y + x * side.y + y * normal.y + z * forward.y,
+                    tip.z + x * side.z + y * normal.z + z * forward.z,
+                    v.x,
+                    v.z);
+            }
+        }
+
+        void glint(TechniqueLight light, double tick) {
+            if (gain < .002) return;
+            double age = tick - CourtClock.RESUME;
+            double x = tip.x, y = tip.y, z = tip.z;
+            if (age >= 0) {
+                // A moving point, never a near-plane quad. Each trace leaves the eye on the same downbeat.
+                double fade = 1 - ease(age / 5);
+                double q = .012 + .31 * Math.max(0, age - .98);
+                double reach = 3.65;
+                light.beam(
+                    TechniqueLight.PRISM,
+                    0xC7F8FF,
+                    fade,
+                    x + forward.x * q,
+                    y + forward.y * q,
+                    z + forward.z * q,
+                    x + forward.x * reach,
+                    y + forward.y * reach,
+                    z + forward.z * reach,
+                    .082 * fade,
+                    .23);
+                return;
+            }
+            double arrest = ease(1 - Math.abs(tick - key[6] - 8) / 2.2);
+            double tension = ease((age + 6) / 5);
+            double energy = gain * (.31 + .68 * arrest + .53 * tension);
+            double radius = z * (.033 + .029 * tension + .025 * arrest);
+            int rgb = tension > .22 ? 0xFFE7BD : ICE;
+            light.vertex(TechniqueLight.FLARE, rgb, energy, x - radius, y - radius, z, 0, -1);
+            light.vertex(TechniqueLight.FLARE, rgb, energy, x + radius, y - radius, z, 1, -1);
+            light.vertex(TechniqueLight.FLARE, rgb, energy, x + radius, y + radius, z, 1, 1);
+            light.vertex(TechniqueLight.FLARE, rgb, energy, x - radius, y + radius, z, 0, 1);
+        }
+    }
+
+    private static void closeUp(Subject actor, double tick, Tessellator t) {
+        if (tick >= CourtClock.RESUME + 5) return;
+        for (Approach blade : FRONT) blade.pose(tick);
+        if (tick < CourtClock.RESUME + 1.5) {
+            t.startDrawing(GL11.GL_TRIANGLES);
+            t.setBrightness(0xF000F0);
+            for (Approach blade : FRONT) blade.mesh(t);
+            boolean shader = CourtStillness.steel(actor, tick) || TechniqueMaterial.STEEL.bind(tick, 0);
+            try {
+                t.draw();
+            } finally {
+                if (shader) ShaderProgram.unbind();
+            }
+        }
+        try (TechniqueLight light = TechniqueLight.begin(tick)) {
+            for (Approach blade : FRONT) blade.glint(light, tick);
         }
     }
 
@@ -204,7 +344,7 @@ final class CourtBlades {
         b.draw();
     }
 
-    private static void blade(Tessellator t, int index, double tick, boolean eyes, boolean distant) {
+    private static void blade(Tessellator t, int index, double tick, boolean distant) {
         double[] key = BANK[index];
         double start = 49 + index % 4;
         double age = tick - CourtClock.RESUME;
@@ -212,20 +352,16 @@ final class CourtBlades {
         double gain = ease((tick - start) / (key[6] - 1 - start)) * (1 - ease((age - 3) / (5 + index % 5)));
         if (gain < .001) return;
         double scale = gain * key[4] * (1 + .33 * (1 - ease(u)));
-        double width = scale * (index == 17 ? .41 : 1) * (eyes && age >= 0 ? .58 : 1);
+        double width = scale * (index == 17 ? .41 : 1);
         double roll = key[7] + (1 - ease(u)) * (1.38 + index * .12);
         double a = Math.toRadians(key[0]), b = Math.toRadians(key[1]);
         double sa = Math.sin(a), ca = Math.cos(a), sb = Math.sin(b), cb = Math.cos(b);
         double sr = Math.sin(roll), cr = Math.cos(roll);
         double distance = distance(index, tick);
-        double near = eyes && age >= 0 ? .91 + .36 * age : 0;
-        if (near > 0 && distance + 4.99 * scale < near) return;
         for (Vertex v : distant ? DISTANT : MESH) {
             double along = distance + scale * v.z;
-            double aperture = near > 0 ? ease((along - near) / near) : 1;
-            double right = (cr * v.x - sr * v.y) * width * aperture;
-            double up = (sr * v.x + cr * v.y) * width * aperture;
-            if (near > 0) along = Math.max(near, along);
+            double right = (cr * v.x - sr * v.y) * width;
+            double up = (sr * v.x + cr * v.y) * width;
             double forward = cb * along - sb * up;
             int color = age >= 0 && age < 1 && v.color == JADE ? ICE : v.color;
             t.setColorOpaque_I(color);

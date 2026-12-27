@@ -84,19 +84,20 @@ public final class BossCombatContracts {
         scopeAndDamage(potion);
         lifecycle(potion);
         rejectionAndAbsorption(potion);
+        LakeSourceContracts.verify();
         com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterAdmissionContracts.verify();
         System.out.println("BOSS CONTRACT PASS checks=" + checks() + " scope=isolated-patched-MC-no-game");
     }
 
     private static void timing() {
-        equal(14, EntitySilentKing.GRAVITY_WINDUP_TICKS, "gravity windup");
-        equal(14, EntitySilentKing.METEOR_WARNING_TICKS, "meteor visual warning");
-        equal(28, EntitySilentKing.METEOR_TRACKING_TICKS, "meteor tracking");
-        equal(84, EntitySilentKing.METEOR_IMPACT_TICKS, "meteor impact");
-        equal(32, RoyalSkillVisual.meteorHeight(14), "visual descent starts after warning");
-        equal(24, RoyalSkillVisual.meteorHeight(49), "visual midpoint follows shortened parabola");
-        equal(0, RoyalSkillVisual.meteorHeight(84), "visual reaches ground at server impact");
-        equal(0, RoyalSkillVisual.meteorHeight(120), "late visual remains grounded");
+        equal(
+            RoyalTechniques.impact(EntitySilentKing.SKILL_CROWN, 0),
+            EntitySilentKing.METEOR_IMPACT_TICKS,
+            "meteor impact");
+        equal(9.2, RoyalSkillVisual.meteorHeight(113), "the crown stays above the arena until the release");
+        equal(7.2925, RoyalSkillVisual.meteorHeight(118.5), "midpoint follows a quadratic fall");
+        equal(1.57, RoyalSkillVisual.meteorHeight(124), "buried rim at server impact");
+        equal(1.57, RoyalSkillVisual.meteorHeight(150), "no second strike in recovery");
     }
 
     private static void scopeAndDamage(LifeDisintegrationPotion potion) throws Exception {

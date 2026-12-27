@@ -84,6 +84,40 @@ class BattleScoreTest {
     }
 
     @Test
+    void stasisCutsOnlyTheCourtTrackAndKeepsItsPositionThroughTheStrike() {
+        var court = new BattleScore.Loop(SceneBossSignal.COURT, BattleEnvelope.FULL, 0);
+        var other = new BattleScore.Loop(SceneBossSignal.KING, BattleEnvelope.FULL, 0);
+        float full = court.getVolume();
+        for (int i = 0; i < 60; i++) {
+            court.fade(true, true);
+            other.fade(true, true);
+            assertTrue(court.canRepeat());
+            assertEquals(full * .07F, court.getVolume(), 1e-6F);
+            assertEquals(full, other.getVolume());
+        }
+        for (int i = 1; i <= 16; i++) {
+            float last = court.getVolume();
+            court.fade(true, false);
+            if (i <= 2) assertEquals(last, court.getVolume());
+            else assertTrue(court.getVolume() > last);
+            if (i == 7) {
+                float atRestart = court.getVolume();
+                court = new BattleScore.Loop(court.id, court.gain, court.recovery);
+                assertEquals(atRestart, court.getVolume());
+            }
+        }
+        assertEquals(full, court.getVolume());
+        court.fade(true, true);
+        for (int i = 0; i < 60; i++) {
+            float last = court.getVolume();
+            court.fade(false, false);
+            assertTrue(court.getVolume() < last);
+        }
+        assertEquals(0F, court.getVolume());
+        assertTrue(levels.isEmpty());
+    }
+
+    @Test
     void retracingTheBoundaryReversesBothStreamsInPlace() {
         scene.kind = SceneBossSignal.KING;
         for (int i = 0; i < 20; i++) score.tick(mc, scene);

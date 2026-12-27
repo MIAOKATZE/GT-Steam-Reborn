@@ -18,6 +18,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.echo.CourtClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.FoundryClock;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.miaokatzecore.client.animation.render.BlockMotionSample;
 
@@ -32,11 +33,12 @@ final class BattlefieldScenes {
     private final RuinBatch batch = new RuinBatch();
 
     boolean empty() {
-        return casts.isEmpty();
+        return casts.isEmpty() && !HiveScene.hasLights();
     }
 
     void clear() {
         casts.clear();
+        HiveScene.clearLights();
         batch.clear();
     }
 
@@ -47,23 +49,37 @@ final class BattlefieldScenes {
         clear();
         for (Scene old : live) {
             Entity boss = world.getEntityByID(old.id);
-            if (boss != null && old.uuid.equals(boss.getUniqueID())) receive(boss, old.signal);
+            if (boss == null || !old.uuid.equals(boss.getUniqueID())) continue;
+            if (old instanceof HiveScene hive) {
+                // Each lane has its own confirmation and cancellation. The first signal cannot recreate them.
+                hive.reload();
+                casts.put(hive.uuid, hive);
+            } else receive(boss, old.signal);
         }
     }
 
     void receive(Entity entity, CombatEffects.Signal s) {
         Scene old = casts.get(s.source);
         if (old != null && old.skill == s.skill && old.serial == s.sequence / 32) {
-            if (s.stage == 2 && old.skill != EntitySilentKing.SKILL_VERDICT) casts.remove(s.source);
+            if (old instanceof HiveScene hive) hive.receive(s);
+            else if (s.stage == 2 && !(old instanceof VerdictScene)) casts.remove(s.source);
             return;
         }
         if (s.stage > 1 || old == null && casts.size() >= 8) return;
         Scene scene;
-        if (entity instanceof EntitySilentKing && s.skill == EntitySilentKing.SKILL_VERDICT) {
-            scene = new VerdictScene(s);
-        } else if (entity instanceof EntityOldEcho echo && s.geometry.shape == CombatGeometry.LINE) {
-            if (echo.getKind() == EchoKind.DO01 && s.skill == CourtClock.FOLD) scene = new CreaseScene(s);
-            else if (echo.getKind() == EchoKind.DC02 && s.skill == FoundryClock.SUNDER) scene = new SunderScene(s);
+        if (entity instanceof EntitySilentKing) {
+            if (s.skill == EntitySilentKing.SKILL_VERDICT) scene = new VerdictScene(s);
+            else if (s.skill > 0 && s.skill != EntitySilentKing.SKILL_THRONE) scene = new RoyalScene(s);
+            else return;
+        } else if (entity instanceof EntityOldEcho echo) {
+            EchoKind kind = echo.getKind();
+            if (kind == EchoKind.DC08 && HiveScene.accepts(s.skill)) scene = new HiveScene(s);
+            else if (kind == EchoKind.DO02 && ObserverClock.terrain(s.skill)) scene = new ObserverScene(s);
+            else if (kind == EchoKind.DC02 && s.skill >= 3 && s.skill <= 10) scene = new FoundryScene(s);
+            else if (s.geometry.shape != CombatGeometry.LINE) return;
+            else if (kind == EchoKind.DO01 && s.skill == CourtClock.FOLD) scene = new CreaseScene(s);
+            else if (kind == EchoKind.DO01 && s.skill > 0 && s.skill != CourtClock.STASIS) scene = new CourtScene(s);
+            else if (kind == EchoKind.DC02 && s.skill == FoundryClock.SUNDER) scene = new SunderScene(s);
             else return;
         } else return;
         casts.put(s.source, scene);
@@ -99,6 +115,14 @@ final class BattlefieldScenes {
         } finally {
             batch.finish();
         }
+        for (Scene scene : casts.values()) {
+            if (scene.tick < 0) continue;
+            if (scene instanceof RoyalScene royal) royal.ink(mc, ox, oy, oz, partial);
+            else if (scene instanceof CourtScene court) court.lights(mc, ox, oy, oz, partial);
+            else if (scene instanceof FoundryScene foundry) foundry.plume(mc, ox, oy, oz, partial);
+            else if (scene instanceof SunderScene sunder) sunder.heat(mc, ox, oy, oz, partial);
+        }
+        if (HiveScene.hasLights()) HiveScene.lights(mc, ox, oy, oz, partial);
         return batch;
     }
 

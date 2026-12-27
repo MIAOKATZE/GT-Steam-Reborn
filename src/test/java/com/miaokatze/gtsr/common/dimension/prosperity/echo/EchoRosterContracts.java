@@ -23,6 +23,7 @@ import java.util.regex.Pattern;
 
 import javax.imageio.ImageIO;
 
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.SceneBossSignal;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionCinematic;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.LoreSources;
 
@@ -215,6 +216,9 @@ public final class EchoRosterContracts {
             "shift",
             "shield",
             "armor",
+            "brood",
+            "white",
+            "reverse",
             "anchored",
             "singularity",
             "convulsion",
@@ -236,42 +240,28 @@ public final class EchoRosterContracts {
             "last")) keys.add("echo.bar." + status);
         for (String cue : Arrays.asList(
             "crush",
-            "spread",
-            "silence",
-            "listen",
-            "heard",
             "star",
-            "shadow",
-            "locked",
-            "crossfall",
             "impact",
-            "domain",
             "outward",
-            "inward",
             "pull",
-            "up",
-            "west",
-            "east",
-            "north",
-            "south",
-            "blade",
-            "cross",
             "orbit",
-            "clockwise",
-            "reverse",
             "tilt",
             "throne",
             "fall",
             "landed",
-            "walls",
-            "return",
             "seals",
-            "verdict")) keys.add("echo.bar.king." + cue);
+            "verdict",
+            "slope",
+            "stairs",
+            "nails",
+            "wake")) keys.add("echo.bar.king." + cue);
         for (String code : Arrays.asList("dc-02", "dc-08", "dc-10", "do-02", "do-01")) {
             verifyFrame(root, silhouettes, code);
             keys.add("echo.name." + code);
-            int skills = code.startsWith("do-") ? 8 : 10;
-            for (int i = 1; i <= skills; i++) keys.add("echo.skill." + code + "." + i);
+            int group = code.equals("dc-10") ? SceneBossSignal.KING : TechniqueSlots.kind(EchoKind.byCode(code));
+            for (int i = 1; i <= TechniqueSlots.capacity(group); i++) {
+                if (TechniqueSlots.playable(group, i)) keys.add("echo.skill." + code + "." + i);
+            }
         }
         keys.add("gtsr.fiction.apparition");
         for (EchoKind kind : EchoKind.values()) {

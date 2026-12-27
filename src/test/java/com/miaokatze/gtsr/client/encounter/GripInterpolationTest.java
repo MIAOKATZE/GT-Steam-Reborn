@@ -17,10 +17,25 @@ class GripInterpolationTest {
     void aPredictionMayNotReleaseEitherGravityGripBeforeTheActualLandingSignal() {
         for (int end : new int[] { RoyalGravity.contact(1), RoyalGravity.RELEASE }) {
             for (int t = 0; t < end + 20; ++t) {
-                assertEquals(Math.min(t, end - 1), GravityView.progress(t, end, false));
-                assertEquals(t, GravityView.progress(t, end, true));
+                assertEquals(Math.min(t, end - 1), GravityView.progress(t, end, -1));
+                assertEquals(end, GravityView.progress(t, end, 0));
             }
-            assertEquals(end + 20, GravityView.progress(end + 20, end, false));
+            assertEquals(end + 20, GravityView.progress(end + 20, end, -1));
+        }
+    }
+
+    @Test
+    void theActualLandingStartsAFullRecoveryDespiteClockSkew() {
+        for (int local : new int[] { 79, 85, 88, 93, 103 }) {
+            float last = 180;
+            for (int elapsed = 0; elapsed <= 17; ++elapsed) {
+                int now = GravityView.progress(local + elapsed, RoyalGravity.contact(1), elapsed);
+                float turn = BattlePulse.inversion(now - RoyalGravity.FIRST);
+                if (elapsed <= 3) assertEquals(180F, turn);
+                else assertTrue(turn < last);
+                last = turn;
+            }
+            assertEquals(0F, last);
         }
     }
 

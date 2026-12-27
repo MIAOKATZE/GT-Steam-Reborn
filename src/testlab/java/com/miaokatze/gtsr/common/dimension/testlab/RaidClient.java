@@ -384,10 +384,7 @@ public final class RaidClient {
         if (!scene.code.equals(echo.getKind().code) || !scene.site.equals(echo.getEncounterId())
             || echo.getHealth() != expected
             || echo.getCombatPhase() != phase) return false;
-        double dx = entity.posX - mc.thePlayer.posX, dz = entity.posZ - mc.thePlayer.posZ;
-        double dy = entity.posY + entity.height * .45 - mc.thePlayer.posY - mc.thePlayer.getEyeHeight();
-        mc.thePlayer.rotationYaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
-        mc.thePlayer.rotationPitch = -(float) Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz)));
+        faceBoss(mc, entity);
         if (step == 11 || step == 21 || step == 31 || step == 37) {
             if (scene.state != 2 || !playing(kind)) return false;
         }
@@ -396,6 +393,13 @@ public final class RaidClient {
             return sample.containsKey("cast");
         }
         return playing(kind);
+    }
+
+    static void faceBoss(Minecraft mc, Entity entity) {
+        double dx = entity.posX - mc.thePlayer.posX, dz = entity.posZ - mc.thePlayer.posZ;
+        double dy = entity.posY + entity.height * .45 - mc.thePlayer.posY - mc.thePlayer.getEyeHeight();
+        mc.thePlayer.rotationYaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+        mc.thePlayer.rotationPitch = -(float) Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz)));
     }
 
     @SubscribeEvent
@@ -407,6 +411,9 @@ public final class RaidClient {
                 recorder.beginFrame();
             } else try {
                 recorder.render();
+                if (RaidSync.JOURNEY && ack == step && step < RaidTechniques.PREPARE) techniques.phaseFrame(sample);
+            } catch (Throwable failure) {
+                finish(failure);
             } finally {
                 techniques.view(false);
             }

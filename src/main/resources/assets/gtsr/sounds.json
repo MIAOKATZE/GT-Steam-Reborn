@@ -3190,5 +3190,41 @@
         "stream": false
       }
     ]
+  },
+  "hive.shell": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/hive_shell",
+        "stream": false
+      }
+    ]
+  },
+  "king.knuckle": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/king_knuckle",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-02.shutter": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-02_shutter",
+        "stream": false
+      }
+    ]
+  },
+  "entity.do-01.rend": {
+    "category": "hostile",
+    "sounds": [
+      {
+        "name": "gtsr:combat/entity_do-01_rend",
+        "stream": false
+      }
+    ]
   }
 }

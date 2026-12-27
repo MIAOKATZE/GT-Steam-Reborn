@@ -13,10 +13,9 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind;
-import com.miaokatze.gtsr.common.dimension.prosperity.echo.HiveClock;
 
 /** Test the walkable surface of the shipped slices, including the rock between excavated factory floors. */
-final class RemasterArenaContracts {
+public final class RemasterArenaContracts {
 
     private static final byte AIR = 0, BARRIER = 1, FLOOR = 2, STAIR = 3;
     private final RemasterPrefab plan;
@@ -203,19 +202,38 @@ final class RemasterArenaContracts {
 
     private void outlets(int center) {
         JsonArray mouths = plan.metadata.getAsJsonArray("hiveMouths");
-        check(mouths.size() == HiveClock.DUCTS, "Missing brood outlets");
+        // The twelve recessed lights belong to this shipped floor. They no longer select spawn sites.
+        check(mouths.size() == 12, "Missing brood outlets");
         BitSet seen = new BitSet();
-        for (int slot = 0; slot < HiveClock.DUCTS; slot++) {
-            int at = center + HiveClock.ductX(slot) + HiveClock.ductZ(slot) * row;
+        for (int slot = 0; slot < mouths.size(); slot++) {
+            int at = index(
+                mouths.get(slot)
+                    .getAsJsonArray());
+            int dx = at % row - center % row, dz = (at % layer - center % layer - dx) / row;
+            int radius = dx * dx + dz * dz;
             check(
-                !seen.get(at) && at == index(
-                    mouths.get(slot)
-                        .getAsJsonArray()),
+                !seen.get(at) && at / layer == center / layer && radius >= 16 * 16 && radius <= 17 * 17,
                 "Brood outlet " + slot);
             seen.set(at);
             check(conduits.get(at - layer) && reached[at - layer], "Sealed brood outlet " + slot);
             for (int h = 0; h < 3; h++) check(cells[at + h * layer] == AIR, "Low ceiling above brood outlet");
         }
+    }
+
+    public interface Floor {
+
+        boolean solid(int x, int y, int z);
+    }
+
+    /** Collision sample for the native hive test, relative to the authored boss's standing position. */
+    public static Floor factoryFloor(boolean saved) {
+        RemasterArenaContracts map = new RemasterArenaContracts(
+            saved ? RemasterCatalog.savedFactory() : RemasterCatalog.get("subsided_factory", 0));
+        int origin = map.boss(EchoKind.DC08, saved ? 6 : 10);
+        return (x, y, z) -> {
+            int at = origin + x + z * map.row + y * map.layer;
+            return at < 0 || at >= map.cells.length || map.cells[at] != AIR;
+        };
     }
 
     private int boss(EchoKind kind, int radius) {

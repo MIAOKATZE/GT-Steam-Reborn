@@ -67,21 +67,27 @@ final class BattleScore {
             retry = 0;
             return;
         }
-        if (outgoing != null && !outgoing.fade(false)) {
+        if (outgoing != null && !outgoing.fade(false, false)) {
             stop(mc, outgoing);
             outgoing = null;
         }
         if (id == 0) return;
+        // Only an accepted STOP snapshot can cut the court's own stream. A predicted skill tick can
+        // get ahead of the release packet. Keep playing through the hold to preserve the decoder position.
+        boolean held = id == SceneBossSignal.COURT && scene.entity >= 0
+            && CourtStasisView.nearest(scene.entity, mc.thePlayer) != null;
         // SoundManager can retire a live stream between EOF and the decoder queuing its next loop.
         // Recover on that tick at the existing gain. Only a source that never opened needs backoff.
-        int resumeGain = 0;
+        int resumeGain = 0, recovery = 0;
         if (current != null && current.warmup == 0) {
             if (mc.getSoundHandler()
                 .isSoundPlaying(current)) {
                 current.confirmed = true;
             } else {
-                if (current.confirmed) resumeGain = current.gain;
-                else retry = 80;
+                if (current.confirmed) {
+                    resumeGain = current.gain;
+                    recovery = current.recovery;
+                } else retry = 80;
                 stop(mc, current);
                 current = null;
             }
@@ -91,12 +97,12 @@ final class BattleScore {
                 retry--;
                 return;
             }
-            current = new Loop(id, resumeGain);
+            current = new Loop(id, resumeGain, held ? Loop.RETURN : recovery);
             mc.getSoundHandler()
                 .playSound(current);
         }
         if (current.warmup > 0) current.warmup--;
-        current.fade(true);
+        current.fade(true, held);
     }
 
     private static void stop(Minecraft mc, Loop sound) {
@@ -115,31 +121,36 @@ final class BattleScore {
         requested = retry = 0;
     }
 
-    private static final class Loop extends MovingSound {
+    static final class Loop extends MovingSound {
 
+        static final int RETURN = 16;
         final int id;
-        int warmup = 21, gain;
+        int warmup = 21, gain, recovery;
         boolean confirmed;
 
-        Loop(int id, int resumeGain) {
+        Loop(int id, int resumeGain, int recovery) {
             super(new ResourceLocation("gtsr", TRACKS[id]));
             this.id = id;
             repeat = true;
             field_147665_h = 0;
             field_147666_i = ISound.AttenuationType.NONE;
             gain = resumeGain;
-            volume = gain == 0 ? .01F : level();
+            this.recovery = recovery;
+            volume = (gain == 0 ? .01F : BattleEnvelope.volume(gain)) * mix();
         }
 
-        boolean fade(boolean in) {
+        private float mix() {
+            if (recovery == 0) return 1;
+            // Leave the first two ticks of the release free for the attack, then ease back over 700 ms.
+            float t = Math.max(0, 1 - recovery / 14F);
+            return .07F + .93F * t * t * (3 - 2 * t);
+        }
+
+        boolean fade(boolean in, boolean held) {
             gain = BattleEnvelope.tick(gain, in);
-            volume = level();
+            if (in && id == SceneBossSignal.COURT) recovery = held ? RETURN : Math.max(0, recovery - 1);
+            volume = BattleEnvelope.volume(gain) * mix();
             return gain > 0;
-        }
-
-        private float level() {
-            // Pull back only the king's own accompaniment during his listening window.
-            return BattleEnvelope.volume(gain) * (id == SceneBossSignal.KING ? 1 - .84F * RoyalCue.silence(1) : 1);
         }
 
         @Override

@@ -3,8 +3,9 @@
 
 package com.miaokatze.gtsr.common.dimension.prosperity.echo;
 
-import java.util.Arrays;
-import java.util.IdentityHashMap;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
@@ -28,51 +29,23 @@ public final class ObserverCombat {
     static final float WIDTH = 10F, HEIGHT = 12F, COUNTER_FRACTION = .05F;
     static final float RADIATION_MULTIPLIER = 1.5F;
     private static final int DRIFT_RADIUS = 6;
-    private static final String[] SOUNDS = { "", "attack", "excision", "inversion", "bolt", "mirror", "gaze", "rewind",
-        "paradox" };
-    private static final int[][] ROTATIONS = { { 1, 2, 7, 4 }, { 5, 2, 7, 4, 1 }, { 3, 7, 6, 1, 5, 8, 2, 4 },
-        { 8, 6, 4, 7, 3, 5, 2, 1 } };
-    private static final int STEPS = 5;
+    // Active coatings share DO-02's flags. Bits 0..2 and 5 belong to the entity (scar, resistance and tremor).
+    public static final int SKIPPING = 8, WHITE = 16, REVERSED = 64;
+    private static final int COATINGS = SKIPPING | WHITE | REVERSED;
+    private static final int[][] ROTATIONS = { { 1, 4, 2, 1, 4 }, { 3, 5, 1, 2, 4 }, { 6, 7, 3, 5, 1, 2, 4 },
+        { 8, 9, 11, 10, 5, 6, 3, 7, 2, 4, 1 } };
+
     private final EntityOldEcho owner;
-    private final CombatGeometry[] marks = new CombatGeometry[STEPS];
-    private final int[] impacts = new int[STEPS];
-    private final double[] aimX = new double[STEPS], aimZ = new double[STEPS];
-    private final IdentityHashMap<EntityPlayer, Trail> trails = new IdentityHashMap<>();
-    private final double[] path = new double[3 * STEPS];
-    private double missX, missZ;
-    private int frame, count, locked, serial, cursor, lastPhase, delay = 15;
-    private EntityPlayer focus;
-    private boolean dodged, noReflection;
-
-    /** Feet are sampled together. Freeze the cast once, even if two players cross or swap places. */
-    private static final class Trail {
-
-        private static final int SIZE = (STEPS - 1) * ObserverClock.STEP + 1;
-        private final double[] feet = new double[3 * SIZE];
-        private int next, size, observed;
-
-        void add(EntityPlayer player, int frame) {
-            observed = frame;
-            int i = next * 3;
-            feet[i] = player.posX;
-            feet[i + 1] = player.posY;
-            feet[i + 2] = player.posZ;
-            next = (next + 1) % SIZE;
-            if (size < SIZE) size++;
-        }
-
-        void snapshot(double[] path) {
-            for (int i = 0; i < STEPS; i++) {
-                int age = Math.min(size - 1, i * ObserverClock.STEP);
-                int sample = Math.floorMod(next - 1 - age, SIZE);
-                System.arraycopy(feet, sample * 3, path, i * 3, 3);
-            }
-        }
-    }
+    private final CombatGeometry[] marks = new CombatGeometry[1];
+    private final Set<UUID> swept = new HashSet<>();
+    private int serial, cursor, lastPhase, delay = 15;
+    private int skip, white, reverse, skipCooldown, reverseCooldown;
+    private EntityPlayer focus, shooter;
+    private boolean noReflection, returning;
+    private float refund;
 
     ObserverCombat(EntityOldEcho owner) {
         this.owner = owner;
-        serial = owner.getSkillAnnouncementSerial() % 1000000;
     }
 
     static boolean resistant(int phase, int clock) {
@@ -90,28 +63,6 @@ public final class ObserverCombat {
         if (power < 25) return nativeDamage;
         float fraction = power >= 60 ? .25F : .10F + (power - 25) * .003F;
         return Math.max(nativeDamage, maximum * fraction / RADIATION_MULTIPLIER);
-    }
-
-    void write(NBTTagCompound n) {
-        n.setInteger("observerCursor", cursor);
-        n.setInteger("observerPhase", lastPhase);
-    }
-
-    void read(NBTTagCompound n) {
-        lastPhase = n.getInteger("observerPhase");
-        cursor = Math.max(0, n.getInteger("observerCursor"));
-    }
-
-    /** Losing the reflection before the wound is permanent for this cast. Never retarget a team-mate. */
-    void disrupt() {
-        missX = missZ = 0;
-        if (owner.getSkillId() == 0) delay = Math.min(delay, 6);
-        if (owner.getSkillId() == ObserverClock.BLADE && !noReflection
-            && locked > 0
-            && owner.getSkillTicks() < ObserverClock.WOUND) {
-            noReflection = true;
-            signal(0, 0, ObserverClock.WOUND - owner.getSkillTicks());
-        }
     }
 
     public static boolean challenge(EntityPlayer player, TileRemasterNode tile) {
@@ -167,315 +118,321 @@ public final class ObserverCombat {
         return new CombatGeometry(CombatGeometry.LINE, x - a, y, z - b, x + a, z + b, width, 0);
     }
 
-    private void begin() {
+    static boolean unlocked(int phase, int slot) {
+        int first = ObserverClock.phase(slot);
+        return first > 0 && first <= phase && phase <= 4;
+    }
+
+    boolean skipping() {
+        return skip > 0;
+    }
+
+    private boolean ready(int slot) {
+        return switch (slot) {
+            case ObserverClock.SKIP -> skipCooldown == 0;
+            case ObserverClock.NEGATIVE -> reverse == 0 && white == 0;
+            case ObserverClock.REVERSE -> reverseCooldown == 0 && white == 0;
+            default -> true;
+        };
+    }
+
+    void write(NBTTagCompound n) {
+        n.setInteger("observerCursor", cursor);
+        n.setInteger("observerPhase", lastPhase);
+        n.setInteger("observerSkip", skip);
+        n.setInteger("observerSkipCooldown", skipCooldown);
+        n.setInteger("observerWhite", white);
+        n.setInteger("observerReverse", reverse);
+        n.setInteger("observerReverseCooldown", reverseCooldown);
+    }
+
+    private static int timer(NBTTagCompound n, String key, int max) {
+        return Math.max(0, Math.min(max, n.getInteger(key)));
+    }
+
+    void read(NBTTagCompound n) {
+        serial = owner.getSkillAnnouncementSerial() % 1000000;
+        lastPhase = n.getInteger("observerPhase");
+        cursor = Math.max(0, n.getInteger("observerCursor"));
+        skip = timer(n, "observerSkip", ObserverClock.lifetime(ObserverClock.SKIP));
+        skipCooldown = Math.max(skip, timer(n, "observerSkipCooldown", ObserverClock.cooldown(ObserverClock.SKIP)));
+        reverse = timer(n, "observerReverse", ObserverClock.lifetime(ObserverClock.REVERSE));
+        reverseCooldown = Math
+            .max(reverse, timer(n, "observerReverseCooldown", ObserverClock.cooldown(ObserverClock.REVERSE)));
+        white = reverse > 0 ? 0 : timer(n, "observerWhite", ObserverClock.lifetime(ObserverClock.NEGATIVE));
+        publish();
+    }
+
+    private void publish() {
+        int old = owner.getDataWatcher()
+            .getWatchableObjectInt(16);
+        int next = (old & ~COATINGS) | (skip > 0 ? SKIPPING : 0)
+            | (white > 0 ? WHITE : 0)
+            | (reverse > 0 ? REVERSED : 0);
+        if (reverse == 0) next &= 255;
+        if (old != next) owner.getDataWatcher()
+            .updateObject(16, next);
+    }
+
+    /** Called before the cast clock. A coating applied on tick t lasts through t + lifetime - 1. */
+    void tickStatus() {
+        if (skipCooldown > 0) skipCooldown--;
+        if (reverseCooldown > 0) reverseCooldown--;
+        boolean changed = skip > 0 && --skip == 0;
+        changed |= white > 0 && --white == 0;
+        changed |= reverse > 0 && --reverse == 0;
+        if (changed) publish();
+    }
+
+    private void coat(int slot) {
+        int life = ObserverClock.lifetime(slot);
+        if (slot == ObserverClock.SKIP) {
+            skip = life;
+            skipCooldown = ObserverClock.cooldown(slot);
+            owner.updateResistance();
+        } else if (slot == ObserverClock.NEGATIVE) white = life;
+        else {
+            reverse = life;
+            reverseCooldown = ObserverClock.cooldown(slot);
+        }
+        publish();
+    }
+
+    /**
+     * This is the health write after Forge, armour, absorption and the shared per-shot cap. Direct script writes,
+     * cancelled hits and attacks with no loss do not consume the negative. Phase ceilings are applied by setHealth.
+     */
+    float resolve(DamageSource source, float before, float health) {
+        if (source == null || !(health < before)) return health;
+        if (returning) return before;
+        if (skip == 0 && white == 0 && reverse == 0) return health;
+        float damage = (float) ((before - health) * (skip > 0 ? .6 : 1));
+        if (!(source.getEntity() instanceof EntityPlayer player) || !owner.inBattlefield(player))
+            return before - damage;
+        if (white > 0) {
+            white = 0;
+            publish();
+            shooter = player;
+            refund = damage;
+            return before;
+        }
+        if (reverse > 0) {
+            // Coalesce pellets in the existing watcher. The final bearing remains visible even at the phase cap.
+            double x = player.posX - owner.posX, z = player.posZ - owner.posZ;
+            double y = player.posY + player.getEyeHeight() - owner.posY - owner.height * .5;
+            int flags = owner.getDataWatcher()
+                .getWatchableObjectInt(16);
+            int stamp = ((flags >>> 24) + 1) & 127;
+            int bearing = (int) Math.round(Math.atan2(x, z) * 128 / Math.PI) & 255;
+            int elevation = (int) Math.round(Math.atan2(y, Math.hypot(x, z)) * 128 / Math.PI) & 255;
+            owner.getDataWatcher()
+                .updateObject(16, flags & 255 | bearing << 8 | elevation << 16 | stamp << 24);
+            return before + damage;
+        }
+        return before - damage;
+    }
+
+    /** Dispatch after the owner's health write. Clear before calling Forge: a thorn or an event may re-enter. */
+    void reflect() {
+        if (shooter == null) return;
+        EntityPlayer player = shooter;
+        shooter = null;
+        owner.hurtResistantTime = 0;
+        if (!owner.inBattlefield(player)) return;
+        if (player instanceof EntityPlayerMP mp) CombatEffects
+            .sendTo(mp, owner, serial * 32 + 1, 1, ObserverClock.AFTER, 3, point(player), ObserverClock.NEGATIVE, 2);
+        returning = true;
+        try {
+            BossCombatEffects.pulse(owner, player, BossCombatEffects.indirectMagic(owner), refund);
+        } finally {
+            returning = false;
+        }
+    }
+
+    private static CombatGeometry point(EntityPlayer actor) {
+        return new CombatGeometry(CombatGeometry.POINT, actor.posX, actor.posY, actor.posZ, 0, 0, .5, 0);
+    }
+
+    private CombatGeometry plane(int skill) {
+        if (ObserverClock.causal(skill)) return point(focus);
+        boolean local = skill == ObserverClock.EXPOSURE || skill == ObserverClock.VOLLEY;
+        double x = local ? focus.posX : owner.posX, z = local ? focus.posZ : owner.posZ;
+        double dx = focus.posX - owner.posX, dz = focus.posZ - owner.posZ;
+        double len = Math.hypot(dx, dz);
+        if (len < .001) {
+            dx = 0;
+            dz = len = 1;
+        }
+        double y = owner.hasBattlefield() && !local ? owner.battlefieldY()
+            : CombatGeometry.groundY(owner.worldObj, x, focus.posY, z);
+        double radius = skill == ObserverClock.EXPOSURE ? ObserverPattern.APERTURE
+            : skill == ObserverClock.VOLLEY ? 16
+                : skill == ObserverClock.GAZE ? 25 : skill == ObserverClock.ECLIPSE ? 24 : 3;
+        return new CombatGeometry(CombatGeometry.LINE, x, y, z, x + dx / len, z + dz / len, radius, 0);
+    }
+
+    private void signal(EntityPlayerMP viewer, int stage, int left) {
+        int skill = owner.getSkillId();
+        EntityPlayer victim = ObserverClock.causal(skill) && !noReflection && stage != 2 ? focus : null;
+        int direction = noReflection ? 1 : 0;
+        if (viewer == null) CombatEffects.send(owner, serial * 32, stage, left, 3, marks[0], skill, direction, victim);
+        else CombatEffects.sendTo(viewer, owner, serial * 32, stage, left, 3, marks[0], skill, direction, victim);
+    }
+
+    void onStartTracking(EntityPlayerMP viewer) {
+        int skill = owner.getSkillId(), age = owner.getSkillTicks();
+        if (skill == 0 || marks[0] == null) return;
+        int contact = ObserverClock.contact(skill, 0);
+        boolean live = age >= contact;
+        int left = (live ? ObserverClock.end(skill) : contact) - age;
+        if (left > 0) signal(viewer, live ? 1 : 0, left);
+    }
+
+    /** Missing the reflection is permanent for this one cast, even if the tremor ends before the wound. */
+    void disrupt() {
+        int skill = owner.getSkillId();
+        if (ObserverClock.causal(skill) && !noReflection
+            && owner.getCombatPhase() < 4
+            && !skipping()
+            && owner.getSkillTicks() < ObserverClock.contact(skill, 0)) {
+            loseTarget();
+        }
+    }
+
+    private void loseTarget() {
+        noReflection = true;
+        signal(null, 0, ObserverClock.contact(owner.getSkillId(), 0) - owner.getSkillTicks());
+    }
+
+    boolean begin(int slot, EntityPlayer actor) {
+        int phase = owner.getCombatPhase();
+        if (!unlocked(phase, slot) || !ready(slot)
+            || owner.getSkillId() != 0
+            || owner.getPhaseLockTicks() > 0
+            || !attacker(owner, actor)) return false;
+        focus = actor;
+        noReflection = ObserverClock.causal(slot) && phase < 4 && !skipping() && owner.isConvulsing();
+        marks[0] = plane(slot);
+        owner.skill(slot, 0);
+        owner.announceSkill(slot);
+        serial = owner.getSkillAnnouncementSerial() % 1000000;
+        look(slot, 0);
+        signal(null, 0, ObserverClock.contact(slot, 0));
+        return true;
+    }
+
+    private void choose() {
         int phase = owner.getCombatPhase();
         if (phase != lastPhase) {
             cursor = 0;
             lastPhase = phase;
         }
-        int[] rotation = ROTATIONS[phase - 1];
-        int id = rotation[cursor % rotation.length];
-        cursor = (cursor + 1) % rotation.length;
-        serial = (serial + 1) % 1000000;
-        owner.skill(id, 0);
-        owner.announceSkill(id);
-        if (id != ObserverClock.BLADE) owner.playSound("gtsr:entity.do-02." + SOUNDS[id], 1.4F, 1);
-        if (!trails.containsKey(focus)) record(focus);
-        trails.get(focus)
-            .snapshot(path);
-        missX = missZ = 0;
-        dodged = true;
-        noReflection = id == ObserverClock.BLADE && owner.isConvulsing();
-        count = ObserverClock.count(id, phase);
-        for (int i = 0; i < count; i++) impacts[i] = ObserverClock.contact(id, i);
-        lock(id, 0);
-        lookAt(0);
+        int[] order = ROTATIONS[phase - 1];
+        for (int i = 0; i < order.length; i++) {
+            int next = order[cursor % order.length];
+            cursor = (cursor % order.length + 1) % order.length;
+            if (begin(next, focus)) return;
+        }
+        delay = 10;
     }
 
-    private void lock(int id, int i) {
-        boolean inaccurate = owner.isConvulsing();
-        if (inaccurate && missX == 0 && missZ == 0) {
-            double angle = owner.getRNG()
-                .nextDouble() * Math.PI
-                * 2;
-            missX = Math.cos(angle) * 26;
-            missZ = Math.sin(angle) * 26;
+    private void look(int skill, int age) {
+        CombatGeometry mark = marks[0];
+        double dx = mark.x - owner.posX, dz = mark.z - owner.posZ;
+        if (ObserverClock.causal(skill) && age < ObserverClock.contact(skill, 0) && !noReflection) {
+            dx = focus.posX - owner.posX;
+            dz = focus.posZ - owner.posZ;
+        } else if (skill == ObserverClock.GAZE || skill == ObserverClock.ECLIPSE || dx * dx + dz * dz < .001) {
+            double theta = Math.atan2(mark.tx - mark.x, mark.tz - mark.z);
+            if (skill == ObserverClock.GAZE) theta += Math.toRadians(ObserverPattern.sweep(age));
+            dx = Math.sin(theta) * 17;
+            dz = Math.cos(theta) * 17;
         }
-        marks[i] = geometry(id, i, inaccurate ? missX : 0, inaccurate ? missZ : 0);
-        locked++;
-        signal(i, 0, impacts[i] - ObserverClock.lock(id, i));
+        float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+        owner.rotationYawHead += MathHelper.wrapAngleTo180_float(yaw - owner.rotationYawHead);
+        double dy = owner.posY + owner.height * .5 - mark.y - (ObserverClock.causal(skill) ? 1.15 : 0);
+        owner.rotationPitch = (float) Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz)));
     }
 
-    private void signal(int i, int stage, int duration) {
-        if (owner.getSkillId() == ObserverClock.BLADE) {
-            CombatEffects.send(
-                owner,
-                serial * 32,
-                stage,
-                duration,
-                3,
-                marks[0],
-                ObserverClock.BLADE,
-                noReflection ? 1 : 0,
-                noReflection || stage == 2 ? null : focus);
-            return;
-        }
-        CombatEffects.send(owner, serial * 32 + i, stage, duration, 3, marks[i], owner.getSkillId(), i);
-    }
-
-    void onStartTracking(EntityPlayerMP viewer) {
-        if (owner.getSkillId() != ObserverClock.BLADE || locked == 0 || focus == null) return;
-        int age = owner.getSkillTicks();
-        boolean cut = age >= ObserverClock.WOUND;
-        int left = (cut ? ObserverClock.end(ObserverClock.BLADE) : ObserverClock.WOUND) - age;
-        if (left > 0) CombatEffects.sendTo(
-            viewer,
-            owner,
-            serial * 32,
-            cut ? 1 : 0,
-            left,
-            3,
-            marks[0],
-            ObserverClock.BLADE,
-            noReflection ? 1 : 0,
-            noReflection ? null : focus);
-    }
-
-    private CombatGeometry geometry(int id, int i, double offsetX, double offsetZ) {
-        int sample = id == 7 ? 3 * i : id == 8 && i == 1 ? 6 : 0;
-        double x = path[sample] + offsetX, z = path[sample + 2] + offsetZ;
-        double dx = x - owner.posX, dz = z - owner.posZ;
-        if (id == 5) {
-            double side = (i == 0 ? 5 : i == 1 ? -5 : 0) / Math.max(.1, Math.hypot(dx, dz));
-            x -= dz * side;
-            z += dx * side;
-        } else if (id == 8 && i == 0) {
-            // Project one second of travel, capped to eighteen blocks. A reversal can cancel the forecast.
-            double vx = path[0] - path[6], vz = path[2] - path[8];
-            double scale = Math.min(1.8, 18 / Math.max(.1, Math.hypot(vx, vz)));
-            x += vx * scale;
-            z += vz * scale;
-        } else if ((id == 2 || id == 6) && dx * dx + dz * dz < .01) {
-            dx = 1;
-            x = owner.posX + dx;
-        }
-        aimX[i] = x;
-        aimZ[i] = z;
-        double y = CombatGeometry.groundY(owner.worldObj, x, path[sample + 1], z);
-        switch (id) {
-            case 1:
-                return i == 0 ? new CombatGeometry(CombatGeometry.POINT, x, y, z, 0, 0, 6.5, 0)
-                    : new CombatGeometry(CombatGeometry.RING, x, y, z, 0, 0, 17, 6.5);
-            case 2:
-                if (i == 0) return axis(owner.posX, y, owner.posZ, dx, dz, 3);
-                return i == 1 ? axis(x, y, z, dx - dz, dz + dx, 2.5) : axis(x, y, z, dz, -dx, 3);
-            case 3:
-                if (i == 1) return new CombatGeometry(CombatGeometry.CIRCLE, x, y, z, 0, 0, 7, 0);
-                return new CombatGeometry(CombatGeometry.RING, x, y, z, 0, 0, i == 0 ? 24 : 26, i == 0 ? 6 : 8);
-            case ObserverClock.BLADE:
-                return new CombatGeometry(CombatGeometry.POINT, x, y, z, 0, 0, .5, 0);
-            case 5:
-                return new CombatGeometry(CombatGeometry.POINT, x, y, z, 0, 0, i == 2 ? 6.25 : 5.25, 0);
-            case 6:
-                return new CombatGeometry(CombatGeometry.CONE, owner.posX, y, owner.posZ, x, z, 44, 0);
-            case 7:
-                return new CombatGeometry(CombatGeometry.POINT, x, y, z, 0, 0, 4.4 + owner.getCombatPhase() * .48, 0);
-            case 8:
-                if (i < 2) return new CombatGeometry(CombatGeometry.POINT, x, y, z, 0, 0, 8, 0);
-                if (i == 2) return axis(x, y, z, path[0] - path[6], path[2] - path[8], 4);
-                return i == 3 ? new CombatGeometry(CombatGeometry.RING, x, y, z, 0, 0, 25, 8)
-                    : new CombatGeometry(CombatGeometry.CIRCLE, x, y, z, 0, 0, 8.5, 0);
-            default:
-                throw new IllegalArgumentException("Unknown projection " + id);
-        }
-    }
-
-    private void lookAt(int i) {
-        double dx = aimX[i] - owner.posX, dz = aimZ[i] - owner.posZ;
-        double distance = Math.hypot(dx, dz);
-        if (distance > .01) {
-            float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
-            owner.rotationYawHead += MathHelper.wrapAngleTo180_float(yaw - owner.rotationYawHead);
-        }
-        double dy = owner.posY + owner.height * .5 - marks[i].y;
-        owner.rotationPitch = (float) Math.toDegrees(Math.atan2(dy, distance));
-    }
-
-    // The eye leaves a short shutter click on a miss, and a lower note on the return stroke.
-    private void sound(int skill, int i, boolean connected) {
-        String event;
-        float pitch;
-        switch (skill) {
-            case 1:
-                event = i == 0 ? "impact" : "erase";
-                pitch = i == 0 ? 1.04F : .82F;
-                break;
-            case 2:
-                event = i == 0 ? "erase" : i == 1 ? "key" : "impact";
-                pitch = 1.23F - .16F * i;
-                break;
-            case 3:
-                event = i == 0 ? "key" : i == 1 ? "impact" : "erase";
-                pitch = i == 0 ? .78F : i == 1 ? .82F : .69F;
-                break;
-            case 5:
-                event = i == 1 ? "key" : "erase";
-                pitch = i == 1 ? .89F : 1.22F - .16F * i;
-                break;
-            case 6:
-                event = connected ? "impact" : "key";
-                pitch = connected ? .84F : 1.29F;
-                break;
-            case 7:
-                event = "key";
-                pitch = .91F + .045F * i;
-                break;
-            default:
-                event = "erase";
-                pitch = i == 0 ? 1.12F : i == 1 ? .89F : 1F;
-        }
-        float volume = skill == 7 ? 1.5F + .075F * i : 1.5F;
-        owner.worldObj.playSoundEffect(aimX[i], marks[i].y + .25, aimZ[i], "gtsr:entity.do-02." + event, volume, pitch);
-    }
-
-    private void strike(int index) {
-        CombatGeometry zone = marks[index];
-        int skill = owner.getSkillId();
-        if (skill == ObserverClock.BLADE) {
-            // The second edge carries only the wound snapshot. Drawing twelve ticks later has no hitbox.
-            if (!noReflection) {
-                marks[0] = new CombatGeometry(CombatGeometry.POINT, focus.posX, focus.posY, focus.posZ, 0, 0, .5, 0);
-            }
-            signal(0, 1, ObserverClock.end(skill) - ObserverClock.WOUND);
-            if (!noReflection) BossCombatEffects
-                .hitFinal(owner, focus, BossCombatEffects.indirectMagic(owner), ObserverClock.BLADE_DAMAGE);
-            return;
-        }
-        boolean connected = false;
-        signal(index, 1, ObserverClock.AFTER);
+    private void strike(int skill, int beat, int age) {
+        CombatGeometry mark = marks[0];
+        boolean continuous = skill == ObserverClock.GAZE || skill == ObserverClock.ECLIPSE;
         for (Object raw : owner.worldObj.playerEntities) {
             EntityPlayer player = (EntityPlayer) raw;
-            if (!zone.contains(player.posX, player.posY, player.posZ) || !attacker(owner, player)
-                || !zone.sharesFloor(owner.worldObj, player.posX, player.posY, player.posZ)) continue;
-            if (skill == 6
-                && !ObserverClock.facing(owner.posX - player.posX, owner.posZ - player.posZ, player.rotationYaw))
-                continue;
-            if (player == focus) dodged = false;
-            boolean accepted = BossCombatEffects.hit(
-                owner,
-                player,
-                DamageSource.causeIndirectMagicDamage(owner, owner),
-                (skill == 6 ? 20 : skill == 8 ? 24 : skill == 2 ? 18 : 12) + owner.getCombatPhase() * 2);
+            if (continuous && swept.contains(player.getUniqueID())
+                || !ObserverPattern.covers(mark, skill, age, player.posX, player.posY, player.posZ)
+                || !attacker(owner, player)
+                || !mark.sharesFloor(owner.worldObj, player.posX, player.posY, player.posZ)) continue;
+            if (continuous) swept.add(player.getUniqueID());
+            BossCombatEffects
+                .hitFinal(owner, player, BossCombatEffects.indirectMagic(owner), ObserverClock.amount(skill, beat));
             if (owner.getSkillId() != skill || !owner.isEntityAlive()) return;
-            if (!accepted) continue;
-            connected = true;
-            if (skill == 3) {
-                player.addVelocity(0, index == 0 ? .65 : -.65, 0);
-                if (index == 0 && owner.hasBattlefield()) {
-                    // Vanilla knockback is already in motionY. A .65 launch rises < 5 times its
-                    // initial speed under normal gravity. Keep even a jumping target inside the floor band.
-                    double headroom = Math.max(0, owner.battlefieldY() + 5 - player.posY);
-                    player.motionY = Math.min(player.motionY, Math.min(.65, headroom / 5));
-                }
-                player.velocityChanged = true;
-            }
-        }
-        sound(skill, index, connected);
-        if (index == count - 1 && dodged && attacker(owner, focus)) {
-            owner.expose(true);
-            owner.playSound("gtsr:entity.do-02.exposed", 1.2F, 1);
         }
     }
 
     private void drift() {
-        if (focus == null || !attacker(owner, focus)) {
+        if (focus == null || !owner.inBattlefield(focus)) {
             owner.towardsCenter(.18);
             return;
         }
         double dx = focus.posX - owner.posX, dz = focus.posZ - owner.posZ;
-        double speed = ((serial & 1) == 0 ? -.21 : .21) / Math.max(.5, Math.sqrt(dx * dx + dz * dz));
+        double speed = ((serial & 1) == 0 ? -.21 : .21) / Math.max(.5, Math.hypot(dx, dz));
         if (!owner.arenaStep(-dz * speed, dx * speed, DRIFT_RADIUS)) owner.towardsCenter(.18);
         owner.faceEntity(focus, 18, 18);
     }
 
-    private void record(EntityPlayer player) {
-        trails.computeIfAbsent(player, p -> new Trail())
-            .add(player, frame);
-    }
-
-    private boolean nearby(EntityPlayer p) {
-        if (owner.hasBattlefield()) return owner.inBattlefield(p);
-        return !(p instanceof FakePlayer) && p.worldObj == owner.worldObj
-            && p.isEntityAlive()
-            && !p.capabilities.isCreativeMode
-            && !p.capabilities.disableDamage
-            && owner.getDistanceSqToEntity(p) <= 48 * 48;
-    }
-
-    void observe() {
-        frame++;
-        int seen = 0;
-        for (Object raw : owner.worldObj.playerEntities) {
-            EntityPlayer p = (EntityPlayer) raw;
-            if (nearby(p)) {
-                record(p);
-                seen++;
-            }
-        }
-        if (seen != trails.size()) trails.values()
-            .removeIf(t -> t.observed != frame);
+    private boolean sameLife() {
+        if (!owner.inBattlefield(focus)) return false;
+        // Entity.equals uses the network id, which a replacement body can inherit.
+        for (Object raw : owner.worldObj.playerEntities) if (raw == focus) return true;
+        return false;
     }
 
     void tick() {
-        observe();
         int id = owner.getSkillId();
         if (id == 0) {
             if (delay > 0) {
-                if (!trails.containsKey(focus)) focus = null;
                 drift();
                 delay--;
                 return;
             }
             focus = target();
-            if (focus == null) {
-                delay = 19;
-                return;
-            }
-            begin();
+            if (focus == null) delay = 19;
+            else choose();
             return;
         }
-        if (!trails.containsKey(focus)) {
-            cancel();
-            return;
+        int age = owner.getSkillTicks() + 1, at = ObserverClock.contact(id, 0);
+        boolean causal = ObserverClock.causal(id);
+        // Never bind to a replacement player after death, disconnect or a dimension change.
+        if (causal && !noReflection && age <= at && !sameLife()) loseTarget();
+        owner.skill(id, age);
+        if (age == at) {
+            if (causal && !noReflection) marks[0] = point(focus);
+            signal(null, 1, ObserverClock.end(id) - at);
         }
-        int ticks = owner.getSkillTicks() + 1;
-        owner.skill(id, ticks);
-        if (id == ObserverClock.BLADE && !noReflection && ticks <= ObserverClock.WOUND) {
-            aimX[0] = focus.posX;
-            aimZ[0] = focus.posZ;
+        look(id, age);
+        if (causal) {
+            if (age == at && !noReflection) BossCombatEffects
+                .hitFinal(owner, focus, BossCombatEffects.indirectMagic(owner), ObserverClock.amount(id, 0));
+        } else if (ObserverClock.amount(id, 0) == 0) {
+            if (age == at) coat(id);
+        } else if (age >= at && age <= ObserverClock.last(id)) {
+            if (id != ObserverClock.VOLLEY) strike(id, 0, age);
+            else for (int i = 0; i < 3; i++) if (age == ObserverClock.contact(id, i)) strike(id, i, age);
         }
-        if (locked < count && ticks == ObserverClock.lock(id, locked)) lock(id, locked);
-        int next = 0;
-        while (next + 1 < locked && ticks > impacts[next]) next++;
-        lookAt(next);
-        if (ticks == impacts[next]) strike(next);
-        if (owner.getSkillId() == 0 || !owner.isEntityAlive()) return;
-        if (ticks >= owner.observerDuration()) finish();
+        if (owner.getSkillId() == id && age >= ObserverClock.end(id)) finish();
     }
 
     private void finish() {
-        Arrays.fill(marks, null);
-        count = locked = 0;
+        swept.clear();
+        marks[0] = null;
         delay = 24 - owner.getCombatPhase() * 4;
         owner.expose(false);
         owner.skill(0, 0);
     }
 
     void cancel() {
-        for (int i = 0; i < locked; i++)
-            if (owner.getSkillId() == ObserverClock.BLADE || owner.getSkillTicks() < impacts[i] + ObserverClock.AFTER)
-                signal(i, 2, 0);
-        trails.clear();
+        if (owner.getSkillId() > 0 && marks[0] != null) signal(null, 2, 0);
         focus = null;
         finish();
     }

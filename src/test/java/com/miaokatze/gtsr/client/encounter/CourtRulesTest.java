@@ -9,6 +9,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.UUID;
 
+import net.minecraft.client.settings.GameSettings;
+import net.minecraft.client.settings.KeyBinding;
+
 import org.junit.jupiter.api.Test;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CourtClock;
@@ -20,6 +23,58 @@ import io.netty.buffer.Unpooled;
 
 /** Pure geometry, timeline and wire fixtures. No world, GL context or integrated client is required. */
 class CourtRulesTest {
+
+    @Test
+    void localStrikeShowsItsFirstFrameEvenWhenTwoTicksPrecedeOneRender() {
+        for (int i = 0; i < 90; ++i) {
+            double first = i / 30.;
+            assertEquals(0., CourtStasisView.strikeAge(first, first), 1e-6);
+            assertEquals(1., CourtStasisView.strikeAge(first, first + 1), 1e-6);
+            double previous = -1;
+            for (double elapsed = first; elapsed < 9; elapsed += .05) {
+                double age = CourtStasisView.strikeAge(first, elapsed);
+                assertTrue(age >= previous && age <= elapsed + 1e-6);
+                if (elapsed >= 7) assertEquals(elapsed, age, 1e-6);
+                previous = age;
+            }
+        }
+        assertEquals(3.1, CourtStasisView.strikeAge(3.1, 3.1), 1e-6);
+    }
+
+    @Test
+    void frozenControlsDrainNewActionsButRememberHeldMovement() {
+        GameSettings keys = new GameSettings();
+        try {
+            keys.keyBindForward.setKeyCode(-97);
+            KeyBinding.resetKeyBindingArrayAndHash();
+            KeyBinding.setKeyBindState(keys.keyBindRight.getKeyCode(), true);
+            KeyBinding.onTick(keys.keyBindInventory.getKeyCode());
+            for (KeyBinding key : new KeyBinding[] { keys.keyBindDrop, keys.keyBindsHotbar[1] }) {
+                KeyBinding.setKeyBindState(key.getKeyCode(), true);
+                KeyBinding.onTick(key.getKeyCode());
+                KeyBinding.onTick(key.getKeyCode());
+                CourtStasisView.flush(keys);
+                assertFalse(key.getIsKeyPressed());
+                assertFalse(key.isPressed());
+            }
+            assertTrue(keys.keyBindInventory.isPressed());
+            assertTrue(keys.keyBindRight.getIsKeyPressed());
+
+            // A mouse-bound direction can be released during the stop or held across the release edge.
+            KeyBinding.setKeyBindState(-97, true);
+            CourtStasisView.mouseButton(keys, 3, false);
+            assertFalse(keys.keyBindForward.getIsKeyPressed());
+            CourtStasisView.mouseButton(keys, 3, true);
+            CourtStasisView.mouseButton(keys, 0, true);
+            assertFalse(keys.keyBindAttack.getIsKeyPressed());
+            CourtStasisView.flush(keys);
+            assertTrue(keys.keyBindForward.getIsKeyPressed());
+            assertFalse(keys.keyBindForward.isPressed());
+        } finally {
+            for (KeyBinding key : keys.keyBindings) key.setKeyCode(0);
+            KeyBinding.resetKeyBindingArrayAndHash();
+        }
+    }
 
     @Test
     void lateStopNeedsTheLiveCastAndCannotPullBackAnEjectedPlayer() {

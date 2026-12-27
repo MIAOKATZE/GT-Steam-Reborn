@@ -3,111 +3,24 @@
 
 package com.miaokatze.gtsr.client.encounter;
 
-import java.util.IdentityHashMap;
-import java.util.Map;
-
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.ModelBiped;
-import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraftforge.client.event.FOVUpdateEvent;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
-import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalCrush;
 
-/** Only players carrying the king's synchronized speed modifier brace. The floor warning alone never moves a view. */
+/** A short visual brace, with no speed, jump, body collision or FOV attribute changes. */
 final class CrushFeedback {
 
-    private static final Map<EntityPlayer, CrushFeedback> BODIES = new IdentityHashMap<>();
-    private static EntitySilentKing caster;
-    private float previous, current;
-    private boolean loaded;
+    private CrushFeedback() {}
 
-    private static boolean weighted(EntityPlayer p) {
-        return p.getEntityAttribute(SharedMonsterAttributes.movementSpeed)
-            .getModifier(RoyalCrush.WEIGHT) != null;
-    }
-
-    private static int remaining(EntitySilentKing king) {
-        int tick = king.getSkillTicks();
-        return RoyalCrush.contact(tick > RoyalCrush.FIRST ? 1 : 0) - tick;
-    }
-
-    static boolean pressed(EntityPlayer p) {
-        if (caster == null || caster.worldObj != p.worldObj
-            || !caster.isEntityAlive()
-            || caster.getSkillId() != EntitySilentKing.SKILL_ECHO) return false;
-        int until = remaining(caster);
-        return until > 0 && until <= RoyalCrush.LOAD && weighted(p);
-    }
-
-    // Remove only the vanilla optical effect of this multiplier. Bow draw, sprint, other mods and ADS stay intact.
-    static float opticalCorrection(double speed, double walk, double multiplier) {
-        if (walk <= 0 || multiplier <= 0 || speed <= 0 || !Double.isFinite(speed)) return 1;
-        return (float) ((speed / multiplier + walk) / (speed + walk));
-    }
-
-    static void correct(FOVUpdateEvent event) {
-        var speed = event.entity.getEntityAttribute(SharedMonsterAttributes.movementSpeed);
-        var weight = speed.getModifier(RoyalCrush.WEIGHT);
-        if (weight != null) event.newfov *= opticalCorrection(
-            speed.getAttributeValue(),
-            event.entity.capabilities.getWalkSpeed(),
-            1 + weight.getAmount());
-    }
-
-    static void tick(Minecraft mc, EntitySilentKing king) {
-        if (king == null || king.getSkillId() != EntitySilentKing.SKILL_ECHO
-            || !king.isEntityAlive()
-            || mc.thePlayer == null
-            || !mc.thePlayer.isEntityAlive()) {
-            if (caster != null) {
-                BODIES.clear();
-                caster = null;
-            }
-            return;
-        }
-        if (mc.isGamePaused()) return;
-        if (caster != king) {
-            BODIES.clear();
-            caster = king;
-        }
-        int until = remaining(king);
-        if (until >= 0 && until <= RoyalCrush.LOAD) {
-            for (Object obj : mc.theWorld.playerEntities) {
-                EntityPlayer p = (EntityPlayer) obj;
-                if (weighted(p)) BODIES.computeIfAbsent(p, key -> new CrushFeedback());
-            }
-        }
-        if (BODIES.isEmpty()) return;
-        BODIES.entrySet()
-            .removeIf(entry -> {
-                EntityPlayer p = entry.getKey();
-                return !p.isEntityAlive() || mc.theWorld.getEntityByID(p.getEntityId()) != p
-                    || entry.getValue()
-                        .release(until, weighted(p));
-            });
-    }
-
-    boolean release(int until, boolean pressed) {
-        // The speed reset can arrive before contact. Do not re-press somebody who is already standing up.
-        boolean atContact = until == 0 && loaded;
-        loaded = pressed && until > 0 && until <= RoyalCrush.LOAD;
-        previous = current;
-        if (atContact && previous > .5F) current = 1;
-        else if (loaded) current = Math.min(previous + .34F, (float) RoyalCrush.pressure(RoyalCrush.LOAD - until));
-        else current = Math.max(0, previous - .20F);
-        return current == 0 && previous == 0 && !loaded;
-    }
-
-    float sample(float partial) {
-        return previous + (current - previous) * Math.max(0, Math.min(1, partial));
+    static float compression(double tick) {
+        return (float) (BossRigMotion.smooth((tick - 32) / 8) * (1 - BossRigMotion.smooth((tick - 40) / 7)));
     }
 
     static float weight(EntityPlayer p, float partial) {
-        if (BODIES.isEmpty() || p.isPlayerSleeping() || p.ridingEntity != null) return 0;
-        CrushFeedback body = BODIES.get(p);
-        return body == null ? 0 : body.sample(partial);
+        double age = RoyalCue.age(p, EntitySilentKing.SKILL_ECHO, partial);
+        if (age <= 32 || age >= 47 || p.isPlayerSleeping() || p.ridingEntity != null) return 0;
+        return RoyalCue.inside(p) ? compression(age) : 0;
     }
 
     // A 12 pixel shin with a 2 pixel half-depth touches a corner first. RenderPlayer scales the model by 15/16.

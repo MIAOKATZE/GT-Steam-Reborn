@@ -26,7 +26,9 @@ public final class AuthoredEchoTimelineCheck {
         int profiles=0, timelineEvents=0;
         for (EchoKind kind : EchoKind.values()) {
             if (kind.isRetired()) continue;
-            JsonObject p=AuthoredEchoAbilities.profile(kind); if(p==null)continue; profiles++;
+            JsonObject p=AuthoredEchoAbilities.profile(kind);
+            check(kind.isMinor() == (p != null), "profile routing " + kind);
+            if(p==null)continue; profiles++;
             watcher.updateObject(25,kind.ordinal());
             int index=0;
             for(JsonElement element:p.getAsJsonArray("skills")) {
@@ -39,7 +41,7 @@ public final class AuthoredEchoTimelineCheck {
                 }
             }
         }
-        check(profiles==22,"profiles");
+        check(profiles==21,"11 ordinary and 10 elite profiles");
         System.out.println("PASS: " + profiles + " active profiles, " + timelineEvents + " timed events, large node");
     }
 }

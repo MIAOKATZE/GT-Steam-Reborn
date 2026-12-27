@@ -3,14 +3,18 @@
 
 package com.miaokatze.gtsr.common.blocks;
 
+import java.util.Random;
+
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.util.IIcon;
 import net.minecraft.world.IBlockAccess;
+import net.minecraft.world.World;
 import net.minecraftforge.fluids.BlockFluidClassic;
 import net.minecraftforge.fluids.Fluid;
 
 import com.miaokatze.gtsr.common.client.AbyssalTintField;
+import com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRuins;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -60,6 +64,23 @@ public class BlockAbyssalFluid extends BlockFluidClassic {
         setBlockName("AbyssalFluid");
         // 源方块 meta0（worldgen 与桶装放置恒 0）；tickRate/viscosity/quanta 全走流体材质自身值
         // （BlockFluidBase.java:71 由 fluid.viscosity/200 推得），不额外覆写。
+    }
+
+    /**
+     * A source surrounded on all five flow faces cannot displace its own fluid. Let such columns settle even
+     * near the edge of the loaded lake, where Classic can otherwise requeue a no-op while waiting for its
+     * wider flow search. Keep vanilla neighbour notifications and retries for every possible outlet.
+     */
+    @Override
+    public void updateTick(World world, int x, int y, int z, Random rand) {
+        if (world.provider instanceof WorldProviderProsperityRuins && world.getBlockMetadata(x, y, z) == 0
+            && world.checkChunksExist(x - 1, y, z - 1, x + 1, y, z + 1)
+            && world.getBlock(x, y + densityDir, z) == this
+            && world.getBlock(x - 1, y, z) == this
+            && world.getBlock(x + 1, y, z) == this
+            && world.getBlock(x, y, z - 1) == this
+            && world.getBlock(x, y, z + 1) == this) return;
+        super.updateTick(world, x, y, z, rand);
     }
 
     /**

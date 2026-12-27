@@ -17,6 +17,7 @@ import net.minecraft.world.WorldServer;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ArenaFlight;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalGravity;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalTechniques;
 
 import cpw.mods.fml.common.network.NetworkRegistry;
 import cpw.mods.fml.common.network.simpleimpl.IMessage;
@@ -48,7 +49,7 @@ public final class CombatEffects {
     }
 
     /** Two edges per victim. Late trackers can replay just the active edge. Motion is vanilla player movement. */
-    public static void gravity(Entity caster, EntityPlayer victim, int sequence, boolean caught) {
+    public static void gravity(Entity caster, EntityPlayer victim, int sequence, int edge) {
         if (caster.worldObj == null || caster.worldObj.isRemote) return;
         EntityTracker tracker = caster.worldObj instanceof WorldServer world ? world.getEntityTracker() : null;
         Set<EntityPlayer> actors = tracker != null ? tracker.getTrackingPlayers(victim) : null;
@@ -56,17 +57,18 @@ public final class CombatEffects {
         // A player never tracks themselves. Deliver their control edge even across a view-distance change.
         if (victim instanceof EntityPlayerMP target && target.worldObj == caster.worldObj
             && ArenaFlight.connected(target))
-            NETWORK.sendTo(new GravitySignal(target, caster, victim, sequence, caught), target);
+            NETWORK.sendTo(new GravitySignal(target, caster, victim, sequence, edge), target);
         for (Object object : viewers) {
             if (!(object instanceof EntityPlayerMP p) || p.playerNetServerHandler == null
                 || p == victim
                 || actors != null && !actors.contains(p)
                 || p.getDistanceSqToEntity(caster) > RANGE_SQUARED) continue;
-            NETWORK.sendTo(new GravitySignal(p, caster, victim, sequence, caught), p);
+            NETWORK.sendTo(new GravitySignal(p, caster, victim, sequence, edge), p);
         }
     }
 
-    public static void gravitySnapshot(EntityPlayerMP viewer, Entity caster, EntityPlayer victim, int sequence) {
+    public static void gravitySnapshot(EntityPlayerMP viewer, Entity caster, EntityPlayer victim, int sequence,
+        int edge) {
         if (viewer.playerNetServerHandler == null || viewer.worldObj != caster.worldObj
             || viewer.worldObj.isRemote
             || victim.worldObj != viewer.worldObj
@@ -80,7 +82,7 @@ public final class CombatEffects {
                     .contains(viewer)))
                 return;
         }
-        NETWORK.sendTo(new GravitySignal(viewer, caster, victim, sequence, true), viewer);
+        NETWORK.sendTo(new GravitySignal(viewer, caster, victim, sequence, edge), viewer);
     }
 
     public static void gravityWarning(EntityPlayerMP viewer, Entity caster, int sequence, int remaining,
@@ -89,15 +91,33 @@ public final class CombatEffects {
             sendTo(viewer, caster, sequence, 0, remaining, 2, area, skill, 0);
     }
 
+    /** Restore an already running field for a new observer, without replaying the hit, cue, or force. */
+    public static final int GRAVITY_REPLAY = 5;
+
+    public static void gravityField(EntityPlayerMP viewer, EntitySilentKing king, int sequence, int remaining,
+        CombatGeometry area) {
+        if (!viewer.worldObj.isRemote && area != null && remaining > 0)
+            sendTo(viewer, king, sequence, 0, remaining, 2, area, king.getSkillId(), GRAVITY_REPLAY);
+    }
+
+    /** One local-only impulse edge per affected player. Vanilla still carries movement and all other observers. */
+    public static void gravityDrift(EntitySilentKing king, EntityPlayerMP actor, int slot, int tick) {
+        if (actor.worldObj != king.worldObj || actor.worldObj.isRemote || !ArenaFlight.connected(actor)) return;
+        NETWORK.sendTo(new GravitySignal(actor, king, slot, tick, king.battlefieldRadius() == 0), actor);
+    }
+
     public static final class GravitySignal implements IMessage {
 
+        // High bit: a K3 pose snapshot. Low bits: ticks since the actual landing. Never grants control.
+        public static final int CANCEL = 0, CAUGHT = 1, LANDED = 2, RECOVER = 128;
         public int dimension, entity, target, sequence;
         public UUID recipient, source, victim;
-        public boolean caught, valid;
+        public boolean valid, deck;
+        public int edge, drift, start;
 
         public GravitySignal() {}
 
-        GravitySignal(EntityPlayerMP player, Entity caster, EntityPlayer actor, int sequence, boolean caught) {
+        GravitySignal(EntityPlayerMP player, Entity caster, EntityPlayer actor, int sequence, int edge) {
             dimension = player.dimension;
             entity = caster.getEntityId();
             target = actor.getEntityId();
@@ -105,38 +125,69 @@ public final class CombatEffects {
             recipient = player.getUniqueID();
             source = caster.getUniqueID();
             victim = actor.getUniqueID();
-            this.caught = caught;
+            this.edge = edge;
+        }
+
+        GravitySignal(EntityPlayerMP actor, EntitySilentKing king, int slot, int age, boolean court) {
+            this(actor, king, actor, king.getSkillAnnouncementSerial(), CANCEL);
+            drift = slot;
+            start = age;
+            deck = court;
         }
 
         @Override
         public void toBytes(ByteBuf b) {
             b.writeInt(dimension);
             b.writeInt(entity);
-            b.writeInt(target);
+            // A negative wire id distinguishes a compact local frame from a truncated original grip.
+            b.writeInt(drift == 0 ? target : ~target);
             b.writeInt(sequence);
             b.writeLong(recipient.getMostSignificantBits());
             b.writeLong(recipient.getLeastSignificantBits());
             b.writeLong(source.getMostSignificantBits());
             b.writeLong(source.getLeastSignificantBits());
+            if (drift != 0) {
+                b.writeByte(drift | (deck ? 128 : 0));
+                b.writeByte(start);
+                return;
+            }
             b.writeLong(victim.getMostSignificantBits());
             b.writeLong(victim.getLeastSignificantBits());
-            b.writeBoolean(caught);
+            b.writeByte(edge);
         }
 
         @Override
         public void fromBytes(ByteBuf b) {
             valid = false;
-            if (b.readableBytes() != 65) return;
+            drift = start = edge = 0;
+            deck = false;
+            boolean compact = b.readableBytes() == 50;
+            if (!compact && b.readableBytes() != 65) return;
             dimension = b.readInt();
             entity = b.readInt();
             target = b.readInt();
             sequence = b.readInt();
             recipient = new UUID(b.readLong(), b.readLong());
             source = new UUID(b.readLong(), b.readLong());
+            if (compact) {
+                if (target >= 0) return;
+                target = ~target;
+                victim = recipient;
+                int bits = b.readUnsignedByte();
+                deck = (bits & 128) != 0;
+                drift = bits & 127;
+                start = b.readUnsignedByte();
+                valid = entity >= 0 && target != entity
+                    && RoyalTechniques.drift(drift)
+                    && start >= RoyalTechniques.impact(drift, 0)
+                    && start <= RoyalTechniques.end(drift, 0);
+                return;
+            }
             victim = new UUID(b.readLong(), b.readLong());
-            int flag = b.readUnsignedByte();
-            caught = flag == 1;
-            valid = flag <= 1 && entity >= 0
+            edge = b.readUnsignedByte();
+            valid = (edge <= LANDED
+                || edge >= RECOVER && edge - RECOVER < RoyalGravity.UPRIGHT - RoyalGravity.HOLD && (sequence & 31) == 0)
+                && entity >= 0
                 && target >= 0
                 && entity != target
                 && sequence >= 0
@@ -290,7 +341,7 @@ public final class CombatEffects {
             if (length == 127) {
                 target = b.readInt();
                 victim = new UUID(b.readLong(), b.readLong());
-                if (palette != 3 || skill != ObserverClock.BLADE
+                if (palette != 3 || !ObserverClock.causal(skill)
                     || direction != 0
                     || stage > 1
                     || target < 0

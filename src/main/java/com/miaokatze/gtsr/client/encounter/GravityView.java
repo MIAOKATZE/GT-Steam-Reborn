@@ -17,8 +17,10 @@ import org.lwjgl.opengl.GL11;
 
 import com.miaokatze.gtsr.client.network.ClientRecipientIdentity;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatEffects;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatEffects.GravitySignal;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalGravity;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalTraction;
 import com.miaokatze.gtsr.common.weapons.WeaponPose;
 import com.miaokatze.gtsr.config.Config;
 import com.miaokatze.miaokatzecore.client.camera.WorldCameraHooks;
@@ -28,11 +30,12 @@ import com.miaokatze.miaokatzecore.client.camera.WorldCameras;
 public final class GravityView {
 
     private static final Map<EntityPlayer, GravityView> HELD = new IdentityHashMap<>();
+    private static RoyalTraction drift;
     private final ClientRecipientIdentity.Audience audience;
     private final EntitySilentKing king;
     private final int sequence, skill, start, release, end;
     private final ThroneLight light;
-    private boolean released;
+    private int sinceLanding = -1;
     private int watchedTick = -1, stalled;
 
     private GravityView(ClientRecipientIdentity.Audience audience, EntitySilentKing king, int sequence,
@@ -61,15 +64,26 @@ public final class GravityView {
                 || !local && (p == mc.thePlayer || !p.getUniqueID()
                     .equals(s.victim)))
                 return;
+            if (s.drift != 0) {
+                if (local && mc.theWorld.getEntityByID(s.entity) instanceof EntitySilentKing king
+                    && king.getUniqueID()
+                        .equals(s.source)
+                    && (drift == null || !drift.current(p))) drift = RoyalTraction.local(p, king, s);
+                return;
+            }
             GravityView old = HELD.get(p);
-            if (!s.caught) {
+            if (s.edge == GravitySignal.CANCEL || s.edge == GravitySignal.LANDED) {
                 if (old != null && old.sequence == s.sequence
                     && old.king.getUniqueID()
                         .equals(s.source)) {
-                    boolean contact = old.king.getSkillTicks() >= old.release - 2;
+                    boolean contact = s.edge == GravitySignal.LANDED;
                     if (local) GripInterpolation.release(p, contact);
-                    old.released = true;
                     if (!contact || old.end == old.release) HELD.remove(p);
+                    else if (old.sinceLanding < 0) {
+                        // The server has landed this body. Start recovery here even if the local cast clock is late.
+                        old.sinceLanding = 0;
+                        old.stalled = 0;
+                    }
                 }
                 return;
             }
@@ -77,11 +91,14 @@ public final class GravityView {
             if (!(caster instanceof EntitySilentKing king) || !king.getUniqueID()
                 .equals(s.source) || !king.isEntityAlive() || !p.isEntityAlive()) return;
             if (old != null && old.king == king && old.sequence == s.sequence) return;
-            HELD.put(p, new GravityView(audience, king, s.sequence, p));
+            GravityView grip = new GravityView(audience, king, s.sequence, p);
+            if (s.edge >= GravitySignal.RECOVER) grip.sinceLanding = s.edge - GravitySignal.RECOVER;
+            HELD.put(p, grip);
         });
     }
 
     private boolean expired() {
+        if (sinceLanding >= 0) return release + ++sinceLanding >= end;
         int now = king.getSkillTicks();
         // A slow fight may legitimately take much longer than the local timer. Time out only a stuck watcher.
         stalled = now == watchedTick ? stalled + 1 : 0;
@@ -90,18 +107,19 @@ public final class GravityView {
     }
 
     /** Prediction can reach a release several ticks before the server lands a victim. Wait for its release edge. */
-    static int progress(int predicted, int release, boolean released) {
-        return released || predicted >= release + 20 ? predicted : Math.min(predicted, release - 1);
+    static int progress(int predicted, int release, int sinceLanding) {
+        if (sinceLanding >= 0) return release + sinceLanding;
+        return predicted >= release + 20 ? predicted : Math.min(predicted, release - 1);
     }
 
     private int progress() {
-        return progress(king.getSkillTicks(), release, released);
+        return progress(king.getSkillTicks(), release, sinceLanding);
     }
 
     public static boolean held(EntityPlayer p) {
         if (!posing(p)) return false;
         GravityView grip = HELD.get(p);
-        return !grip.released && grip.progress() < grip.release;
+        return grip.sinceLanding < 0 && grip.progress() < grip.release;
     }
 
     /** The released victim can already walk while their armour, cape and held item are still righting. */
@@ -132,15 +150,12 @@ public final class GravityView {
             && posing(p);
     }
 
-    /** Let ordinary swept player travel carry the horizontal input and clip the descent against real blocks. */
-    public static void press(EntityPlayer p) {
-        if (p.ridingEntity != null || !p.isEntityAlive() || !CrushFeedback.pressed(p)) return;
-        p.setJumping(false);
-        p.fallDistance = 0;
-        if (!p.onGround) p.motionY = Math.min(p.motionY, -.62);
+    public static void drift(EntityPlayer p) {
+        if (drift != null) drift.predict(p);
     }
 
     static void tick(Minecraft mc) {
+        if (drift != null && (mc.theWorld == null || !drift.current(mc.thePlayer))) drift = null;
         if (HELD.isEmpty()) return;
         if (mc.theWorld == null || mc.thePlayer == null || !mc.thePlayer.isEntityAlive()) {
             HELD.clear();
@@ -204,7 +219,7 @@ public final class GravityView {
             GravityView grip = HELD.get(p);
             if (grip.light != null) {
                 double age = grip.progress() - grip.start + (grip.stalled == 0 ? partial : 1);
-                grip.light.prepare(p, age, degrees, grip.released);
+                grip.light.prepare(p, age, degrees, grip.sinceLanding >= 0);
                 double correction = grip.light.descent(p, partial);
                 if (correction < 0) GL11.glTranslated(0, correction, 0);
             }

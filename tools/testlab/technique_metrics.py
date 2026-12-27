@@ -14,7 +14,12 @@ from pathlib import Path
 
 CHANNELS = ("combat", "fiction", "encounter", "watch")
 MOTION = ("position", "velocity")
+NEARBY = ("otherMeta", "corpse", "movement", "worldSound")
+SURROUNDING = ("nearVelocity", "otherPayload")
 MATERIALS = ("stoneGL", "glassGL", "steelGL", "floorGL")
+EXTRA_GL = ("courtGL", "lightGL")
+LIGHT = ("lightAtlas", "lightVertices")
+VOLUME = ("volumeDraws", "volumeSources", "volumeDropped", "stillCaptures", "stillPasses", "bladePasses")
 
 
 def require(ok, message):
@@ -62,7 +67,7 @@ def counter_delta(track, name, reload_at=None):
     # Traffic counters share the connection lifetime and must still be monotonic across that tick.
     previous = int(track[0][name])
     total = 0
-    pending = name in MATERIALS and reload_at is not None
+    pending = name in (*MATERIALS, *EXTRA_GL, *LIGHT, *VOLUME) and reload_at is not None
     for frame in track[1:]:
         if pending and int(frame["skill"]) and int(frame["cast"]) >= reload_at:
             previous = 0
@@ -75,6 +80,33 @@ def counter_delta(track, name, reload_at=None):
     return total
 
 
+def material_counts(track, reload_at=None):
+    # Archived runs before the light pass have no extra columns. Do not report them as zero.
+    counters = MATERIALS
+    if any(col in track[0] for col in (*EXTRA_GL, *LIGHT)):
+        require(all(col in track[0] for col in (*EXTRA_GL, *LIGHT)), "Incomplete light pass counters")
+        counters += EXTRA_GL
+    return {k: counter_delta(track, k, reload_at) for k in counters}
+
+
+def light_counts(track, reload_at=None):
+    traced = any(key in track[0] for key in VOLUME)
+    if traced:
+        require(all(key in track[0] for key in (*LIGHT, *VOLUME)), "Incomplete volume counters")
+    if LIGHT[0] not in track[0]:
+        return {}
+    optics = {k: counter_delta(track, k, reload_at) for k in LIGHT}
+    draws = optics["lightAtlas"] + counter_delta(track, "lightGL", reload_at)
+    count = optics["lightVertices"]
+    require(count % 4 == 0 and count >= 4 * draws and bool(count) == bool(draws), "Invalid light pass")
+    if traced:
+        optics.update((k, counter_delta(track, k, reload_at)) for k in VOLUME)
+        batches = optics["volumeDraws"]
+        require(batches <= optics["volumeSources"] <= 24 * batches, "Invalid volume occupancy")
+        require(optics["volumeDropped"] == 0, "World emitter overflow")
+    return optics
+
+
 def client_times(track, body, player):
     require(all(body[k] == player[k] for k in ("key", "uuid", "serial", "skill")), "Unrelated take")
     require(track and all(int(r["boss"]) == body["entity"] for r in track), "Different boss")
@@ -83,12 +115,14 @@ def client_times(track, body, player):
     require(live and all(int(r["skill"]) == body["skill"] for r in live), "Unexpected cast")
     t = int(live[0]["ms"])
     idle = [r for r in track if max(220, t - 2120) <= int(r["ms"]) <= t - 120]
+    # Long-lived summons, status effects and corpses can outlast the casting animation.
+    from_announcement = track[track.index(live[0]):]
     reads = [int(r["readNs"]) for r in track if int(r["readNs"])]
     require(bool(reads) == player["readback"], "Unexpected readback mode")
 
     def samples(field):
         return {k: millis((int(r[field]) for r in series if int(r[field]) > 0), 1_000_000)
-                for k, series in [("idle", idle), ("action", live)]}
+                for k, series in [("idle", idle), ("action", live), ("take", from_announcement)]}
 
     # Old recordings have neither motion channel. Missing observations are not zeroes.
     channels = CHANNELS
@@ -96,14 +130,28 @@ def client_times(track, body, player):
     if fields.intersection(track[0]):
         require(fields.issubset(track[0]), "Incomplete player motion counters")
         channels += MOTION
+    packet_count = {}
+    if "packetN" in track[0]:
+        # corpse is a strict subset of otherMeta. The connection-wide count is sampled once per frame.
+        channels += NEARBY
+        if any(c + x in track[0] for c in SURROUNDING for x in "NB"):
+            channels += SURROUNDING
+        require(all(c + x in track[0] for c in channels for x in "NB"), "Incomplete traffic counters")
+        packet_count["incomingPackets"] = counter_delta(track, "packetN")
+    traffic = {name: [counter_delta(track, name + x) for x in "NB"] for name in channels}
+    if "corpse" in traffic:
+        require(all(c <= m for c, m in zip(traffic["corpse"], traffic["otherMeta"])),
+                "Death clock traffic must be a subset of nearby metadata")
     return {
+        **packet_count,
         "options": {key: player.get(key) for key in
                     ("viewport", "fpsCap", "particles", "readback", "shaderPack", "camera", "fov")},
         "frame": samples("frameNs"), "render": samples("renderNs"),
         "read": millis(reads, 1_000_000) if reads else None,
         "windowMs": int(track[-1]["ms"]) - int(track[0]["ms"]),
-        "traffic": {name: [counter_delta(track, name + x) for x in "NB"] for name in channels},
-        "materials": {name: counter_delta(track, name, player.get("reload")) for name in MATERIALS},
+        "traffic": traffic,
+        "materials": material_counts(track, player.get("reload")),
+        "optics": light_counts(track, player.get("reload")),
         "peak": {key: max(int(r[key]) for r in track) for key in ("dropped", "draws", "vertices", "culled", "tiles")},
     }
 
@@ -116,7 +164,8 @@ def summarize(root):
     require(run["lane"] == "techniques", "Expected --lane techniques")
     server = load(root / "server")
     clips = {}
-    steps = [f"step-{i}" for i in range(100, 110)]
+    steps = [f"step-{i}" for i in range(100, 170) if f"step-{i}" in server]
+    require(steps and steps == [f"step-{i}" for i in range(100, 100 + len(steps))], "Missing film step")
     for step in steps:
         row = server[step]
         key = row["key"]

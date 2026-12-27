@@ -8,6 +8,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -21,8 +23,10 @@ import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.util.ResourceLocation;
 
 import org.joml.Matrix4d;
+import org.lwjgl.opengl.EXTBlendColor;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
+import org.lwjgl.opengl.GL14;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -63,6 +67,8 @@ public final class RigAsset {
     private final Map<String, Map<String, BoneTracks>> clips = new HashMap<>();
     private final Set<String> emissive = new HashSet<>();
     private final Set<String> translucent = new HashSet<>();
+    final String[][] guardRuns;
+    final FoundryArm.Shell[] tools;
 
     /** Index once on load. Keep transform order within each bone and the last authored visibility track. */
     private static final class BoneTracks {
@@ -127,7 +133,16 @@ public final class RigAsset {
                 else bone.transforms.add(track);
             }
         }
+        // A silent oathguard uses the actual single-knee, lowered visor, sword and raised shield tracks.
+        // Keep the visor and shield lights on their sockets instead of retracting them as on death.
+        if ("dr-09".equals(code) && clips.containsKey("death")) {
+            Map<String, BoneTracks> kneel = new HashMap<>(clips.get("death"));
+            kneel.keySet()
+                .removeIf(key -> key.startsWith("visor_light") || key.startsWith("shield_glint"));
+            clips.put("kneel", kneel);
+        }
         mesh = loadMesh(resources, modid, root, code);
+        tools = "dc-02".equals(code) ? FoundryArm.shells(mesh) : null;
         for (String group : mesh.groups()
             .keySet()) if (!groups.containsKey(group)) throw new IOException("Missing rig group " + group);
         triangles = mesh.triangles();
@@ -138,6 +153,23 @@ public final class RigAsset {
             default -> false;
         };
         occlusion = stageLights || levels != null ? BossSurface.read(resources, texture, mesh) : null;
+        guardRuns = "dr-09".equals(code) && levels != null && translucent.isEmpty() ? guardRuns() : null;
+    }
+
+    /** Keep authored draw order (including fades). Only adjacent parts with the same lighting share a scope. */
+    private String[][] guardRuns() {
+        String[] order = mesh.groups()
+            .keySet()
+            .toArray(new String[0]);
+        ArrayList<String[]> runs = new ArrayList<>();
+        for (int start = 0; start < order.length;) {
+            boolean glow = isEmissive(order[start]);
+            int end = start + 1;
+            while (end < order.length && isEmissive(order[end]) == glow) end++;
+            runs.add(Arrays.copyOfRange(order, start, end));
+            start = end;
+        }
+        return runs.toArray(new String[0][]);
     }
 
     private static RigMeshData loadMesh(Opener resources, String modid, String root, String code) throws IOException {
@@ -223,6 +255,7 @@ public final class RigAsset {
     }
 
     public double clipTime(String name, double gameTick) {
+        if ("kneel".equals(name)) return Math.max(0, Math.min(36, gameTick));
         JsonObject c = rig.getAsJsonObject("animations")
             .getAsJsonObject(name);
         if (c == null) return 0;
@@ -357,7 +390,7 @@ public final class RigAsset {
         alpha = Math.max(0, Math.min(1, alpha));
         if (alpha <= 0) return;
         double t = clipTime(name, gameTick);
-        float lamp = radiance(name, t);
+        float lamp = "kneel".equals(name) ? (float) (.23 + .77 * BossRigMotion.smooth(1 - t / 36)) : radiance(name, t);
         try (GlScope scope = new GlScope()) {
             OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
             Minecraft.getMinecraft()
@@ -379,17 +412,33 @@ public final class RigAsset {
             } else GL11.glDisable(GL11.GL_BLEND);
             GL11.glColor4f(1, 1, 1, alpha);
             if (occlusion != null) BossSurface.apply(alpha, stageLights);
+            // The kneeling and fallen formations have no moving joints.
+            if ("dr-09".equals(code) && ("kneel".equals(name) && t >= 36 || "death".equals(name) && t >= 48)
+                && translucent.isEmpty()) {
+                rank(name, t, false);
+                lamps(lamp, alpha);
+                rank(name, t, true);
+                return;
+            }
+            if (guardRuns != null && pose == null && formTick < 0) {
+                movingGuard(name, t, lamp, alpha);
+                return;
+            }
+            if (pose != null) pose.prepareOpacity(this, t, formTick);
             int nextCorner = 32;
             for (Map.Entry<String, int[]> part : mesh.groups()
                 .entrySet()) {
                 int first = nextCorner;
                 nextCorner += part.getValue().length / 2;
                 String group = part.getKey();
-                if (!visible(group, name, t, formTick)) continue;
+                if (!visible(group, name, t, formTick)
+                    && !(pose != null && pose.foundry != null && pose.foundry.petals(group))) continue;
                 boolean glow = isEmissive(group);
                 try (GlScope groupScope = new GlScope()) {
                     if (pose == null) chain(group, name, t, formTick);
                     else GL11.glMultMatrix(pose.matrix(this, group, t, formTick));
+                    float coverage = pose == null ? 1 : pose.opacity(group);
+                    if (coverage <= 0) continue;
                     // Thin, two-sided surfaces are authored after the opaque groups. Their atlas carries alpha.
                     if (translucent.contains(group)) {
                         GL11.glEnable(GL11.GL_BLEND);
@@ -398,32 +447,104 @@ public final class RigAsset {
                         GL11.glDepthMask(false);
                     }
                     if (glow) {
-                        GL11.glDisable(GL11.GL_LIGHTING);
-                        float gain = pose != null ? pose.radiance(code, group) : lamp;
-                        GL11.glColor4f(gain, gain, gain, alpha);
-                        OpenGlHelper.setActiveTexture(OpenGlHelper.lightmapTexUnit);
-                        GL11.glDisable(GL11.GL_TEXTURE_2D);
-                        OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
+                        lamps(pose != null ? pose.radiance(code, group) : lamp, alpha);
                         if (levels == null) {
                             GL11.glMatrixMode(GL11.GL_TEXTURE);
                             offsetUv(name, group, t);
                             GL11.glMatrixMode(GL11.GL_MODELVIEW);
                         }
                     }
-                    Integer list = lists.get(group);
-                    if (list == null) {
-                        list = ClientDisplayList.compile(() -> {
-                            Tessellator tess = Tessellator.instance;
-                            tess.startDrawing(GL11.GL_TRIANGLES);
-                            drawMesh(tess, part.getValue(), glow ? -1 : first);
-                            tess.draw();
-                        });
-                        lists.put(group, list);
+                    if (coverage < 1) {
+                        // Display lists carry opaque AO colors. A blend constant survives their color arrays and
+                        // shader packs, and the group's scope restores it without unbinding the lightmap.
+                        GL11.glEnable(GL11.GL_BLEND);
+                        GL14.glBlendColor(1, 1, 1, coverage * alpha);
+                        GL11.glBlendFunc(
+                            EXTBlendColor.GL_CONSTANT_ALPHA_EXT,
+                            EXTBlendColor.GL_ONE_MINUS_CONSTANT_ALPHA_EXT);
+                        GL11.glDepthMask(false);
                     }
-                    GL11.glCallList(list);
+                    drawGroup(group, part.getValue(), glow ? -1 : first);
                 }
             }
         }
+    }
+
+    private static void lamps(float gain, float alpha) {
+        GL11.glDisable(GL11.GL_LIGHTING);
+        GL11.glColor4f(gain, gain, gain, alpha);
+        // Keep the lightmap bound. Switching shader passes mid-pop can exhaust Angelica's viewport stack
+        // on the hive's 33 luminous joints. GlScope restores the previous packed light for the next bone.
+        OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240, 240);
+    }
+
+    /** Ordinary joints change only the model matrix. Restore the caller's actual lightmap after each lamp run. */
+    private void movingGuard(String clip, double time, float lamp, float alpha) {
+        int first = 32;
+        for (String[] run : guardRuns) {
+            boolean glow = isEmissive(run[0]);
+            try (GlScope lights = glow ? new GlScope() : null) {
+                if (glow) lamps(lamp, alpha);
+                for (String group : run) {
+                    int[] indices = mesh.groups()
+                        .get(group);
+                    if (visible(group, clip, time, -1)) {
+                        GL11.glPushMatrix();
+                        try {
+                            chain(group, clip, time, -1);
+                            drawGroup(group, indices, glow ? -1 : first);
+                        } finally {
+                            GL11.glPopMatrix();
+                        }
+                    }
+                    first += indices.length / 2;
+                }
+            }
+        }
+    }
+
+    private void drawGroup(String group, int[] indices, int first) {
+        Integer list = lists.get(group);
+        if (list == null) {
+            list = ClientDisplayList.compile(() -> {
+                Tessellator tess = Tessellator.instance;
+                tess.startDrawing(GL11.GL_TRIANGLES);
+                drawMesh(tess, indices, first);
+                tess.draw();
+            });
+            lists.put(group, list);
+        }
+        GL11.glCallList(list);
+    }
+
+    /** Matrix-only assembly. These lists are released with the same rig when the atlas reloads. */
+    private void rank(String clip, double time, boolean glow) {
+        String key = clip.equals("kneel") ? (glow ? "$kneel.glow" : "$kneel") : (glow ? "$fallen.glow" : "$fallen");
+        Integer list = lists.get(key);
+        if (list == null) {
+            list = ClientDisplayList.compile(() -> {
+                int next = 32;
+                for (Map.Entry<String, int[]> entry : mesh.groups()
+                    .entrySet()) {
+                    int first = next;
+                    next += entry.getValue().length / 2;
+                    String group = entry.getKey();
+                    if (isEmissive(group) != glow || !visible(group, clip, time, -1)) continue;
+                    GL11.glPushMatrix();
+                    try {
+                        chain(group, clip, time, -1);
+                        Tessellator tess = Tessellator.instance;
+                        tess.startDrawing(GL11.GL_TRIANGLES);
+                        drawMesh(tess, entry.getValue(), glow ? -1 : first);
+                        tess.draw();
+                    } finally {
+                        GL11.glPopMatrix();
+                    }
+                }
+            });
+            lists.put(key, list);
+        }
+        GL11.glCallList(list);
     }
 
     /**

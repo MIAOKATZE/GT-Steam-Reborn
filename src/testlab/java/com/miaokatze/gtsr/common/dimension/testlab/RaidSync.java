@@ -42,6 +42,7 @@ public final class RaidSync {
     static final boolean TREE_FOCUS = "tree-focus".equals(System.getProperty(KEY + "lane"));
     static final boolean TREE = TREE_FOCUS || "tree".equals(System.getProperty(KEY + "lane"));
     static final boolean TECHNIQUES = "techniques".equals(System.getProperty(KEY + "lane"));
+    static final boolean JOURNEY = TECHNIQUES && Boolean.getBoolean(KEY + "journey");
     static final boolean VERDICT = "verdict".equals(System.getProperty(KEY + "lane"));
     static final boolean RANGE = !VERDICT && !TECHNIQUES && !"boss".equals(System.getProperty(KEY + "lane"));
     static final boolean BOSS = !VERDICT && !TECHNIQUES && !"guns".equals(System.getProperty(KEY + "lane"));

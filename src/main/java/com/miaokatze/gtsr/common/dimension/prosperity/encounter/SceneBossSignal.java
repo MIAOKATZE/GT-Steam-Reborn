@@ -28,7 +28,10 @@ public final class SceneBossSignal implements IMessage {
         FRACTURED("", 0xE49742),
         CONVULSION("convulsion", 0xB04384),
         RESISTANCE("resistance", 0x4077A4),
-        SCAR("scar", 0x967C40);
+        SCAR("scar", 0x967C40),
+        BROOD("brood", 0x427E76),
+        WHITE("white", 0x9BAABD),
+        REVERSE("reverse", 0x705798);
 
         public final String key;
         public final int fill;
@@ -54,10 +57,8 @@ public final class SceneBossSignal implements IMessage {
         return player != null && kind >= 0
             && kind < CODES.length
             && condition != null
-            && skill >= 0
-            && skill <= TechniqueSlots.capacity(kind)
-            && secondary >= 0
-            && secondary <= TechniqueSlots.capacity(kind)
+            && (skill == 0 || TechniqueSlots.book(kind, skill) > 0)
+            && (secondary == 0 || TechniqueSlots.book(kind, secondary) > 0)
             && state >= 0
             && state <= 3
             && total >= 0
@@ -97,7 +98,8 @@ public final class SceneBossSignal implements IMessage {
         maxHealth = b.readFloat();
         int index = b.readUnsignedByte();
         // Wire IDs 10 and 11 were retired. Keep existing state and skill IDs intact.
-        if (index == 10 || index == 11) index = State.NORMAL.ordinal();
+        if (index >= 12) index -= 2;
+        else if (index >= 10) index = State.NORMAL.ordinal();
         if (index >= STATES.length) return;
         condition = STATES[index];
         skill = b.readUnsignedByte();
@@ -128,7 +130,8 @@ public final class SceneBossSignal implements IMessage {
         b.writeInt(entity);
         b.writeFloat(health);
         b.writeFloat(maxHealth);
-        b.writeByte(condition.ordinal());
+        int index = condition.ordinal();
+        b.writeByte(index < 10 ? index : index + 2);
         b.writeByte(skill);
         b.writeByte(secondary);
         byte[] text = site.getBytes(StandardCharsets.US_ASCII);

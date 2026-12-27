@@ -6,6 +6,7 @@ package com.miaokatze.gtsr.common.dimension.prosperity.encounter;
 import net.minecraft.entity.Entity;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverCombat;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.SceneBossSignal.State;
 
 /** Derive the same priority of telegraphs for an in-range body and a distant raid member. */
@@ -24,6 +25,13 @@ public final class BossReadout {
         } else if (subject instanceof EntityOldEcho) {
             EntityOldEcho echo = (EntityOldEcho) subject;
             if (echo.getPhaseLockTicks() > 0) return State.SHIFT;
+            if (echo.hiveVoiceMask() > 0) return State.BROOD;
+            if (echo.isObserverBattle()) {
+                int flags = echo.getDataWatcher()
+                    .getWatchableObjectInt(16);
+                if ((flags & ObserverCombat.WHITE) != 0) return State.WHITE;
+                if ((flags & ObserverCombat.REVERSED) != 0) return State.REVERSE;
+            }
             if (echo.isConvulsing()) return State.CONVULSION;
             if (echo.resistsConvulsion()) return State.RESISTANCE;
             if (echo.hasReinforcedBones()) return State.ARMOR;
@@ -55,9 +63,8 @@ public final class BossReadout {
     }
 
     public static int secondary(Entity subject) {
-        return subject instanceof EntitySilentKing king && king.getLockTicks() == 0 && king.getMeteorTicks() >= 0
-            ? EntitySilentKing.SKILL_CROWN
-            : 0;
+        // The crown occupies the main slot. Keep the second field empty on the existing wire format.
+        return 0;
     }
 
     static void capture(SceneBossSignal signal, Entity subject) {

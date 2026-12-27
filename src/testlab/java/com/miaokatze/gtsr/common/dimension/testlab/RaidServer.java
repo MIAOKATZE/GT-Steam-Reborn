@@ -144,7 +144,7 @@ public final class RaidServer {
                     : RaidSync.TREE && step >= 70 ? court.tick(step, ticks, pilot, watch, evidence)
                         : step >= 100 ? range.ready(step, pilot, watch, evidence)
                             : step == 1 ? ticks >= 10 : verify(pilot, watch);
-            if (RaidSync.VERDICT && ticks % 100 == 0) RaidSync.progress(report, step);
+            if ((RaidSync.VERDICT || RaidSync.JOURNEY) && ticks % 100 == 0) RaidSync.progress(report, step);
             if (!ready || !RaidSync.both()) return;
             if (RaidSync.TREE_FOCUS) court.recordLight(step, pilot, watch, evidence);
             if (RaidSync.rejoin(step)) require(evidence.containsKey("disconnected"), "Missing actual disconnect");
@@ -194,6 +194,12 @@ public final class RaidServer {
         // Only the verified temporary world reaches here. Both logins must start beside the range.
         earth.getGameRules()
             .setOrCreateGameRule("keepInventory", "true");
+        // A long client handshake can carry the holding range into night. The disposable overworld
+        // is just the lobby for boss runs. Keep spawning, damage and difficulty in the arena intact.
+        if (techniques != null) earth.setAllowedSpawnTypes(
+            false,
+            MinecraftServer.getServer()
+                .getCanSpawnAnimals());
         // The spawn ticket can leave the far end of the range in EmptyChunk before the players arrive.
         for (int cx = -1; cx <= 0; cx++) for (int cz = -1; cz <= 2; cz++) load(earth, cx, cz);
         for (int x = -12; x <= 12; x++) for (int z = -8; z <= 44; z++) {

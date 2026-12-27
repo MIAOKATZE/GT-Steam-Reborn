@@ -156,8 +156,8 @@ public final class CourtStasis {
             && owner.getSkillId() == CourtClock.STASIS;
     }
 
-    private boolean listed(EntityPlayer player) {
-        for (Object member : world.playerEntities) if (member == player) return true;
+    static boolean listed(EntityPlayer player) {
+        for (Object member : player.worldObj.playerEntities) if (member == player) return true;
         return false;
     }
 
@@ -238,7 +238,9 @@ public final class CourtStasis {
     public static final class Hooks {
 
         private static void leave(EntityPlayer player) {
-            if (player.worldObj.isRemote || HELD.isEmpty()) return;
+            if (player.worldObj.isRemote) return;
+            CourtStatus.leave(player);
+            if (HELD.isEmpty()) return;
             CourtStasis cast = HELD.get(player);
             if (cast != null) cast.drop(player);
         }
@@ -290,6 +292,7 @@ public final class CourtStasis {
         @SubscribeEvent
         public void unload(WorldEvent.Unload event) {
             if (event.world.isRemote) return;
+            for (Object member : event.world.playerEntities) CourtStatus.leave((EntityPlayer) member);
             for (int i = ACTIVE.size() - 1; i >= 0; i--) {
                 CourtStasis cast = ACTIVE.get(i);
                 if (event.world == cast.world) cast.release(null);

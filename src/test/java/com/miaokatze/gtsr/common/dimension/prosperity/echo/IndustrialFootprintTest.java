@@ -43,11 +43,24 @@ class IndustrialFootprintTest {
     }
 
     @Test
-    void eachVolleyHasOneLaunchAndBothSecondaryArcsStartAtTheMothersFootprint() {
-        for (int phase = 1; phase <= 4; phase++) {
-            assertEquals(16, HiveClock.volley(2, phase, 0));
-            assertEquals(-1, HiveClock.volley(2, phase, 1));
+    void exposureStampSurvivesLateJoinsWorldClockWrapAndSmallSkew() {
+        for (long start : new long[] { 0, 117, Integer.MAX_VALUE - 7L, (1L << 32) - 9, Long.MAX_VALUE - 2 }) {
+            int stamp = EchoIndustrialCombat.stamp(start);
+            assertTrue(stamp < 0);
+            for (int age = -3; age <= 61; age++) assertEquals(
+                Math.max(0, 55 - Math.max(0, age)),
+                EchoIndustrialCombat.remaining(stamp, start + age, 55));
+            assertEquals(0, EchoIndustrialCombat.remaining(0, start, 55));
+            assertEquals(0, EchoIndustrialCombat.remaining(13, start, 55));
         }
+    }
+
+    @Test
+    void eachVolleyHasOneLaunchAndBothSecondaryArcsStartAtTheMothersFootprint() {
+        assertEquals(16, HiveClock.RELEASE);
+        assertEquals(1, HiveClock.marks(HiveClock.SPORE, 0));
+        assertEquals(2, HiveClock.marks(HiveClock.SPORE, 1));
+        assertEquals(-1, HiveClock.contact(HiveClock.SPORE, 2));
         for (int angle = 0; angle < 360; angle += 5) {
             double dx = Math.sin(Math.toRadians(angle)), dz = Math.cos(Math.toRadians(angle));
             CombatGeometry main = HiveClock.sac(0, 17, 80, -23, dx, dz);

@@ -11,7 +11,6 @@ import net.minecraft.client.gui.Gui;
 import net.minecraft.client.resources.IReloadableResourceManager;
 import net.minecraft.client.resources.IResourceManager;
 import net.minecraft.client.resources.IResourceManagerReloadListener;
-import net.minecraftforge.client.event.FOVUpdateEvent;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.client.event.sound.PlaySoundEvent17;
 import net.minecraftforge.common.MinecraftForge;
@@ -99,17 +98,10 @@ public final class EncounterClient extends Gui implements IResourceManagerReload
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onMusic(PlaySoundEvent17 event) {
-        RoyalCue.listen(event);
         if (event.category == SoundCategory.MUSIC && event.result != null
             && Minecraft.getMinecraft()
                 .func_152345_ab()
             && !music.allowMusic(event.result)) event.result = null;
-    }
-
-    @SubscribeEvent(priority = EventPriority.HIGHEST)
-    public void pressureFov(FOVUpdateEvent event) {
-        if (event.entity.worldObj != null && event.entity.worldObj.provider instanceof WorldProviderProsperityRuins)
-            CrushFeedback.correct(event);
     }
 
     @SubscribeEvent
@@ -136,7 +128,6 @@ public final class EncounterClient extends Gui implements IResourceManagerReload
                 }
             }
         }
-        CrushFeedback.tick(mc, target);
         RoyalCue.tick(mc, target);
         var scene = EncounterSignals.scene();
         BattleCamera.tick(mc, scene);
