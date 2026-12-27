@@ -182,6 +182,7 @@ class CriticalNEICatalogRuntime {
         for(Materials material:List.of(Materials.Silver,Materials.Bismuth,Materials.Radon)) {
             Fluid plasma=new Fluid("nei_plasma_"+material.name());FluidRegistry.registerFluid(plasma);material.mPlasma=plasma;
         }
+        Fluid water6=new Fluid("nei_water6");FluidRegistry.registerFluid(water6);Materials.Grade6PurifiedWater.mFluid=water6;
         Fluid water7=new Fluid("nei_water7");FluidRegistry.registerFluid(water7);Materials.Grade7PurifiedWater.mFluid=water7;
         Fluid water8=new Fluid("nei_water8");FluidRegistry.registerFluid(water8);Materials.Grade8PurifiedWater.mFluid=water8;
         for(Materials material:List.of(Materials.SodiumPotassium,Materials.Lubricant,Materials.SulfuricAcid)) {
@@ -212,6 +213,8 @@ class CriticalNEICatalogRuntime {
                 var displayItems=CriticalRecipeMaps.constructionItems(recipe);
                 var displayFluids=CriticalRecipeMaps.constructionFluids(recipe);
                 check(displayItems.length==18&&displayFluids.length==6,"three fully indexed native rows");
+                for(FluidStack slot:displayFluids) if(slot!=null)
+                    check(slot.getFluid()!=water7 && slot.getFluid()!=water8,"NEI does not show obsolete loom water");
                 if(group==0){
                     check(displayFluids[0].amount==50_000&&displayItems[0].stackSize==32
                         &&displayItems[1].stackSize==2&&displayItems[2].stackSize==400,

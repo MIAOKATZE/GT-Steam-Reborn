@@ -138,7 +138,7 @@ public final class CriticalConstructionEconomy {
             shells,
             carriers,
             new ItemStack[0]);
-        // UV fusion plasmas join/condition the structure; UHV grade-7 water flushes and cools the work.
+        // UV fusion plasmas join/condition the structure; grade-6 water flushes and cools the work.
         // Volumes are per paid position, except equipment recipes which belong to one macro-unit carrier.
         result.baseFluids.put(1, media(9, 0, 0, 125));
         result.baseFluids.put(2, media(0, 9, 0, 125));
@@ -167,14 +167,18 @@ public final class CriticalConstructionEconomy {
         return result.threeRowSchedule(paid, config.kind);
     }
 
-    /** Silver: conductive joining; bismuth: active joining; radon: surface conditioning; grade 7: flush/cooling. */
+    /** Silver: conductive joining; bismuth: active joining; radon: surface conditioning; grade 6: flush/cooling. */
     private static FluidStack[] media(int silver, int bismuth, int radon, int water) {
         List<FluidStack> fluids = new ArrayList<>();
         if (silver > 0) fluids.add(required(Materials.Silver.getPlasma(silver), "silver plasma"));
         if (bismuth > 0) fluids.add(required(Materials.Bismuth.getPlasma(bismuth), "bismuth plasma"));
         if (radon > 0) fluids.add(required(Materials.Radon.getPlasma(radon), "radon plasma"));
-        if (water > 0) fluids.add(required(Materials.Grade7PurifiedWater.getFluid(water), "grade 7 purified water"));
+        if (water > 0) fluids.add(required(constructionWater(water), "grade 6 purified water"));
         return fluids.toArray(new FluidStack[0]);
+    }
+
+    private static FluidStack constructionWater(int amount) {
+        return Materials.Grade6PurifiedWater.getFluid(amount);
     }
 
     public int version() {
@@ -567,72 +571,58 @@ public final class CriticalConstructionEconomy {
             case SOLAR:
                 switch (row) {
                     case 0:
-                        return pair(Materials.Silver.getPlasma(9), Materials.Grade7PurifiedWater.getFluid(125));
+                        return pair(Materials.Silver.getPlasma(9), constructionWater(125));
                     case 1:
-                        return pair(
-                            Materials.SodiumPotassium.getFluid(250),
-                            Materials.Grade7PurifiedWater.getFluid(125));
+                        return pair(Materials.SodiumPotassium.getFluid(250), constructionWater(125));
                     case 2:
                         return pair(Materials.Radon.getPlasma(9), Materials.Argon.getGas(125));
                     case 3:
                         return pair(Materials.Lubricant.getFluid(250), Materials.Silver.getPlasma(144));
                     case 4:
-                        return pair(
-                            Materials.SodiumPotassium.getFluid(1000),
-                            Materials.Grade7PurifiedWater.getFluid(500));
+                        return pair(Materials.SodiumPotassium.getFluid(1000), constructionWater(500));
                     default:
-                        return pair(
-                            Materials.SolderingAlloy.getMolten(144),
-                            Materials.Grade7PurifiedWater.getFluid(1000));
+                        return pair(Materials.SolderingAlloy.getMolten(144), constructionWater(1000));
                 }
             case TURBINE:
                 switch (row) {
                     case 0:
-                        return pair(Materials.Bismuth.getPlasma(9), Materials.Grade7PurifiedWater.getFluid(125));
+                        return pair(Materials.Bismuth.getPlasma(9), constructionWater(125));
                     case 1:
-                        return pair(Materials.Lubricant.getFluid(250), Materials.Grade7PurifiedWater.getFluid(250));
+                        return pair(Materials.Lubricant.getFluid(250), constructionWater(250));
                     case 2:
                         return pair(Materials.Silver.getPlasma(18), Materials.Argon.getGas(125));
                     case 3:
                         return pair(Materials.Lubricant.getFluid(1000), Materials.Bismuth.getPlasma(144));
                     case 4:
-                        return pair(
-                            Materials.SodiumPotassium.getFluid(500),
-                            Materials.Grade7PurifiedWater.getFluid(1000));
+                        return pair(Materials.SodiumPotassium.getFluid(500), constructionWater(1000));
                     default:
-                        return pair(
-                            Materials.SolderingAlloy.getMolten(144),
-                            Materials.Grade7PurifiedWater.getFluid(1000));
+                        return pair(Materials.SolderingAlloy.getMolten(144), constructionWater(1000));
                 }
             case BATTERY:
                 switch (row) {
                     case 0:
-                        return pair(Materials.Silver.getPlasma(18), Materials.Grade7PurifiedWater.getFluid(250));
+                        return pair(Materials.Silver.getPlasma(18), constructionWater(250));
                     case 1:
-                        return pair(Materials.Platinum.getMolten(144), Materials.Grade7PurifiedWater.getFluid(250));
+                        return pair(Materials.Platinum.getMolten(144), constructionWater(250));
                     case 2:
                         return pair(Materials.Radon.getPlasma(9), Materials.Nitrogen.getGas(250));
                     case 3:
-                        return pair(Materials.Platinum.getMolten(144), Materials.Grade7PurifiedWater.getFluid(1000));
+                        return pair(Materials.Platinum.getMolten(144), constructionWater(1000));
                     case 4:
-                        return pair(
-                            Materials.SulfuricAcid.getFluid(1000),
-                            Materials.Grade7PurifiedWater.getFluid(1000));
+                        return pair(Materials.SulfuricAcid.getFluid(1000), constructionWater(1000));
                     default:
-                        return pair(
-                            Materials.SolderingAlloy.getMolten(144),
-                            Materials.Grade7PurifiedWater.getFluid(500));
+                        return pair(Materials.SolderingAlloy.getMolten(144), constructionWater(500));
                 }
             case SUN:
                 switch (row) {
                     case 0:
-                        return pair(Materials.Bismuth.getPlasma(18), Materials.Grade7PurifiedWater.getFluid(500));
+                        return pair(Materials.Bismuth.getPlasma(18), constructionWater(500));
                     case 1:
                         return pair(Materials.Helium.getGas(1000), Materials.Radon.getPlasma(18));
                     case 2:
                         return pair(Materials.Silver.getPlasma(36), Materials.Argon.getGas(500));
                     case 3:
-                        return pair(Materials.Naquadria.getMolten(144), Materials.Grade7PurifiedWater.getFluid(1000));
+                        return pair(Materials.Naquadria.getMolten(144), constructionWater(1000));
                     case 4:
                         return pair(Materials.Helium.getGas(2000), Materials.Radon.getPlasma(144));
                     default:
@@ -1106,8 +1096,10 @@ public final class CriticalConstructionEconomy {
         FluidStack[] fluids = CriticalResourceNbt.readFluids(tags, -1);
         for (int i = 0; i < fluids.length; i++) {
             FluidStack cost = fluids[i];
-            if (cost != null && cost.getFluid() == Materials.Grade8PurifiedWater.mFluid) {
-                fluids[i] = new FluidStack(Materials.Grade7PurifiedWater.mFluid, cost.amount, cost.tag);
+            if (cost != null && (cost.getFluid() == Materials.Grade7PurifiedWater.mFluid
+                || cost.getFluid() == Materials.Grade8PurifiedWater.mFluid)) {
+                fluids[i] = constructionWater(cost.amount);
+                fluids[i].tag = cost.tag;
             }
         }
         return fluids;
