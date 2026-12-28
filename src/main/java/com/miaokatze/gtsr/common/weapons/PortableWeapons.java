@@ -18,6 +18,7 @@ import net.minecraft.world.World;
 
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.main.GTSteamReborn;
+import com.miaokatze.miaokatzecore.api.firearm.EnchantableGun;
 import com.miaokatze.miaokatzecore.api.firearm.FirearmCatalog;
 
 import cpw.mods.fml.common.FMLCommonHandler;
@@ -177,7 +178,12 @@ public final class PortableWeapons {
         return "gtmd.emplacement".equals(key) || "gttacz.emplacement".equals(key);
     }
 
-    public static final class WeaponItem extends Item {
+    public static final class WeaponItem extends Item implements EnchantableGun {
+
+        @Override
+        public boolean supportsBulletEnchantments(ItemStack stack) {
+            return kind != WeaponKind.SINGULARITY && kind != WeaponKind.CONTAINMENT;
+        }
 
         public final WeaponKind kind;
 

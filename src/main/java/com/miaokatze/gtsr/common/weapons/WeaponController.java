@@ -21,6 +21,7 @@ import net.minecraft.util.Vec3;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CourtStasis;
 import com.miaokatze.miaokatzecore.api.firearm.FireMode;
+import com.miaokatze.miaokatzecore.api.firearm.FirearmEnchantments;
 import com.miaokatze.miaokatzecore.api.firearm.Magazine;
 import com.miaokatze.miaokatzecore.api.firearm.ShotClock;
 import com.miaokatze.miaokatzecore.api.firearm.Trigger;
@@ -103,10 +104,7 @@ public final class WeaponController {
     }
 
     public static int paidUnits(int units, int economy, Random random) {
-        int paid = 0;
-        float chance = .1f * Math.max(0, Math.min(5, economy));
-        for (int i = 0; i < units; i++) if (random.nextFloat() >= chance) paid++;
-        return paid;
+        return FirearmEnchantments.paidUnits(units, economy, random);
     }
 
     private static String packId(ItemStack pack) {
@@ -629,8 +627,8 @@ public final class WeaponController {
         if (remaining(a) <= 0) return;
         NBTTagCompound n = data(s.gun);
         if (k == WeaponKind.QLZ04) {
-            if (!loadMagazine(n, k, a, WeaponEnchantments.level(s.gun, WeaponEnchantments.economy), s.player.getRNG()))
-                return;
+            int economy = FirearmEnchantments.level(s.gun, FirearmEnchantments.economy);
+            if (!loadMagazine(n, k, a, economy, s.player.getRNG())) return;
             removeEmpty(s.player, a, k);
         } else {
             data(a).setBoolean("chain", true);
@@ -648,7 +646,7 @@ public final class WeaponController {
         Magazine chamber = magazine(k, WeaponMode.mode(k, n.getInteger("mode")), n);
         int accepted = chamber.load(units(source, k));
         if (accepted == 0) return false;
-        int cost = paidUnits(accepted, economy, random);
+        int cost = k == WeaponKind.QLZ04 ? paidUnits(accepted, economy, random) : accepted;
         if (k == WeaponKind.SINGULARITY) source.stackSize -= cost;
         else if (!debit(source, cost)) return false;
         rememberPayment(n, source, k, cost);
@@ -716,18 +714,17 @@ public final class WeaponController {
             Magazine chamber = magazine(k, mode, n);
             if (!readablePayments(n) || !chamber.fire(Magazine.Bolt.OPEN)) return;
             n.setInteger("magazine", chamber.total());
-        } else
-            if (!debit(a, paidUnits(1, WeaponEnchantments.level(s.gun, WeaponEnchantments.economy), s.player.getRNG())))
-                return;
+        } else {
+            int economy = FirearmEnchantments.level(s.gun, FirearmEnchantments.economy);
+            if (!debit(a, paidUnits(1, economy, s.player.getRNG()))) return;
+        }
         EntityWeaponProjectile projectile = new EntityWeaponProjectile(
             s.player.worldObj,
             s.player,
             k,
             WeaponEnchantments.damage(k, mode, s.gun),
             WeaponEnchantments.penetration(k, s.gun),
-            WeaponEnchantments.level(s.gun, WeaponEnchantments.piercing) == 0
-                ? WeaponEnchantments.level(s.gun, WeaponEnchantments.incendiary)
-                : 0);
+            FirearmEnchantments.fireSeconds(s.gun) / 5);
         projectile.freezeEnchantments(s.gun);
         projectile.setMode(mode);
         projectile.setCritical(n.getInteger("loadedType") == 1);
@@ -785,10 +782,7 @@ public final class WeaponController {
             n.setInteger("magazine", 0);
             consumeReceipt(n);
         } else {
-            round.stackSize -= paidUnits(
-                1,
-                WeaponEnchantments.level(s.gun, WeaponEnchantments.economy),
-                s.player.getRNG());
+            round.stackSize--;
             removeEmpty(s.player, round, kind);
             s.player.inventory.markDirty();
         }

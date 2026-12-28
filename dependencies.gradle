@@ -159,7 +159,7 @@ def verifyCore = tasks.register("verifyFirearmCore") {
             if (jar.manifest?.mainAttributes?.getValue("Miaokatze-Testlab-Variant") != null)
                 throw new GradleException("GTSR requires the ordinary Core dev JAR. Selected: $artifact")
             def missing = ["FirearmCatalog", "FireMode", "Magazine", "Modifiers", "ShotClock", "ShotTimeline", "AimResponse",
-                           "Trigger"].findAll { !jar.getEntry("com/miaokatze/miaokatzecore/api/firearm/${it}.class") }
+                           "Trigger", "EnchantableGun", "FirearmEnchantments"].findAll { !jar.getEntry("com/miaokatze/miaokatzecore/api/firearm/${it}.class") }
             if (!jar.getEntry('com/miaokatze/miaokatzecore/client/firearm/FirearmHud$Warning.class')) missing.add("FirearmHud")
             ["api/animation/MiaoBlockMotion", "client/animation/render/BlockMotionSample",
              "client/animation/render/BlockMotionRenderer"].each { name ->
@@ -174,7 +174,7 @@ def verifyCore = tasks.register("verifyFirearmCore") {
 tasks.named("compileJava") { dependsOn(verifyCore) }
 
 dependencies {
-    def coreVersion = providers.gradleProperty("miaokatzeCoreVersion").getOrElse("1.0.26")
+    def coreVersion = providers.gradleProperty("miaokatzeCoreVersion").getOrElse("1.0.35")
     def coreDevJar = resolveLocalCoreJar(
         "miaokatzeCoreDevJar",
         coreVersion, "dev"

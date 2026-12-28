@@ -26,6 +26,7 @@ import org.objectweb.asm.tree.MethodNode;
 
 import com.gtnewhorizons.postea.utility.IDRegistry;
 import com.gtnewhorizons.postea.utility.TransformerRegistry;
+import com.miaokatze.miaokatzecore.api.firearm.FirearmEnchantments;
 
 import cpw.mods.fml.common.LoadController;
 import cpw.mods.fml.common.Loader;
@@ -84,6 +85,7 @@ public final class WeaponEnchantmentRegistrationContracts {
             check(
                 WeaponEnchantments.configuredIds()[0] == 249,
                 "GTConfig reads an explicit operator override after real Forge file reload");
+            legacyProvider(FirearmEnchantments.configuredIds());
             GTConfig.sConfigFileIDs.getCategory("enchantments")
                 .get("GTSR.piercing")
                 .set(240);
@@ -100,14 +102,14 @@ public final class WeaponEnchantmentRegistrationContracts {
                             .contains("GTSR.piercing=240"),
                     "native collision names actual official config/key and refuses fallback");
                 check(
-                    WeaponEnchantments.piercing == null && Enchantment.enchantmentsList[240] == occupied,
+                    FirearmEnchantments.piercing == null && Enchantment.enchantmentsList[240] == occupied,
                     "complete collision check precedes any of the nine native registrations");
             }
             Enchantment.enchantmentsList[240] = null; // Remove only the synthetic collision in this isolated process.
             int[] duplicate = ids.clone();
             duplicate[1] = duplicate[0];
             try {
-                WeaponEnchantments.requireAvailable(duplicate);
+                FirearmEnchantments.requireAvailable(NAMES, duplicate);
                 throw new AssertionError("duplicate configured enchantments accepted");
             } catch (IllegalStateException expected) {
                 check(
@@ -115,9 +117,30 @@ public final class WeaponEnchantmentRegistrationContracts {
                         .contains("GTSR.incendiary=240"),
                     "duplicate official ID configuration identifies the second conflicting key");
             }
+            Enchantment last = new ForeignEnchantment(248);
+            try {
+                WeaponEnchantments.init();
+                throw new AssertionError("occupied engineering slot accepted");
+            } catch (IllegalStateException expected) {
+                check(
+                    FirearmEnchantments.piercing == null && Enchantment.enchantmentsList[248] == last,
+                    "a late collision leaves every shared slot unclaimed");
+            }
+            Enchantment.enchantmentsList[248] = null;
+            int[] overlap = ids.clone();
+            overlap[4] = overlap[3];
+            try {
+                FirearmEnchantments.requireAvailable(NAMES, overlap);
+                throw new AssertionError("cross-provider collision accepted");
+            } catch (IllegalStateException expected) {
+                check(
+                    expected.getMessage()
+                        .contains("GTSR.destruction=243"),
+                    "specific ID overlaps a shared ID");
+            }
             WeaponEnchantments.init();
-            WeaponEnchantments[] actual = { WeaponEnchantments.piercing, WeaponEnchantments.incendiary,
-                WeaponEnchantments.hollowPoint, WeaponEnchantments.economy, WeaponEnchantments.destruction,
+            Enchantment[] actual = { FirearmEnchantments.piercing, FirearmEnchantments.incendiary,
+                FirearmEnchantments.hollowPoint, FirearmEnchantments.economy, WeaponEnchantments.destruction,
                 WeaponEnchantments.diffusion, WeaponEnchantments.duration, WeaponEnchantments.tearing,
                 WeaponEnchantments.quenching };
             for (int i = 0; i < actual.length; i++) check(
@@ -127,7 +150,18 @@ public final class WeaponEnchantmentRegistrationContracts {
                 Enchantment.enchantmentsList[32767] == foreign,
                 "pre-existing 32767 claim remains untouched; defaults never compete with Tofu's reported slot");
             WeaponEnchantments.init();
-            check(WeaponEnchantments.piercing == actual[0], "postInit compatibility call remains idempotent");
+            FirearmEnchantments.init();
+            for (int i = 0; i < actual.length; i++) {
+                check(
+                    (actual[i] instanceof FirearmEnchantments) == (i < 4),
+                    "only ballistic enchantments belong to Core");
+                int occurrences = 0;
+                for (Enchantment e : Enchantment.enchantmentsBookList) if (e == actual[i]) occurrences++;
+                check(
+                    occurrences == 1 && java.util.Collections.frequency(FirearmEnchantments.books(), actual[i]) == 1,
+                    "exactly one book per enchantment " + i);
+            }
+            check(FirearmEnchantments.piercing == actual[0], "postInit compatibility call remains idempotent");
             if (Enchantment.enchantmentsList[13] == null) new EnchantmentHazmat();
             check(
                 Enchantment.enchantmentsList[13] instanceof EnchantmentHazmat,
@@ -140,6 +174,38 @@ public final class WeaponEnchantmentRegistrationContracts {
                 for (Path file : files) Files.delete(file);
             }
             Files.delete(scratch);
+        }
+    }
+
+    private static void legacyProvider(int[] ids) throws Exception {
+        // Reproduce the four old GTSR owners in their configured slots before Core's FML init.
+        java.lang.reflect.Constructor<WeaponEnchantments> constructor = WeaponEnchantments.class
+            .getDeclaredConstructor(int.class, int.class, String.class);
+        constructor.setAccessible(true);
+        Enchantment[] previous = new Enchantment[ids.length];
+        try {
+            for (int i = 0; i < ids.length; i++) {
+                previous[i] = constructor.newInstance(ids[i], i, NAMES[i]);
+                if (i != 0) continue;
+                try {
+                    FirearmEnchantments.init();
+                    throw new AssertionError("a partial registration cannot claim the remaining slots");
+                } catch (IllegalStateException expected) {
+                    check(
+                        expected.getMessage()
+                            .contains("GTSR.piercing=249"),
+                        "partial legacy ownership must fail");
+                }
+            }
+            FirearmEnchantments.init();
+            check(
+                FirearmEnchantments.piercing == null && FirearmEnchantments.books()
+                    .isEmpty(),
+                "do not create duplicate books alongside the old provider");
+            for (int i = 0; i < ids.length; i++)
+                check(Enchantment.enchantmentsList[ids[i]] == previous[i], "preserve original registration " + i);
+        } finally {
+            for (int i = 0; i < ids.length; i++) if (previous[i] != null) Enchantment.enchantmentsList[ids[i]] = null;
         }
     }
 

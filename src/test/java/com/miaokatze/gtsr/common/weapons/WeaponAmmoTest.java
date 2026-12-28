@@ -570,8 +570,15 @@ class WeaponAmmoTest {
     void looseRoundsRemainStackableAndContainmentKeepsItsSixSecondWindow() {
         ItemStack round = new ItemStack(new Item(), 3);
         NBTTagCompound state = new NBTTagCompound();
-        assertTrue(WeaponController.loadMagazine(state, WeaponKind.SINGULARITY, round, 0, new Random(1)));
-        assertFalse(WeaponController.loadMagazine(state, WeaponKind.SINGULARITY, round, 0, new Random(2)));
+        Random noRolls = new Random(1) {
+
+            @Override
+            public float nextFloat() {
+                throw new AssertionError("Legacy economy must not roll for a 1017 core");
+            }
+        };
+        assertTrue(WeaponController.loadMagazine(state, WeaponKind.SINGULARITY, round, 5, noRolls));
+        assertFalse(WeaponController.loadMagazine(state, WeaponKind.SINGULARITY, round, 5, noRolls));
         assertEquals(2, round.stackSize);
         assertEquals(1, state.getInteger("paidMagazine"));
         assertFalse(round.hasTagCompound());

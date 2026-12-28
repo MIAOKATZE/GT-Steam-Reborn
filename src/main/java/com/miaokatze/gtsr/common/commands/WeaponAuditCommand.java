@@ -14,6 +14,7 @@ import net.minecraft.block.Block;
 import net.minecraft.command.CommandBase;
 import net.minecraft.command.ICommandSender;
 import net.minecraft.enchantment.Enchantment;
+import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.item.EntityItem;
@@ -51,6 +52,7 @@ import com.miaokatze.gtsr.common.weapons.WeaponMode;
 import com.miaokatze.gtsr.common.weapons.WeaponNetwork;
 import com.miaokatze.gtsr.common.weapons.WeaponPose;
 import com.miaokatze.gtsr.common.weapons.WeaponShotEnchantments;
+import com.miaokatze.miaokatzecore.api.firearm.FirearmEnchantments;
 import com.mojang.authlib.GameProfile;
 
 import cpw.mods.fml.common.eventhandler.EventBus;
@@ -492,6 +494,8 @@ public final class WeaponAuditCommand extends CommandBase {
             priorCore(paid, true);
         }
         ItemStack ordinary = setup(WeaponKind.SINGULARITY);
+        ItemStack legacyGun = player.getHeldItem();
+        legacyGun.addEnchantment(FirearmEnchantments.economy, 5);
         ItemStack criticalStack = GTSRItemList.CriticalSteamEntangledSingularity.get(4);
         player.inventory.mainInventory[2] = criticalStack;
         control(false, true, false);
@@ -516,6 +520,10 @@ public final class WeaponAuditCommand extends CommandBase {
         require(
             modeStep(true, false, false) == 1 && ordinary.stackSize == 4 && criticalStack.stackSize == 3,
             "1017 debits only the launched critical round");
+        require(
+            FirearmEnchantments.level(legacyGun, FirearmEnchantments.economy) == 0
+                && EnchantmentHelper.getEnchantmentLevel(FirearmEnchantments.economy.effectId, legacyGun) == 5,
+            "1017 preserves legacy economy NBT without applying it");
         EntityWeaponProjectile projectile = liveModeProjectile();
         require(
             projectile.critical() && capturedState.reloadTicks == 0 && capturedState.shotCooldown == 60,
@@ -883,13 +891,6 @@ public final class WeaponAuditCommand extends CommandBase {
             "1017 draw and unstable charge without a reload");
         close((float) WeaponKind.SINGULARITY.projectileSpeed, .45f, "1017 old grenade speed at 30 percent");
         close((float) WeaponKind.SINGULARITY.gravity, .00315f, "1017 preserves old grenade spatial arc");
-        for (WeaponEnchantments ench : new WeaponEnchantments[] { WeaponEnchantments.piercing,
-            WeaponEnchantments.incendiary, WeaponEnchantments.hollowPoint }) {
-            require(!ench.canApply(gun), "1017 rejects combat enchantment");
-            gun.addEnchantment(ench, 3);
-            require(WeaponEnchantments.level(gun, ench) == 0, "1017 ignores injected combat enchantment");
-        }
-        require(WeaponEnchantments.economy.canApply(gun), "1017 accepts economy");
         for (WeaponKind kind : new WeaponKind[] { WeaponKind.LM12, WeaponKind.T20, WeaponKind.QLZ04 }) {
             ItemStack mimic = new ItemStack(PortableWeapons.mimicAmmo[kind.id]);
             require(((PortableWeapons.AmmoItem) mimic.getItem()).mimic, "mimic glint policy " + kind);
@@ -933,8 +934,8 @@ public final class WeaponAuditCommand extends CommandBase {
         int[] capacities = { 500, 160, 60 };
         float[] baseDamage = { 6, 32, 60 }, basePenetration = { 5, 8, 16 };
         float[][] hits = { { 6, 5 }, { 32, 22 }, { 60, 4, 48 } };
-        WeaponEnchantments[] ench = { WeaponEnchantments.piercing, WeaponEnchantments.incendiary,
-            WeaponEnchantments.hollowPoint, WeaponEnchantments.economy };
+        Enchantment[] ench = { FirearmEnchantments.piercing, FirearmEnchantments.incendiary,
+            FirearmEnchantments.hollowPoint, FirearmEnchantments.economy };
         for (int i = 0; i < ench.length; i++) {
             require(
                 ench[i] != null && Enchantment.enchantmentsList[ench[i].effectId] == ench[i],
@@ -947,6 +948,17 @@ public final class WeaponAuditCommand extends CommandBase {
             for (int j = 0; j < ench.length; j++) require(
                 ench[i].canApplyTogether(ench[j]) == (i != j && (i == 3 || j == 3)),
                 "mutual exclusion " + i + "/" + j);
+            for (WeaponKind kind : WeaponKind.values()) {
+                ItemStack gun = new ItemStack(PortableWeapons.weapons[kind.id]);
+                boolean allowed = kind != WeaponKind.SINGULARITY && kind != WeaponKind.CONTAINMENT;
+                require(
+                    ench[i].canApply(gun) == allowed && ench[i].canApplyAtEnchantingTable(gun) == allowed,
+                    "shared enchantment applicability " + kind + "/" + i);
+                gun.addEnchantment(ench[i], ench[i].getMaxLevel());
+                require(
+                    FirearmEnchantments.level(gun, ench[i]) == (allowed ? ench[i].getMaxLevel() : 0),
+                    "shared enchantment effective level " + kind + "/" + i);
+            }
         }
         for (WeaponKind k : new WeaponKind[] { WeaponKind.LM12, WeaponKind.T20, WeaponKind.QLZ04 }) {
             ItemStack gun = new ItemStack(PortableWeapons.weapons[k.id]);
@@ -968,7 +980,11 @@ public final class WeaponAuditCommand extends CommandBase {
                     WeaponEnchantments.penetration(k, enchanted),
                     basePenetration[k.id] * (1 + (e == 0 ? .2f : e == 2 ? -.1f : 0) * level),
                     "ench penetration");
+                require(FirearmEnchantments.fireSeconds(enchanted) == (e == 1 ? 5 * level : 0), "ench fire time");
             }
+            gun.addEnchantment(FirearmEnchantments.incendiary, 3);
+            gun.addEnchantment(FirearmEnchantments.piercing, 1);
+            require(FirearmEnchantments.fireSeconds(gun) == 0, "piercing suppresses conflicting incendiary NBT");
         }
         // Scripted RNG distinguishes an independent roll for every unit and exact 10% boundaries.
         final float[] rolls = { .05f, .15f, .25f, .35f, .45f, .55f, .65f, .75f, .85f, .95f };

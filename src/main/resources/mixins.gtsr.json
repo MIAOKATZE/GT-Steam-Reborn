@@ -17,7 +17,6 @@
     "ProsperityExplosionMixin",
     "WeaponDamageAccess",
     "WeaponLootingMixin",
-    "WeaponLootingApplicabilityMixin",
     "MTESteamMultiBaseMixin",
     "MTEHatchCustomFluidBaseMixin",
     "MTEHatchSteamBusInputMixin",
@@ -71,7 +70,6 @@
     "ThroneGripInputMixin",
     "ModelBipedWeaponPoseMixin",
     "RendererLivingWeaponYawMixin",
-    "WeaponCreativeBooksMixin",
     "angelica.CriticalMeshingTaskMixin",
     "angelica.CriticalChunkBuildContextMixin"
   ],
