@@ -177,6 +177,7 @@ final class ObserverEclipse {
             return;
         }
         double outer = ObserverPattern.outer(t), inner = outer - ObserverPattern.DEPTH;
+        double rise = smooth(t, 42, 60), sweep = highlight(t);
         for (int blade = 0; blade < 8; blade++) {
             if (path > 0) corridor(blade, inner, path);
             if (fade <= 0) continue;
@@ -186,10 +187,20 @@ final class ObserverEclipse {
                 double a = axis + HALF * (j + 1) / 8;
                 double u = Math.sin(a), v = Math.cos(a);
                 double h = crest(j), k = crest(j + 1);
-                color((j & 2) == 0 ? 0x970027 : 0x5e0b2a, .91 * fade);
+                double p = .39 + h * .31 * rise, q = .39 + k * .31 * rise;
+                boolean lit = (j < 0 ? -j - 1 : j) % 4 < 2;
+                double gleam = smooth(Math.abs(Math.abs(j + .5) - sweep), 1.7, 0);
+                color(lit ? 0x970027 : 0x5e0b2a, .91 * fade);
                 fold(x, z, u, v, outer, .28, .28, outer - 1, h, k);
-                color((j & 2) == 0 ? 0x160f21 : 0x351125, .94 * fade);
-                fold(x, z, u, v, outer - 1, h, k, inner + 1.4, .66, .66);
+                // A broken plane in the black steel catches the moving reflection on both flanks.
+                color(lit ? 0x261c3b : 0x120e22, .94 * fade);
+                fold(x, z, u, v, outer - 1, h, k, inner + 4.1, p, q);
+                color(lit ? 0x6a2448 : 0x371731, .94 * fade);
+                fold(x, z, u, v, inner + 4.1, p, q, inner + 1.4, .66, .66);
+                if (gleam > .002) {
+                    color(0xffbfa4, gleam * fade * .62);
+                    fold(x, z, u, v, inner + 4.1, p, q, inner + 3.83, .9 * p + .066, .9 * q + .066);
+                }
                 color(0xec1749, .88 * fade);
                 fold(x, z, u, v, inner + 1.4, .66, .66, inner + .29, .32, .32);
                 color(PEARL, .96 * fade);
@@ -217,6 +228,10 @@ final class ObserverEclipse {
 
     private static double crest(int step) {
         return .58 + ((step & 3) == 0 ? 3.16 : 2.23) * (1 - step * step / 64.);
+    }
+
+    private static double highlight(double t) {
+        return 4 - 4 * Math.cos((t - ObserverClock.contact(ObserverClock.ECLIPSE, 0)) * .24);
     }
 
     private static double slam(double t) {
@@ -272,12 +287,12 @@ final class ObserverEclipse {
         double outer = ObserverPattern.outer(t), inner = outer - ObserverPattern.DEPTH;
         double r = ObserverMotion.bladeRadius(t), y = ObserverMotion.bladeHeight(t);
         double tension = .39 * live + .7 * crown + .85 * recoil;
-        double focus = 4 + 4 * Math.sin(t * .18);
+        double focus = highlight(t);
         int beat = t < 146 ? 1 : 2;
         double age = t - ObserverClock.contact(ObserverClock.ECLIPSE, beat);
         double start = ObserverPattern.ringInner(ObserverClock.ECLIPSE, beat);
+        int tint = beat == 1 ? ROSE : 0xff843d;
         if (age >= 0 && age < 8) {
-            int tint = beat == 1 ? ROSE : 0xff843d;
             ObserverFields.arc(light, tint, smooth(age, 8, 4), 0, TAU, wave(beat, age), 1.04, .16, 96);
         }
         for (int blade = 0; blade < 8; blade++) {
@@ -303,10 +318,54 @@ final class ObserverEclipse {
                 }
                 light.pulse(ROSE, live, inner * x, .39, inner * z, .85, 2.15);
             }
+            // These paired shoulders ride the actual pivot. The cold guide remains confined to the gap.
+            double edge = Math.max(live * smooth(t, 54, 60), crown);
+            if (edge > 0) {
+                double reach = r - 3.8 * live - .8 * crown;
+                for (int side = -1; side <= 1; side += 2) {
+                    double dx = x * reach + side * z * 1.4, dz = z * reach - side * x * 1.4;
+                    light.beam(PRISM, tint, edge, dx, y + .4, dz, x * r, y + 2.28, z * r, .14, .89);
+                    light.beam(EDGE, RIM, edge, dx, y + .4, dz, x * r, y + 2.28, z * r, .06, .19);
+                }
+            }
             light.beam(RAY, ROSE, tension, eye.x, eye.y, eye.z, x * r, y, z * r, .17, .4);
             if (crown + recoil <= 0) continue;
             light.tube(PRISM, RIM, crown + recoil, x * r, y, z * r, x * r, .15, z * r, .58, 2.4);
             light.beam(RAY, PEARL, recoil, x * start, .18, z * start, x * r, y, z * r, .15, 1.1);
+        }
+        wake(light, t, tint, Math.max(live, Math.max(crown, recoil)));
+    }
+
+    /** Sample the shutter path analytically, so joining mid-slam never leaves a streak across the arena. */
+    private static void wake(TechniqueLight light, double t, int tint, double weight) {
+        if (t < 60 || t >= 159) return;
+        double r = ObserverMotion.bladeRadius(t), h = ObserverMotion.bladeHeight(t);
+        for (int j = 1; j <= 3; j++) {
+            double previous = Math.max(60, t - j * 1.65);
+            double d = ObserverMotion.bladeRadius(previous), y = ObserverMotion.bladeHeight(previous);
+            double speed = Math.min(1, Math.abs(r - d) + Math.abs(h - y));
+            double alpha = weight * speed * (1 - .26 * j);
+            for (int i = 0; alpha > .002 && i < 8; i++) {
+                double axis = i * TAU / 8, x = Math.sin(axis), z = Math.cos(axis);
+                double tail = 1.15 + .31 * j;
+                for (int side = -1; side <= 1; side += 2) {
+                    double across = side * .14;
+                    light.beam(
+                        EDGE,
+                        side > 0 ? tint : 0xcd81ff,
+                        alpha,
+                        x * r + z * across * r,
+                        h + tail - .31,
+                        z * r - x * across * r,
+                        x * d + z * across * d,
+                        y + tail,
+                        z * d - x * across * d,
+                        .84 - .21 * j,
+                        .21 * (3 - j));
+                }
+            }
+            r = d;
+            h = y;
         }
     }
 }

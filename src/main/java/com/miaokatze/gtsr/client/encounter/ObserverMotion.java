@@ -412,10 +412,14 @@ final class ObserverMotion {
         double a = azimuth + index * Math.PI / 4;
         double r = bladeRadius(frame);
         double y = bladeHeight(frame) + 4.7 * smooth((60 - frame) / 31) + 5.15 * Math.sin(Math.PI * go);
+        // Pivot in the radial plane only. A short reverse pitch sells the bite without widening the shutters.
+        double strike = pulse(frame - ObserverClock.contact(ObserverClock.ECLIPSE, 0), 5, 8)
+            + pulse(frame - ObserverClock.contact(ObserverClock.ECLIPSE, 1), 3, 6)
+            + pulse(frame - ObserverClock.contact(ObserverClock.ECLIPSE, 2), 3, 6);
         blades.position.set(-Math.sin(a) * r, floor + y, -Math.cos(a) * r)
             .div(modelScale);
         blades.turn.rotationY(a)
-            .rotateX(Math.PI / 2 + .145 + .92 * crown(frame))
+            .rotateX(Math.PI / 2 + .145 + .92 * crown(frame) - .34 * strike)
             .rotateZ(index * Math.PI / 4);
         blades.align(parent, out, go, .832 / modelScale);
     }

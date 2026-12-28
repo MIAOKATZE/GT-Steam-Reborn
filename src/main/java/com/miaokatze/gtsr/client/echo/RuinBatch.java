@@ -225,6 +225,7 @@ class RuinBatch {
     static boolean cutsNearCamera(BattlefieldScenes.Scene scene) {
         return scene instanceof CreaseScene || scene instanceof RoyalScene
             || scene instanceof CourtScene
+            || scene instanceof EclipsePaving
             || scene instanceof SunderScene;
     }
 

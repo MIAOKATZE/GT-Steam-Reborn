@@ -75,6 +75,7 @@ final class BattlefieldScenes {
         } else if (entity instanceof EntityOldEcho echo) {
             EchoKind kind = echo.getKind();
             if (kind == EchoKind.DC08 && HiveScene.accepts(s.skill)) scene = new HiveScene(s);
+            else if (kind == EchoKind.DO02 && s.skill == ObserverClock.ECLIPSE) scene = new EclipsePaving(s);
             else if (kind == EchoKind.DO02 && ObserverClock.terrain(s.skill)) scene = new ObserverScene(s);
             else if (kind == EchoKind.DC02 && s.skill >= 3 && s.skill <= 10) scene = new FoundryScene(s);
             else if (s.geometry.shape != CombatGeometry.LINE) return;
