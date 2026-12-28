@@ -176,15 +176,12 @@ stubs = {
  return gregtech.api.util.GTUtility.getFluidFromDisplayStack(stack);}
 }''',
     'com.miaokatze.gtsr.common.dimension.prosperity.fluid.MaterialCell': '''public class MaterialCell extends net.minecraft.item.Item {
- public net.minecraftforge.fluids.FluidStack contents(net.minecraft.item.ItemStack stack){
- net.minecraftforge.fluids.FluidStack contents=gregtech.api.util.GTUtility.getFluidFromDisplayStack(stack);
- if(contents!=null&&stack.damage==2)contents.amount=144;
- return contents;}
+ public boolean hasContainerItem(net.minecraft.item.ItemStack stack){return stack.fluid!=null;}
 }''',
     'com.miaokatze.gtsr.common.isotope.IsotopeMaterials': '''public class IsotopeMaterials {
  public static final net.minecraftforge.fluids.Fluid heavy=new net.minecraftforge.fluids.Fluid(321);
- public static void forEachActiveFluid(java.util.function.BiConsumer<String,net.minecraftforge.fluids.Fluid> accept){
- accept.accept("heavywater",heavy);}
+ public static void forEachActiveFluid(java.util.function.Consumer<net.minecraftforge.fluids.Fluid> accept){
+ accept.accept(heavy);}
  public static net.minecraftforge.fluids.Fluid radioactiveFluid;
  public static boolean radioactive(net.minecraftforge.fluids.FluidStack s){return s!=null&&s.getFluid()==radioactiveFluid;}
 }''',
@@ -327,20 +324,21 @@ public final class TooltipContract {
   Item standard=new com.miaokatze.gtsr.common.dimension.prosperity.fluid.MaterialCell();
   for(Item item:new Item[]{standard,ItemList.Cell_Universal_Fluid.getItem(),ItemList.Display_Fluid.getItem(),codechicken.nei.item.ItemFluidDisplay.INSTANCE}){
    ItemStack view=new ItemStack(item,heavy.getID());view.fluid=heavy;
-   check(GTSRTooltipCatalog.descriptionKeys(view).contains("gtsr.tooltip.catalog.neutron_supply"),"isotope fluid purpose across container forms");
-   if(item==standard)check(GTSRTooltipCatalog.descriptionKeys(view).contains("gtsr.tooltip.catalog.standard_cell"),"regular cell volume");
+   check(GTSRTooltipCatalog.descriptionKeys(view).isEmpty(),"no generic fluid instructions");
   }
   ItemStack molten=new ItemStack(standard,2);molten.fluid=heavy;
-  check(GTSRTooltipCatalog.descriptionKeys(molten).contains("gtsr.tooltip.catalog.molten_cell"),"molten cell volume");
+  check(GTSRTooltipCatalog.descriptionKeys(molten).isEmpty(),"no molten cell boilerplate");
   check(GTSRTooltipCatalog.descriptionKeys(new ItemStack(standard,3))==null,"unbound slot is not a fluid");
 
   for(ItemStack stack:generated) check(GTSRTooltipCatalog.descriptionKeys(stack)!=null,"generated form coverage");
   String[] routes={"wastes","grease","grit","mire","sanzu","withered"};
   for(int i=0;i<routes.length;i++) for(int kind=0;kind<2;kind++){
    java.util.List<String> lines=GTSRTooltipCatalog.descriptionKeys(generated.get(154+2*i+kind));
-   check(lines.contains("gtsr.tooltip.catalog.air."+routes[i]+".source") && lines.contains("gtsr.tooltip.catalog.air."+routes[i]+".use"),"cell and display identify route "+routes[i]);
+   if(kind==0){check(lines.isEmpty(),"no cell instructions");continue;}
+   check(lines.contains("gtsr.tooltip.catalog.air."+routes[i]+".source") && lines.contains("gtsr.tooltip.catalog.air."+routes[i]+".use"),"display identifies route "+routes[i]);
   }
-  for(int index=166;index<168;index++)check(GTSRTooltipCatalog.descriptionKeys(generated.get(index)).contains("gtsr.tooltip.catalog.abyssal_material"),"abyssal purpose");
+  check(GTSRTooltipCatalog.descriptionKeys(generated.get(166)).isEmpty(),"no abyssal cell instructions");
+  check(GTSRTooltipCatalog.descriptionKeys(generated.get(167)).contains("gtsr.tooltip.catalog.abyssal_material"),"abyssal purpose");
   check(generated.size()==168,"104 material fixture count");
   check(GTSRTooltipCatalog.descriptionKeys(new ItemStack(shared,99))==null,"adjacent GT meta rejected");
   check(GTSRTooltipCatalog.descriptionKeys(new ItemStack(machine,41))==null,"adjacent machine meta rejected");

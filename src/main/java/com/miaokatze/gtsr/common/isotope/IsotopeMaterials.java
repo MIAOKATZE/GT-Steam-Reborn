@@ -219,9 +219,9 @@ public final class IsotopeMaterials implements IMaterialHandler {
             throw new IllegalStateException("Expected " + name + " got " + Item.itemRegistry.getNameForObject(item));
     }
 
-    public static void forEachActiveFluid(BiConsumer<String, Fluid> accept) {
+    public static void forEachActiveFluid(java.util.function.Consumer<Fluid> accept) {
         for (Spec s : DATA.fluids)
-            if (!s.legacy && FLUIDS.containsKey(s.key)) accept.accept(s.key, fluid(s.key, 1).getFluid());
+            if (!s.legacy && FLUIDS.containsKey(s.key)) accept.accept(fluid(s.key, 1).getFluid());
     }
 
     public static void retiredDisplays(java.util.function.Consumer<ItemStack> hide) {

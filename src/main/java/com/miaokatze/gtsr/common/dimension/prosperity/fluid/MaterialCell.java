@@ -26,6 +26,7 @@ import com.miaokatze.gtsr.register.CreativeTabManager;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import gregtech.api.enums.FluidState;
+import gregtech.api.enums.Materials;
 import gregtech.api.enums.OrePrefixes;
 import gregtech.api.enums.TextureSet;
 import gregtech.api.interfaces.IIconContainer;
@@ -98,8 +99,10 @@ public final class MaterialCell extends Item {
     @Override
     public String getItemStackDisplayName(ItemStack stack) {
         FluidStack fluid = bound(stack);
-        return fluid == null ? StatCollector.translateToLocal("item.gtsr.material_cell.invalid.name")
-            : StatCollector.translateToLocalFormatted("item.gtsr.material_cell.name", fluid.getLocalizedName());
+        Materials material = fluid == null ? null : Materials.FLUID_MAP.get(fluid.getFluid());
+        // Molten fluids already include their phase in the material name.
+        return material == null ? StatCollector.translateToLocal("item.gtsr.material_cell.invalid.name")
+            : OrePrefixes.cell.getLocalizedNameForItem(material);
     }
 
     // The Forge container pair is the single source of the returned shell, including its exact metadata.

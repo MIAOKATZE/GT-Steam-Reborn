@@ -48,7 +48,7 @@ public final class GTSRTooltipCatalog {
 
     private static final String PREFIX = "gtsr.tooltip.catalog.";
     private static final Map<Item, Map<Integer, String>> DUSTS = new IdentityHashMap<>();
-    private static final Map<Fluid, String> FLUIDS = new IdentityHashMap<>();
+    private static final Map<Fluid, List<String>> FLUIDS = new IdentityHashMap<>();
     private static final Map<Item, Set<Integer>> MACHINES = new IdentityHashMap<>();
 
     private GTSRTooltipCatalog() {}
@@ -76,12 +76,7 @@ public final class GTSRTooltipCatalog {
                     .put(stack.getItemDamage(), materialPurpose(data.mMaterial.mMaterial));
             }
         }
-        IsotopeMaterials.forEachActiveFluid((key, fluid) -> FLUIDS.put(fluid, switch (key) {
-            case "heavywater" -> "neutron_supply";
-            case "high_purity_hydrogen" -> "proton_supply";
-            case "msr_high_pressure_liquid_hydrogen" -> "reactor_coolant";
-            default -> "isotope_material";
-        }));
+        IsotopeMaterials.forEachActiveFluid(fluid -> FLUIDS.put(fluid, Collections.emptyList()));
     }
 
     private static Materials[] airMaterials() {
@@ -102,12 +97,16 @@ public final class GTSRTooltipCatalog {
         return "industrial_material";
     }
 
-    private static String fluidPurpose(Fluid fluid) {
+    private static List<String> fluidPurpose(Fluid fluid) {
         Materials abyssal = GTSRProsperityAirMaterials.AbyssalObsession;
-        if (abyssal != null && sameFluid(abyssal.getFluid(1), fluid)) return "abyssal_material";
-        for (Materials air : airMaterials())
-            if (air != null && sameFluid(air.getGas(1), fluid)) return materialPurpose(air);
-        return "industrial_material";
+        if (abyssal != null && sameFluid(abyssal.getFluid(1), fluid)) return keys("abyssal_material");
+        for (Materials air : airMaterials()) {
+            if (air != null && sameFluid(air.getGas(1), fluid)) {
+                String key = materialPurpose(air);
+                return keys(key + ".source", key + ".use");
+            }
+        }
+        return Collections.emptyList();
     }
 
     private static boolean sameFluid(FluidStack stack, Fluid fluid) {
@@ -123,14 +122,13 @@ public final class GTSRTooltipCatalog {
     /** Null means foreign: the event must leave every original line untouched. Empty means brand only. */
     public static List<String> descriptionKeys(ItemStack stack) {
         if (stack == null || stack.getItem() == null) return null;
-        if (stack.getItem() instanceof MaterialCell cell) {
-            FluidStack contents = cell.contents(stack);
-            return contents == null ? null
-                : fluidKeys(contents, contents.amount == 144 ? "molten_cell" : "standard_cell");
-        }
+        if (stack.getItem() instanceof MaterialCell cell)
+            return cell.hasContainerItem(stack) ? Collections.emptyList() : null;
         if (isNativeCell(stack)) {
             FluidStack contents = GTUtility.getFluidForFilledItem(stack.copy(), true);
-            return contents == null || contents.amount <= 0 ? null : fluidKeys(contents, "cell");
+            return contents != null && contents.amount > 0 && FLUIDS.containsKey(contents.getFluid())
+                ? Collections.emptyList()
+                : null;
         }
         if (stack.getItem() == ItemFluidDisplay.INSTANCE)
             return displayKeys(stack, ItemFluidDisplay.INSTANCE.getFluid(stack));
@@ -172,14 +170,7 @@ public final class GTSRTooltipCatalog {
             || contents.getFluid()
                 .getID() != stack.getItemDamage())
             return null;
-        return fluidKeys(contents, "fluid_display");
-    }
-
-    private static List<String> fluidKeys(FluidStack contents, String form) {
-        String key = FLUIDS.get(contents.getFluid());
-        if (key == null) return null;
-        if (key.startsWith("air.")) return keys(key + ".source", key + ".use", form);
-        return keys(key, form);
+        return FLUIDS.get(contents.getFluid());
     }
 
     private static List<String> blockKeys(Block block, String name) {
