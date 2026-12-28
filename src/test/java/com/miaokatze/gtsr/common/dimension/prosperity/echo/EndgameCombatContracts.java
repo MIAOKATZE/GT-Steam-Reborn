@@ -16,6 +16,8 @@ import net.minecraft.entity.DataWatcher;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.SharedMonsterAttributes;
+import net.minecraft.entity.boss.EntityDragon;
+import net.minecraft.entity.boss.EntityWither;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.entity.player.PlayerCapabilities;
@@ -100,6 +102,7 @@ public final class EndgameCombatContracts {
         new EndgameCombatContracts().radiation();
         new EndgameCombatContracts().convulsionRecovery();
         new EndgameCombatContracts().firearms();
+        new EndgameCombatContracts().externalFirearms();
         new EndgameCombatContracts().ruinDamage();
         new EndgameCombatContracts().containment();
         new EndgameCombatContracts().court();
@@ -480,9 +483,17 @@ public final class EndgameCombatContracts {
     /** Exercise the same native fields as the live accessor in an untransformed test VM. */
     private static final class DamageProbe extends EntityOldEcho implements WeaponDamageAccess {
 
+        private boolean explosion;
+
         DamageProbe(World world) {
             super(world);
             initializeEcho(EchoKind.DC08, "arena", 0, 40, 0, false);
+        }
+
+        @Override
+        public boolean attackEntityFrom(DamageSource source, float amount) {
+            explosion = source.isExplosion();
+            return super.attackEntityFrom(source, amount);
         }
 
         @Override
@@ -530,11 +541,15 @@ public final class EndgameCombatContracts {
                 float penetration = kind.armorPenetration;
                 EntityWeaponProjectile shot = new EntityWeaponProjectile(world, player, kind, base, penetration, 0);
                 shot.setMode(mode);
+                check(
+                    EntityWeaponProjectile.applyDamage(probe, base, penetration, 0, shot, player)
+                        && probe.explosion == (kind != WeaponKind.LM12),
+                    "native explosion flag " + kind + "/" + mode);
                 for (int maximum : HEALTH) {
                     EntityEncounterBase target = boss(maximum);
                     float armor = Math.max(0, target.getTotalArmorValue() - penetration);
-                    float loss = base * 2 * (25 - armor) / 25;
-                    if (maximum == BossVitality.FOUNDRY) loss = kind == WeaponKind.QLZ04 ? 3 * base : 0;
+                    float multiplier = maximum == BossVitality.FOUNDRY && kind != WeaponKind.LM12 ? 3 : 2;
+                    float loss = base * multiplier * (25 - armor) / 25;
                     target.hurtResistantTime = 19;
                     target.motionX = .4;
                     target.motionY = -.25;
@@ -553,16 +568,17 @@ public final class EndgameCombatContracts {
                                 && !target.velocityChanged,
                             "momentum and invulnerability preserved");
                     }
-                    if (maximum == BossVitality.FOUNDRY && kind == WeaponKind.QLZ04) {
-                        // Phases II, III, IV have 16, 18, 20 armor respectively.
-                        for (float multiplier : new float[] { 3, 2.76F, 2.52F }) {
+                    if (maximum == BossVitality.FOUNDRY) {
+                        check(!((EntityOldEcho) target).hasReinforcedBones(), "no blocked-shot cue for " + kind);
+                        for (int plating : new int[] { 16, 18, 20 }) {
                             target.setHealth(0);
                             for (int i = 0; i < 60; i++) tick(target);
                             float before = target.getHealth();
+                            float expected = base * multiplier * (25 - Math.max(0, plating - penetration)) / 25;
                             check(
                                 EntityWeaponProjectile.applyDamage(target, base, penetration, 0, shot, player)
-                                    && target.getHealth() == before - base * multiplier,
-                                "QLZ phase " + phase(target) + " mode " + mode);
+                                    && target.getHealth() == before - expected,
+                                kind + " phase " + phase(target) + " mode " + mode);
                         }
                     }
                 }
@@ -581,6 +597,43 @@ public final class EndgameCombatContracts {
                 && target.isConvulsing()
                 && !target.hasReactorScar(),
             "1225 accepted with no IC2 scar");
+    }
+
+    private void externalFirearms() throws Exception {
+        EntityOldEcho target = (EntityOldEcho) boss(BossVitality.FOUNDRY);
+        for (DamageSource source : new DamageSource[] {
+            new EntityDamageSourceIndirect("gttacz.bullet", new EntityWeaponProjectile(world), player),
+            new EntityDamageSourceIndirect("bullet", new EntityWeaponProjectile(world), player),
+            DamageSource.causePlayerDamage(player) }) {
+            source.setProjectile()
+                .setDamageBypassesArmor();
+            target.hurtResistantTime = 0;
+            float before = target.getHealth();
+            check(target.attackEntityFrom(source, 8) && before - target.getHealth() == 8, "no foreign gun bonus");
+            target.hurtResistantTime = 0;
+            float remaining = source.getSourceOfDamage() == player ? 20 : 12;
+            before = target.getHealth();
+            check(
+                target.attackEntityFrom(source, 100) && before - target.getHealth() == remaining,
+                "only split hits from the same projectile share the ordinary cap");
+            check(!target.hasReinforcedBones(), "accepted bullet cannot trigger the blocked-shot cue");
+        }
+        target.hurtResistantTime = 0;
+        DamageSource disguised = new EntityDamageSourceIndirect("bullet", new EntityArrow(world), player)
+            .setProjectile();
+        check(
+            !target.attackEntityFrom(disguised, 8) && target.hasReinforcedBones(),
+            "arrows cannot borrow a bullet ID");
+    }
+
+    private void anchored(EntityWeaponSingularity core, Entity target) {
+        core.setPosition(target.posX + 1, target.posY + 1, target.posZ);
+        target.motionX = .25;
+        target.velocityChanged = false;
+        world.loadedEntityList.add(target);
+        core.onUpdate();
+        world.loadedEntityList.remove(target);
+        check(target.motionX == .25 && !target.velocityChanged, "singularity cannot pull " + target.getClass());
     }
 
     private void ruinDamage() throws Exception {
@@ -612,27 +665,31 @@ public final class EndgameCombatContracts {
         invoke(core, "hurt", hurt, ally, core.explosionDamage(true), true, true);
         check(ally.received == 0, "team blocks pull and both blast components");
         player.team = null;
+        minor.setPosition(1, 40, 0);
+        world.loadedEntityList.add(minor);
+        core.onUpdate();
+        world.loadedEntityList.remove(minor);
+        check(minor.motionX < 0, "ordinary creatures are still pulled");
+        EntityDragon dragon = new EntityDragon(world);
+        anchored(core, dragon);
+        anchored(core, dragon.dragonPartHead);
+        anchored(core, new EntityWither(world));
         for (int maximum : HEALTH) {
             EntityEncounterBase target = boss(maximum);
+            anchored(core, target);
             float before = target.getHealth();
-            boolean blocked = maximum == BossVitality.FOUNDRY;
             float armor = (25 - target.getTotalArmorValue()) / 25F;
             boolean accepted = (Boolean) invoke(core, "hurt", hurt, target, core.dotDamage(), false, false);
-            check(
-                accepted != blocked && target.getHealth() == before - (blocked ? 0 : 8 * armor),
-                "singularity pull vs " + maximum);
+            check(accepted && target.getHealth() == before - 8 * armor, "singularity damage vs " + maximum);
             before = target.getHealth();
             invoke(core, "hurt", hurt, target, core.explosionDamage(false), false, true);
             invoke(core, "hurt", hurt, target, core.explosionDamage(true), true, true);
-            float blast = (40 * armor + 10) * (blocked ? 3 : 2);
+            float blast = (40 * armor + 10) * (maximum == BossVitality.FOUNDRY ? 3 : 2);
             check(Math.abs(before - target.getHealth() - blast) < .07F, "singularity blast vs " + maximum);
             before = target.getHealth();
             if (target instanceof EntitySilentKing king) king.chargedSingularityHit();
-            int multiplier = blocked ? 0
-                : maximum == BossVitality.CAUSAL_OBSERVER || maximum == BossVitality.KING ? 3 : 2;
-            check(
-                beam.hit(target, 96) != blocked && before - target.getHealth() == 96 * multiplier,
-                "beam vs " + maximum);
+            int multiplier = maximum == BossVitality.CAUSAL_OBSERVER || maximum == BossVitality.KING ? 3 : 2;
+            check(beam.hit(target, 96) && before - target.getHealth() == 96 * multiplier, "beam vs " + maximum);
         }
     }
 

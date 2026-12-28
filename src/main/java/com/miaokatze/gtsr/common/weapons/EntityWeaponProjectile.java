@@ -336,7 +336,7 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
         EntityLivingBase source = credit();
         if (!fragment && weapon == WeaponKind.QLZ04 && mode == WeaponMode.ALTERNATE) {
             splitFragments(blastOrigin(hit, at));
-        } else if (!fragment && (weapon == WeaponKind.QLZ04 || weapon == WeaponKind.T20)) {
+        } else if (!fragment && explosive(weapon)) {
             double radius = blastRadius(weapon, mode);
             Vec3 origin = blastOrigin(hit, at);
             List<?> nearby = worldObj.getEntitiesWithinAABB(
@@ -373,6 +373,10 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
             effect.z = at.zCoord;
             WeaponNetwork.effect(worldObj, effect);
         }
+    }
+
+    public static boolean explosive(WeaponKind kind) {
+        return kind == WeaponKind.T20 || kind == WeaponKind.QLZ04;
     }
 
     public static double blastRadius(WeaponKind kind, int mode) {
@@ -546,7 +550,7 @@ public final class EntityWeaponProjectile extends Entity implements IEntityAddit
             shot == null ? 0 : shot.shotEnchantments.looting);
         source.setProjectile()
             .setDamageBypassesArmor();
-        if (shot != null && shot.weapon == WeaponKind.QLZ04) source.setExplosion();
+        if (shot != null && explosive(shot.weapon)) source.setExplosion();
         float armor = Math.max(0, target.getTotalArmorValue() - Math.max(0, penetration));
         boolean accepted = source.hit(target, Math.max(0, damage) * (25 - Math.min(20, armor)) / 25f);
         if (accepted && fire > 0) target.setFire(Math.min(3, fire) * 5);

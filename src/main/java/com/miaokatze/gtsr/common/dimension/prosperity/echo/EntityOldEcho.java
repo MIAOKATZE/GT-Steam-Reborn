@@ -925,7 +925,7 @@ public class EntityOldEcho extends EntityEncounterBase
             && (brood != null ? brood.blocks(source.getEntity()) : squad.blocks(source.getEntity()))) amount *= .55F;
         if (getKind() == EchoKind.DC02) {
             if (explosive) amount *= 1.5F;
-            else if (ranged) {
+            else if (ranged && !EncounterDamage.firearm(source)) {
                 if (industrialCombat != null) industrialCombat.damaged(source, true);
                 return false;
             }
@@ -954,8 +954,12 @@ public class EntityOldEcho extends EntityEncounterBase
             updateResistance();
         }
         if (counter && accepted && before > getHealth()) expose(false);
-        if (accepted && before > getHealth() && industrialCombat != null && getPhaseLockTicks() == 0 && isEntityAlive())
-            industrialCombat.damaged(source, ranged);
+        // Only rejected shots above show the reinforced-bones cue. Accepted shots cannot consume a melee opening.
+        if (!ranged && accepted
+            && before > getHealth()
+            && industrialCombat != null
+            && getPhaseLockTicks() == 0
+            && isEntityAlive()) industrialCombat.damaged(source, false);
         if (accepted && before > getHealth() && !worldObj.isRemote && isEntityAlive() && getKind().isMinor()) {
             if (getKind() == EchoKind.DR11 && squad.interruptHeal()) cooldown = 50;
             if (getKind().hasBossBar()) eliteHit(source, before, ranged, explosive);

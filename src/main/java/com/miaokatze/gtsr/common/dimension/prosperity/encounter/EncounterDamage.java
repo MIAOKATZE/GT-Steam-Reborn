@@ -49,6 +49,20 @@ public final class EncounterDamage {
         return source instanceof WeaponDamageSource;
     }
 
+    /** External bullets can pierce the foundry's ranged ward without gaining the five guns' bonus or cap exemption. */
+    public static boolean firearm(DamageSource source) {
+        if (gun(source)) return true;
+        if (projectile(source) != Projectile.NONE) return false;
+        String key = source.getDamageType();
+        if (key == null) return false;
+        // GTMD marks both the ordinary and armour-piercing portion as gttacz.bullet.
+        if ("bullet".equals(key) || key.endsWith(".bullet") || key.endsWith(":bullet") || "gun".equals(key))
+            return true;
+        // Core hitscan uses a direct player/mob damage source with the projectile flag.
+        return source.isProjectile() && source.getSourceOfDamage() == source.getEntity()
+            && ("player".equals(key) || "mob".equals(key));
+    }
+
     public static WeaponKind weapon(DamageSource source) {
         Entity direct = source.getSourceOfDamage();
         if (!gun(source)) return null;
@@ -68,7 +82,7 @@ public final class EncounterDamage {
     }
 
     public static boolean explosion(DamageSource source) {
-        return !infinity(source) && (source.isExplosion() || weapon(source) == WeaponKind.QLZ04);
+        return !infinity(source) && (source.isExplosion() || EntityWeaponProjectile.explosive(weapon(source)));
     }
 
     public static Projectile projectile(DamageSource source) {

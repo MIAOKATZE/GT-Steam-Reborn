@@ -1044,7 +1044,10 @@ final class EchoSquadArena extends WorldServer {
             EntityWeaponProjectile shot = new EntityWeaponProjectile(this, victim, weapon, weapon.damage, 25, 0);
             float before = child.getHealth();
             EntityWeaponProjectile.applyDamage(child, weapon.damage, 25, 0, shot, victim);
-            check(child.getHealth() == before - weapon.damage * 2 * .55F, "brood keeps its frontal shield " + weapon);
+            float shield = weapon == WeaponKind.T20 ? 1F : .55F;
+            check(
+                child.getHealth() == before - weapon.damage * 2 * shield,
+                "brood shield only stops bullets " + weapon);
             loadedEntityList.remove(child);
         }
     }

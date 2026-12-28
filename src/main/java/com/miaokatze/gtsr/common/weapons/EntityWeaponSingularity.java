@@ -8,12 +8,15 @@ import java.util.UUID;
 import net.minecraft.block.Block;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.boss.EntityDragonPart;
+import net.minecraft.entity.boss.IBossDisplayData;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRuins;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossCombatEffects;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EncounterHitboxes;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntityResidualOathguard;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
@@ -124,6 +127,13 @@ public final class EntityWeaponSingularity extends Entity implements IEntityAddi
             && (owner == null || !owner.equals(target.getUniqueID()));
     }
 
+    /** Multipart bosses also expose their parts to the world query. Only motion is suppressed. */
+    private static boolean anchored(Entity target) {
+        return target instanceof EntityResidualOathguard || BossCombatEffects.isBoss(target)
+            || target instanceof IBossDisplayData
+            || target instanceof EntityDragonPart part && part.entityDragonObj instanceof IBossDisplayData;
+    }
+
     @Override
     public void onUpdate() {
         if (com.miaokatze.gtsr.common.dimension.prosperity.echo.CourtStasis.paused(this)) {
@@ -151,7 +161,7 @@ public final class EntityWeaponSingularity extends Entity implements IEntityAddi
             if (target instanceof EntitySilentKing) {
                 // The throne is anchored. Its cast, rather than its large collision box, is pulled off course.
                 interrupt((EntitySilentKing) target);
-            } else if (!(target instanceof EntityResidualOathguard)) {
+            } else if (!anchored(target)) {
                 double dx = posX - target.posX, dy = posY - (target.posY + target.height * .5), dz = posZ - target.posZ;
                 double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
                 if (distance >= .1) {
