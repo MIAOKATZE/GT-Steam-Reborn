@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Lutetium-177m is an intermediate for §3Tritanium§r. Proton irradiation and natural decay lead to different products.",
+      "desc:8": "For Tritanium, send Lutetium-177m to the §3Proton Source§r before it decays and collect the metastable precursor dust.\n\nFor Neutronium, let it decay into §3Hafnium-177§r instead.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -67,8 +67,28 @@
   },
   "tasks:9": {
     "0:10": {
+      "autoConsume:1": 0,
+      "consume:1": 0,
+      "groupDetect:1": 0,
+      "ignoreNBT:1": 1,
       "index:3": 0,
-      "taskID:8": "bq_standard:checkbox"
+      "partialMatch:1": 1,
+      "requireOnlyOneItem:1": 1,
+      "requiredItems:9": {
+        "0:10": {
+          "Count:3": 1,
+          "Damage:2": 0,
+          "OreDict:8": "",
+          "id:8": "gtsr:itemDustGtsrNuclideHf177"
+        },
+        "1:10": {
+          "Count:3": 1,
+          "Damage:2": 0,
+          "OreDict:8": "",
+          "id:8": "gtsr:dustGtsrNuclideTrMeta"
+        }
+      },
+      "taskID:8": "bq_standard:retrieval"
     }
   }
 }

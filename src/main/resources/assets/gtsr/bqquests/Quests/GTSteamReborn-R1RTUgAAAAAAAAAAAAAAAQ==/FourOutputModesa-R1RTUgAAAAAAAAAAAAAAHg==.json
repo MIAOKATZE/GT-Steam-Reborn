@@ -61,8 +61,18 @@
   },
   "tasks:9": {
     "0:10": {
+      "autoConsume:1": 0,
+      "consume:1": 0,
+      "groupDetect:1": 0,
+      "ignoreNBT:1": 0,
       "index:3": 0,
-      "taskID:8": "bq_standard:checkbox"
+      "requiredFluids:9": {
+        "0:10": {
+          "Amount:3": 4000,
+          "FluidName:8": "lava"
+        }
+      },
+      "taskID:8": "bq_standard:fluid"
     }
   }
 }

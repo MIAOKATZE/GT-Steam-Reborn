@@ -1,0 +1,79 @@
+{
+  "preRequisites:9": {
+    "0:10": {
+      "questIDHigh:4": 5139824686389002240,
+      "questIDLow:4": 727
+    },
+    "1:10": {
+      "questIDHigh:4": 5139824686389002240,
+      "questIDLow:4": 70
+    }
+  },
+  "properties:10": {
+    "betterquesting:10": {
+      "autoClaim:1": 0,
+      "countAsQuest:1": 1,
+      "desc:8": "At the §3Fallen Foundry§r, right-click the pressure console by the west furnace, then turn on the water at the east cooling console. The guide at the top of your screen points to the next stop.\n\nGet everyone to the edge of the central yard before you §6right-click the shift desk in the north hall§r. That wakes the Rampart Breaker.",
+      "globalShare:1": 0,
+      "icon:10": {
+        "Count:3": 1,
+        "Damage:2": 0,
+        "OreDict:8": "",
+        "id:8": "gtsr:draft5_casting_press"
+      },
+      "isMain:1": 0,
+      "isSilent:1": 0,
+      "lockedProgress:1": 0,
+      "name:8": "Fallen Foundry",
+      "questLogic:8": "OR",
+      "repeatTime:3": -1,
+      "simultaneous:1": 0,
+      "snd_complete:8": "random.levelup",
+      "snd_update:8": "random.levelup",
+      "taskLogic:8": "OR",
+      "visibility:8": "NORMAL"
+    }
+  },
+  "questIDHigh:4": 5139824686389002240,
+  "questIDLow:4": 721,
+  "rewards:9": {},
+  "tasks:9": {
+    "0:10": {
+      "taskID:8": "bq_standard:interact_item",
+      "index:3": 0,
+      "item:10": {},
+      "block:10": {
+        "blockID:8": "gtsr:draft_pressure_console",
+        "meta:3": -1,
+        "amount:3": 1,
+        "oreDict:8": "",
+        "nbt:10": {
+          "nodeId:8": "north-shift"
+        }
+      },
+      "ignoreNbt:1": 1,
+      "partialMatch:1": 1,
+      "requiredUses:3": 1,
+      "onInteract:1": 1,
+      "onHit:1": 0
+    },
+    "1:10": {
+      "autoConsume:1": 0,
+      "consume:1": 0,
+      "groupDetect:1": 0,
+      "ignoreNBT:1": 1,
+      "index:3": 1,
+      "partialMatch:1": 1,
+      "requireOnlyOneItem:1": 0,
+      "requiredItems:9": {
+        "0:10": {
+          "Count:3": 1,
+          "Damage:2": 0,
+          "OreDict:8": "",
+          "id:8": "gtsr:ProsperityRelic_foundry_heart_fragment"
+        }
+      },
+      "taskID:8": "bq_standard:retrieval"
+    }
+  }
+}

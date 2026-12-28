@@ -85,14 +85,34 @@ public final class BqInjectionSafetyRegression {
         BqQuestInjector.inject();
         check("idempotent native database", QuestDatabase.INSTANCE.get(QUEST)==live && line.size()==1);
 
-        UUID[] ordered = { LINE, new UUID(HIGH, 2), new UUID(HIGH, 3),
+        JsonObject chapters = index();
+        for (int low = 2; low <= 4; low++) {
+            String file = "line" + low + ".json";
+            JsonObject chapter = read("line.json");
+            chapter.addProperty("questLineIDLow:4", low);
+            write(file, chapter);
+            JsonObject declaration = new JsonObject();
+            declaration.addProperty("idHigh", HIGH);
+            declaration.addProperty("idLow", low);
+            declaration.addProperty("lineFile", file);
+            declaration.addProperty("orderIndex", 905 - low);
+            declaration.add("entries", new JsonArray());
+            chapters.getAsJsonArray("questLines").add(declaration);
+        }
+        writeIndex(chapters);
+        UUID[] ordered = { LINE, new UUID(HIGH, 4), new UUID(HIGH, 3), new UUID(HIGH, 2),
             new UUID(0x4754574E00000000L, 1), new UUID(0x4754495400000000L, 1) };
         for (int i = ordered.length - 1; i > 0; --i) {
             QuestLineDatabase.INSTANCE.put(ordered[i], new QuestLine());
             QuestLineDatabase.INSTANCE.setOrderIndex(ordered[i], 0);
         }
         for (int pass = 0; pass < 2; ++pass) {
+            // The other injectors in the installed pack sort all three namespaces by UUID first.
+            for (int low = 1; low <= 4; low++)
+                QuestLineDatabase.INSTANCE.setOrderIndex(new UUID(HIGH, low), low - 1);
             BqQuestInjector.inject();
+            NBTTagList savedLines = QuestLineDatabase.INSTANCE.writeToNBT(new NBTTagList(), null);
+            QuestLineDatabase.INSTANCE.readFromNBT(savedLines, false);
             for (int i = 0; i < ordered.length; ++i)
                 check("chapter slot " + i + " on pass " + pass, QuestLineDatabase.INSTANCE.getOrderIndex(ordered[i]) == i);
         }
@@ -282,6 +302,7 @@ public final class BqInjectionSafetyRegression {
             && live.getRequirements().contains(betterquesting.api.utils.UuidConverter.convertLegacyId(42)));
 
         checkNativeParserFamilies();
+        replacementRetrievalProgress();
         migrationPersistence(null);
         for (String family : new String[] { "checkbox", "retrieval", "crafting", "location" }) migrationPersistence(family);
 
@@ -375,7 +396,7 @@ public final class BqInjectionSafetyRegression {
         reset();
         var world = BQ_Settings.curWorldDir.toPath();
         Path stampFile = world.resolve("gtsr-injected.json");
-        String previousStamp = "{\"version\":\"test-new\",\"definitionRevision\":7,\"metaIdOffset\":37}";
+        String previousStamp = "{\"version\":\"test-new\",\"definitionRevision\":12,\"metaIdOffset\":37}";
         Files.writeString(stampFile, previousStamp);
         line.setProperty(NativeProps.NAME, "old chapter");
         line.setProperty(NativeProps.DESC, "old description");
@@ -418,6 +439,11 @@ public final class BqInjectionSafetyRegression {
         writeProgressFile("QuestDatabase.json", staleCoordinates);
         BqQuestInjector.verifyDefinitionCommit();
         check("different saved coordinates cannot publish the new stamp", Files.readString(stampFile).equals(previousStamp));
+        var staleOrder = liveDefinitionDatabase();
+        staleOrder.getTagList("questLines", 10).getCompoundTagAt(0).setInteger("order", 3);
+        writeProgressFile("QuestDatabase.json", staleOrder);
+        BqQuestInjector.verifyDefinitionCommit();
+        check("different saved order cannot publish the new stamp", Files.readString(stampFile).equals(previousStamp));
         saveNativeDefinitions();
         var previousWorld = BQ_Settings.curWorldDir;
         BQ_Settings.curWorldDir = world.resolve("other-world").toFile();
@@ -440,7 +466,7 @@ public final class BqInjectionSafetyRegression {
         BqQuestInjector.verifyDefinitionCommit();
         JsonObject published = new JsonParser().parse(Files.readString(stampFile)).getAsJsonObject();
         check("exact native database readback publishes version, definition revision and controller offset",
-            published.get("definitionRevision").getAsInt() == 12 && "test-new".equals(published.get("version").getAsString())
+            published.get("definitionRevision").getAsInt() == 13 && "test-new".equals(published.get("version").getAsString())
                 && published.get("metaIdOffset").getAsInt() == 37);
         Files.delete(stampFile);
         BqQuestInjector.verifyDefinitionCommit();
@@ -495,6 +521,46 @@ public final class BqInjectionSafetyRegression {
         BqQuestInjector.inject();
         saveNativeDefinitions();
         BqQuestInjector.verifyDefinitionCommit();
+    }
+
+    /** #64 used to check a controller first. That count cannot carry over to the singularity alone. */
+    private static void replacementRetrievalProgress() throws Exception {
+        reset();
+        UUID partialPlayer = new UUID(123, 789);
+        var old = new bq_standard.tasks.TaskRetrieval();
+        old.requiredItems.add(new betterquesting.api.utils.BigItemStack(net.minecraft.init.Items.apple, 1));
+        old.requiredItems.add(new betterquesting.api.utils.BigItemStack(net.minecraft.init.Items.carrot, 1));
+        live.getTasks().add(0, old);
+        NBTTagCompound user = new NBTTagCompound();
+        user.setString("uuid", partialPlayer.toString());
+        user.setIntArray("data", new int[] { 1, 0 });
+        NBTTagList users = new NBTTagList();
+        users.appendTag(user);
+        NBTTagCompound progress = new NBTTagCompound();
+        progress.setTag("userProgress", users);
+        old.readProgressFromNBT(progress, false);
+        check("old first target was present", old.getUsersProgress(partialPlayer)[0] == 1);
+        NBTTagCompound saved = new NBTTagCompound();
+        saved.setTag("questProgress", QuestDatabase.INSTANCE.writeProgressToNBT(new NBTTagList(), null));
+        QuestInstance revised = new QuestInstance();
+        var replacement = new bq_standard.tasks.TaskRetrieval();
+        replacement.requiredItems.add(old.requiredItems.get(1));
+        revised.getTasks().add(1, replacement);
+        NBTTagCompound definition = revised.writeToNBT(new NBTTagCompound());
+        NBTConverter.UuidValueType.QUEST.writeId(QUEST, definition);
+        write("quest.json", NBTConverter.NBTtoJSON_Compound(definition, new JsonObject(), true));
+        writeProgressFile("QuestProgress/" + partialPlayer + ".json", saved);
+        for (boolean reload : new boolean[] { false, true }) {
+            if (reload) QuestDatabase.INSTANCE.remove(QUEST);
+            BqQuestInjector.inject();
+            var current = current();
+            check("replaced target ignores old first slot on reload=" + reload,
+                current.getTasks().getValue(0) == null
+                    && current.getTasks().getValue(1) instanceof bq_standard.tasks.TaskRetrieval detected
+                    && detected.getUsersProgress(partialPlayer)[0] == 0 && !current.isComplete(partialPlayer));
+            check("replacing target preserves completion and claim on reload=" + reload,
+                current.isComplete(PLAYER) && claimed(current));
+        }
     }
 
     @SuppressWarnings("unchecked")

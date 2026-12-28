@@ -41,20 +41,20 @@
         "0:10": {
           "Count:3": 1,
           "Damage:2": 0,
-          "OreDict:8": "",
-          "id:8": "gtsr:AbyssalObsessionBucket"
+          "id:8": "gtsr:AbyssalObsessionBucket",
+          "OreDict:8": ""
         },
         "1:10": {
-          "Count:3": 64,
-          "Damage:2": 0,
-          "OreDict:8": "",
-          "id:8": "gtsr:ProsperityStone"
+          "Count:3": 3,
+          "Damage:2": 6,
+          "id:8": "TConstruct:materials",
+          "OreDict:8": ""
         },
         "2:10": {
           "Count:3": 10,
           "Damage:2": 0,
-          "OreDict:8": "",
-          "id:8": "dreamcraft:CoinChemistI"
+          "id:8": "dreamcraft:CoinChemistI",
+          "OreDict:8": ""
         }
       }
     }

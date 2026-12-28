@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "§cOnce a recipe starts, even unrelated fluids in the input hatches are drained.§r\n\nUse dedicated §3fuel buffers§r and keep the ratios shown in NEI. Increase all feeds together when you need more power.",
+      "desc:8": "Stock §3Combustion Promoter§r for the default presets. The terminal lists oxidizer, promoter and any special fluid §6per 100 parts of fuel§r. Excess additives stay in the hatches.\n\nIf the core will not start, check the actual fuel ratios and look for stray fuels.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -55,8 +55,18 @@
   },
   "tasks:9": {
     "0:10": {
+      "autoConsume:1": 0,
+      "consume:1": 0,
+      "groupDetect:1": 0,
+      "ignoreNBT:1": 0,
       "index:3": 0,
-      "taskID:8": "bq_standard:checkbox"
+      "requiredFluids:9": {
+        "0:10": {
+          "Amount:3": 1000,
+          "FluidName:8": "combustionpromotor"
+        }
+      },
+      "taskID:8": "bq_standard:fluid"
     }
   }
 }

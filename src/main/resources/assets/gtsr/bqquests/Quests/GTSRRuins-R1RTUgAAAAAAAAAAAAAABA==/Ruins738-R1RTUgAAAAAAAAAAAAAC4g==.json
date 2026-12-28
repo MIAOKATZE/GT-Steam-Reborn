@@ -1,0 +1,57 @@
+{
+  "preRequisites:9": {
+    "0:10": {
+      "questIDHigh:4": 5139824686389002240,
+      "questIDLow:4": 734
+    }
+  },
+  "properties:10": {
+    "betterquesting:10": {
+      "autoClaim:1": 0,
+      "countAsQuest:1": 1,
+      "desc:8": "At a completed project, §6stand upright and right-click the central starter§r to see which witnesses you're missing.\n\nBring those items back and use the starter again while standing. Make several trips if you like, or borrow a friend's relics. §2You keep every item.§r Once you've recorded all fifteen, the final chapter is yours.",
+      "globalShare:1": 0,
+      "icon:10": {
+        "Count:3": 1,
+        "Damage:2": 0,
+        "OreDict:8": "",
+        "id:8": "gtsr:ProsperityHistory"
+      },
+      "isMain:1": 0,
+      "isSilent:1": 0,
+      "lockedProgress:1": 0,
+      "name:8": "Personal Witness Records",
+      "questLogic:8": "AND",
+      "repeatTime:3": -1,
+      "simultaneous:1": 0,
+      "snd_complete:8": "random.levelup",
+      "snd_update:8": "random.levelup",
+      "taskLogic:8": "AND",
+      "visibility:8": "NORMAL"
+    }
+  },
+  "questIDHigh:4": 5139824686389002240,
+  "questIDLow:4": 738,
+  "rewards:9": {},
+  "tasks:9": {
+    "0:10": {
+      "taskID:8": "bq_standard:interact_item",
+      "index:3": 0,
+      "item:10": {},
+      "block:10": {
+        "blockID:8": "gtsr:fiction_starter",
+        "meta:3": -1,
+        "amount:3": 1,
+        "oreDict:8": "",
+        "nbt:10": {
+          "nodeId:8": "core-story-reading"
+        }
+      },
+      "ignoreNbt:1": 1,
+      "partialMatch:1": 1,
+      "requiredUses:3": 1,
+      "onInteract:1": 1,
+      "onHit:1": 0
+    }
+  }
+}

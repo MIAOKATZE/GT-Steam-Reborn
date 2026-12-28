@@ -65,15 +65,21 @@
       "consume:1": 0,
       "groupDetect:1": 0,
       "ignoreNBT:1": 1,
-      "index:3": 0,
+      "index:3": 1,
       "partialMatch:1": 1,
       "requireOnlyOneItem:1": 0,
       "requiredItems:9": {
         "0:10": {
           "Count:3": 1,
-          "Damage:2": 14916,
+          "Damage:2": 0,
+          "id:8": "gtsr:HubTerminal",
+          "OreDict:8": ""
+        },
+        "1:10": {
+          "Count:3": 1,
+          "Damage:2": 0,
           "OreDict:8": "",
-          "id:8": "gregtech:gt.blockmachines"
+          "id:8": "gtsr:SteamEntangledSingularity"
         }
       },
       "taskID:8": "bq_standard:retrieval"

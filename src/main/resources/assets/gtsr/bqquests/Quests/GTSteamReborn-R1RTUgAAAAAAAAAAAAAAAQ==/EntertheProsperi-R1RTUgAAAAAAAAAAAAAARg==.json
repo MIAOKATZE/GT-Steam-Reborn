@@ -43,22 +43,34 @@
       "ignoreDisabled:1": 0,
       "rewards:9": {
         "0:10": {
-          "Count:3": 16,
+          "Count:3": 32,
           "Damage:2": 0,
-          "OreDict:8": "",
-          "id:8": "minecraft:bucket"
+          "id:8": "IC2:itemFluidCell",
+          "OreDict:8": ""
         },
         "1:10": {
-          "Count:3": 16,
-          "Damage:2": 300,
-          "OreDict:8": "",
-          "id:8": "gregtech:gt.blockframes"
+          "Count:3": 1,
+          "Damage:2": 0,
+          "id:8": "minecraft:bucket",
+          "OreDict:8": ""
         },
         "2:10": {
+          "Count:3": 2,
+          "Damage:2": 14709,
+          "id:8": "gregtech:gt.blockmachines",
+          "OreDict:8": ""
+        },
+        "3:10": {
+          "Count:3": 16,
+          "Damage:2": 300,
+          "id:8": "gregtech:gt.blockframes",
+          "OreDict:8": ""
+        },
+        "4:10": {
           "Count:3": 10,
           "Damage:2": 0,
-          "OreDict:8": "",
-          "id:8": "dreamcraft:CoinChemistI"
+          "id:8": "dreamcraft:CoinChemistI",
+          "OreDict:8": ""
         }
       }
     }

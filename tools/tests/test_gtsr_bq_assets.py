@@ -25,14 +25,25 @@ class ReviewedPackTests(unittest.TestCase):
         cls.workspace = BqWorkspaces
         cls.source = adapter.REPO_ROOT / "src/main/resources"
         cls.index_path = "assets/gtsr/bqquests/index.json"
-        cls.line = json.loads((cls.source / cls.index_path).read_bytes())["questLines"][0]
+        cls.lines = json.loads((cls.source / cls.index_path).read_bytes())["questLines"]
         cls.paths = {}
-        for entry in cls.line["entries"]:
-            path = cls.source / entry["questFile"]
-            cls.paths[json.loads(path.read_bytes())["questIDLow:4"]] = path
+        cls.chapters = {}
+        for line in cls.lines:
+            ids = cls.chapters[line["idLow"]] = set()
+            for entry in line["entries"]:
+                path = cls.source / entry["questFile"]
+                seq = json.loads(path.read_bytes())["questIDLow:4"]
+                ids.add(seq)
+                cls.paths[seq] = path
 
     def quest(self, seq):
         return json.loads(self.paths[seq].read_bytes())
+
+    def single_target(self, seq):
+        task, = self.quest(seq)["tasks:9"].values()
+        self.assertEqual("bq_standard:retrieval", task["taskID:8"], seq)
+        stack, = task["requiredItems:9"].values()
+        return stack["id:8"], stack["Damage:2"], stack["Count:3"]
 
     def test_native_roundtrip_preserves_all_resources_and_locale_bytes(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -43,28 +54,43 @@ class ReviewedPackTests(unittest.TestCase):
             self.verifier["verify"](self.source, Path(tmp) / "copy", "gtsr")
 
     def test_all_chapters_have_native_rewards_and_nonconsuming_targets(self):
-        lines = json.loads((self.source / self.index_path).read_bytes())["questLines"]
-        self.assertEqual([(1, 106), (2, 225), (3, 96)],
-                         [(line["idLow"], len(line["entries"])) for line in lines])
+        self.assertEqual([(1, 900, 110), (4, 901, 40), (3, 902, 96), (2, 903, 225)],
+                         [(line["idLow"], line["orderIndex"], len(line["entries"])) for line in self.lines])
+        self.assertEqual({adapter.LINE_HIGH}, {line["idHigh"] for line in self.lines})
+        guides = {1, 6, 22, 24, 39, 40, 83, 115, 706, 732, 733, 736}
+        unpaid = guides | {710, 721, 723, 725, 727, 738}
+        no_coins = unpaid | {735, 739, 753, 757, 758, 759}
         coins = {"dreamcraft:CoinChemist" + suffix for suffix in ("", "I", "II", "III", "IV")}
         recipes = json.loads((self.source / "assets/gtsr/isotope/recipes.json").read_bytes())
         nanites = {(r["outputs"][0]["key"], r["outputs"][0]["meta"]): r["outputs"]
                    for r in recipes if r["map"] == "nanoForgeRecipes"}
         self.assertEqual(len(nanites), 12)
         used = set()
-        for line in lines:
+        for line in self.lines:
             for entry in line["entries"]:
                 quest = json.loads((self.source / entry["questFile"]).read_bytes())
                 seq = quest["questIDLow:4"]
                 self.assertNotIn(seq, used)
                 used.add(seq)
+                tasks = quest["tasks:9"]
+                self.assertTrue(tasks, seq)
+                for task in tasks.values():
+                    kind = task["taskID:8"]
+                    self.assertEqual(seq in guides, kind == "bq_standard:checkbox", seq)
+                    if kind in ("bq_standard:fluid", "bq_standard:retrieval"):
+                        self.assertEqual((0, 0), (task["consume:1"], task["autoConsume:1"]), seq)
+                        key = "requiredFluids:9" if kind == "bq_standard:fluid" else "requiredItems:9"
+                        self.assertTrue(task[key], seq)
                 rewards = quest["rewards:9"]
+                self.assertEqual(seq not in unpaid, bool(rewards), seq)
                 self.assertEqual(list(range(len(rewards))), sorted(r["index:3"] for r in rewards.values()))
-                stacks = [s for r in rewards.values() for s in r.get("rewards:9", {}).values()]
-                paid = [s for s in stacks if s["id:8"] in coins]
-                self.assertEqual(1, len(paid), seq)
-                self.assertGreater(paid[0]["Count:3"], 0)
-                self.assertTrue(len(stacks) > 1 or seq == 79, seq)
+                fixed = [s for r in rewards.values() for s in r.get("rewards:9", {}).values()]
+                choices = [s for r in rewards.values() for s in r.get("choices:9", {}).values()]
+                self.assertFalse(any(s["id:8"] in coins for s in choices), seq)
+                self.assertEqual(0 if seq in no_coins else 1, sum(s["id:8"] in coins for s in fixed), seq)
+                stacks = fixed + choices
+                if rewards and seq not in (753, 757, 758):
+                    self.assertGreater(len(stacks), 1, seq)
                 self.assertTrue(all(1 <= s["Count:3"] <= 64 for s in stacks), seq)
                 if 614 <= seq <= 625:
                     target = quest["tasks:9"]["0:10"]["requiredItems:9"]["0:10"]
@@ -77,6 +103,9 @@ class ReviewedPackTests(unittest.TestCase):
                     self.assertEqual("AND", quest["properties:10"]["betterquesting:10"]["questLogic:8"])
                 for s in stacks:
                     if s["id:8"] == "IC2:itemFluidCell":
+                        if seq in (70, 112):
+                            self.assertNotIn("tag:10", s)
+                            continue
                         fluid = s["tag:10"]["Fluid:10"]
                         self.assertEqual(1000, fluid["Amount:3"])
                         self.assertTrue(fluid["FluidName:8"])
@@ -88,8 +117,7 @@ class ReviewedPackTests(unittest.TestCase):
 
     def test_isotope_chapter_is_connected_without_cross_chapter_links(self):
         # BQ only draws arrows between tasks visible on the same page.
-        lines = json.loads((self.source / self.index_path).read_bytes())["questLines"]
-        line = next(row for row in lines if row["idLow"] == 2)
+        line = next(row for row in self.lines if row["idLow"] == 2)
         positions, parents = {}, {}
         for entry in line["entries"]:
             box = json.loads((self.source / entry["entryFile"]).read_bytes())
@@ -118,10 +146,12 @@ class ReviewedPackTests(unittest.TestCase):
             self.assertTrue(parents[seq] & positions.keys(), seq)
 
     def test_reviewed_edges(self):
-        self.assertEqual(set(range(1, 109)) - {66, 105}, set(self.paths))
-        self.assertEqual(adapter.LINE_HIGH, self.line["idHigh"])
-        self.assertEqual(1, self.line["idLow"])
-        self.assertEqual(900, self.line["orderIndex"])
+        self.assertEqual((set(range(1, 109)) - {66, 105}) | {112, 113, 114, 115}, self.chapters[1])
+        for seq in (42, 102):
+            self.assertEqual(("gtsr:HubTerminal", 0, 1), self.single_target(seq))
+        self.assertEqual(("gregtech:gt.blockmachines", 14917, 1), self.single_target(112))
+        self.assertEqual(("gtsr:PortableContainment", 0, 1), self.single_target(113))
+        self.assertEqual(("gtsr:ContainmentAmmo", 0, 1), self.single_target(114))
         cell_ores = []
         for seq in range(71, 77):
             task = self.quest(seq)["tasks:9"]["0:10"]
@@ -146,6 +176,9 @@ class ReviewedPackTests(unittest.TestCase):
         self.assertEqual({"gtsr:MimicAmmo762Pack", "gtsr:MimicAmmo20Pack", "gtsr:MimicAmmo35Pack"},
                          {s["id:8"] for s in choices.values()})
         self.assertTrue(all(s["Count:3"] == 1 for s in choices.values()))
+        mimic, = self.quest(79)["tasks:9"].values()
+        self.assertEqual(1, mimic["requireOnlyOneItem:1"])
+        self.assertEqual(choices, mimic["requiredItems:9"])
         self.assertEqual("bq_standard:checkbox", self.quest(83)["tasks:9"]["0:10"]["taskID:8"])
         abyssal = self.quest(84)["tasks:9"]["0:10"]
         self.assertEqual("bq_standard:retrieval", abyssal["taskID:8"])
@@ -153,7 +186,8 @@ class ReviewedPackTests(unittest.TestCase):
         bucket = abyssal["requiredItems:9"]["0:10"]
         self.assertEqual(("gtsr:AbyssalObsessionBucket", 1), (bucket["id:8"], bucket["Count:3"]))
         self.assertEqual([70], [p["questIDLow:4"] for p in self.quest(84)["preRequisites:9"].values()])
-        for seq, prereq in ((83, 40), (68, 83), (77, 83), (67, 33)):
+        for seq, prereq in ((83, 40), (68, 83), (77, 83), (67, 33),
+                            (112, 69), (113, 82), (114, 113), (115, 81)):
             self.assertIn(prereq, [p["questIDLow:4"] for p in self.quest(seq)["preRequisites:9"].values()])
         foundry = self.quest(68)
         self.assertEqual("OR", foundry["properties:10"]["betterquesting:10"]["taskLogic:8"])
@@ -178,10 +212,70 @@ class ReviewedPackTests(unittest.TestCase):
     def test_crushing_is_an_active_prerequisite_of_washing(self):
         for target, source in ((51, 101), (62, 51)):
             self.assertEqual([source], [p["questIDLow:4"] for p in self.quest(target)["preRequisites:9"].values()])
+            modules = self.quest(target)["rewards:9"]["0:10"]["rewards:9"].values()
+            self.assertEqual([(48, 1)], [(s["Damage:2"], s["Count:3"]) for s in modules
+                                         if s["id:8"] == "gtsr:ore_integration_module"])
         task = self.quest(51)["tasks:9"]["0:10"]
         self.assertEqual(0, task["consume:1"])
         self.assertEqual([("gtsr:ore_integration_module", 0), ("gtsr:ore_integration_module", 48)],
                          [(item["id:8"], item["Damage:2"]) for item in task["requiredItems:9"].values()])
+
+    def test_replaced_retrievals_do_not_reuse_saved_progress_slots(self):
+        # BetterQuesting restores partial progress by task type and index, not by target stack.
+        for seq in (21, 27, 29, 37, 45, 46, 51, 58, 59, 62, 64, 65):
+            expected = [("bq_standard:retrieval", 1)]
+            if seq == 58:
+                expected.append(("bq_standard:fluid", 2))
+            tasks = self.quest(seq)["tasks:9"]
+            self.assertEqual(expected, [(t["taskID:8"], t["index:3"]) for t in tasks.values()], seq)
+
+    def test_luv_casings_require_the_controller_then_its_product(self):
+        casings = [(n, stack["Count:3"]) for n in self.paths for reward in self.quest(n)["rewards:9"].values()
+                   for stack in reward.get("rewards:9", reward.get("choices:9", {})).values()
+                   if (stack["id:8"], stack["Damage:2"]) == ("gregtech:gt.blockcasings8", 6)]
+        self.assertCountEqual([(63, 32), (64, 32)], casings)
+        for seq, follow_up, meta in ((55, 63, 14915), (56, 64, 14914)):
+            self.assertEqual(("gregtech:gt.blockmachines", meta, 1), self.single_target(seq))
+            parent, = self.quest(follow_up)["preRequisites:9"].values()
+            self.assertEqual((adapter.LINE_HIGH, seq), (parent["questIDHigh:4"], parent["questIDLow:4"]))
+        steam = self.quest(63)
+        self.assertEqual("OR", steam["properties:10"]["betterquesting:10"]["taskLogic:8"])
+        grades = []
+        for task in steam["tasks:9"].values():
+            self.assertEqual("bq_standard:fluid", task["taskID:8"])
+            fluid, = task["requiredFluids:9"].values()
+            self.assertEqual(1000, fluid["Amount:3"])
+            grades.append(fluid["FluidName:8"])
+        self.assertCountEqual(["densesteam", "densesuperheatedsteam", "densesupercriticalsteam"], grades)
+        self.assertEqual(("gtsr:CriticalSteamEntangledSingularity", 0, 1), self.single_target(64))
+
+    def test_ruins_witnesses_and_spawners(self):
+        self.assertEqual([70], [p["questIDLow:4"] for p in self.quest(702)["preRequisites:9"].values()])
+        project = self.quest(710)
+        self.assertEqual("AND", project["properties:10"]["betterquesting:10"]["questLogic:8"])
+        self.assertEqual({722, 724, 726}, {p["questIDLow:4"] for p in project["preRequisites:9"].values()})
+        for seq, witness in ((710, 731), (721, 722), (723, 724)):
+            quest = self.quest(seq)
+            self.assertEqual("OR", quest["properties:10"]["betterquesting:10"]["taskLogic:8"])
+            interact, trophy = quest["tasks:9"].values()
+            self.assertEqual("bq_standard:interact_item", interact["taskID:8"])
+            self.assertTrue(interact["block:10"]["nbt:10"])
+            self.assertEqual(self.quest(witness)["tasks:9"]["0:10"]["requiredItems:9"], trophy["requiredItems:9"])
+        self.assertEqual(("gtsr:CausalFragment", 0, 1), self.single_target(734))
+        self.assertEqual(("gtsr:CausalFragment", 0, 2), self.single_target(739))
+        self.assertEqual(("gtsr:DimensionalHeterogeneousCore", 0, 1), self.single_target(737))
+        ordinary = {f"gtsr.EchoDR{n:02}" for n in (1, 3, 4, 9, 11, 12, 14, 15, 17, 18, 20)}
+        for seq, item, key in ((757, "itemSoulVessel", "id:8"), (758, "itemBrokenSpawner", "mobType:8"),
+                               (759, "blockPoweredSpawner", "mobType:8")):
+            task, = self.quest(seq)["tasks:9"].values()
+            self.assertEqual((0, 1, 1), (task["ignoreNBT:1"], task["partialMatch:1"], task["requireOnlyOneItem:1"]))
+            targets = task["requiredItems:9"].values()
+            self.assertEqual({"EnderIO:" + item}, {s["id:8"] for s in targets})
+            self.assertCountEqual(ordinary, [s["tag:10"][key] for s in targets])
+        for seq, levels in ((753, 6), (757, 30), (758, 30)):
+            rewards = self.quest(seq)["rewards:9"].values()
+            self.assertEqual([(1, levels)], [(r["isLevels:1"], r["amount:3"]) for r in rewards
+                                             if r["rewardID:8"] == "bq_standard:xp"])
 
     def candidate(self):
         temp = tempfile.TemporaryDirectory()

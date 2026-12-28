@@ -13,7 +13,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "The pulse core compares §3total heat§r across successive batches. Gradually increasing the heat input raises efficiency, while a sudden drop reduces it.\n\nHigher steam grades can supply more heat. Leave room for the distilled water that returns.",
+      "desc:8": "Fit a §3Critical Output Hatch (ME)§r to return distilled water to the boiler.\n\nThe pulse core compares heat across successive batches. §6Increase the steam feed gradually§r to raise efficiency. A sudden drop in heat reduces it.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -71,8 +71,22 @@
   },
   "tasks:9": {
     "0:10": {
+      "autoConsume:1": 0,
+      "consume:1": 0,
+      "groupDetect:1": 0,
+      "ignoreNBT:1": 1,
       "index:3": 0,
-      "taskID:8": "bq_standard:checkbox"
+      "partialMatch:1": 1,
+      "requireOnlyOneItem:1": 0,
+      "requiredItems:9": {
+        "0:10": {
+          "Count:3": 1,
+          "Damage:2": 14970,
+          "OreDict:8": "",
+          "id:8": "gregtech:gt.blockmachines"
+        }
+      },
+      "taskID:8": "bq_standard:retrieval"
     }
   }
 }

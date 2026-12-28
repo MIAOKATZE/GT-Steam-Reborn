@@ -39,19 +39,13 @@
       "ignoreDisabled:1": 0,
       "rewards:9": {
         "0:10": {
-          "Count:3": 4,
-          "Damage:2": 0,
-          "OreDict:8": "",
-          "id:8": "gtsr:ore_integration_module"
-        },
-        "1:10": {
-          "Count:3": 4,
+          "Count:3": 1,
           "Damage:2": 48,
           "OreDict:8": "",
           "id:8": "gtsr:ore_integration_module"
         },
-        "2:10": {
-          "Count:3": 6,
+        "1:10": {
+          "Count:3": 2,
           "Damage:2": 0,
           "OreDict:8": "",
           "id:8": "dreamcraft:CoinChemistII"

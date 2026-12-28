@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "§4§lA matching batch drains every fluid present in the input hatches.§r\n\nDisconnect unrelated lines and start with a dedicated test tank. Pick a blend in NEI and set §6circuit 2–9§r in the input bus (duplicates work; if circuits conflict or no recipe matches, fluids stay put while you fix it).\n\nEach §520-second§r batch credits power to the controller owner's §2team wireless grid§r.",
+      "desc:8": "Open the §3Multiphase Thermochemical Reaction Core§r with the Machine Terminal. Choose a preset and supply §62 to 7 fuels§r in the listed proportions. NEI has three examples.\n\n§cEach batch uses the entire stock of the selected fuels.§r Try small tanks first. Power reaches the team wireless grid after 20 seconds.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

@@ -1,0 +1,19 @@
+{
+  "properties:10": {
+    "betterquesting:10": {
+      "bg_image:8": "",
+      "bg_size:3": 256,
+      "desc:8": "Keep your §3Survey Compass§r handy. For a boss fight, search for the §6Foundry§r. To catch a bee, take a Soul Vial to the §6Royal Tree§r.\n\nCollect ten witnesses from outpost chests and three from bosses. Take them and your compass to the §3Fiction Expansion Project§r. The last witness is in its west hall.",
+      "icon:10": {
+        "Count:3": 1,
+        "Damage:2": 0,
+        "OreDict:8": "",
+        "id:8": "gtsr:ProsperityRelic_future_city_address_witness"
+      },
+      "name:8": "§3§lGTSR · Prosperity Ruins§r",
+      "visibility:8": "NORMAL"
+    }
+  },
+  "questLineIDHigh:4": 5139824686389002240,
+  "questLineIDLow:4": 4
+}

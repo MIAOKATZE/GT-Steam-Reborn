@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Once you've picked your cache tier, binding is quick: hold a §3cache node§r and §6right-click the hub§r to bind one, or §6Alt + right-click§r to bind the whole stack.\n\nPlace the node at your machine, open the hub with a Machine Terminal, and set it to pull from or push to the hub. §oIf it shows offline, verify both chunks are loaded.§r",
+      "desc:8": "§6Right-click the hub§r with a §3cache node§r before placing it beside the machine. Hold Alt to bind the whole stack.\n\nUse the Machine Terminal on the hub to change the transfer direction. If the node stays offline, check that both chunks are loaded.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -61,8 +61,82 @@
   },
   "tasks:9": {
     "0:10": {
+      "autoConsume:1": 0,
+      "consume:1": 0,
+      "groupDetect:1": 0,
+      "ignoreNBT:1": 0,
       "index:3": 0,
-      "taskID:8": "bq_standard:checkbox"
+      "partialMatch:1": 1,
+      "requireOnlyOneItem:1": 1,
+      "requiredItems:9": {
+        "0:10": {
+          "Count:3": 1,
+          "Damage:2": 14706,
+          "OreDict:8": "",
+          "id:8": "gregtech:gt.blockmachines",
+          "tag:10": {
+            "gtsr.hubPos:10": {
+              "type:8": "steam"
+            }
+          }
+        },
+        "1:10": {
+          "Count:3": 1,
+          "Damage:2": 14707,
+          "OreDict:8": "",
+          "id:8": "gregtech:gt.blockmachines",
+          "tag:10": {
+            "gtsr.hubPos:10": {
+              "type:8": "reinforced_steam"
+            }
+          }
+        },
+        "2:10": {
+          "Count:3": 1,
+          "Damage:2": 14708,
+          "OreDict:8": "",
+          "id:8": "gregtech:gt.blockmachines",
+          "tag:10": {
+            "gtsr.hubPos:10": {
+              "type:8": "overpressure_steam"
+            }
+          }
+        },
+        "3:10": {
+          "Count:3": 1,
+          "Damage:2": 14709,
+          "OreDict:8": "",
+          "id:8": "gregtech:gt.blockmachines",
+          "tag:10": {
+            "gtsr.hubPos:10": {
+              "type:8": "water"
+            }
+          }
+        },
+        "4:10": {
+          "Count:3": 1,
+          "Damage:2": 14710,
+          "OreDict:8": "",
+          "id:8": "gregtech:gt.blockmachines",
+          "tag:10": {
+            "gtsr.hubPos:10": {
+              "type:8": "reinforced_water"
+            }
+          }
+        },
+        "5:10": {
+          "Count:3": 1,
+          "Damage:2": 14711,
+          "OreDict:8": "",
+          "id:8": "gregtech:gt.blockmachines",
+          "tag:10": {
+            "gtsr.hubPos:10": {
+              "type:8": "overpressure_water"
+            }
+          }
+        }
+      },
+      "taskID:8": "bq_standard:retrieval"
     }
   }
 }

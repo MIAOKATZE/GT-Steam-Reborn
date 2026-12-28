@@ -17,6 +17,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -115,7 +116,7 @@ public final class BqQuestInjector {
     private static final String STAMP_FILE_NAME = "gtsr-injected.json";
 
     /** Refresh bundled definitions even when the Mod version matches. */
-    private static final int DEFINITION_REVISION = 12;
+    private static final int DEFINITION_REVISION = 13;
     private static final long MAX_DATABASE_BYTES = 64L * 1024 * 1024;
 
     /** Only this UUID namespace is owned by the bundled pack; shared/foreign quests are not deletions. */
@@ -184,6 +185,7 @@ public final class BqQuestInjector {
             NBTTagCompound chapter = new NBTTagCompound();
             chapter.setString("name", props.getString("name"));
             chapter.setString("desc", props.getString("desc"));
+            chapter.setInteger("order", line.getInteger("order"));
             chapter.setTag("quests", ownedRecords(line.getTagList("quests", 10)));
             chapters.setTag(new UUID(MANAGED_QUEST_HIGH, line.getLong("questLineIDLow")).toString(), chapter);
         }
@@ -244,6 +246,7 @@ public final class BqQuestInjector {
             // A missing/corrupt asset is not an intentional deletion. Resolve and validate the
             // entire pack before changing live definitions, pruning entries, or stamping success.
             Map<String, NBTTagCompound> resources = readDefinitions(lines);
+            Map<UUID, Integer> chapterOrder = new HashMap<>();
             Set<UUID> pruneCandidates = new HashSet<>();
             Set<UUID> progressTargets = new HashSet<>();
             int questCount = 0;
@@ -259,6 +262,7 @@ public final class BqQuestInjector {
                         .getAsJsonObject(),
                     refresh,
                     resources,
+                    chapterOrder,
                     pruneCandidates,
                     progressTargets);
                 questCount += r[0];
@@ -283,7 +287,7 @@ public final class BqQuestInjector {
                 UUID id = new UUID(MANAGED_QUEST_HIGH, definition.getLong("questIDLow"));
                 installCellDetections(QuestDatabase.INSTANCE.get(id), definition);
             }
-            int frontOrdered = applyFrontOrder();
+            int frontOrdered = applyFrontOrder(chapterOrder);
             if (refresh) {
                 NBTTagCompound live = new NBTTagCompound();
                 live.setTag("questDatabase", QuestDatabase.INSTANCE.writeToNBT(new NBTTagList(), null));
@@ -299,7 +303,7 @@ public final class BqQuestInjector {
             SaveLoadHandler.INSTANCE.markDirty();
             GTSteamReborn.LOG.info(
                 "[BQ] 任务注入完成（serverStarted）：任务线总数 {}（线新建 {}），任务新建 {}，跳过 {}，删除 {}，定义刷新 {}{}，"
-                    + "setOrderIndex 落位 {}（清单序位 {} + 前排有序 {}）；新建>0 即疑似被第三方整库重载覆盖后重建",
+                    + "前排任务线 {}；新建>0 即疑似被第三方整库重载覆盖后重建",
                 lines.size(),
                 lineCreatedCount,
                 questCount,
@@ -307,8 +311,6 @@ public final class BqQuestInjector {
                 prunedCount,
                 refreshedCount,
                 refresh ? "（对齐版本 " + Tags.VERSION + "）" : "",
-                lines.size() + frontOrdered,
-                lines.size(),
                 frontOrdered);
         } catch (Throwable t) {
             GTSteamReborn.LOG.error("[BQ] 任务注入失败（不影响 GTSR 主功能）", t);
@@ -380,7 +382,7 @@ public final class BqQuestInjector {
      * @return int[]{本次新建任务数, 本次刷新定义任务数, 本次剪枝删除任务数, 线新建(0/1), 本次跳过任务数}
      */
     private static int[] loadQuestLine(JsonObject lineSpec, boolean refresh, Map<String, NBTTagCompound> resources,
-        Set<UUID> pruneCandidates, Set<UUID> progressTargets) {
+        Map<UUID, Integer> chapterOrder, Set<UUID> pruneCandidates, Set<UUID> progressTargets) {
         UUID lineId = new UUID(
             lineSpec.get("idHigh")
                 .getAsLong(),
@@ -411,7 +413,8 @@ public final class BqQuestInjector {
             line.setProperty(NativeProps.DESC, definition.getProperty(NativeProps.DESC));
         }
         // Existing foreign/custom lines are get-or-create only; do not reorder another pack.
-        if (lineCreated || managedLine) QuestLineDatabase.INSTANCE.setOrderIndex(lineId, orderIndex);
+        if (managedLine) chapterOrder.put(lineId, orderIndex);
+        else if (lineCreated) QuestLineDatabase.INSTANCE.setOrderIndex(lineId, orderIndex);
 
         int created = 0;
         int refreshed = 0;
@@ -487,14 +490,16 @@ public final class BqQuestInjector {
      *
      * @return 实际 setOrderIndex 的线数（计数日志用）
      */
-    private static int applyFrontOrder() {
+    private static int applyFrontOrder(Map<UUID, Integer> chapterOrder) {
         int applied = 0;
-        // Chapter IDs share a pack namespace. Their low bits follow the chapter order in index.json.
+        // UUIDs are permanent save identities. Prefer the manifest order, falling back to UUID for unlisted lines.
+        Comparator<UUID> order = Comparator.<UUID>comparingInt(id -> chapterOrder.getOrDefault(id, Integer.MAX_VALUE))
+            .thenComparing(Comparator.naturalOrder());
         for (long high : FRONT_ORDER_UUID_HIGH) {
             List<UUID> chapters = QuestLineDatabase.INSTANCE.keySet()
                 .stream()
                 .filter(id -> id.getMostSignificantBits() == (high << 32))
-                .sorted()
+                .sorted(order)
                 .collect(Collectors.toList());
             for (UUID chapter : chapters) {
                 QuestLineDatabase.INSTANCE.setOrderIndex(chapter, applied++);

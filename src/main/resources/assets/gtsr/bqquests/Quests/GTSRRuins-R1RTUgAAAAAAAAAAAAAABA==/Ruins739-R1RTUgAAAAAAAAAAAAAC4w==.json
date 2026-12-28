@@ -1,0 +1,87 @@
+{
+  "preRequisites:9": {
+    "0:10": {
+      "questIDHigh:4": 5139824686389002240,
+      "questIDLow:4": 734
+    }
+  },
+  "properties:10": {
+    "betterquesting:10": {
+      "autoClaim:1": 0,
+      "countAsQuest:1": 1,
+      "desc:8": "Keep your first §3Causal Fragment§r and collect a second one. At the completed project, §6sneak and right-click the starter§r with an empty hand.\n\n§cWarn everyone in the dimension first!§r The curse and lockdown return and everyone is pulled back. Witnesses stay in place and looted chests stay empty.",
+      "globalShare:1": 0,
+      "icon:10": {
+        "Count:3": 1,
+        "Damage:2": 0,
+        "OreDict:8": "",
+        "id:8": "gtsr:ProsperityRelic_cracked_sighting_lens"
+      },
+      "isMain:1": 0,
+      "isSilent:1": 0,
+      "lockedProgress:1": 0,
+      "name:8": "Challenging the Observer Again",
+      "questLogic:8": "AND",
+      "repeatTime:3": -1,
+      "simultaneous:1": 0,
+      "snd_complete:8": "random.levelup",
+      "snd_update:8": "random.levelup",
+      "taskLogic:8": "AND",
+      "visibility:8": "NORMAL"
+    }
+  },
+  "questIDHigh:4": 5139824686389002240,
+  "questIDLow:4": 739,
+  "rewards:9": {
+    "0:10": {
+      "index:3": 0,
+      "rewardID:8": "bq_standard:choice",
+      "choices:9": {
+        "0:10": {
+          "Count:3": 1,
+          "Damage:2": 0,
+          "id:8": "gtsr:Ammo762Pack",
+          "OreDict:8": ""
+        },
+        "1:10": {
+          "Count:3": 1,
+          "Damage:2": 0,
+          "id:8": "gtsr:Ammo20Pack",
+          "OreDict:8": ""
+        },
+        "2:10": {
+          "Count:3": 1,
+          "Damage:2": 0,
+          "id:8": "gtsr:Ammo35Pack",
+          "OreDict:8": ""
+        },
+        "3:10": {
+          "Count:3": 4,
+          "Damage:2": 0,
+          "id:8": "gtsr:ContainmentAmmo",
+          "OreDict:8": ""
+        }
+      }
+    }
+  },
+  "tasks:9": {
+    "0:10": {
+      "autoConsume:1": 0,
+      "consume:1": 0,
+      "groupDetect:1": 0,
+      "ignoreNBT:1": 1,
+      "index:3": 0,
+      "partialMatch:1": 1,
+      "requireOnlyOneItem:1": 0,
+      "requiredItems:9": {
+        "0:10": {
+          "Count:3": 2,
+          "Damage:2": 0,
+          "OreDict:8": "",
+          "id:8": "gtsr:CausalFragment"
+        }
+      },
+      "taskID:8": "bq_standard:retrieval"
+    }
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "preRequisites:9": {
+    "0:10": {
+      "questIDHigh:4": 5139824686389002240,
+      "questIDLow:4": 736
+    }
+  },
+  "properties:10": {
+    "betterquesting:10": {
+      "autoClaim:1": 0,
+      "countAsQuest:1": 1,
+      "desc:8": "When the Celestial Court casts Shock Wave, step out of the inner ring, duck back in as the outer ring lights up, then move out once more.\n\nDuring §cConvergence§r, clear the outer ring first. When the floor splits, §6sidestep out of the rifts§r. They keep dealing damage as long as you stand in them. Bring home the §3Dimensional Anomaly Core§r when the Court falls.",
+      "globalShare:1": 0,
+      "icon:10": {
+        "Count:3": 1,
+        "Damage:2": 0,
+        "OreDict:8": "",
+        "id:8": "gtsr:DimensionalHeterogeneousCore"
+      },
+      "isMain:1": 1,
+      "isSilent:1": 0,
+      "lockedProgress:1": 0,
+      "name:8": "The Celestial Court",
+      "questLogic:8": "AND",
+      "repeatTime:3": -1,
+      "simultaneous:1": 0,
+      "snd_complete:8": "random.levelup",
+      "snd_update:8": "random.levelup",
+      "taskLogic:8": "AND",
+      "visibility:8": "NORMAL"
+    }
+  },
+  "questIDHigh:4": 5139824686389002240,
+  "questIDLow:4": 737,
+  "rewards:9": {
+    "0:10": {
+      "index:3": 0,
+      "rewardID:8": "bq_standard:item",
+      "ignoreDisabled:1": 0,
+      "rewards:9": {
+        "0:10": {
+          "Count:3": 1,
+          "Damage:2": 49,
+          "OreDict:8": "",
+          "id:8": "gtsr:ore_integration_module"
+        },
+        "1:10": {
+          "Count:3": 4,
+          "Damage:2": 0,
+          "id:8": "dreamcraft:CoinChemistIII",
+          "OreDict:8": ""
+        }
+      }
+    }
+  },
+  "tasks:9": {
+    "0:10": {
+      "autoConsume:1": 0,
+      "consume:1": 0,
+      "groupDetect:1": 0,
+      "ignoreNBT:1": 1,
+      "index:3": 0,
+      "partialMatch:1": 1,
+      "requireOnlyOneItem:1": 0,
+      "requiredItems:9": {
+        "0:10": {
+          "Count:3": 1,
+          "Damage:2": 0,
+          "OreDict:8": "",
+          "id:8": "gtsr:DimensionalHeterogeneousCore"
+        }
+      },
+      "taskID:8": "bq_standard:retrieval"
+    }
+  }
+}
