@@ -466,11 +466,13 @@ Collect **12 historical relics** across ruins to unlock chronicle chapters and p
   <a href="README/Weapon-LM12.png"><img src="README/Weapon-LM12.png" width="23%" alt="LM12"></a>
   <a href="README/Weapon-T20.png"><img src="README/Weapon-T20.png" width="23%" alt="T20"></a>
   <a href="README/Weapon-QLZ04.png"><img src="README/Weapon-QLZ04.png" width="23%" alt="QLZ04"></a>
-  <a href="README/Weapon-107.png"><img src="README/Weapon-107.png" width="23%" alt="Project 107 Singularity Controller"></a><br>
-  <em>LM12 · T20 · QLZ04 · Project 107 Singularity Controller</em>
+  <a href="README/Weapon-107.png"><img src="README/Weapon-107.png" width="23%" alt="Project 1017 Singularity Controller"></a><br>
+  <em>LM12 · T20 · QLZ04 · Project 1017 Singularity Controller</em>
 </p>
 
-Four multi-mode portable weapons—**LM12 Rotary Machine Gun (LV)**, **T20 Portable Autocannon (MV)**, **QLZ04 Portable Grenade Launcher (HV)**, and **Project 107 Singularity Controller (EV)**—with standard and self-regenerating LuV Mimetic ammo packs, custom HUD telemetry, standard weapon enchantments, and five exclusive singularity enchantments for Project 107.
+All five portable weapons accept **Looting** at the enchanting table or on an anvil. The LM12 Rotary Machine Gun (LV), T20 Portable Autocannon (MV) and QLZ04 Portable Grenade Launcher (HV) also accept **Ammunition Conservation** and one of **Armor Piercing**, **Incendiary** or **Hollow Point**.
+
+The **Project 1017 Singularity Controller (EV)** accepts Destruction, Diffusion, Duration, Tearing and Quenching. The **Project 1225 Nuclear Containment Device (LuV)** accepts Diffusion, Duration and Tearing. Looting is the only shared gun enchantment available to either device. Ammunition Conservation on existing 1017s no longer saves cores.
 
 ---
 

@@ -466,11 +466,13 @@
   <a href="README/Weapon-LM12.png"><img src="README/Weapon-LM12.png" width="23%" alt="LM12 转膛机枪"></a>
   <a href="README/Weapon-T20.png"><img src="README/Weapon-T20.png" width="23%" alt="T20 便携机炮"></a>
   <a href="README/Weapon-QLZ04.png"><img src="README/Weapon-QLZ04.png" width="23%" alt="QLZ04 便携榴弹发射器"></a>
-  <a href="README/Weapon-107.png"><img src="README/Weapon-107.png" width="23%" alt="107工程-奇点控制器"></a><br>
-  <em>LM12 · T20 · QLZ04 · 107 工程-奇点控制器</em>
+  <a href="README/Weapon-107.png"><img src="README/Weapon-107.png" width="23%" alt="1017 工程·奇点控制器"></a><br>
+  <em>LM12 · T20 · QLZ04 · 1017 工程·奇点控制器</em>
 </p>
 
-包含 **LM12 转膛机枪（LV）**、**T20 便携机炮（MV）**、**QLZ04 便携榴弹发射器（HV）** 与 **107 工程-奇点控制器（EV）** 四款多模式便携武器，配套普通/LuV 自恢复拟态弹药包、自定义 HUD 以及穿甲、燃烧、空尖、弹药节约与 107 专属五种奇点附魔（破坏、扩散、持续、撕裂、淬灭）。
+五把便携武器都能在附魔台或铁砧上附加**抢夺**。LM12 转膛机枪（LV）、T20 便携机炮（MV）和 QLZ04 便携榴弹发射器（HV）还可附加**弹药节约**，并从**穿甲、燃烧、空尖**中选一种。
+
+**1017 工程·奇点控制器（EV）** 可附加破坏、扩散、持续、撕裂、淬火。**1225 工程·核约束装置（LuV）** 可附加扩散、持续、撕裂。这两件工程武器的通用附魔仅限抢夺。详见[操作、供弹与附魔](README/FEATURES.md#便携武器操作)。
 
 ---
 
