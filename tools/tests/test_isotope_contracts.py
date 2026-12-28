@@ -372,6 +372,11 @@ class IsotopeContracts(unittest.TestCase):
         for key, spans in original.items():
             self.assertEqual(sorted(windows["activation", key, 0]), spans)
 
+    def test_oxygen_feed_requires_a_circuit_to_avoid_fungal_recipe_overlap(self):
+        feed = next(r for r in read("recipes") if r["id"] == "gtsr:isotope/supply-feed-o2")
+        self.assertEqual([p for p in feed["inputs"] if not p.get("fluid")],
+                         [{"key": "gregtech:gt.integrated_circuit", "amount": 0, "meta": 24}])
+
     def test_isotope_conversions_and_delivery(self):
         rows = read("recipes")
         melts, recoveries, outputs = {}, {}, set()
