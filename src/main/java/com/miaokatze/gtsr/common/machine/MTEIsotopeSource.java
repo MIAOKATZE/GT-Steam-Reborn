@@ -493,8 +493,7 @@ public final class MTEIsotopeSource extends MTEGTSRExtendedPowerMultiBlockBase<M
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
         String casing = casing().getLocalizedName();
-        return new MultiblockTooltipBuilder()
-            .beginStructureBlock(9, top() + 2, 9, false)
+        return new MultiblockTooltipBuilder().beginStructureBlock(9, top() + 2, 9, false)
             .addCasing(
                 isProton() ? "238" : "210",
                 StatCollector.translateToLocalFormatted("gtsr.source.casing_slots", casing),

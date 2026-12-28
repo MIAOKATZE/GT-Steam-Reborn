@@ -505,8 +505,7 @@ public final class MTEFluidFuelReactor extends MTEGTSRExtendedPowerMultiBlockBas
 
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
-        return new MultiblockTooltipBuilder()
-            .beginStructureBlock(56, 45, 56, false)
+        return new MultiblockTooltipBuilder().beginStructureBlock(56, 45, 56, false)
             .addMaintenanceHatch("1+", Casings.StableTitaniumMachineCasing.getLocalizedName(), 8)
             .addEnergyHatch("1", "", 1)
             .addInputHatch("1", StatCollector.translateToLocal("gtsr.reactor.feed"), 2)

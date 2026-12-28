@@ -243,8 +243,7 @@ public final class MTEDecayWarehouse extends MTEGTSRExtendedPowerMultiBlockBase<
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
         String casing = RadiationProofMachineCasing.getLocalizedName();
-        return new MultiblockTooltipBuilder()
-            .beginStructureBlock(7, 5, 7, false)
+        return new MultiblockTooltipBuilder().beginStructureBlock(7, 5, 7, false)
             .addController(StatCollector.translateToLocal("gt.mbtt.structure.front_center_2nd_layer"))
             .addCasing("≤91", casing, false)
             .addCasing("44", StatCollector.translateToLocal("gtsr.isotope.casing.0.name"), false)
