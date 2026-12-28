@@ -1,6 +1,7 @@
 package com.miaokatze.gtsr.tools;
 
 import java.io.BufferedOutputStream;
+import java.io.DataInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.AtomicMoveNotSupportedException;
@@ -34,6 +35,10 @@ public final class CompactRuntimeJar {
         Path temporary = Files.createTempFile(archive.getParent(), ".compact-", ".tmp");
         Map<String, byte[]> expected = new LinkedHashMap<>();
         int directories = 0, retained = 0;
+        byte[] buffer = new byte[16384];
+        byte[] compressed = new byte[buffer.length];
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        Deflater measure = new Deflater(Deflater.BEST_COMPRESSION, true);
         try {
             try (ZipFile source = new ZipFile(archive.toFile());
                 JarOutputStream output = new JarOutputStream(new BufferedOutputStream(Files.newOutputStream(temporary)))) {
@@ -56,18 +61,39 @@ public final class CompactRuntimeJar {
                     if (entry.getMethod() == ZipEntry.STORED) copy.setCompressedSize(entry.getSize());
                     if (entry.getExtra() != null) copy.setExtra(entry.getExtra());
                     if (entry.getComment() != null) copy.setComment(entry.getComment());
-                    output.putNextEntry(copy);
-                    MessageDigest digest = MessageDigest.getInstance("SHA-256");
                     try (InputStream input = source.getInputStream(entry)) {
-                        byte[] buffer = new byte[8192];
-                        int count;
-                        while ((count = input.read(buffer)) != -1) {
-                            output.write(buffer, 0, count);
-                            digest.update(buffer, 0, count);
+                        if (entry.getSize() >= 0 && entry.getSize() <= buffer.length) {
+                            int size = (int) entry.getSize();
+                            new DataInputStream(input).readFully(buffer, 0, size);
+                            // A known compressed size saves a 16-byte data descriptor on each small file.
+                            // Keep incompressible textures verbatim. Large streams still pass through just once.
+                            if (copy.getMethod() == ZipEntry.DEFLATED) {
+                                measure.reset();
+                                measure.setInput(buffer, 0, size);
+                                measure.finish();
+                                int length = measure.deflate(compressed);
+                                if (measure.finished() && length < size) {
+                                    copy.setCompressedSize(length);
+                                } else {
+                                    copy.setMethod(ZipEntry.STORED);
+                                    copy.setCompressedSize(size);
+                                }
+                            }
+                            output.putNextEntry(copy);
+                            output.write(buffer, 0, size);
+                            digest.update(buffer, 0, size);
+                        } else {
+                            output.putNextEntry(copy);
+                            int count;
+                            while ((count = input.read(buffer)) != -1) {
+                                output.write(buffer, 0, count);
+                                digest.update(buffer, 0, count);
+                            }
                         }
                     }
                     output.closeEntry();
-                    if (!entry.isDirectory() && expected.put(entry.getName(), digest.digest()) != null) {
+                    byte[] hash = digest.digest();
+                    if (!entry.isDirectory() && expected.put(entry.getName(), hash) != null) {
                         throw new IOException("Duplicate archive file " + entry.getName());
                     }
                 }
@@ -79,9 +105,7 @@ public final class CompactRuntimeJar {
                     ZipEntry entry = entries.nextElement();
                     if (entry.isDirectory()) continue;
                     files++;
-                    MessageDigest digest = MessageDigest.getInstance("SHA-256");
                     try (InputStream input = verified.getInputStream(entry)) {
-                        byte[] buffer = new byte[8192];
                         int count;
                         while ((count = input.read(buffer)) != -1) digest.update(buffer, 0, count);
                     }
@@ -100,6 +124,7 @@ public final class CompactRuntimeJar {
                 "Verified runtime archive " + archive.getFileName() + ": files=" + expected.size() + " dirs="
                     + directories + "->" + retained + " bytes=" + before + "->" + Files.size(archive));
         } finally {
+            measure.end();
             Files.deleteIfExists(temporary);
         }
     }
