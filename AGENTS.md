@@ -9,7 +9,7 @@
 ## Hard Boundaries
 - `com.miaokatze.gtsr.api.*`: pure shared API; no `net.minecraft.client.*` or `org.lwjgl.*` (`api.client_import`).
 - Optional deps (`Thaumcraft`, `Botania`, `Angelica`, `waila`, `BetterQuesting`, `Postea`) stay `compileOnly`; reuse `MIAOKATZE-Core`.
-- In-game QA uses MiaoTestLab/README.md (private sibling of plan/), a normal Core + GTSR pair and external probes. Use fresh isolated saves. Keep production free of test dimensions and hooks.
+- Follow MiaoTestLab/README.md (private sibling of plan/). Use normal Core + GTSR and external probes. Scripts hot reload without restarting the client or server. Verify on fresh isolated saves and check cleanup. Keep test dimensions and hooks out of production.
 - Save compatibility: bounded to `>= v2.1.0` (no pre-2.1.0 shims).
 
 ## MiaoModel
