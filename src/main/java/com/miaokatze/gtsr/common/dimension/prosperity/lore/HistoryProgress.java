@@ -422,21 +422,8 @@ public final class HistoryProgress {
             return false;
         }
         ItemStack gift = new ItemStack(relic);
-        if (!player.inventory.addItemStackToInventory(gift)) {
-            net.minecraft.entity.item.EntityItem drop = new net.minecraft.entity.item.EntityItem(
-                player.worldObj,
-                player.posX,
-                player.posY + .3,
-                player.posZ,
-                gift);
-            drop.delayBeforeCanPickup = 10;
-            drop.func_145797_a(player.getCommandSenderName());
-            drop.func_145799_b(player.getCommandSenderName());
-            if (!player.worldObj.spawnEntityInWorld(drop) || drop.isDead
-                || (!player.worldObj.loadedEntityList.contains(drop)
-                    && player.worldObj.getEntityByID(drop.getEntityId()) != drop))
-                return false;
-        }
+        if (!player.inventory.addItemStackToInventory(gift) && LoreRegistry.dropWitness(player, gift) == null)
+            return false;
         grants.add(nonce);
         storeStrings(n, "storyGrants", grants);
         Set<String> relics = strings(n, "relics");

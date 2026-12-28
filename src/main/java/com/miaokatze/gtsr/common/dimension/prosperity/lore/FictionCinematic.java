@@ -266,7 +266,7 @@ public final class FictionCinematic {
         World world = echo.worldObj;
         FictionTimeline timeline = FictionTimeline.get(world);
         FictionBattle battle = timeline.battle;
-        if (battle == null || !battle.owns(echo)) return;
+        if (battle == null || !battle.current(echo) || echo.isEntityAlive()) return;
         // A lethal nuclear strike publishes the death callback before attackEntityFrom returns.
         echo.preventEntitySpawning = false;
         RemasterData data = RemasterData.get(world);

@@ -20,6 +20,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.stats.Achievement;
 import net.minecraft.util.DamageSource;
 import net.minecraftforge.common.AchievementPage;
+import net.minecraftforge.common.util.FakePlayer;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRuins;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
@@ -107,25 +108,37 @@ public final class LoreRegistry {
                 .hasAchievementUnlocked(silentKingDefeated);
     }
 
+    /** Journals do not stack and a compass is only issued when absent. Creative silently deletes overflow. */
+    static boolean insertEntryGift(EntityPlayer player, ItemStack gift) {
+        return player.inventory.getFirstEmptyStack() >= 0 && player.inventory.addItemStackToInventory(gift);
+    }
+
+    /** A refused world drop must leave the witness claim available for a retry. */
+    static EntityItem dropWitness(EntityPlayer player, ItemStack gift) {
+        EntityItem drop = new EntityItem(player.worldObj, player.posX, player.posY + .3, player.posZ, gift);
+        drop.delayBeforeCanPickup = 10;
+        drop.func_145797_a(player.getCommandSenderName());
+        drop.func_145799_b(player.getCommandSenderName());
+        if (!player.worldObj.spawnEntityInWorld(drop) || drop.isDead) return null;
+        if (player.worldObj.getEntityByID(drop.getEntityId()) == drop
+            || player.worldObj.loadedEntityList.contains(drop)) return drop;
+        return null;
+    }
+
     /** Consume the gift marker only after insertion or an owner-tagged drop succeeds. */
     public static boolean giveFirstJournal(EntityPlayer player) {
-        if (player.worldObj.isRemote || !(player.worldObj.provider instanceof WorldProviderProsperityRuins))
-            return false;
+        if (!(player instanceof EntityPlayerMP) || player instanceof FakePlayer
+            || player.worldObj.isRemote
+            || !(player.worldObj.provider instanceof WorldProviderProsperityRuins)
+            || !player.isEntityAlive()) return false;
         NBTTagCompound data = player.getEntityData();
         NBTTagCompound persisted = data.getCompoundTag(EntityPlayer.PERSISTED_NBT_TAG);
         if (persisted.getBoolean(GIFT_KEY)) return false;
         ItemStack gift = new ItemStack(journal);
-        if (!player.inventory.addItemStackToInventory(gift)) {
-            EntityItem drop = player.dropPlayerItemWithRandomChoice(gift, false);
-            if (drop == null || drop.isDead
-                || !(player.worldObj.loadedEntityList.contains(drop)
-                    || player.captureDrops && player.capturedDrops.contains(drop)))
-                return false;
-            drop.func_145797_a(player.getCommandSenderName());
-        }
+        if (!insertEntryGift(player, gift) && dropWitness(player, gift) == null) return false;
         persisted.setBoolean(GIFT_KEY, true);
         data.setTag(EntityPlayer.PERSISTED_NBT_TAG, persisted);
-        if (player instanceof EntityPlayerMP) ((EntityPlayerMP) player).inventoryContainer.detectAndSendChanges();
+        ((EntityPlayerMP) player).inventoryContainer.detectAndSendChanges();
         return true;
     }
 

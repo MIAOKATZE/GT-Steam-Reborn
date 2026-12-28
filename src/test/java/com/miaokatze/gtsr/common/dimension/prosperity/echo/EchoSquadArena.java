@@ -20,6 +20,8 @@ import net.minecraft.entity.DataWatcher;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityList;
 import net.minecraft.entity.SharedMonsterAttributes;
+import net.minecraft.entity.item.EntityItem;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.entity.player.PlayerCapabilities;
@@ -60,6 +62,8 @@ import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEnc
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.TileEntitySealedChest;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionCinematic;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionTimeline;
+import com.miaokatze.gtsr.common.dimension.prosperity.lore.HistoryProgress;
+import com.miaokatze.gtsr.common.dimension.prosperity.lore.ItemProsperityJournal;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.LoreRegistry;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.NavigatorNetwork;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.BranchBeeSpawner;
@@ -75,6 +79,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.remaster.TileRemasterNode;
 import com.miaokatze.gtsr.common.dimension.prosperity.ruins.IslandMegaTree;
 import com.miaokatze.gtsr.common.weapons.EntityWeaponProjectile;
 import com.miaokatze.gtsr.common.weapons.WeaponKind;
+import com.mojang.authlib.GameProfile;
 
 import cpw.mods.fml.common.gameevent.PlayerEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
@@ -144,6 +149,7 @@ final class EchoSquadArena extends WorldServer {
         create().loseSight();
         create().legacyArchive(439);
         create().legacyArchive(440);
+        create().entryGifts();
         create().challenge(true);
         create().challenge(false);
         create().branchBees();
@@ -180,6 +186,55 @@ final class EchoSquadArena extends WorldServer {
         RemasterData.get(this)
             .register(site);
         return site;
+    }
+
+    private void entryGifts() throws Exception {
+        plaza();
+        set(EntityPlayer.class, victim, "field_146106_i", new GameProfile(victim.getUniqueID(), "Witness"));
+        ItemProsperityJournal journal = LoreRegistry.journal;
+        Item compass = LoreRegistry.RELICS.put(NavigatorNetwork.RELIC_ID, Items.compass);
+        try {
+            LoreRegistry.journal = new ItemProsperityJournal();
+            victim.inventory = new InventoryPlayer(victim);
+            victim.inventoryContainer = new ContainerPlayer(victim.inventory, false, victim);
+            victim.capabilities.isCreativeMode = true;
+            for (int i = 0; i < victim.inventory.mainInventory.length; i++)
+                victim.inventory.mainInventory[i] = new ItemStack(Items.book, 64);
+            rejectSpawn = true;
+            check(!LoreRegistry.giveFirstJournal(victim), "a refused overflow drop cannot consume the journal");
+            check(
+                !NavigatorNetwork.giveCompass(victim)
+                    && !HistoryProgress.hasRelicEvidence(victim, NavigatorNetwork.RELIC_ID),
+                "creative overflow cannot invent compass evidence");
+            rejectSpawn = false;
+            check(LoreRegistry.giveFirstJournal(victim) && NavigatorNetwork.giveCompass(victim), "retry entry gifts");
+            check(loadedEntityList.size() == 2, "full inventory receives both physical drops");
+            for (int i = 0; i < 2; i++) {
+                EntityItem drop = (EntityItem) loadedEntityList.get(i);
+                ItemStack gift = drop.getEntityItem();
+                check(
+                    gift.stackSize == 1 && gift.getItem() == (i == 0 ? LoreRegistry.journal : Items.compass)
+                        && victim.getCommandSenderName()
+                            .equals(drop.func_145798_i()),
+                    "one owned entry gift " + i);
+            }
+            victim.capabilities.isCreativeMode = false;
+            victim.inventory.mainInventory[0] = null;
+            check(
+                !LoreRegistry.giveFirstJournal(victim) && !NavigatorNetwork.giveCompass(victim)
+                    && victim.getHeldItem() == null,
+                "a second arrival cannot duplicate a pending gift");
+            ((EntityItem) loadedEntityList.get(1)).setDead();
+            check(
+                NavigatorNetwork.giveCompass(victim) && NavigatorNetwork.holdsCompass(victim)
+                    && !NavigatorNetwork.giveCompass(victim),
+                "lost compass is reissued once");
+        } finally {
+            NavigatorNetwork.resetServerState();
+            LoreRegistry.journal = journal;
+            if (compass == null) LoreRegistry.RELICS.remove(NavigatorNetwork.RELIC_ID);
+            else LoreRegistry.RELICS.put(NavigatorNetwork.RELIC_ID, compass);
+        }
     }
 
     private void legacyArchive(int elapsed) throws Exception {
@@ -486,6 +541,10 @@ final class EchoSquadArena extends WorldServer {
             this);
         encounter.joined(join);
         check(join.isCanceled() && duplicate.isDead, "a duplicate chunk record cannot fork the battle");
+        encounter.victory(new EchoDeathEvent(duplicate, DamageSource.generic));
+        encounter.victory(new EchoDeathEvent(restored, DamageSource.generic));
+        check(timeline.finalScene(victim) != null, "an old copy or unconfirmed death cannot retire the live boss");
+        vaults(site, 0);
         finish(restored);
         check("death_b".equals(restored.getVisualClip()), "restored reactor scar survives an ordinary final blow");
         check(timeline.fighting() && !timeline.worldCompleted(), "a later non-nuclear kill still provokes the court");
@@ -596,6 +655,21 @@ final class EchoSquadArena extends WorldServer {
         timeline.readFromNBT(saved);
         encounter.joined(new net.minecraftforge.event.entity.EntityJoinWorldEvent(body, this));
         check(timeline.finalScene(victim) != null, "the reloaded body publishes a scene to players at the new ring");
+        EntityOldEcho stale = new EntityOldEcho(this);
+        stale.readFromNBT(
+            saved.getCompoundTag("battle")
+                .getCompoundTag("checkpoint"));
+        check(
+            body.getUniqueID()
+                .equals(stale.getUniqueID()),
+            "checkpoint preserves the live UUID");
+        FictionTimeline.recordStrike(stale);
+        NBTTagCompound afterStrike = new NBTTagCompound();
+        timeline.writeToNBT(afterStrike);
+        check(
+            !afterStrike.getCompoundTag("battle")
+                .getBoolean("reactorScar"),
+            "old body cannot provoke the court");
         encounter.victory(new EchoDeathEvent(defeated, DamageSource.generic));
         check(
             !timeline.worldCompleted() && !timeline.blue()
@@ -604,6 +678,11 @@ final class EchoSquadArena extends WorldServer {
             "old deaths cannot remove the new air limit, arena or purple sky after reload");
         arrivalOwnership(encounter);
         finish(body);
+        check(
+            !victim.getEntityData()
+                .getCompoundTag(Target.PERSISTED_NBT_TAG)
+                .hasKey("gtsr.fictionBattle"),
+            "victory releases the returning player's binding");
         check(
             timeline.blue() && timeline.completedAt(data, next.id())
                 && timeline.completedAt(data, first.id())
@@ -617,6 +696,16 @@ final class EchoSquadArena extends WorldServer {
         check(!timeline.worldCompleted() && loadedEntityList.size() == 1, "retry at the second site");
         NBTTagCompound retry = new NBTTagCompound();
         timeline.writeToNBT(retry);
+        encounter.respawn(new PlayerEvent.PlayerRespawnEvent(victim));
+        check(
+            retry.getCompoundTag("battle")
+                .getString("battleId")
+                .equals(
+                    victim.getEntityData()
+                        .getCompoundTag(Target.PERSISTED_NBT_TAG)
+                        .getString("gtsr.fictionBattle")),
+            "respawn during a rematch uses its new binding");
+        encounter.logout(new PlayerEvent.PlayerLoggedOutEvent(victim));
         check(
             !retry.getCompoundTag("battle")
                 .getString("battleId")

@@ -121,6 +121,11 @@ final class FictionBattle {
         return body != null && body.equals(echo.getUniqueID()) && encounter().equals(echo.getEncounterId());
     }
 
+    /** Chunk copies share a UUID. Only the admitted instance can settle this fight or provoke retaliation. */
+    boolean current(EntityOldEcho echo) {
+        return echo == live && owns(echo);
+    }
+
     boolean contains(double px, double py, double pz) {
         return px >= minX && px < maxX + 1 && py >= minY && py < maxY + 1 && pz >= minZ && pz < maxZ + 1;
     }
@@ -158,7 +163,7 @@ final class FictionBattle {
     }
 
     void recordStrike(EntityOldEcho echo) {
-        if (!court && !reactorScar && owns(echo)) {
+        if (!court && !reactorScar && current(echo)) {
             reactorScar = true;
             FictionTimeline.get(echo.worldObj)
                 .markDirty();

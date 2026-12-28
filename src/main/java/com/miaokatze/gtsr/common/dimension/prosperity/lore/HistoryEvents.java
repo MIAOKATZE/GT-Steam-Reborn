@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import net.minecraft.entity.item.EntityItem;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.Item;
@@ -60,6 +59,7 @@ public final class HistoryEvents {
 
     private static boolean valid(EntityPlayer player, World world) {
         return player instanceof EntityPlayerMP && player.worldObj == world
+            && !(player instanceof net.minecraftforge.common.util.FakePlayer)
             && prosperity(world)
             && player.isEntityAlive()
             && !player.capabilities.isCreativeMode;
@@ -259,14 +259,7 @@ public final class HistoryEvents {
         if (foil == null) return false;
         ItemStack gift = new ItemStack(foil);
         if (!player.inventory.addItemStackToInventory(gift)) {
-            EntityItem drop = new EntityItem(player.worldObj, player.posX, player.posY + .3, player.posZ, gift);
-            drop.delayBeforeCanPickup = 10;
-            drop.func_145797_a(player.getCommandSenderName());
-            drop.func_145799_b(player.getCommandSenderName());
-            if (!player.worldObj.spawnEntityInWorld(drop) || drop.isDead
-                || (!player.worldObj.loadedEntityList.contains(drop)
-                    && player.worldObj.getEntityByID(drop.getEntityId()) != drop))
-                return false;
+            if (LoreRegistry.dropWitness(player, gift) == null) return false;
         } else {
             player.inventoryContainer.detectAndSendChanges();
         }

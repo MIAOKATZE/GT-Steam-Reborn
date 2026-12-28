@@ -95,12 +95,9 @@ public final class NavigatorNetwork {
             && pending.getEntityItem() != null
             && pending.getEntityItem().stackSize > 0) return false;
         ItemStack gift = new ItemStack(LoreRegistry.RELICS.get(RELIC_ID));
-        if (!player.inventory.addItemStackToInventory(gift)) {
-            EntityItem drop = new EntityItem(player.worldObj, player.posX, player.posY + .3, player.posZ, gift);
-            drop.delayBeforeCanPickup = 10;
-            drop.func_145797_a(player.getCommandSenderName());
-            drop.func_145799_b(player.getCommandSenderName());
-            if (!player.worldObj.spawnEntityInWorld(drop) || drop.isDead) return false;
+        if (!LoreRegistry.insertEntryGift(player, gift)) {
+            EntityItem drop = LoreRegistry.dropWitness(player, gift);
+            if (drop == null) return false;
             PENDING_GIFTS.put(mp.getUniqueID(), new WeakReference<>(drop));
         }
         HistoryProgress.recordGrantedRelic(player, RELIC_ID);
