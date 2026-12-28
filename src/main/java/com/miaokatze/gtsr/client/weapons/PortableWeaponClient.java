@@ -191,8 +191,6 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
         int shotKind = -1;
         int serial = -1;
         float previousSpinAngle, spinAngle;
-        int previousDrum;
-        long seated = -2;
         float releasePower;
         long releaseStart;
 
@@ -270,16 +268,6 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
         if (state == null || s == null) return 1000;
         float latest = state.shotKind == s.kind ? state.shots.latestAge(state.frame(clock, partial)) * 20 : 1000;
         return Math.min(latest, s.shotAge + state.tick(clock) - state.received + partial);
-    }
-
-    static float drumAngle(EntityPlayer player, float partial) {
-        partial = sample(player, partial);
-        State state = player == null ? null : STATES.get(player.getEntityId());
-        Snapshot s = snapshot(player);
-        if (state == null || s == null) return 0;
-        float elapsed = state.tick(clock) - state.seated + partial;
-        return elapsed < 2 ? WeaponMotion.seatDrum(state.previousDrum, s.magazine, elapsed)
-            : WeaponMotion.drum(s.magazine, shotAge(player, partial));
     }
 
     public static float focusProgress() {
@@ -366,16 +354,6 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
                     || mc.theWorld.getEntityByID(s.entityId) == null) continue;
                 State state = getState(s.entityId);
                 Snapshot prior = state.snapshot;
-                if (s.kind != WeaponKind.QLZ04.id || s.mode != WeaponMode.DRUM
-                    || prior == null
-                    || prior.shotSerial != s.shotSerial) state.seated = -2;
-                else if (prior.kind == s.kind && prior.mode == s.mode
-                    && prior.reloadTicks > 0
-                    && s.magazine > prior.magazine) {
-                        // Only the server knows how many rounds the selected pack actually supplied.
-                        state.previousDrum = prior.magazine;
-                        state.seated = state.tick(clock);
-                    }
                 if (s.kind == WeaponKind.SINGULARITY.id && prior != null
                     && prior.kind == s.kind
                     && prior.mode == s.mode

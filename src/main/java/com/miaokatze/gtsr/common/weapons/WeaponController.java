@@ -43,7 +43,7 @@ public final class WeaponController {
         ItemStack gun;
         ReloadSource reloadPack;
         int slot, reload, reloadDuration, serial, spin, dimension, drawTicks;
-        boolean swappingFeed, closeDrum, spentCell;
+        boolean swappingFeed, spentCell;
         long refreshed, stoppedAt;
         boolean paused, releaseRequired;
         final Trigger trigger = new Trigger(FireMode.AUTO, 1, true);
@@ -75,7 +75,11 @@ public final class WeaponController {
     }
 
     private static Magazine magazine(WeaponKind kind, int mode, NBTTagCompound n) {
-        return new Magazine(WeaponMode.capacity(kind, mode), n.getInteger("magazine"), false);
+        int loaded = n.getInteger("magazine");
+        int capacity = WeaponMode.capacity(kind, mode);
+        // A missing mimic pack can delay a refund. The old rounds can still be fired, never topped up.
+        if (kind == WeaponKind.QLZ04) capacity = Math.max(capacity, Math.min(loaded, WeaponMode.LEGACY_QLZ_CAPACITY));
+        return new Magazine(capacity, loaded, false);
     }
 
     public static int remaining(ItemStack pack) {
@@ -205,7 +209,7 @@ public final class WeaponController {
         s.awaitRelease = awaitRelease;
         s.focusing = s.modeDown = s.switchDown = s.reloadDown = false;
         s.reload = s.spin = s.remoteTicks = s.drawTicks = 0;
-        s.swappingFeed = s.closeDrum = false;
+        s.swappingFeed = false;
         s.reloadPack = null;
     }
 
@@ -271,6 +275,7 @@ public final class WeaponController {
                 s.serial = p.getEntityData()
                     .getInteger("gtsr.weaponShotSerial");
                 sessions.put(p.getUniqueID(), s);
+                if (PortableWeapons.kind(held) == WeaponKind.QLZ04) resizeLauncher(s);
             }
             if (s.paused) resume(s);
             s.refreshed = tick;
@@ -294,8 +299,6 @@ public final class WeaponController {
             s.modeDown = c.switchMode;
             if (c.switchAmmo && !s.switchDown) switchAmmo(s, heldKind);
             s.switchDown = c.switchAmmo;
-            if (s.reload > 0 && c.firing && !s.trigger.held() && WeaponReload.wheel(heldKind, mode(held, heldKind)))
-                s.closeDrum = true;
             if (heldKind == WeaponKind.SINGULARITY && c.firing
                 && !s.trigger.held()
                 && s.remoteProjectile != null
@@ -449,7 +452,7 @@ public final class WeaponController {
         s.reload = 0;
         s.reloadPack = null;
         if (k == WeaponKind.QLZ04)
-            startReload(s, oldMode == WeaponMode.DRUM || mode(s.gun, k) == WeaponMode.DRUM, false);
+            startReload(s, WeaponReload.wheel(k, oldMode) != WeaponReload.wheel(k, mode(s.gun, k)), false);
         s.player.inventoryContainer.detectAndSendChanges();
     }
 
@@ -504,15 +507,29 @@ public final class WeaponController {
         else payment.setInteger("paid", left);
     }
 
+    /** Settle the surplus of an old twelve-round feed once on equip, using the original paid sources. */
+    private void resizeLauncher(Session s) {
+        NBTTagCompound n = data(s.gun);
+        int capacity = WeaponMode.capacity(WeaponKind.QLZ04, mode(s.gun, WeaponKind.QLZ04));
+        if (n.getInteger("magazine") <= capacity) return;
+        int type = n.hasKey("loadedType") ? n.getInteger("loadedType") : selected(s.gun, s.player, WeaponKind.QLZ04);
+        refundTo(s, WeaponKind.QLZ04, type, capacity);
+    }
+
     private boolean refundMagazine(Session s, WeaponKind k, int old) {
+        return refundTo(s, k, old, 0);
+    }
+
+    private boolean refundTo(Session s, WeaponKind k, int old, int keep) {
         NBTTagCompound n = data(s.gun);
         if ((k == WeaponKind.QLZ04 || k == WeaponKind.SINGULARITY) && !readablePayments(n)) return false;
         int paid = n.getInteger("paidMagazine");
-        if (paid > 0 && (k == WeaponKind.QLZ04 || k == WeaponKind.SINGULARITY)) {
+        if (paid > keep && (k == WeaponKind.QLZ04 || k == WeaponKind.SINGULARITY)) {
             NBTTagList payments = magazinePayments(n);
-            while (paid > 0 && payments.tagCount() > 0) {
+            while (paid > keep && payments.tagCount() > 0) {
                 NBTTagCompound payment = payments.getCompoundTagAt(0);
-                int amount = payment.getInteger("paid"), restored = 0;
+                int receipt = payment.getInteger("paid");
+                int amount = Math.min(receipt, paid - keep), restored = 0;
                 if (k == WeaponKind.SINGULARITY) {
                     ItemStack returned = (old == 1
                         ? com.miaokatze.gtsr.common.api.enums.GTSRItemList.CriticalSteamEntangledSingularity
@@ -547,14 +564,15 @@ public final class WeaponController {
                 paid -= restored;
                 n.setInteger("paidMagazine", paid);
                 n.setInteger("magazine", n.getInteger("magazine") - restored);
-                payment.setInteger("paid", amount - restored);
-                if (restored == amount) payments.removeTag(0);
+                payment.setInteger("paid", receipt - restored);
+                if (restored == receipt) payments.removeTag(0);
                 s.player.inventory.markDirty();
                 if (restored < amount) return false;
             }
-            if (paid > 0) return false;
+            if (paid > keep) return false;
         }
-        n.setInteger("magazine", 0);
+        n.setInteger("magazine", keep);
+        if (keep > 0) return true;
         n.setInteger("paidMagazine", 0);
         n.removeTag("magazinePayments");
         n.setString("loadedPack", "");
@@ -593,70 +611,42 @@ public final class WeaponController {
         if (duration == 0) return;
         s.reloadPack = new ReloadSource(k, a);
         s.swappingFeed = swap;
-        s.closeDrum = false;
-        s.reload = s.reloadDuration = duration + WeaponReload.prefix(mode, swap);
+        s.reload = s.reloadDuration = duration;
     }
 
-    /** A drum pays at each detent. A fresh trigger press closes it without buying the next round. */
+    /** Seat the whole feed at one contact. Holding fire never shortens the closing motion. */
     private void advanceReload(Session s, WeaponKind k) {
-        int mode = mode(s.gun, k);
         int elapsed = s.reloadDuration - --s.reload;
-        int prefix = WeaponReload.prefix(mode, s.swappingFeed);
-        boolean wheel = WeaponReload.wheel(k, mode);
         if (s.reload == 0) {
             s.reloadPack = null;
-            s.swappingFeed = s.closeDrum = false;
+            s.swappingFeed = false;
             return;
         }
-        if (s.reloadPack == null) return;
-        if (wheel && s.closeDrum && data(s.gun).getInteger("magazine") > 0) {
-            closeDrum(s, elapsed);
-            return;
-        }
-        if (!WeaponReload.contact(k, mode, s.reloadDuration - prefix, elapsed - prefix)) return;
+        if (s.reloadPack == null || elapsed != WeaponReload.seat(k, s.reloadDuration)) return;
         int type = selected(s.gun, s.player, k);
         ItemStack a = s.reloadPack.resolve(s.player.inventory.mainInventory, k, type);
+        s.reloadPack = null;
+        if (remaining(a) <= 0) return;
         NBTTagCompound n = data(s.gun);
-        boolean success = remaining(a) > 0;
-        if (success && k == WeaponKind.QLZ04) {
-            success = loadMagazine(
-                n,
-                k,
-                a,
-                WeaponEnchantments.level(s.gun, WeaponEnchantments.economy),
-                s.player.getRNG(),
-                wheel ? 1 : WeaponMode.capacity(k, mode));
-            if (success) removeEmpty(s.player, a, k);
-        } else if (success) {
+        if (k == WeaponKind.QLZ04) {
+            if (!loadMagazine(n, k, a, WeaponEnchantments.level(s.gun, WeaponEnchantments.economy), s.player.getRNG()))
+                return;
+            removeEmpty(s.player, a, k);
+        } else {
             data(a).setBoolean("chain", true);
             n.setString("loadedPack", packId(a));
         }
-        if (wheel && (!success || s.closeDrum || remaining(a) == 0 || s.reload <= WeaponReload.CLOSE))
-            closeDrum(s, elapsed);
-        else if (!wheel) s.reloadPack = null;
-        if (!success) return;
         n.setInteger("loadedType", type);
         // Switching away after seating may stop the pose, never skip the latch or action.
-        n.setLong("feedReady", s.player.worldObj.getTotalWorldTime() + (wheel ? WeaponReload.CLOSE : s.reload));
+        n.setLong("feedReady", s.player.worldObj.getTotalWorldTime() + s.reload);
         s.player.inventory.markDirty();
         s.player.inventoryContainer.detectAndSendChanges();
     }
 
-    private static void closeDrum(Session s, int elapsed) {
-        s.reloadPack = null;
-        s.reload = WeaponReload.CLOSE;
-        s.reloadDuration = elapsed + s.reload;
-    }
-
     static boolean loadMagazine(NBTTagCompound n, WeaponKind k, ItemStack source, int economy, Random random) {
-        return loadMagazine(n, k, source, economy, random, Integer.MAX_VALUE);
-    }
-
-    static boolean loadMagazine(NBTTagCompound n, WeaponKind k, ItemStack source, int economy, Random random,
-        int limit) {
-        if (!readablePayments(n) || limit <= 0) return false;
+        if (!readablePayments(n)) return false;
         Magazine chamber = magazine(k, WeaponMode.mode(k, n.getInteger("mode")), n);
-        int accepted = chamber.load(Math.min(limit, units(source, k)));
+        int accepted = chamber.load(units(source, k));
         if (accepted == 0) return false;
         int cost = paidUnits(accepted, economy, random);
         if (k == WeaponKind.SINGULARITY) source.stackSize -= cost;

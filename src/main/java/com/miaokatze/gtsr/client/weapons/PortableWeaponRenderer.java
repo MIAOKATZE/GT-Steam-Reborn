@@ -31,8 +31,8 @@ import com.miaokatze.gtsr.common.weapons.PortableWeapons;
 import com.miaokatze.gtsr.common.weapons.Snapshot;
 import com.miaokatze.gtsr.common.weapons.WeaponController;
 import com.miaokatze.gtsr.common.weapons.WeaponKind;
-import com.miaokatze.gtsr.common.weapons.WeaponMode;
 import com.miaokatze.gtsr.common.weapons.WeaponPose;
+import com.miaokatze.gtsr.common.weapons.WeaponReload;
 import com.miaokatze.miaokatzecore.client.miaomodel.ModelCache;
 
 import cpw.mods.fml.client.registry.RenderingRegistry;
@@ -196,7 +196,8 @@ public final class PortableWeaponRenderer implements IItemRenderer, IResourceMan
         String key = kind.modelKey;
         part(key, "body");
         FeedMotion motion = FeedMotion.sample(kind, state, reload);
-        float fire = WeaponMotion.recoil(kind, PortableWeaponClient.shotAge(player, partial));
+        float age = PortableWeaponClient.shotAge(player, partial);
+        float fire = WeaponMotion.recoil(kind, age);
         GL11.glPushMatrix();
         try {
             if (kind == WeaponKind.LM12) {
@@ -240,52 +241,43 @@ public final class PortableWeaponRenderer implements IItemRenderer, IResourceMan
                 GL11.glPopMatrix();
             }
         }
-        boolean loaded = state == null || state.magazine > 0;
+        int loaded = state != null ? state.magazine : launcher ? 0 : 1;
         if (motion == null) {
-            feed(kind, mode == WeaponMode.DRUM, null, 0, player, partial, fire, loaded);
+            feed(kind, WeaponReload.wheel(kind, mode), null, 0, age, fire, loaded);
             return;
         }
         Vec3 old = motion.outgoing();
-        if (old != null) feed(kind, motion.fromWheel, old, motion.tumble(), player, partial, 0, loaded);
-        if (motion.wheel) {
-            Vec3 carrier = motion.carrier();
-            if (carrier != null) feed(kind, true, carrier, 0, player, partial, 0, true);
-            Vec3 incoming = motion.round();
-            if (incoming != null) {
-                bind("bullet_he");
-                grenade(incoming.xCoord, incoming.yCoord, incoming.zCoord);
-            }
-        } else {
-            Vec3 fresh = motion.incoming();
-            if (fresh != null) feed(kind, false, fresh, motion.cant(), player, partial, 0, true);
-        }
+        if (old != null) feed(kind, motion.fromWheel, old, motion.tumble(), age, 0, loaded);
+        Vec3 fresh = motion.incoming();
+        if (fresh != null) feed(kind, motion.wheel, fresh, motion.cant(), 3, 0, motion.replacementRounds(state));
     }
 
     /** Old and new parts have separate transforms. Never reverse the drop path to insert the replacement. */
-    private static void feed(WeaponKind kind, boolean wheel, Vec3 delta, float angle, EntityPlayer player,
-        float partial, float fire, boolean loaded) {
+    private static void feed(WeaponKind kind, boolean wheel, Vec3 delta, float angle, float shotAge, float fire,
+        int loaded) {
         String key = kind.modelKey;
         GL11.glPushMatrix();
         try {
             if (delta != null) GL11.glTranslated(delta.xCoord, delta.yCoord, delta.zCoord);
             if (angle != 0) {
                 float x = kind == WeaponKind.QLZ04 ? 0 : kind == WeaponKind.LM12 ? -.18F : -.21F;
-                GL11.glTranslatef(x, -.15F, .13F);
+                float y = kind == WeaponKind.QLZ04 ? WeaponMotion.DRUM_Y : -.15F;
+                GL11.glTranslatef(x, y, .13F);
                 GL11.glRotatef(angle, 0, 0, 1);
                 GL11.glRotatef(angle * .47F, 1, 0, 0);
-                GL11.glTranslatef(-x, .15F, -.13F);
+                GL11.glTranslatef(-x, -y, -.13F);
             }
             if (wheel) {
                 part(key, "cradle");
-                float rotation = PortableWeaponClient.drumAngle(player, partial);
+                int chambers = Math.min(8, loaded);
+                float rotation = WeaponMotion.drum(chambers, shotAge);
                 GL11.glTranslatef(0, WeaponMotion.DRUM_Y, 0);
                 GL11.glRotatef(rotation, 0, 0, 1);
                 GL11.glTranslatef(0, -WeaponMotion.DRUM_Y, 0);
                 part(key, "drum");
-                Snapshot state = PortableWeaponClient.snapshot(player);
-                if (state != null && state.mode == WeaponMode.DRUM && state.magazine > 0) {
+                if (chambers > 0) {
                     bind("bullet_he");
-                    for (int slot = 1; slot <= Math.min(8, state.magazine); slot++) {
+                    for (int slot = 1; slot <= chambers; slot++) {
                         double a = slot * (Math.PI / 4);
                         grenade(.145 * Math.sin(a), WeaponMotion.DRUM_Y + .145 * Math.cos(a), .13);
                     }
@@ -293,7 +285,7 @@ public final class PortableWeaponRenderer implements IItemRenderer, IResourceMan
                 }
             } else {
                 part(key, "magazine");
-                if (kind != WeaponKind.QLZ04 && loaded) {
+                if (kind != WeaponKind.QLZ04 && loaded > 0) {
                     float travel = (kind == WeaponKind.T20 ? .024F : .011F) * fire;
                     GL11.glTranslatef(travel, .16F * travel, -.1F);
                     part(key, "belt");

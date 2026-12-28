@@ -153,7 +153,7 @@ class WeaponAmmoTest {
                 String[] rates = switch (kind) {
                     case LM12 -> new String[] { "20", "10" };
                     case T20 -> new String[] { "2.5", "2.5" };
-                    default -> new String[] { "1.67", "1.67", "5" };
+                    default -> new String[] { "5", "1.67", "1.67" };
                 };
                 assertEquals(rates.length, rows.size());
                 for (int i = 0; i < rates.length; i++) {
@@ -172,8 +172,12 @@ class WeaponAmmoTest {
                         rows.get(1)
                             .get(1));
                     assertEquals(
-                        "12",
+                        "6",
                         rows.get(0)
+                            .get(4));
+                    assertEquals(
+                        "8",
+                        rows.get(1)
                             .get(4));
                     assertEquals(
                         "8",
@@ -394,7 +398,7 @@ class WeaponAmmoTest {
         }
     }
 
-    private static boolean refund(ItemStack gun, ItemStack... packs) throws Exception {
+    private static Object sessionWith(ItemStack gun, ItemStack... packs) throws Exception {
         EntityPlayerMP player = allocate(EntityPlayerMP.class);
         player.inventory = new InventoryPlayer(player);
         System.arraycopy(packs, 0, player.inventory.mainInventory, 0, packs.length);
@@ -402,6 +406,12 @@ class WeaponAmmoTest {
         Object state = allocate(session);
         set(state, "gun", gun);
         set(state, "player", player);
+        return state;
+    }
+
+    private static boolean refund(ItemStack gun, ItemStack... packs) throws Exception {
+        Object state = sessionWith(gun, packs);
+        Class<?> session = state.getClass();
         return (boolean) invoke(
             new WeaponController(),
             "refundMagazine",
@@ -409,6 +419,72 @@ class WeaponAmmoTest {
             state,
             WeaponKind.QLZ04,
             0);
+    }
+
+    @Test
+    void oldFeedsReturnOnlySurplusPaidRoundsOnce() throws Exception {
+        WeaponKind kind = WeaponKind.QLZ04;
+        for (int mode = 0; mode < WeaponMode.count(kind); mode++) {
+            int capacity = mode == 0 ? 6 : 8;
+            for (int paid = 0; paid <= 12; paid++) {
+                ItemStack gun = new ItemStack(GUNS[kind.id]);
+                NBTTagCompound n = WeaponController.data(gun);
+                n.setInteger("mode", mode);
+                n.setInteger("magazine", 12);
+                n.setInteger("paidMagazine", paid);
+                n.setInteger("loadedType", 0);
+                ItemStack a = new ItemStack(PortableWeapons.ammo[kind.id], 1, 10);
+                ItemStack b = new ItemStack(a.getItem(), 1, 20);
+                NBTTagList receipts = new NBTTagList();
+                for (ItemStack pack : new ItemStack[] { a, b }) {
+                    String id = pack == a ? "A" : "B";
+                    WeaponController.data(pack)
+                        .setString("id", id);
+                    int amount = pack == a ? Math.min(3, paid) : paid - 3;
+                    if (amount <= 0) continue;
+                    NBTTagCompound payment = new NBTTagCompound();
+                    payment.setString("id", id);
+                    payment.setInteger("paid", amount);
+                    receipts.appendTag(payment);
+                }
+                n.setTag("magazinePayments", receipts);
+                Object state = sessionWith(gun, b, a);
+                for (int i = 0; i < 2; i++) {
+                    invoke(new WeaponController(), "resizeLauncher", new Class<?>[] { state.getClass() }, state);
+                    assertEquals(capacity, n.getInteger("magazine"));
+                    assertEquals(Math.min(capacity, paid), n.getInteger("paidMagazine"));
+                    assertEquals(Math.max(0, paid - capacity), 30 - a.getItemDamage() - b.getItemDamage());
+                }
+                assertTrue(refund(gun, b, a));
+                assertEquals(10 - Math.min(3, paid), a.getItemDamage());
+                assertEquals(20 - Math.max(0, paid - 3), b.getItemDamage());
+            }
+        }
+    }
+
+    @Test
+    void missingMimicCannotSpawnAReplacementOrAcceptMoreRounds() throws Exception {
+        WeaponKind kind = WeaponKind.QLZ04;
+        ItemStack gun = new ItemStack(GUNS[kind.id]);
+        NBTTagCompound n = WeaponController.data(gun);
+        n.setInteger("magazine", 12);
+        n.setInteger("paidMagazine", 12);
+        n.setInteger("loadedType", 1);
+        NBTTagList receipts = new NBTTagList();
+        NBTTagCompound payment = new NBTTagCompound();
+        payment.setInteger("paid", 12);
+        payment.setString("id", "missing");
+        receipts.appendTag(payment);
+        n.setTag("magazinePayments", receipts);
+        ItemStack spare = new ItemStack(MIMIC[kind.id]);
+        Object state = sessionWith(gun, spare);
+        invoke(new WeaponController(), "resizeLauncher", new Class<?>[] { state.getClass() }, state);
+        assertFalse(WeaponController.loadMagazine(n, kind, spare, 0, new Random(1)));
+        Snapshot snap = new Snapshot();
+        WeaponController.inventoryState(snap, new ItemStack[] { spare }, kind, n);
+        assertEquals(12, snap.magazine);
+        assertEquals(12, n.getInteger("paidMagazine"));
+        assertEquals(0, spare.getItemDamage());
     }
 
     @Test

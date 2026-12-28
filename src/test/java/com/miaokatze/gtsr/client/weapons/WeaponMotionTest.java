@@ -24,13 +24,14 @@ class WeaponMotionTest {
     @Test
     void handlingFollowsTheSameClockForLateObserversAndCancelledLoads() {
         for (WeaponKind kind : WeaponKind.values()) {
+            int duration = WeaponReload.duration(kind, WeaponMode.STANDARD, 0, 60);
             Snapshot prior = null;
             ArrayList<String> timeline = new ArrayList<>();
-            for (int age = 0; age <= kind.reloadTicks; age++) {
+            for (int age = 0; age <= duration; age++) {
                 Snapshot s = new Snapshot();
                 s.kind = kind.id;
-                s.reloadDuration = kind.reloadTicks;
-                s.reloadTicks = kind.reloadTicks - age;
+                s.reloadDuration = duration;
+                s.reloadTicks = duration - age;
                 String cue = WeaponMotion.handling(prior, s);
                 if (cue != null) timeline.add(age + "/" + cue);
                 assertNull(WeaponMotion.handling(null, s));
@@ -41,7 +42,7 @@ class WeaponMotionTest {
             String expected = switch (kind) {
                 case LM12 -> "4/magazine_reload 17/feed_out 26/feed_guide 36/feed_seat 46/drum_stop 55/feed_guide 58/drum_stop";
                 case T20 -> "6/magazine_reload 20/feed_out 30/feed_guide 43/feed_seat 54/drum_stop 63/feed_guide 66/drum_stop";
-                case QLZ04 -> "4/magazine_reload 12/feed_out 20/feed_guide 31/feed_seat 37/feed_guide 40/drum_stop";
+                case QLZ04 -> "4/magazine_reload 10/feed_out 17/feed_guide 26/feed_seat";
                 case SINGULARITY, CONTAINMENT -> "";
             };
             assertEquals(expected, String.join(" ", timeline));
@@ -52,18 +53,16 @@ class WeaponMotionTest {
     void theDetentSoundsOnceAtTheEndOfAnActualFortyFiveDegreeStep() {
         Snapshot before = new Snapshot(), now = new Snapshot();
         before.kind = now.kind = WeaponKind.QLZ04.id;
-        before.mode = now.mode = WeaponMode.DRUM;
         before.shotAge = 2;
         now.shotAge = 3;
-        assertEquals("drum_stop", WeaponMotion.handling(before, now));
-        assertNull(WeaponMotion.handling(now, now));
-        before.reloadDuration = now.reloadDuration = 40;
-        before.reloadTicks = 39;
-        now.reloadTicks = 38;
-        assertEquals("drum_stop", WeaponMotion.handling(before, now));
-        assertNull(WeaponMotion.handling(now, now));
-        before.mode = WeaponMode.STANDARD;
         assertNull(WeaponMotion.handling(before, now));
+        for (int mode : new int[] { WeaponMode.ALTERNATE, WeaponMode.DRUM }) {
+            before.mode = now.mode = mode;
+            assertEquals("drum_stop", WeaponMotion.handling(before, now));
+            assertNull(WeaponMotion.handling(now, now));
+            before.mode = WeaponMode.STANDARD;
+            assertNull(WeaponMotion.handling(before, now));
+        }
     }
 
     @Test
@@ -118,40 +117,55 @@ class WeaponMotionTest {
     }
 
     @Test
-    void partialWheelAgreesWithTheServerAndNeverExchangesTheAxle() {
+    void bothDrumModesExchangeAnEntireLoadedAssemblyWithOneSeatSound() {
         WeaponKind k = WeaponKind.QLZ04;
-        for (int missing = 1; missing <= 8; missing++) for (boolean swap : new boolean[] { true, false }) {
-            int prefix = WeaponReload.prefix(2, swap);
-            int duration = WeaponReload.duration(k, 2, 8 - missing, 60) + prefix;
-            for (int i = 0; i < missing; i++) {
-                int contact = 14 + 7 * i + prefix;
-                FeedMotion feed = new FeedMotion(k, 2, swap, duration, contact - .001F);
-                assertTrue(WeaponReload.contact(k, 2, duration - prefix, contact - prefix));
-                assertNull(feed.outgoing());
-                Vec3 local = feed.carrier()
-                    .subtract(feed.round());
-                assertEquals(.145, Math.hypot(local.xCoord, local.yCoord - WeaponMotion.DRUM_Y), 1e-5);
-                assertEquals(.13, local.zCoord, 1e-5);
-                assertEquals(local.xCoord, local.yCoord - WeaponMotion.DRUM_Y, 1e-5);
+        for (int mode : new int[] { WeaponMode.ALTERNATE, WeaponMode.DRUM }) {
+            for (int loaded = 0; loaded < 8; loaded++) {
+                ArrayList<String> timeline = new ArrayList<>();
+                Snapshot prior = null;
+                int duration = WeaponReload.duration(k, mode, loaded, 60);
+                assertEquals(44, duration);
+                for (int age = 0; age < duration; age++) {
+                    Snapshot s = new Snapshot();
+                    s.kind = k.id;
+                    s.mode = mode;
+                    s.reloadDuration = duration;
+                    s.reloadTicks = duration - age;
+                    s.reserve = 60;
+                    s.magazine = age < 31 ? loaded : 8;
+                    String cue = WeaponMotion.handling(prior, s);
+                    if (cue != null) timeline.add(age + "/" + cue);
+                    FeedMotion m = new FeedMotion(k, mode, false, duration, age);
+                    assertTrue(m.fromWheel && m.wheel);
+                    assertEquals(8, m.replacementRounds(s));
+                    if (age == 0) samePoint(Vec3.createVectorHelper(0, 0, 0), m.outgoing());
+                    if (age == 16) assertTrue(m.outgoing().yCoord < 0 && m.tumble() != 0);
+                    assertEquals(age >= 18, m.incoming() != null);
+                    if (age >= 31) samePoint(Vec3.createVectorHelper(0, 0, 0), m.incoming());
+                    prior = s;
+                }
+                assertEquals(
+                    "4/magazine_reload 12/feed_out 20/feed_guide 31/feed_seat 37/feed_guide 40/drum_stop",
+                    String.join(" ", timeline));
             }
-            FeedMotion closed = new FeedMotion(k, 2, swap, duration, duration);
-            samePoint(WeaponMotion.support(k), closed.hand());
-            samePoint(Vec3.createVectorHelper(0, 0, 0), closed.carrier());
-            assertNull(closed.round());
         }
     }
 
     @Test
-    void everyPartialDrumRefillTakesTheShortestDetentPath() {
-        for (int before = 0; before < 8; before++) {
-            for (int after = before + 1; after <= 8; after++) {
-                float start = WeaponMotion.seatDrum(before, after, 0), stop = WeaponMotion.seatDrum(before, after, 2);
-                assertEquals(0, Math.IEEEremainder(start - WeaponMotion.drum(before, 3), 360), 1e-6);
-                assertTrue(Math.abs(start - stop) <= 180);
-                assertEquals(WeaponMotion.drum(after, 3), stop, 1e-6);
-                assertEquals(stop, WeaponMotion.drum(after - 1, 0), 1e-6);
-            }
-        }
+    void theServerSeatReceiptReplacesThePreviewEvenWithReserveLeft() {
+        Snapshot s = new Snapshot();
+        s.mode = WeaponMode.ALTERNATE;
+        s.reloadDuration = 44;
+        s.reloadTicks = 14;
+        s.magazine = 2;
+        s.reserve = 3;
+        FeedMotion m = new FeedMotion(WeaponKind.QLZ04, s.mode, false, 44, 30);
+        assertEquals(5, m.replacementRounds(s));
+        s.reloadTicks = 13;
+        s.magazine = 4;
+        s.reserve = 1;
+        assertEquals(4, m.replacementRounds(s));
+        assertEquals(WeaponMotion.drum(4, 3), WeaponMotion.drum(3, 0), 1e-6);
     }
 
     @Test
@@ -171,11 +185,11 @@ class WeaponMotionTest {
     @Test
     void bothFeedsPassThroughTheFrameEvenWhenTheStockStaysPut() {
         for (WeaponKind kind : new WeaponKind[] { WeaponKind.LM12, WeaponKind.T20, WeaponKind.QLZ04 }) {
-            for (int loaded = 0; loaded <= 1; loaded++) {
-                int duration = WeaponReload.duration(kind, 0, loaded, 100);
-                FeedMotion timing = new FeedMotion(kind, 0, false, duration, 0);
+            for (int mode = 0; mode < WeaponMode.count(kind); mode++) for (int loaded = 0; loaded <= 1; loaded++) {
+                int duration = WeaponReload.duration(kind, mode, loaded, 100);
+                FeedMotion timing = new FeedMotion(kind, mode, false, duration, 0);
                 for (int tick : new int[] { timing.release, timing.seat - 5 }) {
-                    FeedMotion feed = new FeedMotion(kind, 0, false, duration, tick);
+                    FeedMotion feed = new FeedMotion(kind, mode, false, duration, tick);
                     WeaponView view = firstPerson(WeaponMotion.reach(tick / (float) duration));
                     Vec3 palm = view.point(feed.hand());
                     assertTrue(palm.xCoord < 0 && palm.yCoord < -.11);

@@ -7,7 +7,6 @@ import net.minecraft.util.Vec3;
 
 import com.miaokatze.gtsr.common.weapons.Snapshot;
 import com.miaokatze.gtsr.common.weapons.WeaponKind;
-import com.miaokatze.gtsr.common.weapons.WeaponMode;
 import com.miaokatze.gtsr.common.weapons.WeaponPose;
 import com.miaokatze.gtsr.common.weapons.WeaponReload;
 
@@ -52,21 +51,10 @@ final class WeaponMotion {
         }
         if (before.shotSerial != now.shotSerial) return null;
         WeaponKind kind = WeaponKind.fromId(now.kind);
-        if (kind == WeaponKind.QLZ04 && now.mode == WeaponMode.DRUM && now.shotAge == 3 && before.shotAge < 3)
-            return "drum_stop";
+        if (WeaponReload.wheel(kind, now.mode) && now.shotAge == 3 && before.shotAge < 3) return "drum_stop";
         if (now.reloadTicks <= 0 || now.reloadTicks >= before.reloadTicks
             || now.reloadDuration != before.reloadDuration) return null;
         int duration = now.reloadDuration, t = duration - now.reloadTicks;
-        if (WeaponReload.wheel(kind, now.mode)) {
-            int prefix = WeaponReload.prefix(now.mode, now.swappingFeed);
-            if (t < prefix) return t == 8 ? "feed_out" : null;
-            t -= prefix;
-            if (t == 5) return "magazine_reload";
-            if (now.magazine > before.magazine) return "feed_seat";
-            if (t >= WeaponReload.FIRST + 2 && (t - 2) % WeaponReload.STEP == 0 && now.reloadTicks >= 7)
-                return "drum_stop";
-            return now.reloadTicks == 3 ? "feed_guide" : null;
-        }
         if (kind == WeaponKind.SINGULARITY || kind == WeaponKind.CONTAINMENT || kind == null) return null;
         FeedMotion feed = new FeedMotion(kind, now.mode, now.swappingFeed, duration, t);
         if (t == (feed.heavy ? 6 : 4)) return "magazine_reload";
@@ -74,8 +62,8 @@ final class WeaponMotion {
         if (t == feed.fetch + 2) return "feed_guide";
         if (t == feed.seat) return "feed_seat";
         if (!feed.launcher && t == feed.latch - 2) return "drum_stop";
-        if (feed.empty && t == duration - 7) return "feed_guide";
-        if (feed.empty && t == duration - 4) return "drum_stop";
+        if (feed.rack && t == duration - 7) return "feed_guide";
+        if (feed.rack && t == duration - 4) return "drum_stop";
         return null;
     }
 
@@ -92,7 +80,7 @@ final class WeaponMotion {
         return kind == WeaponKind.T20 ? .106F : .093F;
     }
 
-    // Return under spring pressure, well before the next 20 mm or four-tick drum shot.
+    // Return under spring pressure before the next four-tick quick magazine shot.
     static float recoil(WeaponKind kind, float age) {
         if (kind == WeaponKind.LM12) return phase(age, 0, .24F) - phase(age, .24F, 1);
         float end = kind == WeaponKind.T20 ? 3.6F : 3;
@@ -106,12 +94,6 @@ final class WeaponMotion {
 
     static float drum(int remaining, float age) {
         return -45 * (8 - remaining - (remaining < 8 ? 1 - phase(age, .55F, 3) : 0));
-    }
-
-    static float seatDrum(int previous, int remaining, float elapsed) {
-        // An empty wheel already faces the full wheel's first chamber. Use the shortest detent path.
-        int steps = (remaining - previous + 12) % 8 - 4;
-        return drum(remaining, 3) - 45 * steps * (1 - phase(elapsed, 0, 2));
     }
 
     static float reach(float reload) {

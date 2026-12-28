@@ -48,7 +48,7 @@ final class WeaponHud {
 
     static String modeName(WeaponKind kind, int mode) {
         if (kind == WeaponKind.CONTAINMENT) return mode == 0 ? "field" : "beam";
-        if (mode == WeaponMode.STANDARD) return "standard";
+        if (mode == WeaponMode.STANDARD) return kind == WeaponKind.QLZ04 ? "quick" : "standard";
         return switch (kind) {
             case LM12 -> "suppression";
             case T20 -> "airburst";
@@ -127,13 +127,18 @@ final class WeaponHud {
             && rpm(kind, old) == rpm(kind, state);
     }
 
+    static boolean readable(WeaponKind kind, Snapshot state) {
+        if (state == null || state.kind != kind.id || state.mode != WeaponMode.mode(kind, state.mode)) return false;
+        // A legacy box can still hold paid rounds when its original mimic pack is missing.
+        int limit = kind == WeaponKind.QLZ04 && state.mode != WeaponMode.DRUM ? WeaponMode.LEGACY_QLZ_CAPACITY
+            : WeaponMode.capacity(kind, state.mode);
+        return state.magazine >= 0 && state.magazine <= limit
+            && state.reserve >= 0
+            && (state.ammoType == 0 || state.ammoType == 1);
+    }
+
     void update(EntityPlayer player, WeaponKind kind, Snapshot state, long tick) {
-        if (state == null || state.kind != kind.id
-            || state.magazine < 0
-            || state.reserve < 0
-            || state.magazine > WeaponMode.capacity(kind, state.mode)
-            || state.ammoType != 0 && state.ammoType != 1
-            || state.mode != WeaponMode.mode(kind, state.mode)) {
+        if (!readable(kind, state)) {
             clear();
             return;
         }

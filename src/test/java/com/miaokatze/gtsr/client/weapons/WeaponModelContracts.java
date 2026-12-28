@@ -41,7 +41,9 @@ import net.minecraftforge.client.model.obj.GroupObject;
 import net.minecraftforge.client.model.obj.WavefrontObject;
 
 import com.miaokatze.gtsr.common.weapons.WeaponKind;
+import com.miaokatze.gtsr.common.weapons.WeaponMode;
 import com.miaokatze.gtsr.common.weapons.WeaponPose;
+import com.miaokatze.gtsr.common.weapons.WeaponReload;
 import com.miaokatze.miaokatzecore.client.miaomodel.ModelCache;
 
 /** Runs with actual patched Minecraft/Forge classes, replacing only the Tessellator sink for event recording. */
@@ -261,21 +263,29 @@ public final class WeaponModelContracts {
             check(WeaponView.flight(world, world, view, kind, 0, 4) == world, kind + " shot rejoins flight");
         }
         for (WeaponKind kind : new WeaponKind[] { WeaponKind.LM12, WeaponKind.T20, WeaponKind.QLZ04 }) {
-            for (int frame = 0; frame <= kind.reloadTicks * 10; frame++) {
-                FeedMotion motion = new FeedMotion(kind, 0, false, kind.reloadTicks, frame / 10F);
-                Vec3 old = motion.outgoing(), next = motion.incoming();
-                if (old != null && motion.tumble() == 0 && kind == WeaponKind.QLZ04)
-                    check(old.zCoord == 0, "withdraw between seats before turning");
-                if (next != null && motion.tick >= motion.seat)
-                    check(next.lengthVector() < 1e-8, "replacement seats on payment");
-                if (old != null && next != null) check(old.squareDistanceTo(next) > .12, "independent magazine paths");
-                if (motion.tick == kind.reloadTicks)
-                    check(motion.cover() == 0 && motion.bolt() == 0, "latched after reload");
+            for (int mode = 0; mode < WeaponMode.count(kind); mode++) {
+                feedExchange(kind, mode, false);
+                if (kind == WeaponKind.QLZ04) feedExchange(kind, mode, true);
             }
         }
         for (int shots = 1; shots <= 8; shots++) {
             check(WeaponMotion.drum(8 - shots, 0) == WeaponMotion.drum(9 - shots, 3), "continuous indexing");
             check(WeaponMotion.drum(8 - shots, 3) == -45 * shots, "one chamber per shot");
+        }
+    }
+
+    private static void feedExchange(WeaponKind kind, int mode, boolean swap) {
+        int duration = WeaponReload.duration(kind, mode, 0, 60);
+        for (int frame = 0; frame <= duration * 10; frame++) {
+            FeedMotion motion = new FeedMotion(kind, mode, swap, duration, frame / 10F);
+            Vec3 old = motion.outgoing(), next = motion.incoming();
+            check(motion.fromWheel != motion.wheel == swap, "matching outgoing and incoming feed types");
+            if (old != null && motion.tumble() == 0 && kind == WeaponKind.QLZ04)
+                check(old.zCoord == 0, "withdraw between seats before turning");
+            if (next != null && motion.tick >= motion.seat)
+                check(next.lengthVector() < 1e-8 && motion.cant() == 0, "replacement seats on payment");
+            if (old != null && next != null) check(old.squareDistanceTo(next) > .12, "independent magazine paths");
+            if (motion.tick == duration) check(motion.cover() == 0 && motion.bolt() == 0, "latched after reload");
         }
     }
 

@@ -314,10 +314,8 @@ public final class WeaponAuditCommand extends CommandBase {
             reload(kind);
             int shots = 0;
             for (int i = 0; i < 100 && shots == 0; i++) shots += modeStep(true, false, false);
-            int interval = kind == WeaponKind.LM12 ? 16 : 12;
-            require(
-                shots == 1 && capturedState.shotInterval == interval,
-                "mode-switch fixture fires one actual slow shot " + kind);
+            int interval = kind == WeaponKind.LM12 ? 16 : 4;
+            require(shots == 1 && capturedState.shotInterval == interval, "mode-switch fixture fires one shot " + kind);
             long deadline = WeaponController.data(player.getHeldItem())
                 .getLong("nextShot");
             require(modeStep(false, false, true) == 0, "mode switch itself never fires " + kind);
@@ -328,9 +326,9 @@ public final class WeaponAuditCommand extends CommandBase {
                 modeStep(false, false, false);
                 modeStep(false, false, true);
                 require(
-                    capturedState.mode == WeaponMode.DRUM && capturedState.shotInterval == 12
-                        && capturedState.shotCooldown == 9,
-                    "QLZ drum HUD retains standard shot's twelve-tick interval and nine-tick remainder");
+                    capturedState.mode == WeaponMode.DRUM && capturedState.shotInterval == 4
+                        && capturedState.shotCooldown == 1,
+                    "QLZ drum HUD retains quick magazine timing across two switches");
             }
             require(
                 WeaponController.data(player.getHeldItem())
@@ -417,7 +415,7 @@ public final class WeaponAuditCommand extends CommandBase {
         reload(WeaponKind.QLZ04);
         ItemStack gun = player.getHeldItem();
         require(
-            ordinary.getItemDamage() == 12 && WeaponController.data(gun)
+            ordinary.getItemDamage() == 6 && WeaponController.data(gun)
                 .getInteger("ammoType") == 0,
             "QLZ sticky ordinary reload");
         ordinary.setItemDamage(0);
@@ -425,13 +423,13 @@ public final class WeaponAuditCommand extends CommandBase {
         control(false, false, true);
         require(
             ordinary.getItemDamage() == 0 && WeaponController.data(gun)
-                .getInteger("magazine") == 0 && ordinaryReserve(WeaponKind.QLZ04) == reserveBeforeRefund + 12,
-            "QLZ full-pack refund preserves twelve paid ordinary rounds");
-        for (int i = 1; i < 44; i++) control(false, false, false);
+                .getInteger("magazine") == 0 && ordinaryReserve(WeaponKind.QLZ04) == reserveBeforeRefund + 6,
+            "QLZ full-pack refund preserves six paid ordinary rounds");
+        for (int i = 1; i < 36; i++) control(false, false, false);
         require(
-            mimic.getItemDamage() == 12 && WeaponController.data(gun)
-                .getInteger("magazine") == 12,
-            "QLZ V switches to mimic and reloads twelve");
+            mimic.getItemDamage() == 6 && WeaponController.data(gun)
+                .getInteger("magazine") == 6,
+            "QLZ V switches to mimic and reloads six");
         control(false, false, true);
         require(mimic.getItemDamage() == 0, "QLZ paid magazine returned to mimic");
         ordinary = setup(WeaponKind.QLZ04);
@@ -1386,7 +1384,7 @@ public final class WeaponAuditCommand extends CommandBase {
         for (int i = 0; i < k.reloadTicks + 1; i++) tick(false, false);
         require(pack.getItemDamage() == 0, "cancel reload charges nothing " + k);
         reload(k);
-        require(pack.getItemDamage() == (k == WeaponKind.QLZ04 ? 12 : 0), "reload charges only QLZ magazine " + k);
+        require(pack.getItemDamage() == (k == WeaponKind.QLZ04 ? 6 : 0), "reload charges only QLZ magazine " + k);
         int before = pack.getItemDamage();
         reload(k);
         require(pack.getItemDamage() == before, "same pack reload no duplicate fee " + k);
@@ -1400,12 +1398,12 @@ public final class WeaponAuditCommand extends CommandBase {
         reload(k);
         require(restored.getItemDamage() == before, "saved pack reload no duplicate fee " + k);
         List<Integer> firingTicks = new ArrayList<Integer>();
-        int duration = k == WeaponKind.LM12 ? 70 : 30;
+        int duration = k == WeaponKind.LM12 ? 70 : k == WeaponKind.QLZ04 ? 16 : 30;
         for (int i = 1; i <= duration; i++) if (tick(true, false) > 0) firingTicks.add(i);
         require(!firingTicks.isEmpty(), "real firing produces entity " + k);
         if (k == WeaponKind.LM12) require(firingTicks.get(0) == 10, "LM12 reaches spin gate at tick 10");
         else for (int i = 1; i < firingTicks.size(); i++) require(
-            firingTicks.get(i) - firingTicks.get(i - 1) == (k == WeaponKind.T20 ? 8 : 12),
+            firingTicks.get(i) - firingTicks.get(i - 1) == (k == WeaponKind.T20 ? 8 : 4),
             "real shot interval " + k);
         require(
             restored.getItemDamage() == before + (k == WeaponKind.QLZ04 ? 0 : firingTicks.size()),
@@ -1413,9 +1411,9 @@ public final class WeaponAuditCommand extends CommandBase {
         if (k == WeaponKind.QLZ04) {
             int magazine = WeaponController.data(gun)
                 .getInteger("magazine");
-            require(magazine == 12 - firingTicks.size(), "magazine firing debit");
+            require(magazine == 6 - firingTicks.size(), "magazine firing debit");
             reload(k);
-            require(restored.getItemDamage() == 12 + firingTicks.size(), "manual reload charges only missing rounds");
+            require(restored.getItemDamage() == 6 + firingTicks.size(), "manual reload charges only missing rounds");
             ItemStack partial = setup(k);
             partial.setItemDamage(57);
             reload(k);
@@ -1425,12 +1423,12 @@ public final class WeaponAuditCommand extends CommandBase {
                 "partial three rounds no first fee");
             ItemStack all = setup(k);
             int total = 0;
-            for (int cycle = 0; cycle < 5; cycle++) {
+            for (int cycle = 0; cycle < 10; cycle++) {
                 reload(k);
                 int rounds = WeaponController.data(player.getHeldItem())
                     .getInteger("magazine");
-                for (int i = 0; i < 12; i++) tick(false, false);
-                for (int i = 0; i < 1 + (rounds - 1) * 12; i++) total += tick(true, false);
+                for (int i = 0; i < 4; i++) tick(false, false);
+                for (int i = 0; i < 1 + (rounds - 1) * 4; i++) total += tick(true, false);
                 tick(false, false);
             }
             require(
@@ -1683,24 +1681,23 @@ public final class WeaponAuditCommand extends CommandBase {
             int paid = gunData.getInteger("paidMagazine");
             int prior = pack.getItemDamage();
             modeStep(false, false, true);
-            int duration = mode == WeaponMode.DRUM ? 88 : 44;
+            int duration = mode == WeaponMode.STANDARD ? 36 : 44;
             require(
                 capturedState.mode == mode && capturedState.magazine == 0
                     && capturedState.reloadTicks == duration - 1
                     && capturedState.reloadDuration == duration
-                    && capturedState.swappingFeed == (mode != 1),
+                    && capturedState.swappingFeed == (mode != 2),
                 "QLZ C clears magazine and begins reload mode=" + mode);
             require(pack.getItemDamage() == prior - paid, "QLZ mode switch refunds only paid rounds mode=" + mode);
             for (int elapsed = 2; elapsed <= duration; elapsed++) {
                 require(modeStep(false, false, false) == 0, "QLZ mode change never fires");
-                int loaded = mode == WeaponMode.DRUM ? Math.min(8, Math.max(0, 1 + Math.floorDiv(elapsed - 30, 7)))
-                    : elapsed >= 31 ? 12 : 0;
+                int loaded = mode == WeaponMode.STANDARD ? (elapsed >= 26 ? 6 : 0) : (elapsed >= 31 ? 8 : 0);
                 require(
                     capturedState.magazine == loaded && pack.getItemDamage() == spent + loaded
                         && gunData.getInteger("paidMagazine") == loaded,
                     "QLZ seat " + mode + "/" + elapsed);
             }
-            int capacity = mode == 2 ? 8 : 12;
+            int capacity = mode == WeaponMode.STANDARD ? 6 : 8;
             require(
                 capturedState.magazine == capacity && pack.getItemDamage() == spent + capacity,
                 "QLZ actual reload capacity mode=" + mode);
@@ -1714,7 +1711,7 @@ public final class WeaponAuditCommand extends CommandBase {
                 }
             }
             require(
-                second - first == (mode == 2 ? 4 : 12) && !capturedState.overheated,
+                second - first == (mode == WeaponMode.STANDARD ? 4 : 12) && !capturedState.overheated,
                 "QLZ actual mode cadence and heat immunity mode=" + mode);
             clearModeEntities();
             require(
@@ -1751,33 +1748,29 @@ public final class WeaponAuditCommand extends CommandBase {
         ItemStack pack = setup(WeaponKind.QLZ04);
         NBTTagCompound gun = WeaponController.data(player.getHeldItem());
         gun.setInteger("mode", WeaponMode.DRUM);
-        for (int tick = 1; tick <= 28; tick++) {
-            int loaded = tick / 7 - 1;
+        for (int tick = 1; tick <= 44; tick++) {
+            int loaded = tick < 31 ? 0 : 8;
             require(
-                modeStep(false, tick == 1, false) == 0 && capturedState.magazine == Math.max(0, loaded)
-                    && pack.getItemDamage() == capturedState.magazine,
-                "QLZ incremental wheel contact " + tick);
+                modeStep(tick >= 15, tick == 1, false) == 0 && capturedState.magazine == loaded
+                    && pack.getItemDamage() == loaded
+                    && capturedState.reloadTicks == 44 - tick,
+                "QLZ fire cannot interrupt the whole drum exchange " + tick);
         }
-        for (int i = 0; i <= 9; i++) require(
-            modeStep(true, false, false) == 0 && capturedState.reloadTicks == 9 - i
-                && capturedState.magazine == 3
-                && pack.getItemDamage() == 3,
-            "QLZ pressing fire closes the wheel before buying another round");
         require(
-            modeStep(true, false, false) == 1 && capturedState.magazine == 2
-                && gun.getInteger("paidMagazine") == 2
-                && pack.getItemDamage() == 3,
-            "QLZ resumes after closing with the three seated rounds only");
+            modeStep(true, false, false) == 1 && capturedState.magazine == 7
+                && gun.getInteger("paidMagazine") == 7
+                && pack.getItemDamage() == 8,
+            "QLZ resumes with one round spent");
         clearModeEntities();
-        for (int tick = 1; tick <= 14; tick++) modeStep(false, tick == 1, false);
-        require(capturedState.magazine == 3 && pack.getItemDamage() == 4, "QLZ resumes at next empty chamber");
+        for (int tick = 1; tick <= 31; tick++) modeStep(false, tick == 1, false);
+        require(capturedState.magazine == 8 && pack.getItemDamage() == 9, "QLZ replaces only the spent round");
         player.inventory.currentItem = 2;
         controller.serverTick();
         player.inventory.currentItem = 0;
-        for (int i = 0; i < 8; i++) require(modeStep(true, false, false) == 0, "QLZ latch survives a slot swap");
+        for (int i = 0; i < 12; i++) require(modeStep(true, false, false) == 0, "QLZ latch survives a slot swap");
         require(
-            modeStep(true, false, false) == 1 && capturedState.magazine == 2 && pack.getItemDamage() == 4,
-            "QLZ slot swap retains paid chambers without continuing the interrupted reload");
+            modeStep(true, false, false) == 1 && capturedState.magazine == 7 && pack.getItemDamage() == 9,
+            "QLZ slot swap retains the seated drum without charging twice");
         clearModeEntities();
     }
 

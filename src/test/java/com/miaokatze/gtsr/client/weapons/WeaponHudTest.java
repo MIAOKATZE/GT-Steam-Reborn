@@ -139,10 +139,14 @@ class WeaponHudTest {
     void switchingDrumsAndSpinningDownCannotKeepThePreviousRoundsRate() {
         Snapshot state = new Snapshot();
         state.shotInterval = 12;
-        state.mode = WeaponMode.DRUM;
-        assertEquals(300, WeaponHud.rpm(WeaponKind.QLZ04, state));
         state.mode = WeaponMode.STANDARD;
-        assertEquals(100, WeaponHud.rpm(WeaponKind.QLZ04, state));
+        assertEquals(300, WeaponHud.rpm(WeaponKind.QLZ04, state));
+        assertEquals("quick", WeaponHud.modeName(WeaponKind.QLZ04, state.mode));
+        state.shotInterval = 4;
+        for (int mode : new int[] { WeaponMode.ALTERNATE, WeaponMode.DRUM }) {
+            state.mode = mode;
+            assertEquals(100, WeaponHud.rpm(WeaponKind.QLZ04, state));
+        }
         for (int mode = 0; mode <= 1; mode++) {
             state.mode = mode;
             int rate = 0;
@@ -153,6 +157,20 @@ class WeaponHudTest {
                 rate = next;
             }
             assertEquals(mode == 0 ? 1200 : 600, rate);
+        }
+    }
+
+    @Test
+    void legacyRoundsStayVisibleUntilTheyAreFiredOrRefunded() {
+        WeaponKind kind = WeaponKind.QLZ04;
+        Snapshot state = new Snapshot();
+        state.kind = kind.id;
+        for (int mode = 0; mode < WeaponMode.count(kind); mode++) {
+            state.mode = mode;
+            for (int rounds = 0; rounds <= 13; rounds++) {
+                state.magazine = rounds;
+                assertEquals(rounds <= (mode == WeaponMode.DRUM ? 8 : 12), WeaponHud.readable(kind, state));
+            }
         }
     }
 

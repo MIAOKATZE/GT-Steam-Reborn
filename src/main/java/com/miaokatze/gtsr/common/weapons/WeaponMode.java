@@ -10,6 +10,8 @@ public final class WeaponMode {
 
     public static final int DRAW_TICKS = 16, UNSTABLE_TICKS = 60, FRAGMENTS = 30, SPIN_STEP = 2;
 
+    public static final int LEGACY_QLZ_CAPACITY = 12;
+
     private WeaponMode() {}
 
     public static int count(WeaponKind kind) {
@@ -21,12 +23,13 @@ public final class WeaponMode {
     }
 
     public static int capacity(WeaponKind kind, int mode) {
-        return kind == WeaponKind.QLZ04 ? (mode == DRUM ? 8 : 12) : kind == WeaponKind.SINGULARITY ? 1 : kind.capacity;
+        if (kind == WeaponKind.QLZ04) return WeaponReload.wheel(kind, mode) ? 8 : 6;
+        return kind == WeaponKind.SINGULARITY ? 1 : kind.capacity;
     }
 
     public static int interval(WeaponKind kind, int mode) {
         if (kind == WeaponKind.CONTAINMENT && mode == ALTERNATE) return 4;
-        return kind == WeaponKind.QLZ04 && mode == DRUM ? 4 : kind.interval;
+        return kind == WeaponKind.QLZ04 && mode == STANDARD ? 4 : kind.interval;
     }
 
     public static double projectileSpeed(WeaponKind kind, int mode) {
