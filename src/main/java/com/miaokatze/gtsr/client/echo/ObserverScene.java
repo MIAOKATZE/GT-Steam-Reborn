@@ -43,10 +43,20 @@ final class ObserverScene extends BattlefieldScenes.Scene {
                 if (i >= first) {
                     int j = (i - first) % RING;
                     int beat = 1 + (i - first) / RING;
-                    radius = j % 4 == 0 ? ObserverPattern.ringInner(skill, beat) + .36
-                        : ObserverPattern.ringOuter(skill, beat) - .36;
-                    angle = j * Math.PI * 2 / RING;
-                    edge[i] = ObserverClock.contact(skill, beat);
+                    if (skill == ObserverClock.ECLIPSE) {
+                        // Four staggered rows follow the fracture. Keep edge[] sorted for late trackers.
+                        int row = j / 8;
+                        double inner = ObserverPattern.ringInner(skill, beat);
+                        double span = ObserverPattern.ringOuter(skill, beat) - inner;
+                        radius = inner + span * (beat == 1 ? 3.5 - row : row + .5) / 4;
+                        angle = (j % 8) * Math.PI / 4 + (row % 2 == 0 ? -.11 : .11);
+                        edge[i] = ObserverClock.contact(skill, beat) + 1 + 2 * row;
+                    } else {
+                        radius = j % 4 == 0 ? ObserverPattern.ringInner(skill, beat) + .36
+                            : ObserverPattern.ringOuter(skill, beat) - .36;
+                        angle = j * Math.PI * 2 / RING;
+                        edge[i] = ObserverClock.contact(skill, beat);
+                    }
                 } else if (skill == ObserverClock.ECLIPSE) {
                     edge[i] = at + (i / 8) * (ObserverClock.through(skill, 0) - at) / (SWEEP / 8 - 1D);
                     radius = ObserverPattern.outer(edge[i]) - ObserverPattern.DEPTH + .74;
@@ -86,10 +96,11 @@ final class ObserverScene extends BattlefieldScenes.Scene {
             double force = MiaoBlockMotion.pulse(t) * (.78 + .19 * Math.cos(i * 5.13));
             boolean slam = closing && i >= SWEEP;
             double height = slam ? 1.63 : closing ? .94 : .65;
+            double kick = slam && i < SWEEP + RING ? -force : force;
             b.transform.translation(across[i], -.24 + height * force, along[i])
                 .rotateY(bearing[i])
-                .translate(0, 0, (slam ? .73 : closing ? -.38 : .19) * force)
-                .rotateX((slam ? 1.31 : closing ? -.89 : -.57) * force);
+                .translate(0, 0, (slam ? .73 : closing ? -.38 : .19) * kick)
+                .rotateX((slam ? 1.31 : closing ? -.89 : -.57) * kick);
             b.box(RuinBatch.Skin.PAVING, tiles[i], .94, .46, .96, 1, .11 * force);
         }
     }

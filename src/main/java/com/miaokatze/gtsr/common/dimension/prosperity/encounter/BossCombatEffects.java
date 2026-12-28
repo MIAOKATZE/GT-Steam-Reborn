@@ -16,6 +16,12 @@ import com.miaokatze.gtsr.common.util.IndependentDamage;
 /** Shared player damage boundary for active prosperity bosses, including their projectiles. */
 public final class BossCombatEffects {
 
+    private enum Impact {
+        STRIKE,
+        PULSE,
+        ECLIPSE
+    }
+
     private BossCombatEffects() {}
 
     public static boolean isBoss(Entity attacker) {
@@ -61,29 +67,34 @@ public final class BossCombatEffects {
 
     /** Authored encounters specify final pre-mitigation damage. Keep Forge, armour and absorption in the path. */
     public static boolean hitFinal(Entity attacker, EntityPlayer target, DamageSource source, float amount) {
-        return apply(attacker, target, source, amount, false);
+        return apply(attacker, target, source, amount, Impact.STRIKE);
+    }
+
+    /** Only the cutting leaves and the two slams qualify. A simultaneous reflected shot is still a pulse. */
+    public static boolean hitEclipse(EntityOldEcho attacker, EntityPlayer target, float amount) {
+        return attacker.isObserverBattle() && apply(attacker, target, indirectMagic(attacker), amount, Impact.ECLIPSE);
     }
 
     /** An active status can tick through another strike. Neither hit can consume the other's damage. */
     public static boolean pulse(Entity attacker, EntityPlayer target, DamageSource source, float amount) {
-        return apply(attacker, target, source, amount, true);
+        return apply(attacker, target, source, amount, Impact.PULSE);
     }
 
     private static boolean apply(Entity attacker, EntityPlayer target, DamageSource source, float amount,
-        boolean pulse) {
+        Impact impact) {
         if (attacker instanceof EntityEncounterBase actor) {
             EntityEncounterBase owner = actor.battleOwner();
             if (owner == null || owner.hasBattlefield() && !owner.inBattlefield(target)) return false;
         }
         float before = target.getHealth();
-        boolean accepted = pulse ? IndependentDamage.apply(target, source, amount)
+        boolean accepted = impact == Impact.PULSE ? IndependentDamage.apply(target, source, amount)
             : target.attackEntityFrom(source, amount);
         float after = target.getHealth();
         // Absorption, cancellation and invulnerability can accept a hit without costing any actual HP.
         if (isBoss(attacker) && !target.worldObj.isRemote && after < before && after > 0 && target.isEntityAlive()) {
             LifeDisintegrationPotion potion = LifeDisintegrationPotion.instance();
             if (potion == null) throw new IllegalStateException("Life disintegration potion was not registered");
-            potion.lock(target);
+            potion.lock(target, impact == Impact.ECLIPSE);
         }
         return accepted;
     }

@@ -243,7 +243,7 @@ final class ObserverMotion {
         plunge = 6.7 * launch + 3.8 * detach + 7 * crown - 11 * slam;
         depth = -5.3 * detach + 5 * crown - 6 * slam;
         shear = -29 * fold + 22 * (pulse(tick - 134, 5, 12) - pulse(tick - 154, 5, 14));
-        slit = fold;
+        slit = (.52 * detach + .48 * fold) * (1 - slam);
         flash = .48 * detach + .9 * pulse(tick - 60, 6, 11) + 1.2 * slam;
         for (int k = 0; k < page.length; k++) {
             page[k] = 1.7 * pulse(tick - 22 - 4 * k, 19, 21) + .76 * Math.sin(tick * .16 - k) * detach
@@ -349,9 +349,10 @@ final class ObserverMotion {
                     double ring = authored ? 1 : 1.23 - .083 * plate;
                     if (action == ObserverClock.IMPLOSION) ring -= .36 * pulse(frame - 67, 3, 7);
                     if (action == ObserverClock.ECLIPSE) {
-                        ring += .33 * bloom - .56 * fold;
-                        out.translate(0, 0, sign * 4.1 * bloom)
-                            .rotateZ(toRadians(sign * (22 * bloom + 28 * fold)));
+                        ring += .46 * bloom - .28 * fold;
+                        out.translate(0, 0, sign * (6.3 * bloom - 4 * fold))
+                            .rotateZ(toRadians(sign * (37 * bloom + 52 * fold)))
+                            .rotateY(toRadians(sign * (12 * bloom - 16 * fold)));
                     }
                     out.translate(
                         0,

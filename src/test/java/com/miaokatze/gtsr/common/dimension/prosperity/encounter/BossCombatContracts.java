@@ -28,6 +28,7 @@ import net.minecraft.entity.player.PlayerCapabilities;
 import net.minecraft.launchwrapper.Launch;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.potion.Potion;
+import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.util.CombatTracker;
@@ -40,11 +41,14 @@ import net.minecraft.world.WorldServer;
 import net.minecraft.world.storage.WorldInfo;
 import net.minecraftforge.common.ForgeHooks;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 
 import com.miaokatze.gtsr.client.encounter.RoyalSkillVisual;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverClock;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 
@@ -84,6 +88,7 @@ public final class BossCombatContracts {
         scopeAndDamage(potion);
         lifecycle(potion);
         rejectionAndAbsorption(potion);
+        eclipse(potion);
         LakeSourceContracts.verify();
         com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterAdmissionContracts.verify();
         System.out.println("BOSS CONTRACT PASS checks=" + checks() + " scope=isolated-patched-MC-no-game");
@@ -287,6 +292,92 @@ public final class BossCombatContracts {
         } finally {
             minimum.setDouble(SharedMonsterAttributes.maxHealth, originalMinimum);
         }
+    }
+
+    private static void eclipse(LifeDisintegrationPotion potion) throws Exception {
+        EchoAttacker observer = (EchoAttacker) allocate(EchoAttacker.class);
+        observer.kind = EchoKind.DO02;
+        FixturePlayer target = player();
+        observer.worldObj = target.worldObj;
+        check(!BossCombatEffects.hitEclipse(observer, target, 5), "story observer cannot inflict eclipse");
+        observer.battle = true;
+        for (int beat = 0; beat < ObserverClock.count(ObserverClock.ECLIPSE, 4); beat++) {
+            FixturePlayer victim = player();
+            IAttributeInstance health = victim.getEntityAttribute(SharedMonsterAttributes.maxHealth);
+            health.applyModifier(modifier(1, 20, 0));
+            health.applyModifier(modifier(2, .5, 1));
+            AttributeModifier total = modifier(3, .25, 2);
+            health.applyModifier(total);
+            victim.setHealth(225);
+            hit(victim, DamageSource.magic, 1);
+            int damage = ObserverClock.amount(ObserverClock.ECLIPSE, beat);
+            check(BossCombatEffects.hitEclipse(observer, victim, damage), "eclipse contact " + beat);
+            equal(1, victim.getMaxHealth(), "eclipse supersedes ordinary wound and gear");
+            equal(1, victim.getHealth(), "surviving HP clamped on contact");
+            PotionEffect effect = victim.getActivePotionEffect(potion);
+            check(effect.getAmplifier() == 1 && effect.getDuration() == 600, "thirty-second eclipse");
+            health.applyModifier(modifier(4, 40, 0));
+            victim.heal(10);
+            equal(1, victim.getHealth(), "gear and healing cannot bypass eclipse");
+            health.removeModifier(total);
+            tick(victim, 23);
+            equal(1, victim.getMaxHealth(), "unequipping percentage gear keeps one HP ceiling");
+            hit(victim, DamageSource.magic, .125F);
+            check(
+                effect == victim.getActivePotionEffect(potion) && effect.getDuration() == 577,
+                "ordinary wound cannot replace or refresh eclipse");
+            check(BossCombatEffects.hitEclipse(observer, victim, .25F), "repeat eclipse");
+            equal(.5, victim.getHealth(), "refresh cannot grant fractional HP");
+            equal(1, victim.getMaxHealth(), "repeat eclipse keeps its fixed ceiling");
+            equal(
+                4,
+                health.func_111122_c()
+                    .size(),
+                "one modifier across repeated contacts");
+            tick(victim, 599);
+            equal(1, victim.getMaxHealth(), "refresh lasts through tick 599");
+            tick(victim, 1);
+            equal(240, victim.getMaxHealth(), "tick 600 restores current equipment");
+            equal(.5, victim.getHealth(), "expiry does not heal");
+            check(!victim.isPotionActive(potion), "eclipse expired");
+        }
+        equal(100, target.getMaxHealth(), "eclipse isolated per player");
+        target.reject = true;
+        check(!BossCombatEffects.hitEclipse(observer, target, 5), "rejected eclipse");
+        target.reject = false;
+        target.setAbsorptionAmount(5);
+        check(BossCombatEffects.hitEclipse(observer, target, 5), "fully absorbed eclipse accepted");
+        check(!target.isPotionActive(potion), "no eclipse without real damage");
+        HurtCancellation cancellation = new HurtCancellation();
+        cancellation.target = target;
+        MinecraftForge.EVENT_BUS.register(cancellation);
+        try {
+            BossCombatEffects.hitEclipse(observer, target, 5);
+            check(!target.isPotionActive(potion), "Forge cancellation prevents eclipse");
+        } finally {
+            MinecraftForge.EVENT_BUS.unregister(cancellation);
+        }
+        BossCombatEffects.hitEclipse(observer, target, 100);
+        check(!target.isPotionActive(potion) && target.getHealth() == 0, "no eclipse on lethal damage");
+
+        FixturePlayer original = player();
+        BossCombatEffects.hitEclipse(observer, original, 5);
+        tick(original, 24);
+        NBTTagCompound saved = original.getActivePotionEffect(potion)
+            .writeCustomPotionEffectToNBT(new NBTTagCompound());
+        FixturePlayer restored = player();
+        restored.addPotionEffect(PotionEffect.readCustomPotionEffectFromNBT(saved));
+        MinecraftForge.EVENT_BUS.post(new PlayerEvent.Clone(restored, original, false));
+        equal(1, restored.getMaxHealth(), "native effect NBT restores eclipse without the custom cap tag");
+        equal(
+            576,
+            restored.getActivePotionEffect(potion)
+                .getDuration(),
+            "transfer keeps remaining ticks");
+        MinecraftForge.EVENT_BUS.post(new LivingDeathEvent(original, DamageSource.generic));
+        equal(100, original.getMaxHealth(), "death clears eclipse");
+        MinecraftForge.EVENT_BUS.post(new PlayerEvent.Clone(restored, original, true));
+        equal(100, restored.getMaxHealth(), "respawn clears copied eclipse");
     }
 
     private static boolean hit(FixturePlayer target, DamageSource source, float amount) throws Exception {

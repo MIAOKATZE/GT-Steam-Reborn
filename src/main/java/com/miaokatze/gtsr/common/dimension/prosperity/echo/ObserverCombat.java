@@ -384,8 +384,9 @@ public final class ObserverCombat {
                 || !attacker(owner, player)
                 || !mark.sharesFloor(owner.worldObj, player.posX, player.posY, player.posZ)) continue;
             if (continuous) swept.add(player.getUniqueID());
-            BossCombatEffects
-                .hitFinal(owner, player, BossCombatEffects.indirectMagic(owner), ObserverClock.amount(skill, beat));
+            float amount = ObserverClock.amount(skill, beat);
+            if (skill == ObserverClock.ECLIPSE) BossCombatEffects.hitEclipse(owner, player, amount);
+            else BossCombatEffects.hitFinal(owner, player, BossCombatEffects.indirectMagic(owner), amount);
             if (owner.getSkillId() != skill || !owner.isEntityAlive()) return;
         }
     }

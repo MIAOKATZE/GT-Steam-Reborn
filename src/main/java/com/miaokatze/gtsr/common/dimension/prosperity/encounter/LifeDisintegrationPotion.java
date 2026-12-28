@@ -3,6 +3,7 @@
 
 package com.miaokatze.gtsr.common.dimension.prosperity.encounter;
 
+import java.util.Collection;
 import java.util.UUID;
 
 import net.minecraft.entity.EntityLivingBase;
@@ -24,10 +25,12 @@ import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 
-/** A removable, synchronized potion whose cap follows the most recent damaging boss hit. */
+/** Ordinary wounds lock the surviving HP. Eclipse takes priority for its full duration. */
 public final class LifeDisintegrationPotion extends Potion {
 
     public static final int DURATION_TICKS = 60;
+    public static final int ECLIPSE_TICKS = 30 * 20;
+    private static final int ECLIPSE_AMPLIFIER = 1;
     public static final UUID MODIFIER_ID = UUID.fromString("86c9eae5-f2ec-4b16-92ba-1728831d77ea");
     private static final String CAP_KEY = "gtsrLifeDisintegrationCap";
     private static LifeDisintegrationPotion instance;
@@ -76,15 +79,21 @@ public final class LifeDisintegrationPotion extends Potion {
             .register(events);
     }
 
-    /** Called after damage has completed. Replacing the old effect always resets all sixty ticks. */
     public void lock(EntityPlayer player) {
+        lock(player, false);
+    }
+
+    void lock(EntityPlayer player, boolean eclipse) {
         if (player.worldObj.isRemote || !player.isEntityAlive()) return;
         float health = player.getHealth();
         if (!(health > 0) || !Float.isFinite(health)) return;
+        PotionEffect previous = player.getActivePotionEffect(this);
+        if (!eclipse && previous != null && previous.getAmplifier() == ECLIPSE_AMPLIFIER) return;
         player.removePotionEffect(id);
         player.getEntityData()
-            .setFloat(CAP_KEY, health);
-        player.addPotionEffect(new PotionEffect(id, DURATION_TICKS, 0));
+            .setFloat(CAP_KEY, eclipse ? 1F : health);
+        player.addPotionEffect(
+            new PotionEffect(id, eclipse ? ECLIPSE_TICKS : DURATION_TICKS, eclipse ? ECLIPSE_AMPLIFIER : 0));
         // A rejected potion must not leave persistent state or an attribute modifier behind.
         if (!player.isPotionActive(id)) clear(player);
     }
@@ -92,10 +101,6 @@ public final class LifeDisintegrationPotion extends Potion {
     @Override
     public void applyAttributesModifiersToEntity(EntityLivingBase entity, BaseAttributeMap attributes, int amplifier) {
         if (!(entity instanceof EntityPlayer)) return;
-        if (!entity.getEntityData()
-            .hasKey(CAP_KEY))
-            entity.getEntityData()
-                .setFloat(CAP_KEY, entity.getHealth());
         synchronize(entity);
     }
 
@@ -119,7 +124,12 @@ public final class LifeDisintegrationPotion extends Potion {
     public void synchronize(EntityLivingBase entity) {
         if (entity.worldObj.isRemote) return;
         NBTTagCompound data = entity.getEntityData();
-        if (!data.hasKey(CAP_KEY)) data.setFloat(CAP_KEY, entity.getHealth());
+        if (!data.hasKey(CAP_KEY)) {
+            // Vanilla restores active effects independently of Forge's per-player data.
+            PotionEffect effect = entity.getActivePotionEffect(this);
+            boolean eclipse = effect != null && effect.getAmplifier() == ECLIPSE_AMPLIFIER;
+            data.setFloat(CAP_KEY, eclipse ? 1F : entity.getHealth());
+        }
         float cap = data.getFloat(CAP_KEY);
         if (!(cap > 0) || !Float.isFinite(cap)) {
             entity.removePotionEffect(id);
@@ -127,32 +137,38 @@ public final class LifeDisintegrationPotion extends Potion {
             return;
         }
         IAttributeInstance health = entity.getEntityAttribute(SharedMonsterAttributes.maxHealth);
+        AttributeModifier previous = health.getModifier(MODIFIER_ID);
+        // The native attribute instance caches its total. Rebuild only if another modifier moved the ceiling.
+        if (previous == null || entity.getMaxHealth() != cap) adjust(health, previous, cap);
+        // Some packs clamp maxHealth to at least 1; this must never heal a surviving half-HP player.
+        float limit = Math.min(cap, entity.getMaxHealth());
+        if (entity.getHealth() > limit) entity.setHealth(limit);
+    }
+
+    private static void adjust(IAttributeInstance health, AttributeModifier previous, float cap) {
+        Collection<?> modifiers = health.func_111122_c();
         double raw = health.getBaseValue();
-        for (Object value : health.func_111122_c()) {
+        for (Object value : modifiers) {
             AttributeModifier modifier = (AttributeModifier) value;
             if (!MODIFIER_ID.equals(modifier.getID()) && modifier.getOperation() == 0) raw += modifier.getAmount();
         }
         double withBaseMultipliers = raw;
-        for (Object value : health.func_111122_c()) {
+        for (Object value : modifiers) {
             AttributeModifier modifier = (AttributeModifier) value;
             if (!MODIFIER_ID.equals(modifier.getID()) && modifier.getOperation() == 1)
                 withBaseMultipliers += raw * modifier.getAmount();
         }
         raw = withBaseMultipliers;
-        for (Object value : health.func_111122_c()) {
+        for (Object value : modifiers) {
             AttributeModifier modifier = (AttributeModifier) value;
             if (!MODIFIER_ID.equals(modifier.getID()) && modifier.getOperation() == 2) raw *= 1D + modifier.getAmount();
         }
         // A smaller external maximum is never raised to the stored cap.
         double amount = raw > cap && Double.isFinite(raw) ? cap / raw - 1D : 0D;
-        AttributeModifier previous = health.getModifier(MODIFIER_ID);
         if (previous == null || Double.compare(previous.getAmount(), amount) != 0) {
             if (previous != null) health.removeModifier(previous);
             health.applyModifier(new AttributeModifier(MODIFIER_ID, "GTSR life disintegration", amount, 2));
         }
-        // Some packs clamp maxHealth to at least 1; this must never heal a surviving half-HP player.
-        float limit = Math.min(cap, entity.getMaxHealth());
-        if (entity.getHealth() > limit) entity.setHealth(limit);
     }
 
     private static void clear(EntityLivingBase entity) {

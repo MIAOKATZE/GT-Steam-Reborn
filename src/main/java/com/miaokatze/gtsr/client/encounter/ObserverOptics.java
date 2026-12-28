@@ -109,11 +109,16 @@ final class ObserverOptics {
                     GL11.glPopMatrix();
                 }
             }
-            if (!white && !reverse) return;
+            boolean eclipse = eye.getSkillId() == ObserverClock.ECLIPSE;
+            if (!white && !reverse && !eclipse) return;
             GL11.glMultMatrix(pose.matrix(pupil));
             // Local front changes sides when the pupil flips around z = -12.6.
             GL11.glTranslated(0, 20, reverse ? -7.42 : -17.8);
             GL11.glRotated(-90, 1, 0, 0);
+            if (eclipse) {
+                ObserverEclipse.glint(eye.getSkillTicks() + partial);
+                if (!white && !reverse) return;
+            }
             Tessellator b = Tessellator.instance;
             b.startDrawingQuads();
             color(INK, .92);

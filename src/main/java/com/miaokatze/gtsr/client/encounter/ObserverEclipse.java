@@ -33,102 +33,190 @@ final class ObserverEclipse {
         return 10 + (22 - 13 * close + 6 * ObserverMotion.crown(t)) * smooth(t, 6, 44) * smooth(t, 172, 154);
     }
 
-    /** Model space, behind the moving pupil. A raised rim and a dark centre make the changing aperture legible. */
+    /** Eight hooked vanes wind down into the iris, then peel apart on each impact. */
     static void lens(double t) {
         double weight = smooth(t, 6, 41) * smooth(t, 172, 154);
         if (weight < .002) return;
-        double r = radius(t), aperture = 6.9 + 2.6 * smooth(t, 60, 112);
-        double flash = slam(t);
+        double r = radius(t), close = smooth(t, 60, 112);
+        double flash = slam(t), lift = ObserverMotion.crown(t);
+        double aperture = 7.2 + 1.8 * lift - 1.2 * flash;
+        double twist = .38 + .85 * close - .91 * flash;
+        double spin = .28 * lift - .51 * flash;
         Tessellator b = Tessellator.instance;
         b.startDrawingQuads();
         for (int i = 0; i < 8; i++) {
-            double axis = TAU * i / 8;
-            double start = axis - .384, end = axis + .384;
-            color((i & 1) == 0 ? 0x190f25 : 0x271127, .92 * weight);
-            sector(start, end, aperture, r, 1, 12);
-            color(0x9d2853, .73 * weight);
-            sector(start, end, .87 * r, .95 * r, 1.17, 12);
-            color(ROSE, .92 * weight);
-            sector(start, end, r - .69, r, 1.41, 12);
-            color(PEARL, weight);
-            sector(start, axis, r - .26, r + .11, 1.48, 6);
-            double sweep = axis - .33 + .66 * smooth(t, 57, 112);
-            color(0xff9697, (.57 + .31 * flash) * weight);
-            sector(sweep - .03, sweep + .03, aperture, r - .28, 1.7, 2);
+            double axis = TAU * i / 8 + spin;
+            boolean high = (i & 1) == 0;
+            double reach = r * (high ? 1.15 : .88) + 6 * flash;
+            double depth = high ? 8 * lift - 3 : 8 - 13 * lift;
+            double x = Math.sin(axis), z = Math.cos(axis);
+            double h = 2, previous = aperture, width = .32;
+            for (int j = 1; j <= 12; j++) {
+                double s = j / 12., a = axis + twist * s * s;
+                double u = Math.sin(a), v = Math.cos(a);
+                double d = aperture + (reach - aperture) * s;
+                double y = 2 + depth * s + (4 + 9 * flash) * s * s;
+                double w = (.32 + .34 * s) * (1 - s * s);
+                color(high ? 0x361630 : 0x171126, .91 * weight);
+                vane(b, x, z, previous, h, width, u, v, d, y, w, -1, .24);
+                color(high ? 0x961f48 : 0x672043, .85 * weight);
+                vane(b, x, z, previous, h, width, u, v, d, y, w, .24, .84);
+                color(high ? PEARL : RIM, weight);
+                vane(b, x, z, previous, h, width, u, v, d, y, w, .84, 1);
+                x = u;
+                z = v;
+                h = y;
+                previous = d;
+                width = w;
+            }
         }
-        // Two counter-rotating banks of glass around the objective only. No particles over floor gaps.
-        for (int i = 0; i < 72; i++) {
-            double layer = (i & 1) == 0 ? 1 : -1;
-            double a = i * TAU / 72 + layer * (.034 * t + .57 * flash);
-            double wave = Math.sin(.164 * t + 1.31 * i);
-            double d = r + 2.7 + 1.65 * wave + layer * 2 + 4 * flash;
-            double z = 3 + layer * 1.7 + 2 * wave;
-            color(i % 9 == 0 ? ICE : layer < 0 ? RIM : ROSE, weight * (.68 + .27 * wave));
-            ObserverGlass.ray(
-                d * Math.sin(a),
-                z,
-                d * Math.cos(a),
-                (d + layer) * Math.sin(a + layer * .123),
-                z + 1.5,
-                (d + layer) * Math.cos(a + layer * .123),
-                .42 + .31 * flash,
-                .06);
-        }
-        color(PEARL, .95 * weight);
-        sector(0, TAU, aperture - .42, aperture, 2, 72);
+        color(0x260d24, .86 * weight);
+        sector(0, TAU, 4.4, aperture, 3, 56);
+        color(PEARL, weight);
+        sector(0, TAU, aperture - .52, aperture, 3.2, 56);
         b.draw();
         try (TechniqueLight light = TechniqueLight.begin(t)) {
-            ObserverFields.arc(light, ROSE, weight, 0, TAU, r, 3.6, 1.55, 96);
-            ObserverFields.arc(light, RIM, weight, 0, TAU, aperture, 1.8 + flash * 3, 2.13, 64);
-            for (int i = 0; i < 64; i++) {
-                double a = TAU * i / 64 - .078 * t;
-                double arm = r + 1 + 1.57 * Math.sin(2.4 * i + .16 * t);
-                double length = ((i & 7) == 0 ? 7.6 : 2.7) * weight;
-                double x = arm * Math.sin(a), z = arm * Math.cos(a);
-                light.beam(
-                    PRISM,
-                    (i & 7) == 0 ? ICE : ROSE,
-                    weight,
-                    x,
-                    1,
-                    z,
-                    x + length * Math.sin(a + .7),
-                    3,
-                    z + length * Math.cos(a + .7),
-                    .73,
-                    .08);
+            ObserverFields.arc(light, ROSE, weight, 0, TAU, aperture, 3 + flash * 4, 3.4, 56);
+            // Oblique orbits pass behind the case and cross in front of the objective.
+            for (int side = -1; side <= 1; side += 2) {
+                double orbit = r + (side > 0 ? 2 : 5) + 10 * flash;
+                double tilt = side * (.72 + .57 * lift);
+                double sn = Math.sin(tilt), cs = Math.cos(tilt);
+                double theta = side * (.058 * t + .7 * flash);
+                double x = orbit * Math.sin(theta), z = orbit * Math.cos(theta);
+                for (int k = 1; k <= 64; k++) {
+                    double a = theta + k * TAU / 64;
+                    double u = orbit * Math.sin(a), v = orbit * Math.cos(a);
+                    double tail = (k % 16) / 16.;
+                    int tint = side > 0 ? ROSE : ICE;
+                    light.beam(
+                        EDGE,
+                        tint,
+                        weight * (.34 + .66 * tail),
+                        x,
+                        sn * z,
+                        cs * z,
+                        u,
+                        sn * v,
+                        cs * v,
+                        1 + 2 * tail,
+                        1 + 2 * tail);
+                    if (k % 4 == 0) {
+                        double scale = k % 16 == 0 ? 1.32 + .23 * flash : 1.1;
+                        light.beam(
+                            PRISM,
+                            k % 16 == 0 ? PEARL : tint,
+                            weight,
+                            x,
+                            sn * z,
+                            cs * z,
+                            u * scale,
+                            sn * v * scale,
+                            cs * v * scale,
+                            1.24,
+                            0);
+                    }
+                    x = u;
+                    z = v;
+                }
             }
         }
     }
 
-    /** A scythe's cutting edge is low. Its spine is high enough to read from the player's own eye level. */
+    private static void vane(Tessellator b, double x, double z, double r, double h, double width, double u, double v,
+        double d, double y, double w, double start, double end) {
+        b.addVertex(r * (x + z * width * start), h, r * (z - x * width * start));
+        b.addVertex(d * (u + v * w * start), y, d * (v - u * w * start));
+        b.addVertex(d * (u + v * w * end), y, d * (v - u * w * end));
+        b.addVertex(r * (x + z * width * end), h, r * (z - x * width * end));
+    }
+
+    /** This light shares the pupil's actual line of sight, including its narrowing at lock. */
+    static void glint(double t) {
+        double weight = smooth(t, 12, 38) * smooth(t, 172, 154);
+        if (weight < .002) return;
+        double burst = slam(t) + smooth(t, 52, 60) * smooth(t, 70, 60);
+        double reach = 8 + 21 * burst;
+        try (TechniqueLight light = TechniqueLight.begin(t)) {
+            light.beam(RAY, ROSE, weight, 0, 0, -reach, 0, 0, reach, 6, 6);
+            light.beam(EDGE, PEARL, weight, 0, .2, -reach, 0, .2, reach, 1.5, 1.5);
+            light.beam(PRISM, ICE, weight * (.4 + .6 * burst), -reach * 1.6, 0, 0, reach * 1.6, 0, 0, 1.4, 1.4);
+        }
+    }
+
+    /** The gaps only exist during compression. Erase their guides before the full-circle warning. */
+    static double guide(double t) {
+        int lock = ObserverClock.lock(ObserverClock.ECLIPSE, 1);
+        return smooth(t, 4, 26) * smooth(t, lock, lock - 5);
+    }
+
+    static double gap(int blade) {
+        return (blade + .5) * TAU / 8;
+    }
+
+    private static void corridor(int blade, double inner, double fade) {
+        double a = gap(blade), x = Math.sin(a), z = Math.cos(a);
+        double start = ObserverPattern.outer(ObserverClock.through(ObserverClock.ECLIPSE, 0)) - ObserverPattern.DEPTH;
+        double pitch = (ObserverPattern.outer(0) - start) / 20;
+        for (int j = 0; j < 20; j++) {
+            double r = start + j * pitch, end = r + pitch * .65;
+            double focus = smooth(Math.abs(r - inner), 7, 0);
+            color(0x083448, .82 * fade);
+            ObserverGlass.strip(x * r, z * r, x * end, z * end, .23, .084);
+            color(ICE, (.63 + .37 * focus) * fade);
+            ObserverGlass.strip(x * r, z * r, x * end, z * end, .079 + .073 * focus, .096);
+        }
+    }
+
+    /** Fold each sector into a long black face, a raised red spine and a white-hot bevel at floor level. */
     static void steel(double t) {
-        double fade = smooth(t, 46, 60) * smooth(t, 118, 112);
-        if (fade <= 0) return;
+        double fade = metal(t), path = guide(t);
+        if (fade + path <= 0) {
+            for (int beat = 1; beat <= 2; beat++)
+                fissures(beat, t - ObserverClock.contact(ObserverClock.ECLIPSE, beat));
+            return;
+        }
         double outer = ObserverPattern.outer(t), inner = outer - ObserverPattern.DEPTH;
-        Tessellator b = Tessellator.instance;
         for (int blade = 0; blade < 8; blade++) {
+            if (path > 0) corridor(blade, inner, path);
+            if (fade <= 0) continue;
             double axis = blade * TAU / 8;
+            double x = Math.sin(axis - HALF), z = Math.cos(axis - HALF);
             for (int j = -8; j < 8; j++) {
-                double a = axis + HALF * j / 8, c = axis + HALF * (j + 1) / 8;
-                double x = Math.sin(a), z = Math.cos(a), u = Math.sin(c), v = Math.cos(c);
+                double a = axis + HALF * (j + 1) / 8;
+                double u = Math.sin(a), v = Math.cos(a);
                 double h = crest(j), k = crest(j + 1);
-                color((j & 1) == 0 ? 0x662149 : 0x3c2450, .69 * fade);
-                b.addVertex(x * inner, .33, z * inner);
-                b.addVertex(x * (outer - 1), h, z * (outer - 1));
-                b.addVertex(u * (outer - 1), k, v * (outer - 1));
-                b.addVertex(u * inner, .33, v * inner);
-                color(0xff6278, .48 * fade);
-                b.addVertex(x * (outer - 1), h, z * (outer - 1));
-                b.addVertex(x * outer, .38, z * outer);
-                b.addVertex(u * outer, .38, v * outer);
-                b.addVertex(u * (outer - 1), k, v * (outer - 1));
+                color((j & 2) == 0 ? 0x970027 : 0x5e0b2a, .91 * fade);
+                fold(x, z, u, v, outer, .28, .28, outer - 1, h, k);
+                color((j & 2) == 0 ? 0x160f21 : 0x351125, .94 * fade);
+                fold(x, z, u, v, outer - 1, h, k, inner + 1.4, .66, .66);
+                color(0xec1749, .88 * fade);
+                fold(x, z, u, v, inner + 1.4, .66, .66, inner + .29, .32, .32);
+                color(PEARL, .96 * fade);
+                fold(x, z, u, v, inner + .29, .32, .32, inner, .14, .14);
+                x = u;
+                z = v;
             }
         }
+    }
+
+    private static void fold(double x, double z, double u, double v, double from, double h, double k, double to,
+        double y, double w) {
+        Tessellator b = Tessellator.instance;
+        b.addVertex(x * from, h, z * from);
+        b.addVertex(u * from, k, v * from);
+        b.addVertex(u * to, w, v * to);
+        b.addVertex(x * to, y, z * to);
+    }
+
+    private static double metal(double t) {
+        int lock = ObserverClock.lock(ObserverClock.ECLIPSE, 1);
+        int hit = ObserverClock.contact(ObserverClock.ECLIPSE, 0);
+        return smooth(t, hit - 18, hit) * smooth(t, lock + 4, lock);
     }
 
     private static double crest(int step) {
-        return .53 + 2.54 * (1 - step * step / 64.);
+        return .58 + ((step & 3) == 0 ? 3.16 : 2.23) * (1 - step * step / 64.);
     }
 
     private static double slam(double t) {
@@ -136,19 +224,70 @@ final class ObserverEclipse {
         return smooth(t, at - 5, at) * smooth(t, at + 11, at);
     }
 
+    /** The inner slam folds inwards. The outer slam tears outwards, through four rows of loose paving. */
+    static double wave(int beat, double age) {
+        double inner = ObserverPattern.ringInner(ObserverClock.ECLIPSE, beat);
+        double outer = ObserverPattern.ringOuter(ObserverClock.ECLIPSE, beat);
+        // Leave a small margin for the black rim of the split even at the narrow end.
+        double q = Math.min(7.75, Math.max(.25, age)) / 8;
+        return inner + (outer - inner) * (beat == 1 ? 1 - q : q);
+    }
+
+    private static void fissures(int beat, double age) {
+        if (age <= 0 || age >= 16) return;
+        double fade = smooth(age, 16, 7);
+        int tint = beat == 1 ? 0xff4a68 : 0xffaf52;
+        for (int i = 0; i < 16; i++) {
+            double axis = (i / 2) * TAU / 8, side = (i & 1) == 0 ? -1 : 1;
+            double a = axis + side * .11, r = wave(beat, 0);
+            double x = Math.sin(a) * r, z = Math.cos(a) * r;
+            for (int j = 1; j <= 8 && age > j - 1; j++) {
+                double next = axis + side * (.17 + .085 * Math.sin(i * 1.7 + j * 3.71));
+                a += (next - a) * Math.min(1, age - j + 1);
+                r = wave(beat, Math.min(j, age));
+                double u = Math.sin(a) * r, v = Math.cos(a) * r;
+                split(x, z, u, v, .38 - .021 * j, tint, fade);
+                if (j == 3 || j == 6) {
+                    double fork = a + side * .17 * Math.min(1, age - j + 1);
+                    split(x, z, Math.sin(fork) * r, Math.cos(fork) * r, .16, tint, fade);
+                }
+                x = u;
+                z = v;
+            }
+        }
+    }
+
+    private static void split(double x, double z, double u, double v, double width, int tint, double fade) {
+        color(0x130919, .97 * fade);
+        ObserverGlass.strip(x, z, u, v, width, .084);
+        color(tint, fade);
+        ObserverGlass.strip(x, z, u, v, width * .33, .098);
+    }
+
     /** Bevel, spine and the film pulled back up by the real blades before each strike. */
     static void cut(TechniqueLight light, Vector3d eye, double t) {
-        double live = smooth(t, 46, 60) * smooth(t, 118, 112);
+        double live = metal(t);
         double crown = ObserverMotion.crown(t), recoil = slam(t);
         if (live + crown + recoil <= 0) return;
         double outer = ObserverPattern.outer(t), inner = outer - ObserverPattern.DEPTH;
+        double r = ObserverMotion.bladeRadius(t), y = ObserverMotion.bladeHeight(t);
+        double tension = .39 * live + .7 * crown + .85 * recoil;
+        double focus = 4 + 4 * Math.sin(t * .18);
+        int beat = t < 146 ? 1 : 2;
+        double age = t - ObserverClock.contact(ObserverClock.ECLIPSE, beat);
+        double start = ObserverPattern.ringInner(ObserverClock.ECLIPSE, beat);
+        if (age >= 0 && age < 8) {
+            int tint = beat == 1 ? ROSE : 0xff843d;
+            ObserverFields.arc(light, tint, smooth(age, 8, 4), 0, TAU, wave(beat, age), 1.04, .16, 96);
+        }
         for (int blade = 0; blade < 8; blade++) {
             double a = blade * TAU / 8, x = Math.sin(a), z = Math.cos(a);
             if (live > 0) {
-                ObserverFields.arc(light, ROSE, live, a - HALF, a + HALF, inner, .88, .3, 16);
-                ObserverFields.arc(light, PEARL, live, a - HALF, a + HALF, inner, .18, .37, 16);
+                ObserverFields.arc(light, ROSE, live, a - HALF, a + HALF, inner + .56, .89, .48, 16);
+                ObserverFields.arc(light, PEARL, live, a - HALF, a + HALF, inner + .13, .22, .24, 16);
                 for (int j = -8; j < 8; j++) {
                     double left = a + HALF * j / 8, right = a + HALF * (j + 1) / 8;
+                    double glint = smooth(Math.abs(Math.abs(j + .5) - focus), 2, 0);
                     light.beam(
                         EDGE,
                         RIM,
@@ -159,17 +298,14 @@ final class ObserverEclipse {
                         Math.sin(right) * (outer - 1),
                         crest(j + 1),
                         Math.cos(right) * (outer - 1),
-                        .18,
-                        .18);
+                        .21 + .45 * glint,
+                        .21 + .45 * glint);
                 }
                 light.pulse(ROSE, live, inner * x, .39, inner * z, .85, 2.15);
             }
-            double r = ObserverMotion.bladeRadius(t), y = ObserverMotion.bladeHeight(t);
-            double tension = .39 * live + .7 * crown + .85 * recoil;
             light.beam(RAY, ROSE, tension, eye.x, eye.y, eye.z, x * r, y, z * r, .17, .4);
             if (crown + recoil <= 0) continue;
             light.tube(PRISM, RIM, crown + recoil, x * r, y, z * r, x * r, .15, z * r, .58, 2.4);
-            double start = ObserverPattern.ringInner(ObserverClock.ECLIPSE, t < 146 ? 1 : 2);
             light.beam(RAY, PEARL, recoil, x * start, .18, z * start, x * r, y, z * r, .15, 1.1);
         }
     }
