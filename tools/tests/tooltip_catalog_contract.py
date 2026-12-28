@@ -170,7 +170,21 @@ stubs = {
  return stack.item!=gregtech.api.enums.ItemList.Cell_Universal_Fluid.getItem()||stack.fluid==null?null:new net.minecraftforge.fluids.FluidStack(stack.fluid);}
 }''',
     'net.minecraftforge.fluids.IFluidContainerItem': 'public interface IFluidContainerItem {}',
+    'codechicken.nei.item.ItemFluidDisplay': '''public class ItemFluidDisplay extends net.minecraft.item.Item {
+ public static final ItemFluidDisplay INSTANCE=new ItemFluidDisplay();
+ public net.minecraftforge.fluids.FluidStack getFluid(net.minecraft.item.ItemStack stack){
+ return gregtech.api.util.GTUtility.getFluidFromDisplayStack(stack);}
+}''',
+    'com.miaokatze.gtsr.common.dimension.prosperity.fluid.MaterialCell': '''public class MaterialCell extends net.minecraft.item.Item {
+ public net.minecraftforge.fluids.FluidStack contents(net.minecraft.item.ItemStack stack){
+ net.minecraftforge.fluids.FluidStack contents=gregtech.api.util.GTUtility.getFluidFromDisplayStack(stack);
+ if(contents!=null&&stack.damage==2)contents.amount=144;
+ return contents;}
+}''',
     'com.miaokatze.gtsr.common.isotope.IsotopeMaterials': '''public class IsotopeMaterials {
+ public static final net.minecraftforge.fluids.Fluid heavy=new net.minecraftforge.fluids.Fluid(321);
+ public static void forEachActiveFluid(java.util.function.BiConsumer<String,net.minecraftforge.fluids.Fluid> accept){
+ accept.accept("heavywater",heavy);}
  public static net.minecraftforge.fluids.Fluid radioactiveFluid;
  public static boolean radioactive(net.minecraftforge.fluids.FluidStack s){return s!=null&&s.getFluid()==radioactiveFluid;}
 }''',
@@ -309,6 +323,17 @@ public final class TooltipContract {
    }
   }
   GTSRTooltipCatalog.initialize();
+  Fluid heavy=com.miaokatze.gtsr.common.isotope.IsotopeMaterials.heavy;
+  Item standard=new com.miaokatze.gtsr.common.dimension.prosperity.fluid.MaterialCell();
+  for(Item item:new Item[]{standard,ItemList.Cell_Universal_Fluid.getItem(),ItemList.Display_Fluid.getItem(),codechicken.nei.item.ItemFluidDisplay.INSTANCE}){
+   ItemStack view=new ItemStack(item,heavy.getID());view.fluid=heavy;
+   check(GTSRTooltipCatalog.descriptionKeys(view).contains("gtsr.tooltip.catalog.neutron_supply"),"isotope fluid purpose across container forms");
+   if(item==standard)check(GTSRTooltipCatalog.descriptionKeys(view).contains("gtsr.tooltip.catalog.standard_cell"),"regular cell volume");
+  }
+  ItemStack molten=new ItemStack(standard,2);molten.fluid=heavy;
+  check(GTSRTooltipCatalog.descriptionKeys(molten).contains("gtsr.tooltip.catalog.molten_cell"),"molten cell volume");
+  check(GTSRTooltipCatalog.descriptionKeys(new ItemStack(standard,3))==null,"unbound slot is not a fluid");
+
   for(ItemStack stack:generated) check(GTSRTooltipCatalog.descriptionKeys(stack)!=null,"generated form coverage");
   String[] routes={"wastes","grease","grit","mire","sanzu","withered"};
   for(int i=0;i<routes.length;i++) for(int kind=0;kind<2;kind++){

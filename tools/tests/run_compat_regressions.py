@@ -91,7 +91,11 @@ def main():
             folder, classes, ok = compile_suite('bq', BQ, [base / 'crossmod/bq/BqQuestInjector.java',
                 base / 'crossmod/bq/BqCompat.java',
                 base / 'common/api/enums/ControllerRevision.java',
+                base / 'common/api/enums/GTSRItemList.java',
                 base / 'common/api/enums/MetaTileEntityID.java',
+                base / 'register/IItemContainer.java',
+                base / 'common/dimension/prosperity/fluid/MaterialCell.java',
+                base / 'common/dimension/prosperity/fluid/ProsperityNativeFluids.java',
                 base / 'common/dimension/prosperity/fluid/ProsperityFluidContainers.java',
                 tests / 'BqInjectionSafetyRegression.java'])
             if not ok: continue

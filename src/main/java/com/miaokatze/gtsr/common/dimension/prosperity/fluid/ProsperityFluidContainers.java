@@ -2,15 +2,50 @@
 package com.miaokatze.gtsr.common.dimension.prosperity.fluid;
 
 import net.minecraft.item.ItemStack;
+import net.minecraftforge.fluids.Fluid;
+import net.minecraftforge.fluids.FluidContainerRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
+import cpw.mods.fml.common.registry.GameRegistry;
 import gregtech.api.enums.ItemList;
 import gregtech.api.util.GTUtility;
 
-/** Native IC2 universal cells; each stack keeps its fluid identity in native Fluid NBT. */
+/** Fixed GT cells live alongside the NBT-backed IC2 universal cells used in existing saves. */
 public final class ProsperityFluidContainers {
 
+    private static MaterialCell cells;
+
     private ProsperityFluidContainers() {}
+
+    /** GT's postload builds both canner recipes from each Forge pair, including 144 L molten cells. */
+    public static void registerCells() {
+        MaterialCell item = new MaterialCell();
+        GameRegistry.registerItem(item, MaterialCell.REGISTRY_NAME);
+        ProsperityNativeFluids.forEachFluid((fluid, state) -> {
+            ItemStack full = item.bind(fluid, state);
+            if (full == null) return;
+            FluidStack contents = item.contents(full);
+            if (!FluidContainerRegistry.registerFluidContainer(contents, full, ItemList.Cell_Empty.get(1)))
+                throw new IllegalStateException("Conflicting GT cell for " + fluid.getName());
+            filledCell(new FluidStack(fluid, 1000));
+        });
+        cells = item;
+    }
+
+    public static ItemStack standardCell(Fluid fluid, int count) {
+        return cells == null ? null : cells.stack(fluid, count);
+    }
+
+    /** Existing quest counts represent buckets. Never silently trade a full bucket for one ingot of molten metal. */
+    public static ItemStack preferredCell(FluidStack contents, int count) {
+        if (contents != null && contents.amount == 1000 && count > 0 && ItemList.Cell_Empty.hasBeenSet()) {
+            ItemStack full = FluidContainerRegistry.fillFluidContainer(contents, ItemList.Cell_Empty.get(1));
+            FluidStack actual = full == null ? null : FluidContainerRegistry.getFluidForFilledItem(full);
+            if (actual != null && actual.isFluidStackIdentical(contents))
+                return GTUtility.copyAmountUnsafe(count, full);
+        }
+        return filledCell(contents, count);
+    }
 
     public static ItemStack emptyCell(int count) {
         if (count <= 0) throw new IllegalArgumentException("Cell count must be positive");

@@ -88,6 +88,10 @@ public final class ReactorRecipes {
         .frontend(IsotopeFrontend::reactor)
         .build();
 
+    public static int coolantCount() {
+        return DATA.cooling.length;
+    }
+
     public static Cooling coolant(int index) {
         return DATA.cooling[index];
     }

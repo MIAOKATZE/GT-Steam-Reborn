@@ -297,6 +297,7 @@ public class CommonProxy {
         // BlockLoader.initAbyssalFluid 注释。失败开放：材料链降级时两段跳过+告警。
         BlockLoader.initAbyssalFluid();
         ItemLoader.initAbyssalBucket();
+        com.miaokatze.gtsr.common.dimension.prosperity.fluid.ProsperityFluidContainers.registerCells();
         com.miaokatze.gtsr.common.event.AbyssalFluidConversionHandler.register();
 
         // dim1 S3 dev 探针（S3 验收②）：init 晚于 GT preInit 的 Materials.init()/流体注册管线，

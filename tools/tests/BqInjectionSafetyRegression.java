@@ -440,7 +440,7 @@ public final class BqInjectionSafetyRegression {
         BqQuestInjector.verifyDefinitionCommit();
         JsonObject published = new JsonParser().parse(Files.readString(stampFile)).getAsJsonObject();
         check("exact native database readback publishes version, definition revision and controller offset",
-            published.get("definitionRevision").getAsInt() == 11 && "test-new".equals(published.get("version").getAsString())
+            published.get("definitionRevision").getAsInt() == 12 && "test-new".equals(published.get("version").getAsString())
                 && published.get("metaIdOffset").getAsInt() == 37);
         Files.delete(stampFile);
         BqQuestInjector.verifyDefinitionCommit();

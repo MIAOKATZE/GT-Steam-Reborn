@@ -16,6 +16,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.fluid.ProsperityFluidConta
 import com.miaokatze.gtsr.common.dimension.prosperity.industrial.ProsperityIndustrialMaterials;
 
 import gregtech.api.enums.GTValues;
+import gregtech.api.enums.ItemList;
 import gregtech.api.enums.OrePrefixes;
 import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.RecipeMaps;
@@ -91,6 +92,11 @@ public final class AbyssalObsessionRecipes {
             .fluidOutputs(GTSRProsperityAirMaterials.AbyssalObsession.getFluid(2000))
             .duration(200)
             .eut(120);
+        bill.copy()
+            .itemInputs(ProsperityFluidContainers.standardCell(obsession.getFluid(), 1))
+            .itemOutputs(ItemList.Cell_Empty.get(1))
+            .fluidInputs(steam)
+            .addTo(RecipeMaps.chemicalReactorRecipes);
         bill.copy()
             .itemInputs(ProsperityFluidContainers.filledCell(obsession))
             .itemOutputs(ProsperityFluidContainers.emptyCell(1))

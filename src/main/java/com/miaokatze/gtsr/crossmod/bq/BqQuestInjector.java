@@ -16,6 +16,7 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -27,12 +28,14 @@ import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.world.WorldEvent;
+import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
 import com.google.gson.Gson;
@@ -55,12 +58,14 @@ import betterquesting.api.questing.IQuest;
 import betterquesting.api.questing.IQuestLine;
 import betterquesting.api.storage.BQ_Settings;
 import betterquesting.api.utils.NBTConverter;
+import betterquesting.api2.utils.ParticipantInfo;
 import betterquesting.handlers.SaveLoadHandler;
 import betterquesting.questing.QuestDatabase;
 import betterquesting.questing.QuestInstance;
 import betterquesting.questing.QuestLine;
 import betterquesting.questing.QuestLineDatabase;
 import betterquesting.questing.QuestLineEntry;
+import bq_standard.tasks.TaskRetrieval;
 import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -110,7 +115,7 @@ public final class BqQuestInjector {
     private static final String STAMP_FILE_NAME = "gtsr-injected.json";
 
     /** Refresh bundled definitions even when the Mod version matches. */
-    private static final int DEFINITION_REVISION = 11;
+    private static final int DEFINITION_REVISION = 12;
     private static final long MAX_DATABASE_BYTES = 64L * 1024 * 1024;
 
     /** Only this UUID namespace is owned by the bundled pack; shared/foreign quests are not deletions. */
@@ -272,6 +277,12 @@ public final class BqQuestInjector {
             QuestProgressRecovery.Summary recovery = QuestProgressRecovery
                 .restore(BQ_Settings.curWorldDir, progressTargets);
             GTSteamReborn.LOG.info("[BQ] Progress recovery: {}", recovery);
+            // Keep native task types during recovery. Reinstall the transient matcher even on a stamped restart.
+            for (NBTTagCompound definition : resources.values()) {
+                if (definition.getLong("questIDHigh") != MANAGED_QUEST_HIGH || !definition.hasKey("tasks", 9)) continue;
+                UUID id = new UUID(MANAGED_QUEST_HIGH, definition.getLong("questIDLow"));
+                installCellDetections(QuestDatabase.INSTANCE.get(id), definition);
+            }
             int frontOrdered = applyFrontOrder();
             if (refresh) {
                 NBTTagCompound live = new NBTTagCompound();
@@ -505,6 +516,88 @@ public final class BqQuestInjector {
         quest.readProgressFromNBT(progress, true);
     }
 
+    private static void installCellDetections(IQuest quest, NBTTagCompound definition) {
+        if (quest == null) return;
+        NBTTagList tasks = definition.getTagList("tasks", 10);
+        for (int i = 0; i < tasks.tagCount(); i++) {
+            NBTTagCompound task = tasks.getCompoundTagAt(i);
+            if (!task.getBoolean("gtsrCellDetection") || !task.hasKey("index", 3)) continue;
+            int index = task.getInteger("index");
+            var storage = quest.getTasks();
+            if (!(storage.getValue(index) instanceof TaskRetrieval original)
+                || original.getClass() != TaskRetrieval.class
+                || original.consume
+                || original.autoConsume) continue;
+            CellDetection replacement = new CellDetection(original);
+            if (!replacement.valid()) continue;
+            storage.removeID(index);
+            storage.add(index, replacement);
+        }
+    }
+
+    /**
+     * Retain BQ's retrieval factory ID, integer cell counts and progress indices. TaskFluid changes the
+     * unit to mB and 3.8.96's observation station path counts an extra container. Both detection paths
+     * below pass only matched full cells to the native, non-consuming detector. No inventory writes.
+     */
+    private static final class CellDetection extends TaskRetrieval {
+
+        private static final ItemStack[] NONE = new ItemStack[0];
+        private final Item universal = ProsperityFluidContainers.emptyCell(1)
+            .getItem();
+        private final FluidStack[] fluids;
+
+        CellDetection(TaskRetrieval original) {
+            readFromNBT(original.writeToNBT(new NBTTagCompound()));
+            readProgressFromNBT(original.writeProgressToNBT(new NBTTagCompound(), null), false);
+            fluids = new FluidStack[requiredItems.size()];
+            for (int i = 0; i < fluids.length; i++) fluids[i] = GTUtility.getFluidForFilledItem(
+                requiredItems.get(i)
+                    .getBaseStack(),
+                true);
+        }
+
+        boolean valid() {
+            for (FluidStack fluid : fluids) if (fluid == null || fluid.amount != 1000) return false;
+            return fluids.length > 0;
+        }
+
+        private void collect(ItemStack input, List<ItemStack> matches) {
+            if (input == null || input.stackSize <= 0) return;
+            FluidStack contents = null;
+            for (int i = 0; i < fluids.length; i++) {
+                ItemStack target = requiredItems.get(i)
+                    .getBaseStack();
+                if (input.getItem() != universal && !input.isItemEqual(target)) continue;
+                if (contents == null) {
+                    contents = GTUtility.getFluidForFilledItem(input, true);
+                    if (contents == null || contents.amount != 1000) return;
+                }
+                if (!contents.isFluidEqual(fluids[i])) continue;
+                matches.add(GTUtility.copyAmountUnsafe(input.stackSize, target));
+                return;
+            }
+        }
+
+        @Override
+        public void detect(ParticipantInfo party, Map.Entry<UUID, IQuest> quest) {
+            if (consume || isComplete(party.UUID)) return;
+            List<ItemStack> matches = new ArrayList<>();
+            for (EntityPlayer player : party.ACTIVE_PLAYERS)
+                for (int slot = 0; slot < player.inventory.getSizeInventory(); slot++)
+                    collect(player.inventory.getStackInSlot(slot), matches);
+            super.retrieveItems(party, quest, matches.toArray(NONE));
+        }
+
+        @Override
+        public void retrieveItems(ParticipantInfo party, Map.Entry<UUID, IQuest> quest, ItemStack[] stacks) {
+            if (consume || isComplete(party.UUID)) return;
+            List<ItemStack> matches = new ArrayList<>();
+            for (ItemStack stack : stacks) collect(stack, matches);
+            super.retrieveItems(party, quest, matches.toArray(NONE));
+        }
+    }
+
     /**
      * 版本戳判定：缺文件、定义修订旧于当前容器合同，或版本号与当前构建
      * {@link Tags#VERSION} 不同时返回 true；旧任务由原有进度快照/merge 路径更新。
@@ -602,19 +695,20 @@ public final class BqQuestInjector {
                 object.get("taskID:8")
                     .getAsString())
                 && object.has("requiredItems:9")) {
-                for (Map.Entry<String, JsonElement> entry : object.getAsJsonObject("requiredItems:9")
-                    .entrySet()) {
-                    if (entry.getValue()
-                        .isJsonObject()
-                        && rawGasTarget(
-                            entry.getValue()
-                                .getAsJsonObject())
-                            != null) {
-                        // All native fluid cells share Item/Damage. Compare every requested Fluid
-                        // field while allowing names/other extra tags; remove the ore fallback below.
-                        object.addProperty("ignoreNBT:1", 0);
-                        object.addProperty("partialMatch:1", 1);
-                    }
+                var requirements = object.getAsJsonObject("requiredItems:9")
+                    .entrySet();
+                if (!requirements.isEmpty() && requirements.stream()
+                    .allMatch(
+                        entry -> entry.getValue()
+                            .isJsonObject()
+                            && cellName(
+                                entry.getValue()
+                                    .getAsJsonObject())
+                                != null)) {
+                    // The marker stays in the detached definition only. Native BQ saves a normal retrieval task.
+                    object.addProperty("gtsrCellDetection:1", 1);
+                    object.addProperty("ignoreNBT:1", 0);
+                    object.addProperty("partialMatch:1", 1);
                 }
             }
             if (object.has("gtsrDimension:8") && "prosperity".equals(
@@ -630,36 +724,61 @@ public final class BqQuestInjector {
                     "dimension:3",
                     Config.prosperityDimId < 0 ? Integer.MAX_VALUE : Config.prosperityDimId);
             }
-            if (object.has("OreDict:8")) {
-                String ore = object.get("OreDict:8")
-                    .getAsString();
-                String materialName = rawGasTarget(object);
-                if (materialName != null) {
-                    int count = object.get("Count:3")
-                        .getAsInt();
-                    Materials material = Materials.get(materialName);
-                    ItemStack cell = ProsperityFluidContainers.filledCell(material.getGas(1000), count);
-                    FluidStack fluid = GTUtility.getFluidForFilledItem(cell, true);
-                    if (count <= 0 || fluid == null
-                        || fluid.amount != 1000
-                        || !materialName.equals(
-                            fluid.getFluid()
-                                .getName())) {
-                        throw new IllegalStateException("GTSR quest cell unavailable or invalid: " + ore);
-                    }
-                    JsonObject stack = NBTConverter
-                        .NBTtoJSON_Compound(cell.writeToNBT(new NBTTagCompound()), new JsonObject(), true);
-                    object.addProperty("id:8", Item.itemRegistry.getNameForObject(cell.getItem()));
-                    object.add("Damage:2", stack.get("Damage:2"));
-                    object.remove("OreDict:8");
-                    object.remove("tag:10");
-                    if (stack.has("tag:10")) object.add("tag:10", stack.get("tag:10"));
-                }
-            }
+            String name = cellName(object);
+            if (name != null) resolveCell(object, name);
             for (Map.Entry<String, JsonElement> entry : object.entrySet()) {
                 resolveRuntimeTargets(entry.getValue());
             }
         }
+    }
+
+    private static String cellName(JsonObject object) {
+        if (object.has("id:8") && "IC2:itemFluidCell".equals(
+            object.get("id:8")
+                .getAsString())
+            && object.has("tag:10")) {
+            JsonObject tag = object.getAsJsonObject("tag:10");
+            if (tag.has("Fluid:10") && tag.entrySet()
+                .size() == 1) {
+                JsonObject fluid = tag.getAsJsonObject("Fluid:10");
+                if (fluid.entrySet()
+                    .size() == 2 && fluid.has("Amount:3")
+                    && fluid.has("FluidName:8")
+                    && fluid.get("Amount:3")
+                        .getAsBigDecimal()
+                        .intValueExact() == 1000)
+                    return fluid.get("FluidName:8")
+                        .getAsString();
+            }
+        }
+        return rawGasTarget(object);
+    }
+
+    private static void resolveCell(JsonObject object, String name) {
+        int count = object.get("Count:3")
+            .getAsBigDecimal()
+            .intValueExact();
+        if (count <= 0) throw new IllegalStateException("Invalid quest cell count for " + name);
+        boolean gas = rawGasTarget(object) != null;
+        FluidStack contents = gas ? Materials.get(name)
+            .getGas(1000) : FluidRegistry.getFluidStack(name, 1000);
+        // An absent optional fluid must not invalidate the entire pack. Keep its original IC2 data.
+        if (contents == null && !gas) return;
+        ItemStack cell = ProsperityFluidContainers.preferredCell(contents, count);
+        FluidStack actual = GTUtility.getFluidForFilledItem(cell, true);
+        if (actual == null || actual.amount != 1000
+            || !name.equals(
+                actual.getFluid()
+                    .getName())
+            || cell.stackSize != count) throw new IllegalStateException("Invalid quest cell for " + name);
+        JsonObject stack = NBTConverter
+            .NBTtoJSON_Compound(cell.writeToNBT(new NBTTagCompound()), new JsonObject(), true);
+        // Count:3 is a BigItemStack integer, not the signed byte from ItemStack.writeToNBT.
+        object.addProperty("id:8", Item.itemRegistry.getNameForObject(cell.getItem()));
+        object.add("Damage:2", stack.get("Damage:2"));
+        object.remove("OreDict:8");
+        object.remove("tag:10");
+        if (stack.has("tag:10")) object.add("tag:10", stack.get("tag:10"));
     }
 
     private static String rawGasTarget(JsonObject object) {

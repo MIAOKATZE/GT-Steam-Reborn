@@ -24,6 +24,7 @@ import com.miaokatze.gtsr.common.blocks.BlockSteamComponent;
 import com.miaokatze.gtsr.common.critical.CriticalMaterialCatalog;
 import com.miaokatze.gtsr.common.critical.CriticalMaterials;
 import com.miaokatze.gtsr.common.dimension.prosperity.air.GTSRProsperityAirMaterials;
+import com.miaokatze.gtsr.common.dimension.prosperity.fluid.MaterialCell;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.ItemOathFragment;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.ItemProsperityJournal;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.ItemProsperityRelic;
@@ -31,8 +32,10 @@ import com.miaokatze.gtsr.common.dimension.prosperity.lore.LoreRegistry;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.NavigatorNetwork;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.FictionPedestalBlock;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterBlock;
+import com.miaokatze.gtsr.common.isotope.IsotopeMaterials;
 import com.miaokatze.gtsr.register.GTSRItemOrderCatalog;
 
+import codechicken.nei.item.ItemFluidDisplay;
 import cpw.mods.fml.common.registry.GameRegistry;
 import gregtech.api.enums.ItemList;
 import gregtech.api.enums.Materials;
@@ -44,28 +47,16 @@ import gregtech.api.util.GTUtility;
 public final class GTSRTooltipCatalog {
 
     private static final String PREFIX = "gtsr.tooltip.catalog.";
-    private static final Map<Item, Map<Integer, Generated>> GENERATED = new IdentityHashMap<>();
-    private static final Map<Fluid, Generated> NATIVE_CELLS = new IdentityHashMap<>();
+    private static final Map<Item, Map<Integer, String>> DUSTS = new IdentityHashMap<>();
+    private static final Map<Fluid, String> FLUIDS = new IdentityHashMap<>();
     private static final Map<Item, Set<Integer>> MACHINES = new IdentityHashMap<>();
-
-    private static final class Generated {
-
-        private final Fluid fluid;
-        private final String key, form;
-
-        private Generated(Fluid fluid, String key, String form) {
-            this.fluid = fluid;
-            this.key = key;
-            this.form = form;
-        }
-    }
 
     private GTSRTooltipCatalog() {}
 
     /** Called after Forge item registration and GT ore binding. The NEI catalog supplies exact registered stacks. */
     public static void initialize() {
-        GENERATED.clear();
-        NATIVE_CELLS.clear();
+        DUSTS.clear();
+        FLUIDS.clear();
         MACHINES.clear();
         for (GTSRItemList entry : GTSRItemList.values()) {
             if (!entry.hasBeenSet() || entry.getItem() == null) continue;
@@ -75,31 +66,22 @@ public final class GTSRTooltipCatalog {
             if (revision != null && entry == revision.activeItem()) metas.add(revision.oldId());
         }
         for (ItemStack stack : GTSRItemOrderCatalog.generatedDimensionItems()) {
-            Fluid fluid = null;
-            String key;
-            String form;
-            if (isNativeCell(stack)) {
-                FluidStack decoded = GTUtility.getFluidForFilledItem(stack, true);
-                if (decoded == null || decoded.amount != 1000) continue;
-                fluid = decoded.getFluid();
-                NATIVE_CELLS.put(fluid, new Generated(fluid, fluidPurpose(fluid), "cell"));
-                continue;
-            } else if (ItemList.Display_Fluid.hasBeenSet() && stack.getItem() == ItemList.Display_Fluid.getItem()) {
+            if (ItemList.Display_Fluid.hasBeenSet() && stack.getItem() == ItemList.Display_Fluid.getItem()) {
                 FluidStack decoded = GTUtility.getFluidFromDisplayStack(stack);
-                if (decoded == null) continue;
-                fluid = decoded.getFluid();
-                key = fluidPurpose(fluid);
-                form = "fluid_display";
-            } else {
-                if (!GTSRItemOrderCatalog.isOwnedIndustrialDust(stack)) continue;
+                if (decoded != null) FLUIDS.put(decoded.getFluid(), fluidPurpose(decoded.getFluid()));
+            } else if (GTSRItemOrderCatalog.isOwnedIndustrialDust(stack)) {
                 ItemData data = GTOreDictUnificator.getItemData(stack);
                 if (data == null || data.mMaterial == null) continue;
-                key = materialPurpose(data.mMaterial.mMaterial);
-                form = "dust";
+                DUSTS.computeIfAbsent(stack.getItem(), item -> new HashMap<>())
+                    .put(stack.getItemDamage(), materialPurpose(data.mMaterial.mMaterial));
             }
-            GENERATED.computeIfAbsent(stack.getItem(), item -> new HashMap<>())
-                .put(stack.getItemDamage(), new Generated(fluid, key, form));
         }
+        IsotopeMaterials.forEachActiveFluid((key, fluid) -> FLUIDS.put(fluid, switch (key) {
+            case "heavywater" -> "neutron_supply";
+            case "high_purity_hydrogen" -> "proton_supply";
+            case "msr_high_pressure_liquid_hydrogen" -> "reactor_coolant";
+            default -> "isotope_material";
+        }));
     }
 
     private static Materials[] airMaterials() {
@@ -141,25 +123,23 @@ public final class GTSRTooltipCatalog {
     /** Null means foreign: the event must leave every original line untouched. Empty means brand only. */
     public static List<String> descriptionKeys(ItemStack stack) {
         if (stack == null || stack.getItem() == null) return null;
-        if (isNativeCell(stack)) {
-            FluidStack contents = GTUtility.getFluidForFilledItem(stack, true);
-            Generated cell = contents == null || contents.amount <= 0 ? null : NATIVE_CELLS.get(contents.getFluid());
-            return cell == null ? null : generatedKeys(cell);
+        if (stack.getItem() instanceof MaterialCell cell) {
+            FluidStack contents = cell.contents(stack);
+            return contents == null ? null
+                : fluidKeys(contents, contents.amount == 144 ? "molten_cell" : "standard_cell");
         }
-        Map<Integer, Generated> forms = GENERATED.get(stack.getItem());
-        Generated generated = forms == null ? null : forms.get(stack.getItemDamage());
-        if (forms != null && generated == null) return null;
-        if (generated != null) {
-            if (generated.fluid != null) {
-                // Display NBT is not an ownership hint: decode the real GT item and verify its fluid ID too.
-                FluidStack decoded = GTUtility.getFluidFromDisplayStack(stack);
-                if (stack.getItem() != ItemList.Display_Fluid.getItem() || decoded == null
-                    || decoded.getFluid() != generated.fluid
-                    || stack.getItemDamage() != generated.fluid.getID()) return null;
-            } else if (!GTSRItemOrderCatalog.isOwnedIndustrialDust(stack)) {
-                return null;
-            }
-            return generatedKeys(generated);
+        if (isNativeCell(stack)) {
+            FluidStack contents = GTUtility.getFluidForFilledItem(stack.copy(), true);
+            return contents == null || contents.amount <= 0 ? null : fluidKeys(contents, "cell");
+        }
+        if (stack.getItem() == ItemFluidDisplay.INSTANCE)
+            return displayKeys(stack, ItemFluidDisplay.INSTANCE.getFluid(stack));
+        if (ItemList.Display_Fluid.hasBeenSet() && stack.getItem() == ItemList.Display_Fluid.getItem())
+            return displayKeys(stack, GTUtility.getFluidFromDisplayStack(stack));
+        Map<Integer, String> dusts = DUSTS.get(stack.getItem());
+        if (dusts != null) {
+            String purpose = dusts.get(stack.getItemDamage());
+            return purpose != null && GTSRItemOrderCatalog.isOwnedIndustrialDust(stack) ? keys(purpose, "dust") : null;
         }
         GameRegistry.UniqueIdentifier id = GameRegistry.findUniqueIdentifierFor(stack.getItem());
         if (id == null || !"gtsr".equals(id.modId)) {
@@ -187,10 +167,19 @@ public final class GTSRTooltipCatalog {
         return ItemList.Cell_Universal_Fluid.hasBeenSet() && stack.getItem() == ItemList.Cell_Universal_Fluid.getItem();
     }
 
-    private static List<String> generatedKeys(Generated generated) {
-        if (generated.key.startsWith("air."))
-            return keys(generated.key + ".source", generated.key + ".use", generated.form);
-        return keys(generated.key, generated.form);
+    private static List<String> displayKeys(ItemStack stack, FluidStack contents) {
+        if (contents == null || contents.getFluid() == null
+            || contents.getFluid()
+                .getID() != stack.getItemDamage())
+            return null;
+        return fluidKeys(contents, "fluid_display");
+    }
+
+    private static List<String> fluidKeys(FluidStack contents, String form) {
+        String key = FLUIDS.get(contents.getFluid());
+        if (key == null) return null;
+        if (key.startsWith("air.")) return keys(key + ".source", key + ".use", form);
+        return keys(key, form);
     }
 
     private static List<String> blockKeys(Block block, String name) {

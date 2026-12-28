@@ -14,9 +14,12 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -26,6 +29,7 @@ import net.minecraftforge.fluids.FluidStack;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.miaokatze.gtsr.ContractSupport;
 import com.miaokatze.gtsr.Tags;
 import com.miaokatze.gtsr.client.tooltip.GTSRTooltipCatalog;
 import com.miaokatze.gtsr.common.dimension.prosperity.air.GTSRProsperityAirMaterials;
@@ -37,8 +41,12 @@ import com.miaokatze.gtsr.crossmod.bq.BqQuestInjector;
 import com.miaokatze.gtsr.register.GTSRItemOrderCatalog;
 import com.miaokatze.miaokatzecore.api.bq.QuestPackPreflight;
 
+import betterquesting.api.questing.IQuest;
 import betterquesting.api.storage.BQ_Settings;
+import betterquesting.api.utils.BigItemStack;
+import betterquesting.api.utils.JsonHelper;
 import betterquesting.api.utils.NBTConverter;
+import betterquesting.api2.utils.ParticipantInfo;
 import betterquesting.questing.QuestInstance;
 import betterquesting.questing.tasks.TaskRegistry;
 import bq_standard.tasks.TaskRetrieval;
@@ -110,6 +118,16 @@ public final class NativeFluidConsumerContracts {
             .getField("FluidCell")
             .set(null, empty.copy());
         new gregtech.common.items.ItemFluidDisplay();
+        ItemList.Cell_Empty.set(new ItemStack(net.minecraft.init.Items.bucket, 1, 7));
+        metadata = new ModMetadata();
+        metadata.modId = "gtsr";
+        metadata.name = "Material cells fixture";
+        active.set(instance, new DummyModContainer(metadata));
+        try {
+            ProsperityFluidContainers.registerCells();
+        } finally {
+            active.set(instance, previous);
+        }
     }
 
     private static void cellContracts() {
@@ -134,42 +152,50 @@ public final class NativeFluidConsumerContracts {
         AbyssalObsessionRecipes.registerAbyssalReaction();
         check(
             RecipeMaps.chemicalReactorRecipes.getAllRecipes()
-                .size() == 1,
-            "one singleblock reaction");
+                .size() == 2,
+            "one singleblock reaction per shell");
         check(
             RecipeMaps.multiblockChemicalReactorRecipes.getAllRecipes()
                 .size() == 1,
             "one LCR reaction");
-        GTRecipe single = RecipeMaps.chemicalReactorRecipes.getAllRecipes()
-            .iterator()
-            .next();
+        FluidStack obsession = ProsperityIndustrialMaterials.get("planned:prosperity_obsession")
+            .getFluid(1000);
+        FluidStack steam = GTSRProsperityAirMaterials.SanzuResidualSteam.getGas(1000);
+        ItemStack correct = ProsperityFluidContainers.filledCell(obsession);
+        GTRecipe single = RecipeMaps.chemicalReactorRecipes.findRecipeQuery()
+            .items(correct)
+            .fluids(steam)
+            .voltage(120)
+            .find();
+        GTRecipe standard = RecipeMaps.chemicalReactorRecipes.findRecipeQuery()
+            .items(ProsperityFluidContainers.standardCell(obsession.getFluid(), 1))
+            .fluids(steam)
+            .voltage(120)
+            .find();
+        check(
+            standard != null && standard != single
+                && standard.mOutputs.length == 1
+                && ItemList.Cell_Empty.isStackEqual(standard.mOutputs[0], false, false),
+            "standard reaction returns its GT shell");
         GTRecipe large = RecipeMaps.multiblockChemicalReactorRecipes.getAllRecipes()
             .iterator()
             .next();
         check(
-            single.isNBTSensitive && single.mInputs.length == 1 && single.mOutputs.length == 1,
+            single != null && single.isNBTSensitive
+                && single.mInputs.length == 1
+                && single.mOutputs.length == 1
+                && ItemList.Cell_Universal_Fluid.isStackEqual(single.mOutputs[0], false, true),
             "singleblock explicitly requires NBT and returns one physical shell");
         check(
             large.mInputs.length == 0 && large.mOutputs.length == 0 && large.mFluidInputs.length == 2,
             "LCR takes two fluids and cannot manufacture empty cells");
-        for (GTRecipe recipe : new GTRecipe[] { single, large }) {
+        for (GTRecipe recipe : new GTRecipe[] { single, standard, large }) {
             check(
                 recipe.mDuration == 200 && recipe.mEUt == 120
                     && recipe.mFluidOutputs.length == 1
                     && recipe.mFluidOutputs[0].amount == 2000,
                 "reaction quantity/time/EU preserved");
         }
-        FluidStack steam = GTSRProsperityAirMaterials.SanzuResidualSteam.getGas(1000);
-        ItemStack correct = ProsperityFluidContainers.filledCell(
-            ProsperityIndustrialMaterials.get("planned:prosperity_obsession")
-                .getFluid(1000));
-        check(
-            RecipeMaps.chemicalReactorRecipes.findRecipeQuery()
-                .items(correct)
-                .fluids(steam)
-                .voltage(120)
-                .find() == single,
-            "native GT accepts intended filled NBT cell");
         for (ItemStack wrong : new ItemStack[] { ProsperityFluidContainers.emptyCell(1),
             ProsperityFluidContainers.filledCell(new FluidStack(FluidRegistry.WATER, 1000)),
             ProsperityFluidContainers.filledCell(GTSRProsperityAirMaterials.WastesSigh.getGas(1000)) }) {
@@ -242,6 +268,19 @@ public final class NativeFluidConsumerContracts {
             // A definition still carrying the old permissive flags must also be repaired at resolution.
             task.addProperty("ignoreNBT:1", 1);
             task.addProperty("partialMatch:1", 0);
+            JsonObject reward = quest.getAsJsonObject("rewards:9")
+                .getAsJsonObject("0:10")
+                .getAsJsonObject("rewards:9")
+                .getAsJsonObject("0:10");
+            // A literal IC2 target uses the exact same conversion as a dynamic gas, even above byte range.
+            JsonObject literal = new JsonParser().parse(task.toString())
+                .getAsJsonObject();
+            JsonObject stack = new JsonParser().parse(reward.toString())
+                .getAsJsonObject();
+            stack.addProperty("Count:3", 130);
+            literal.getAsJsonObject("requiredItems:9")
+                .add("0:10", stack);
+            resolve.invoke(null, literal);
             resolve.invoke(null, quest);
             check(
                 quest.get("questIDHigh:4")
@@ -268,41 +307,80 @@ public final class NativeFluidConsumerContracts {
                         contents.getFluid()
                             .getName()),
                 "BQ stores actual native fluid cell: " + gas);
+            check(
+                required.isItemEqual(ProsperityFluidContainers.standardCell(contents.getFluid(), 1)),
+                "BQ previews the dedicated cell: " + gas);
+            JsonObject icon = quest.getAsJsonObject("properties:10")
+                .getAsJsonObject("betterquesting:10")
+                .getAsJsonObject("icon:10");
+            check(
+                literal.get("gtsrCellDetection:1")
+                    .getAsInt() == 1 && displaysCell(stack, required, 130)
+                    && displaysCell(icon, required, 1)
+                    && displaysCell(reward, required, 32),
+                "IC2 targets, rewards and icons use the same dedicated cell with unchanged counts: " + gas);
             if (i == 0) upgradeContracts(quest, player);
-            retrieval.consume = true; // Exercise native canAcceptItem's matching branch without a player/world.
-            check(retrieval.canAcceptItem(player, null, required.copy()), "BQ native matcher accepts correct fluid");
-            ItemStack named = required.copy();
+            QuestInstance detection = new QuestInstance();
+            detection.getTasks()
+                .add(0, retrieval);
+            NBTTagCompound definition = NBTConverter.JSONtoNBT_Object(quest, new NBTTagCompound(), true);
+            TaskRetrieval actual = installDetection(detection, definition);
+            ItemStack universal = ProsperityFluidContainers.filledCell(contents);
+            check(
+                !actual.consume && !actual.autoConsume
+                    && !actual.canAcceptItem(player, null, universal)
+                    && !actual.canAcceptItem(player, null, required),
+                "BQ never submits detected cells");
+            ItemStack named = universal.copy();
             NBTTagCompound display = new NBTTagCompound();
             display.setString("Name", "Named correct native fluid cell");
             named.getTagCompound()
                 .setTag("display", display);
             named.getTagCompound()
                 .setString("gtsr_contract_extra", "preserved");
-            check(
-                retrieval.canAcceptItem(player, null, named),
-                "BQ native matcher accepts correct Fluid NBT with display name and unrelated extra tag");
-            ItemStack wrongAmount = required.copy();
+            ItemStack wrongAmount = universal.copy();
             wrongAmount.getTagCompound()
                 .getCompoundTag("Fluid")
                 .setInteger("Amount", 999);
-            check(
-                !retrieval.canAcceptItem(player, null, wrongAmount),
-                "BQ native matcher rejects incorrect amount in otherwise identical Fluid NBT");
-            ItemStack wrongName = required.copy();
+            ItemStack wrongName = universal.copy();
             wrongName.getTagCompound()
                 .getCompoundTag("Fluid")
                 .setString("FluidName", "water");
+            FluidStack other = Materials.get(gas.equals("wastesigh") ? "thickgrease" : "wastesigh")
+                .getGas(1000);
+            ParticipantInfo party = detectorParty(player);
+            Map.Entry<UUID, IQuest> entry = new java.util.AbstractMap.SimpleImmutableEntry<>(
+                new UUID(5139824686389002240L, 71 + i),
+                detection);
+            actual.retrieveItems(
+                party,
+                entry,
+                new ItemStack[] { wrongAmount, wrongName, ProsperityFluidContainers.emptyCell(1),
+                    ProsperityFluidContainers.filledCell(other), ProsperityFluidContainers.preferredCell(other, 1) });
             check(
-                !retrieval.canAcceptItem(player, null, wrongName),
-                "BQ native matcher rejects incorrect FluidName with identical outer NBT shape");
-            for (ItemStack wrong : new ItemStack[] { ProsperityFluidContainers.emptyCell(1),
-                ProsperityFluidContainers.filledCell(new FluidStack(FluidRegistry.WATER, 1000)),
-                ProsperityFluidContainers.filledCell(
-                    Materials.get(gas.equals("wastesigh") ? "thickgrease" : "wastesigh")
-                        .getGas(1000)) })
-                check(
-                    !retrieval.canAcceptItem(player, null, wrong),
-                    "BQ native matcher rejects wrong gas/water/empty despite identical Item/Damage");
+                !actual.isComplete(player) && actual.getUsersProgress(player)[0] == 0,
+                "empty, wrong fluid and 999 mB rejected: " + gas);
+            actual.requiredItems.get(0).stackSize = 2;
+            actual.retrieveItems(party, entry, new ItemStack[] { named });
+            check(
+                !actual.isComplete(player) && actual.getUsersProgress(player)[0] == 1,
+                "observation station counts a single named IC2 cell once");
+            ItemStack standard = required.copy();
+            party.PLAYER.inventory.mainInventory[0] = standard;
+            actual.detect(party, entry);
+            check(
+                !actual.isComplete(player) && actual.getUsersProgress(player)[0] == 1,
+                "repeated detection never accumulates the same cell");
+            party.PLAYER.inventory.mainInventory[1] = named;
+            actual.detect(party, entry);
+            check(
+                actual.isComplete(player) && actual.getUsersProgress(player)[0] == 2
+                    && standard.stackSize == 1
+                    && named.stackSize == 1
+                    && "preserved".equals(
+                        named.getTagCompound()
+                            .getString("gtsr_contract_extra")),
+                "mixed full cells count together without consumption or NBT writes: " + gas);
         }
         JsonObject foreign = new JsonParser()
             .parse(
@@ -314,6 +392,51 @@ public final class NativeFluidConsumerContracts {
         check(before.equals(foreign.toString()), "unrelated retrieval task remains byte-equivalent JSON");
     }
 
+    private static boolean displaysCell(JsonObject json, ItemStack expected, int count) {
+        BigItemStack stack = JsonHelper
+            .JsonToItemStack(NBTConverter.JSONtoNBT_Object(json, new NBTTagCompound(), true));
+        return stack.stackSize == count && expected.isItemEqual(stack.getBaseStack())
+            && ItemStack.areItemStackTagsEqual(expected, stack.getBaseStack());
+    }
+
+    /** The BQ inventory/observation detector runs unchanged. No live cache or connected client. */
+    private static final class DetectionParty extends ParticipantInfo {
+
+        private DetectionParty() {
+            super(null);
+        }
+
+        @Override
+        public void markDirtyParty(UUID id) {}
+    }
+
+    private static ParticipantInfo detectorParty(UUID id) throws Exception {
+        EntityPlayerMP actor = ContractSupport.allocate(EntityPlayerMP.class);
+        actor.inventory = new InventoryPlayer(actor);
+        ParticipantInfo party = ContractSupport.allocate(DetectionParty.class);
+        ContractSupport.set(party, "PLAYER", actor);
+        ContractSupport.set(party, "UUID", id);
+        ContractSupport.set(party, "ALL_UUIDS", java.util.Collections.singletonList(id));
+        ContractSupport.set(party, "ACTIVE_PLAYERS", java.util.Collections.singletonList(actor));
+        return party;
+    }
+
+    private static TaskRetrieval installDetection(QuestInstance quest, NBTTagCompound def) throws Exception {
+        Method install = BqQuestInjector.class
+            .getDeclaredMethod("installCellDetections", IQuest.class, NBTTagCompound.class);
+        install.setAccessible(true);
+        NBTTagCompound before = quest.writeToNBT(new NBTTagCompound());
+        install.invoke(null, quest, def);
+        TaskRetrieval task = (TaskRetrieval) quest.getTasks()
+            .getValue(0);
+        install.invoke(null, quest, def);
+        check(
+            task.getClass() != TaskRetrieval.class && task == quest.getTasks()
+                .getValue(0) && before.equals(quest.writeToNBT(new NBTTagCompound())),
+            "the transient detector preserves native IDs, definitions and task indices on repeated installation");
+        return task;
+    }
+
     private static void upgradeContracts(JsonObject definition, UUID player) throws Exception {
         TaskRegistry.INSTANCE.register(FactoryTaskRetrieval.INSTANCE);
         NBTTagCompound def = NBTConverter.JSONtoNBT_Object(definition, new NBTTagCompound(), true);
@@ -323,6 +446,12 @@ public final class NativeFluidConsumerContracts {
         existing.readFromNBT(def);
         TaskRetrieval old = (TaskRetrieval) existing.getTasks()
             .getValue(0);
+        old.requiredItems.set(
+            0,
+            new BigItemStack(
+                ProsperityFluidContainers.filledCell(
+                    Materials.get("wastesigh")
+                        .getGas(1000))));
         old.ignoreNBT = true;
         old.partialMatch = false;
         existing.setComplete(player, 123);
@@ -357,8 +486,7 @@ public final class NativeFluidConsumerContracts {
                     .getBytes(StandardCharsets.UTF_8));
             check((Boolean) needsRefresh.invoke(null), "same-version old stamp refreshes permissive cell definitions");
             refresh.invoke(null, existing, def);
-            TaskRetrieval updated = (TaskRetrieval) existing.getTasks()
-                .getValue(0);
+            TaskRetrieval updated = installDetection(existing, def);
             check(
                 !updated.ignoreNBT && updated.partialMatch
                     && updated.requiredItems.get(0)

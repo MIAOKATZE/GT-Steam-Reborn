@@ -4,6 +4,7 @@ package com.miaokatze.gtsr.common.dimension.prosperity.fluid;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.BiConsumer;
 
 import net.minecraft.util.ResourceLocation;
 import net.minecraftforge.fluids.Fluid;
@@ -21,6 +22,10 @@ public final class ProsperityNativeFluids {
     private static final Map<Materials, Contract> CONTRACTS = new IdentityHashMap<>();
 
     private ProsperityNativeFluids() {}
+
+    static void forEachFluid(BiConsumer<Fluid, FluidState> accept) {
+        for (Contract contract : CONTRACTS.values()) accept.accept(contract.fluid, contract.state);
+    }
 
     public static Fluid register(Materials material, boolean gas, int temperature) {
         // The lake uses GT's original neutral base for both the world tint and fluid containers.

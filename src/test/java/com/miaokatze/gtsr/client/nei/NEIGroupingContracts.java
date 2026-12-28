@@ -28,6 +28,8 @@ import net.minecraft.launchwrapper.Launch;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.StatCollector;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.fluids.Fluid;
+import net.minecraftforge.fluids.FluidRegistry;
 
 import org.apache.logging.log4j.LogManager;
 import org.objectweb.asm.ClassReader;
@@ -53,12 +55,14 @@ import com.miaokatze.miaokatzecore.api.items.ItemOrderCatalog;
 
 import codechicken.lib.config.ConfigTagParent;
 import codechicken.nei.CollapsibleItems;
+import codechicken.nei.ItemStackSet;
 import codechicken.nei.NEIClientConfig;
 import codechicken.nei.api.API;
 import codechicken.nei.api.IConfigureNEI;
 import codechicken.nei.api.ItemFilter;
 import codechicken.nei.api.ItemInfo;
 import codechicken.nei.config.ConfigSet;
+import codechicken.nei.item.ItemFluidDisplay;
 import cpw.mods.fml.common.DummyModContainer;
 import cpw.mods.fml.common.LoadController;
 import cpw.mods.fml.common.Loader;
@@ -67,6 +71,8 @@ import cpw.mods.fml.common.asm.transformers.EventSubscriptionTransformer;
 import cpw.mods.fml.common.eventhandler.Event;
 import cpw.mods.fml.common.registry.GameRegistry;
 import gregtech.api.GregTechAPI;
+import gregtech.api.enums.ItemList;
+import gregtech.api.util.GTUtility;
 
 /**
  * Native NEI API registration/filter contracts in an isolated JVM. Registries and item identities are fixtures;
@@ -129,6 +135,7 @@ public final class NEIGroupingContracts {
         collectionContracts(catalog);
         if (NEICollapsibleCompat.usesNativeApi()) nativeApiContracts(catalog);
         else legacyContracts(catalog);
+        fluidForms();
         System.out.println(
             "PASS NEI grouping: checks=" + checks()
                 + " groups=13 module_packs=51 shells=3 native_api="
@@ -136,6 +143,40 @@ public final class NEIGroupingContracts {
                 + " game_started=false gui=false full_nei_init=false user_config_io=false"
                 + " in_memory_state_restore="
                 + !NEICollapsibleCompat.usesNativeApi());
+    }
+
+    private static void fluidForms() throws Exception {
+        ItemList.Display_Fluid.set(item("gt_display"));
+        new ItemFluidDisplay();
+        Fluid selected = new Fluid("nei_contract_selected");
+        Fluid other = new Fluid("nei_contract_other");
+        check(FluidRegistry.registerFluid(selected) && FluidRegistry.registerFluid(other), "isolated fluid fixtures");
+        ItemStack gt = GTUtility.getFluidDisplayStack(selected);
+        ItemStackSet forms = new ItemStackSet();
+        forms.addAll(GTSRNEIGroups.materialForms(Collections.singletonList(gt)));
+        check(forms.contains(gt), "GT debug display is still grouped");
+        List<ItemStack> icons = new ArrayList<>();
+        ItemFluidDisplay.INSTANCE.getSubItems(ItemFluidDisplay.INSTANCE, ItemFluidDisplay.tabFluids, icons);
+        check(
+            icons.stream()
+                .filter(forms::contains)
+                .count() == 1 && forms.contains(ItemFluidDisplay.createStack(selected, 0L)),
+            "only the selected NEI fluid icon joins its material group");
+        check(!forms.contains(ItemFluidDisplay.createStack(other, 0L)), "unrelated fluid icon remains independent");
+
+        ItemStack filled = new ItemStack(item("universal_cell"));
+        filled.setTagCompound(new NBTTagCompound());
+        filled.getTagCompound()
+            .setString("FluidName", selected.getName());
+        ItemStack different = filled.copy();
+        different.getTagCompound()
+            .setString("FluidName", other.getName());
+        ItemStackSet hidden = new ItemStackSet();
+        hidden.add(filled);
+        check(
+            hidden.contains(filled.copy()) && !hidden.contains(different)
+                && !hidden.contains(new ItemStack(filled.getItem())),
+            "the native hidden-item set checks NBT even when universal cells share a damage value");
     }
 
     private static void fixtures() throws Exception {

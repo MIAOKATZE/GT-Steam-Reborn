@@ -10,19 +10,27 @@ import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 import net.minecraft.block.Block;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
+import net.minecraftforge.fluids.FluidStack;
 
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.critical.CriticalMaterials;
+import com.miaokatze.gtsr.common.dimension.prosperity.fluid.ProsperityFluidContainers;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.LoreRegistry;
 import com.miaokatze.gtsr.common.items.CenterModuleItems;
 import com.miaokatze.gtsr.register.GTSRItemOrderCatalog;
 
+import codechicken.nei.ItemStackMap;
+import codechicken.nei.api.API;
+import codechicken.nei.item.ItemFluidDisplay;
 import gregtech.api.GregTechAPI;
+import gregtech.api.enums.ItemList;
+import gregtech.api.util.GTUtility;
 
 /** Client-only NEI presentation. Only stacks already supplied by the owned catalog can join a group. */
 public final class GTSRNEIGroups {
@@ -74,9 +82,38 @@ public final class GTSRNEIGroups {
         if (registered) return;
         Map<String, List<ItemStack>> groups = new LinkedHashMap<>();
         collect(GTSRItemOrderCatalog.orderedItems()).forEach((group, stacks) -> groups.put(group.id, stacks));
-        groups.putAll(GTSRItemOrderCatalog.materialGroups());
+        GTSRItemOrderCatalog.materialGroups()
+            .forEach((group, items) -> groups.put(group, materialForms(items)));
         NEICollapsibleCompat.register(groups);
         registered = true;
+    }
+
+    /** NEI lists its own zero-volume icons. Both NEI generations group fixed cells safely by item and damage. */
+    static List<ItemStack> materialForms(List<ItemStack> items) {
+        List<ItemStack> forms = new ArrayList<>();
+        for (ItemStack item : items) addForms(item, forms::add);
+        return forms;
+    }
+
+    private static FluidStack addForms(ItemStack item, Consumer<ItemStack> accept) {
+        accept.accept(item);
+        if (!ItemList.Display_Fluid.hasBeenSet()) return null;
+        FluidStack display = GTUtility.getFluidFromDisplayStack(item);
+        if (display == null) return null;
+        accept.accept(ItemFluidDisplay.createStack(display.getFluid(), 0L));
+        ItemStack cell = ProsperityFluidContainers.standardCell(display.getFluid(), 1);
+        if (cell != null) accept.accept(cell);
+        return display;
+    }
+
+    public static void hideRetired(ItemStack item) {
+        FluidStack display = addForms(item, API::hideItem);
+        if (display == null || !ItemList.Cell_Universal_Fluid.hasBeenSet()) return;
+        // Unlike legacy group selectors, hideItem uses NEI's ItemStackMap with an exact NBT key.
+        display.amount = 1000;
+        ItemStack universal = ProsperityFluidContainers.filledCell(display);
+        if (universal.hasTagCompound() && !ItemStackMap.isWildcard(universal.getItemDamage())
+            && !ItemStackMap.isWildcard(universal.getTagCompound())) API.hideItem(universal);
     }
 
     /** Preserve catalog order and NBT; no registry scan, generated placeholders or additional visible stacks. */
