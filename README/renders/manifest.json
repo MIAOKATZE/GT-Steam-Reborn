@@ -16,13 +16,13 @@
     }
   },
   "images": {
-    "MTESteamHubArray-T1.png": {
-      "sha256": "87bfccaaa8639da42fcee4fd425667649f484d038a2c07f4539949b470985ac9",
-      "bytes": 480828,
-      "sourceCommit": "21afedf669ef05ba7d88643be63e16a44b074e4a",
-      "geometryHash": "17d4b0eb138d335ee4c8d1122d94a8d0b1281934d97a5b84287155a59f95a2aa",
+    "MTESteamHubArray-T1.webp": {
+      "sha256": "8505faea528a568ae40a66910126e12f7d99354b392941d005c38bf3408fb880",
+      "bytes": 183740,
+      "sourceCommit": "90ef47f9abbb58492ad331e09192ae2ba413b643",
+      "geometryHash": "c31f1980b6109d8b46878280e10e2cf3df17845c9724919cdee2db7cf1a122b2",
       "resourcePacks": [
-        "Modernity-GTNH"
+        "Modernity-29x-6305996"
       ]
     },
     "MTESteamHubArray-T2.png": {
@@ -43,13 +43,14 @@
         "Modernity-GTNH"
       ]
     },
-    "MTEWaterHubArray-T1.png": {
-      "sha256": "257eb9cc2e8960a9ca3672a6408d74576ca1a652ef289e0096bf02d07feb2738",
-      "bytes": 353854,
-      "sourceCommit": "21afedf669ef05ba7d88643be63e16a44b074e4a",
-      "geometryHash": "783c2ce67f7fbea23c0af5506a6643acd93825895c5bf02fb0cbba052ef65c10",
+    "MTEWaterHubArray-T1.webp": {
+      "sha256": "f6685f469095801360709c78682b5acd32943d8ae243b9c25be02ff6dfb6edbc",
+      "bytes": 223068,
+      "sourceCommit": "90ef47f9abbb58492ad331e09192ae2ba413b643",
+      "geometryHash": "61e5341e02840efad0ec0506515294e4c0682166c23a68538fccaabe86c85757",
       "resourcePacks": [
-        "Modernity-GTNH"
+        "Modernity-29x-6305996",
+        "Modernity-f1-3.10.2"
       ]
     },
     "MTEWaterHubArray-T2.png": {
@@ -70,22 +71,22 @@
         "Modernity-GTNH"
       ]
     },
-    "MTESingularityDrillingHub.png": {
-      "sha256": "836e81028f30e2ad79c45a39205e7eb04387e7c64493a706613167cd90604ab1",
-      "bytes": 1133443,
-      "sourceCommit": "21afedf669ef05ba7d88643be63e16a44b074e4a",
-      "geometryHash": "9e33adea89046b2ec7ed22cb7754f160846c10c7a41cd63904ac3a5bda7095c7",
+    "MTESingularityDrillingHub.webp": {
+      "sha256": "5fbd152351eaee10afea2edb84c0eaa0a2abe2b6f5bab20716fc976b9d640a09",
+      "bytes": 294990,
+      "sourceCommit": "90ef47f9abbb58492ad331e09192ae2ba413b643",
+      "geometryHash": "f2acf49816d61b56add1da9be7426c77cc87502fb27e860f6c53d3f5d7ade259",
       "resourcePacks": [
-        "Modernity-GTNH"
+        "Modernity-29x-6305996"
       ]
     },
-    "MTELargeSteamFurnace-T1.png": {
-      "sha256": "a6fcb9c45d7a3df062066b6eea7bd57d3f94394aee5f52755713d250c77c8bf8",
-      "bytes": 1042123,
-      "sourceCommit": "21afedf669ef05ba7d88643be63e16a44b074e4a",
-      "geometryHash": "dbe3e69ab2b2e058663cb08d33a4b302f5d039ca7bbee20896385906b442b660",
+    "MTELargeSteamFurnace-T1.webp": {
+      "sha256": "549fae186b2a62c3b66df82d9198f8bd3fcd2363e1b47ca9513078db4b607c36",
+      "bytes": 270364,
+      "sourceCommit": "90ef47f9abbb58492ad331e09192ae2ba413b643",
+      "geometryHash": "c174b215e6a2df2099f41d0fcdaac7671c94c47e947290dbd1cb52adb30636aa",
       "resourcePacks": [
-        "Modernity-GTNH"
+        "Modernity-29x-6305996"
       ]
     },
     "MTELargeSteamFurnace-T2.png": {
@@ -97,13 +98,14 @@
         "Modernity-GTNH"
       ]
     },
-    "MTEAirCompressor-T1.png": {
-      "sha256": "8a6b14ca8949902e85f070610431404a86d5b6b260152e363a9c82ca91787d07",
-      "bytes": 184348,
-      "sourceCommit": "21afedf669ef05ba7d88643be63e16a44b074e4a",
-      "geometryHash": "fc7d971ae8d6575b39e3e81700d7dae0c543b7da679d15b2c80ff0a75fabc662",
+    "MTEAirCompressor-T1.webp": {
+      "sha256": "ead268e2b0f6ee1cf05c856fb407bef519c8b6f11facd22ac18dab02635811ae",
+      "bytes": 164948,
+      "sourceCommit": "90ef47f9abbb58492ad331e09192ae2ba413b643",
+      "geometryHash": "132cbaafd1ea047761329c57e8fbc5cca7c6a1b13bfabf86c07fc1c8102c4e64",
       "resourcePacks": [
-        "Modernity-GTNH"
+        "Modernity-29x-6305996",
+        "Modernity-f1-3.10.2"
       ]
     },
     "MTEAirCompressor-T2.png": {
@@ -115,13 +117,14 @@
         "Modernity-GTNH"
       ]
     },
-    "MTEAtmosphericCentrifuge-T1.png": {
-      "sha256": "e32bfc449de14617d2fbe43d3664559c2822ac431c97c3ab629e21d889871d1a",
-      "bytes": 356392,
-      "sourceCommit": "21afedf669ef05ba7d88643be63e16a44b074e4a",
-      "geometryHash": "5a8fb497de3e32d88c27b819b2ff765b8d366593cde46490547c67c1f2bb7b0f",
+    "MTEAtmosphericCentrifuge-T1.webp": {
+      "sha256": "5dcae25bc55e86dbe0da9d413e713733a4dd30fa25acbd3d14f335e81d3030cd",
+      "bytes": 225842,
+      "sourceCommit": "90ef47f9abbb58492ad331e09192ae2ba413b643",
+      "geometryHash": "b97597144e813021f9ce5a6189d8ec47301a9285deb60f24711c96d2d128a7b7",
       "resourcePacks": [
-        "Modernity-GTNH"
+        "Modernity-29x-6305996",
+        "Modernity-f1-3.10.2"
       ]
     },
     "MTEAtmosphericCentrifuge-T2.png": {
@@ -133,13 +136,13 @@
         "Modernity-GTNH"
       ]
     },
-    "MTESteamFluidDrill-T1.png": {
-      "sha256": "9ea4f69ece15384aded0451a77c7eadf9fce2b217b52a2df2a8f54b1cdeffef5",
-      "bytes": 171147,
-      "sourceCommit": "21afedf669ef05ba7d88643be63e16a44b074e4a",
-      "geometryHash": "59de23646d6ba55a3abecfb052b2e0691eed6f8c3ec7f2d4543a00dfc0f04e1b",
+    "MTESteamFluidDrill-T1.webp": {
+      "sha256": "3e218f0cf2eceda6412d0cd6adba55388adedb195e11fb6fa91d60eb7551ecb6",
+      "bytes": 173258,
+      "sourceCommit": "90ef47f9abbb58492ad331e09192ae2ba413b643",
+      "geometryHash": "e7c87cada62ef342204d9b28bbe427fb1b8217d86c1b69f4e7b5006bda0dc8cf",
       "resourcePacks": [
-        "Modernity-GTNH"
+        "Modernity-29x-6305996"
       ]
     },
     "MTESteamFluidDrill-T2.png": {
@@ -151,31 +154,31 @@
         "Modernity-GTNH"
       ]
     },
-    "MTECrustSteamBorer.png": {
-      "sha256": "f64851c57f58456f6b3c4bd8750e4764c2d6092fad8343327560dd253ce4bb6a",
-      "bytes": 269707,
-      "sourceCommit": "21afedf669ef05ba7d88643be63e16a44b074e4a",
-      "geometryHash": "c3c010544f035a7139fa652f9cfa550c61c6cb2334ff793a593a325b364ea398",
+    "MTECrustSteamBorer.webp": {
+      "sha256": "4b2826632f056c95b52b8ff84a2f04126de0a924e690072d0fce89b155339207",
+      "bytes": 212018,
+      "sourceCommit": "90ef47f9abbb58492ad331e09192ae2ba413b643",
+      "geometryHash": "87409a7fd2a33d3e68aa8bdf1e2f77f58278244a8774f7ff46205f27636d8ad5",
       "resourcePacks": [
-        "Modernity-GTNH"
+        "Modernity-29x-6305996"
       ]
     },
-    "MTECrustMatterAggregator.png": {
-      "sha256": "c1d23e26fa12a7579770299b3f9f100f7d7dec5c20d6639b3b7e122bd79e65c0",
-      "bytes": 626505,
-      "sourceCommit": "21afedf669ef05ba7d88643be63e16a44b074e4a",
-      "geometryHash": "de19f9428074dbe6bc770a39640618098ff08d17ee7da8e1284f1300b6c81cf5",
+    "MTECrustMatterAggregator.webp": {
+      "sha256": "a8c86d20b456f32152441baa01469fc334ca21b97392b5c95cf6b4ea818972d5",
+      "bytes": 1141120,
+      "sourceCommit": "90ef47f9abbb58492ad331e09192ae2ba413b643",
+      "geometryHash": "991676c08253e8b64818fc31b8e432e04da99077408cff7a5218f5dcc3221ad5",
       "resourcePacks": [
-        "Modernity-GTNH"
+        "Modernity-29x-6305996"
       ]
     },
-    "MTEVeinSteamPyrolyzer-T1.png": {
-      "sha256": "9a72ad166a8f1238bc1d1bd2462d78536f86c61b7fd56f2481c2392353b99493",
-      "bytes": 188727,
-      "sourceCommit": "21afedf669ef05ba7d88643be63e16a44b074e4a",
-      "geometryHash": "14118465574ce7d20681341c7d79b5f0440fc57a1defa2d732cdac1298e4557e",
+    "MTEVeinSteamPyrolyzer-T1.webp": {
+      "sha256": "98770237444238297ee464d7010ac3d8a6d628c6e85e49a330e85d261dc6b600",
+      "bytes": 289168,
+      "sourceCommit": "90ef47f9abbb58492ad331e09192ae2ba413b643",
+      "geometryHash": "ba91bef230d8b6d437f18f36c42ea127b618c8fad9bfeb33fbb097d2df164093",
       "resourcePacks": [
-        "Modernity-GTNH"
+        "Modernity-29x-6305996"
       ]
     },
     "MTEVeinSteamPyrolyzer-T2.png": {
@@ -196,13 +199,13 @@
         "Modernity-GTNH"
       ]
     },
-    "MTELargeCokeOven-T1.png": {
-      "sha256": "5de61b8b7c7ca5d9a13ce031e2e273e5a3637d7826beafb72ef950a9aca717c9",
-      "bytes": 221313,
-      "sourceCommit": "21afedf669ef05ba7d88643be63e16a44b074e4a",
-      "geometryHash": "b7b51713240c78b15292fc907887dddf7b86652cadb548be75a34278a72b687e",
+    "MTELargeCokeOven-T1.webp": {
+      "sha256": "84525a9aac87ace22b3705523a8b2e34363fa8d55e2fdc6b523d7fdb2f7775f1",
+      "bytes": 185924,
+      "sourceCommit": "90ef47f9abbb58492ad331e09192ae2ba413b643",
+      "geometryHash": "cbb429dba54bda8228d3d8dff4adb6186dbeb87f1404ac3457878213fb5879af",
       "resourcePacks": [
-        "Modernity-GTNH"
+        "Modernity-29x-6305996"
       ]
     },
     "MTELargeCokeOven-T2.png": {
@@ -214,22 +217,23 @@
         "Modernity-GTNH"
       ]
     },
-    "MTESiemensMartinFurnace.png": {
-      "sha256": "0433726314b0c7f1dab0587ea6ce368b5cd047bd8bb2b63406065b1ea66ba66b",
-      "bytes": 598060,
-      "sourceCommit": "21afedf669ef05ba7d88643be63e16a44b074e4a",
-      "geometryHash": "c855a1305f2b1eb78e744d2c45296a0d91323cde80cb32a6c8c3e2072f8cfed0",
+    "MTESiemensMartinFurnace.webp": {
+      "sha256": "461121996944d0575d33e06a1ab9991dd1327848db19bf15d1fe5e48c0fb9dc0",
+      "bytes": 320648,
+      "sourceCommit": "90ef47f9abbb58492ad331e09192ae2ba413b643",
+      "geometryHash": "6d3ecc01b44b97b6d05736312bca1be7ca4244bd93604b82a874668f376bed3a",
       "resourcePacks": [
-        "Modernity-GTNH"
+        "Modernity-29x-6305996"
       ]
     },
-    "MTELargeGeothermalSteamBoiler-T1.png": {
-      "sha256": "72952b7cfcf931ca4e12ea3d0e940186ac7a02fa46f157c17e0075cda1bc5fa7",
-      "bytes": 313770,
-      "sourceCommit": "21afedf669ef05ba7d88643be63e16a44b074e4a",
-      "geometryHash": "0747be95717b51ca0eca8c86594658c61d00321542ae9969b3b5122bc308aca6",
+    "MTELargeGeothermalSteamBoiler-T1.webp": {
+      "sha256": "07b6ad5f956f5247b3376ec062f3087b4a200ecaa457a793145aab79057235b7",
+      "bytes": 193872,
+      "sourceCommit": "90ef47f9abbb58492ad331e09192ae2ba413b643",
+      "geometryHash": "1fa59c3d42f67ecba7ec875155d431d98321008d275de34666d4b9a312bbf1aa",
       "resourcePacks": [
-        "Modernity-GTNH"
+        "Modernity-29x-6305996",
+        "Modernity-f1-3.10.2"
       ]
     },
     "MTELargeGeothermalSteamBoiler-T2.png": {
@@ -268,13 +272,14 @@
         "Modernity-GTNH"
       ]
     },
-    "MTELargeSolarOverpressureArray-T1.png": {
-      "sha256": "780f2b65830495da31ae36e251c33b1303a6ac3ce844c73bacf85cf56bf0f297",
-      "bytes": 688228,
-      "sourceCommit": "21afedf669ef05ba7d88643be63e16a44b074e4a",
-      "geometryHash": "268a1ebe49c88c8bb4a8b9dbb2a6f41e27fb729ff1e98cca247e9310d87ffe7a",
+    "MTELargeSolarOverpressureArray-T1.webp": {
+      "sha256": "1838cc2b59a863b450aa9cf46fe3dbf28f351344f55930924f0313bdc8405641",
+      "bytes": 750182,
+      "sourceCommit": "90ef47f9abbb58492ad331e09192ae2ba413b643",
+      "geometryHash": "ee24e0a382dd6efcce613ccac87630efb55b52d57b316474a30b6ab43f755bd1",
       "resourcePacks": [
-        "Modernity-GTNH"
+        "Modernity-29x-6305996",
+        "Modernity-f1-3.10.2"
       ]
     },
     "MTELargeSolarOverpressureArray-T2.png": {
@@ -313,13 +318,14 @@
         "Modernity-GTNH"
       ]
     },
-    "MTEGearSteamCompressor-T1.png": {
-      "sha256": "28a3608dd3366a1f359243edcb9f17cb2bbbd1b229fe9c2282a385ca6e8a2546",
-      "bytes": 302364,
-      "sourceCommit": "21afedf669ef05ba7d88643be63e16a44b074e4a",
-      "geometryHash": "fbb23ef06c36c5035f17af4d4ebb34311396d8863e0d15af04267989e95121d9",
+    "MTEGearSteamCompressor-T1.webp": {
+      "sha256": "92df48f643886042eb6f6801cf5a0b9c56e9d4beb6df1a0e0e278f42c07969ad",
+      "bytes": 248706,
+      "sourceCommit": "90ef47f9abbb58492ad331e09192ae2ba413b643",
+      "geometryHash": "9fd310920163818e7f02f41f1aa8bc087bd30342f9a84f45a2376ee2d48a535d",
       "resourcePacks": [
-        "Modernity-GTNH"
+        "Modernity-29x-6305996",
+        "Modernity-f1-3.10.2"
       ]
     },
     "MTEGearSteamCompressor-T2.png": {
@@ -331,67 +337,67 @@
         "Modernity-GTNH"
       ]
     },
-    "MTEAmmoniaPlant.png": {
-      "sha256": "6ff9bc4484731a041a748eb47c5daac5d9bc07540ee0eea3d239b74353fcfeb5",
-      "bytes": 399841,
-      "sourceCommit": "21afedf669ef05ba7d88643be63e16a44b074e4a",
-      "geometryHash": "7f447ab9a1f90ec47d0500c61773e7b077ad562fe4bf1c8410208b2f4144ddd3",
+    "MTEAmmoniaPlant.webp": {
+      "sha256": "3e3be81c95bbf9a15d25b540ff9421764dd798a884781a2e745f2b870b5b8e40",
+      "bytes": 250384,
+      "sourceCommit": "90ef47f9abbb58492ad331e09192ae2ba413b643",
+      "geometryHash": "d43b99a4bb93c3a4f6d8b2fe85f80ebfbdb3f8c69c2a11fd8d1eaeeff816900a",
       "resourcePacks": [
-        "Modernity-GTNH"
+        "Modernity-29x-6305996"
       ]
     },
-    "MTEReinforcedBrickBlastFurnace.png": {
-      "sha256": "159d5790b2cb3691dab8f175fe911c97b6ee5f25323b2dc667272e740042e514",
-      "bytes": 153893,
-      "sourceCommit": "21afedf669ef05ba7d88643be63e16a44b074e4a",
-      "geometryHash": "7424e167547c46faf08dafb7e5ecf6a244ba3a4e8f60f7ed7d1bc9e61a755188",
+    "MTEReinforcedBrickBlastFurnace.webp": {
+      "sha256": "add168ebcfc250439af5f86c3219246e12f641413eaa006c78058ee1be99a28c",
+      "bytes": 93984,
+      "sourceCommit": "90ef47f9abbb58492ad331e09192ae2ba413b643",
+      "geometryHash": "fdee4c4d9fc749fb5d55b3c6e9e47d7fec645fbb82c4a02950cf3ad3acb1f03f",
       "resourcePacks": [
-        "Modernity-GTNH"
+        "Modernity-29x-6305996"
       ]
     },
-    "MTEThermochemicalDenseSteamGenerator.png": {
-      "sha256": "8858bd9410cdb9d9994bfbc198b1c34a7e22ecb8bbf52fdaccf5bd800be87d7f",
-      "bytes": 427284,
-      "sourceCommit": "21afedf669ef05ba7d88643be63e16a44b074e4a",
-      "geometryHash": "3e0b38a31fd2a08589cf5425f85a7ab846cd230885255560b6730684a44ad265",
+    "MTEThermochemicalDenseSteamGenerator.webp": {
+      "sha256": "1ed77b69fe588e4e016f281761f5daf487573f3012b3fcbf5dfd7d05a7e5b808",
+      "bytes": 226970,
+      "sourceCommit": "90ef47f9abbb58492ad331e09192ae2ba413b643",
+      "geometryHash": "d0095e4ffb4c97651452632e910bccbcd426813fa39bc6d37e15cff1ec51d061",
       "resourcePacks": [
-        "Modernity-GTNH"
+        "Modernity-29x-6305996"
       ]
     },
-    "MTESteamSingularityEntangler.png": {
-      "sha256": "f59e3730b13401c8cdc412e30c6281bd1819feed639be56e4a91bdf29dbf8981",
-      "bytes": 730038,
-      "sourceCommit": "21afedf669ef05ba7d88643be63e16a44b074e4a",
-      "geometryHash": "4dc4108e554f3e88d10bcbbfef1da961f8fb3b7d94d01cce405e42e8463db627",
+    "MTESteamSingularityEntangler.webp": {
+      "sha256": "d0f80c42dd4f5b948231db552f1c959e071d40a7bf6c5de59fc7a694907a7fbd",
+      "bytes": 469132,
+      "sourceCommit": "90ef47f9abbb58492ad331e09192ae2ba413b643",
+      "geometryHash": "f55d96fede8ede4f0c7725d6898ef9f6d9da30a0845f3c2b8ba0159f7c88d525",
       "resourcePacks": [
-        "Modernity-GTNH"
+        "Modernity-29x-6305996"
       ]
     },
-    "MTECriticalSingularityCompressor.png": {
-      "sha256": "eefff6e19be16e53161f8c5df7dd0c5a6a73ae8ba06f8c7cf81d6a0099de6178",
-      "bytes": 703754,
-      "sourceCommit": "21afedf669ef05ba7d88643be63e16a44b074e4a",
-      "geometryHash": "cefd1dacb5b027bfca71d6076a34d66031ba780a6265b2f6ff900f0fada493cd",
+    "MTECriticalSingularityCompressor.webp": {
+      "sha256": "7402ecb58efa0ac3a05e7e0f0f4396f12beb77fe0d0536ede5c65b269dc661ac",
+      "bytes": 710676,
+      "sourceCommit": "90ef47f9abbb58492ad331e09192ae2ba413b643",
+      "geometryHash": "a3b29ed5f9776d43c9bb8fa603fe3b67664896f61b1a3a31ccbb1b9269eae44c",
       "resourcePacks": [
-        "Modernity-GTNH"
+        "Modernity-29x-6305996"
       ]
     },
-    "MTEDenseStateManipulator.png": {
-      "sha256": "ae4694a18b3e731985b605075a03ccbfa22833fe93767a00280e63eebae0fa4a",
-      "bytes": 394981,
-      "sourceCommit": "21afedf669ef05ba7d88643be63e16a44b074e4a",
-      "geometryHash": "46fd6377e4ce533239eaebd9612f0ecf562aaec5e831ecf7d73e30ccbb369d7b",
+    "MTEDenseStateManipulator.webp": {
+      "sha256": "705ae7bd6271e8a0f6cda52623707f6b930ed1c7f5769727319555d73964b85c",
+      "bytes": 619428,
+      "sourceCommit": "90ef47f9abbb58492ad331e09192ae2ba413b643",
+      "geometryHash": "881861434540f933972bda678b51b04ff554c0e3867220cfe54fe11352815bab",
       "resourcePacks": [
-        "Modernity-GTNH"
+        "Modernity-29x-6305996"
       ]
     },
-    "MTESpacetimeSingularityCalibration.png": {
-      "sha256": "842a9ca185a990f1fc4258c7faf6e2ff128119e9fdf4c788d6bebd05d4075310",
-      "bytes": 743361,
-      "sourceCommit": "21afedf669ef05ba7d88643be63e16a44b074e4a",
-      "geometryHash": "820e4e8e281823a55998a7e45b150c43ccd472d14a22c612300251b3606611de",
+    "MTESpacetimeSingularityCalibration.webp": {
+      "sha256": "b39b3eb6ddda57e709185488f1445fa0529e17a4936533fb95858e672e5754e8",
+      "bytes": 887010,
+      "sourceCommit": "90ef47f9abbb58492ad331e09192ae2ba413b643",
+      "geometryHash": "46eff6af3c42621032385f937b3dc2c0d39f992fd084e1f3300f880c0969404d",
       "resourcePacks": [
-        "Modernity-GTNH"
+        "Modernity-29x-6305996"
       ]
     },
     "SteamCacheNodes.png": {
@@ -520,39 +526,39 @@
         "Modernity-GTNH"
       ]
     },
-    "critical-loom.png": {
-      "sha256": "c9dfc778534f1c0310543ed0f7a64144333d11dd9417c23033a55bb97c31a09d",
-      "bytes": 750414,
-      "sourceCommit": "21afedf669ef05ba7d88643be63e16a44b074e4a",
+    "critical-loom.webp": {
+      "sha256": "e4adaf15043284677cb4c98c7de3c469164035090f0e6cf0e75d727a190ec56e",
+      "bytes": 530954,
+      "sourceCommit": "90ef47f9abbb58492ad331e09192ae2ba413b643",
       "geometryHash": "948ebb3db0040d9ac600b59961ecbf5cd65b45036892d4a2bbb94b7d7856eaa8",
       "resourcePacks": []
     },
-    "critical-solar.png": {
-      "sha256": "8856c148ffa3e48792b8c6d12c61569df4c00440c8e32b471d459cfd65eea9aa",
-      "bytes": 1495914,
-      "sourceCommit": "21afedf669ef05ba7d88643be63e16a44b074e4a",
-      "geometryHash": "fa4c84b491f38a9596b31cd4bcdaaa56547a4045f85680e371a6533c27619066",
+    "critical-solar.webp": {
+      "sha256": "d8943afc1212b51331e21fdfa69c9a7f58ceb401ad5fbaea98c8e6591d6cca54",
+      "bytes": 1149340,
+      "sourceCommit": "90ef47f9abbb58492ad331e09192ae2ba413b643",
+      "geometryHash": "5e304f74204b7454a0c2f2d0bb39e1b9d419fb866d9d4f2fe01b7919f15ef652",
       "resourcePacks": []
     },
-    "critical-turbine.png": {
-      "sha256": "60d2bea9e0f72beb544b968887ba3665f2812898dad209ea2c6e7e2721de0904",
-      "bytes": 1646867,
-      "sourceCommit": "21afedf669ef05ba7d88643be63e16a44b074e4a",
-      "geometryHash": "da3225130fd79c5b88073e577d5d16e324780e3daa6c01193e884a71245741e6",
+    "critical-turbine.webp": {
+      "sha256": "418d5209a0216950639e59ec029acfd5f2224aeb6ff9c6b8f20ce168134b9764",
+      "bytes": 1270584,
+      "sourceCommit": "90ef47f9abbb58492ad331e09192ae2ba413b643",
+      "geometryHash": "d34b3eba3bb2d364d0094144b7ff6101fd6ab9da85c0f08ce5161a6e42c23f71",
       "resourcePacks": []
     },
-    "critical-battery.png": {
-      "sha256": "6d2f45ca6c423f15d5e17da7520be4face235b09beaf12ec99c2eb1062aa06f1",
-      "bytes": 1649630,
-      "sourceCommit": "21afedf669ef05ba7d88643be63e16a44b074e4a",
-      "geometryHash": "d3e23e3505da197ddeb60044f8b1c0d47a9199f69aa072f43f1c7c36bd288199",
+    "critical-battery.webp": {
+      "sha256": "b1a30a151fe006a581568656f0039800960e3d432ab55e56745408834796f4a0",
+      "bytes": 1241848,
+      "sourceCommit": "90ef47f9abbb58492ad331e09192ae2ba413b643",
+      "geometryHash": "eca4b8190c1674428dbfd2e016a263dc56985985da5fe07e4b9a9e78f4495162",
       "resourcePacks": []
     },
-    "critical-sun.png": {
-      "sha256": "44dc4ed17069e362737c3deb58da7c870e910f33fafa8f968b2ff1d5019661d1",
-      "bytes": 1628407,
-      "sourceCommit": "21afedf669ef05ba7d88643be63e16a44b074e4a",
-      "geometryHash": "66c635b2b69bb3209031aa8a3f51fffd6858781238be6087524aa04c9f6d158a",
+    "critical-sun.webp": {
+      "sha256": "86b968267f058e418d0eaeca99a1379ebb1b6d95e0864d190cf8f1df716a3175",
+      "bytes": 1296046,
+      "sourceCommit": "90ef47f9abbb58492ad331e09192ae2ba413b643",
+      "geometryHash": "f0e2f934db88ca6d28c1d9fb74fe45b390cb2ee5d1008a6289a480996fb9633a",
       "resourcePacks": []
     },
     "Spacetime-Singularity-Altar.png": {
@@ -571,6 +577,102 @@
       "geometryHash": "52a90bc2e8cf4ac0ac2105e6ad2742f3b882e59097110e118fcc2eed467ccc3b",
       "resourcePacks": [
         "Modernity-GTNH"
+      ]
+    },
+    "MTEDecayWarehouse.webp": {
+      "sha256": "175d341e48ee46758023960fe4f371b24ac8a115b9fa461bd428c3b994903243",
+      "bytes": 124760,
+      "sourceCommit": "90ef47f9abbb58492ad331e09192ae2ba413b643",
+      "geometryHash": "3d7b856206650279277acca36ddde90bb3bdc037c80c98299a32e13a946fb92b",
+      "resourcePacks": [
+        "Modernity-29x-6305996"
+      ]
+    },
+    "MTEFluidFuelReactor.webp": {
+      "sha256": "14ad335b2d1ea7713b6c2ae16ee0930b299fe65daafef992d643f1fa85712ecb",
+      "bytes": 498502,
+      "sourceCommit": "90ef47f9abbb58492ad331e09192ae2ba413b643",
+      "geometryHash": "1854019b3ca4d46770dbdadc382ccecfe15ac21f36c7043ef36aaba25bb6f21f",
+      "resourcePacks": [
+        "Modernity-29x-6305996"
+      ]
+    },
+    "MTEIsotopeSource.webp": {
+      "sha256": "f5fb0e8ff64707b8420d63116ddfadc27e196ca2d170babad3fdbb5535c99621",
+      "bytes": 102792,
+      "sourceCommit": "90ef47f9abbb58492ad331e09192ae2ba413b643",
+      "geometryHash": "3b83392d0d03add950a57dd9e7b21ce968990b8f85eba8e4244a1ae49b52f358",
+      "resourcePacks": [
+        "Modernity-29x-6305996"
+      ]
+    },
+    "MTEProtonSource.webp": {
+      "sha256": "4e777e300d4350163cf2739ac85fc7517216a95dd6c125997d51b662414c5f3d",
+      "bytes": 212974,
+      "sourceCommit": "90ef47f9abbb58492ad331e09192ae2ba413b643",
+      "geometryHash": "c229392dd920146034d56aa7f620ddf9d7a59d6267a60ddbbc9c69e95c0c9c44",
+      "resourcePacks": [
+        "Modernity-29x-6305996"
+      ]
+    },
+    "mineral-integration-center.webp": {
+      "sha256": "fc1103ce1abac021f2880404b8309585000f5c1640fd138eba7ddf2c19956204",
+      "bytes": 1621150,
+      "sourceCommit": "90ef47f9abbb58492ad331e09192ae2ba413b643",
+      "geometryHash": "556248472fea77684d16b31d01166d0140f81d8ba18a2256088cc12d849cac99",
+      "resourcePacks": [
+        "Modernity-29x-6305996",
+        "ModernityAdjunct-f1-1.6",
+        "Modernity-f1-3.10.2"
+      ]
+    },
+    "mineral-integration-center-T6.webp": {
+      "sha256": "b6f538789479f9176392342c5d559cc92c1d4a6230a628eb37cc2b09c226cf7a",
+      "bytes": 2857992,
+      "sourceCommit": "90ef47f9abbb58492ad331e09192ae2ba413b643",
+      "geometryHash": "c285e163e3eb27ae7acfaabae89615fc5bd85340ffe3fb3171819d24b71c6349",
+      "resourcePacks": [
+        "Modernity-29x-6305996",
+        "ModernityAdjunct-f1-1.6",
+        "Modernity-f1-3.10.2"
+      ]
+    },
+    "MTEHeavySteamTurbine-T1.webp": {
+      "sha256": "6a6e40a2c5e76a79d2fe95673dda542c720c43d3591d695e3521b56dce72edc8",
+      "bytes": 289070,
+      "sourceCommit": "90ef47f9abbb58492ad331e09192ae2ba413b643",
+      "geometryHash": "0c31e6fdd511b189bd7e938821e80387ec2e3cfcc4fdbe1b809b8057d97796d4",
+      "resourcePacks": [
+        "Modernity-29x-6305996",
+        "Modernity-f1-3.10.2"
+      ]
+    },
+    "MTEHeavySteamTurbine-T6.webp": {
+      "sha256": "3ad2ce03f0d1bb8cb6c8fb375e433c787cc22c88ac56c7dfb4fb23bbdb8dfcb6",
+      "bytes": 158662,
+      "sourceCommit": "90ef47f9abbb58492ad331e09192ae2ba413b643",
+      "geometryHash": "0c31e6fdd511b189bd7e938821e80387ec2e3cfcc4fdbe1b809b8057d97796d4",
+      "resourcePacks": [
+        "Modernity-29x-6305996"
+      ]
+    },
+    "MTEKineticProcessingArray.webp": {
+      "sha256": "59e05ade5bb6fd49781d8a2549b50801110c1fede950c9878893bf0c3d464402",
+      "bytes": 309222,
+      "sourceCommit": "90ef47f9abbb58492ad331e09192ae2ba413b643",
+      "geometryHash": "bc9c08ecc64b9af53d6b34e3e2b9abaa1522765c63dae3ed8b514aa80f6ca94a",
+      "resourcePacks": [
+        "Modernity-29x-6305996",
+        "Modernity-f1-3.10.2"
+      ]
+    },
+    "MTEMegaSteamTurbineArray-UHV.webp": {
+      "sha256": "ee949653c77dba9e137e746304a9e9f760ecd388fc300ebc3a6eca8e832ea6cd",
+      "bytes": 1174204,
+      "sourceCommit": "90ef47f9abbb58492ad331e09192ae2ba413b643",
+      "geometryHash": "5161f12db0e6ff19ff2265c3f20335c8fedf54f5d3cbf127536fd5dfa9f847c7",
+      "resourcePacks": [
+        "Modernity-29x-6305996"
       ]
     }
   }
