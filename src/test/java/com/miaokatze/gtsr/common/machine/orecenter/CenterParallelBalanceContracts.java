@@ -29,7 +29,7 @@ import gregtech.api.enums.GTValues;
 import gregtech.api.enums.Materials;
 import gregtech.api.recipe.RecipeMaps;
 
-/** Native recipe/planner fixtures only: no client, server, world or Testlab is started. */
+/** Native recipe/planner fixtures only: no client, server or world is started. */
 public final class CenterParallelBalanceContracts {
 
     private static Method fixtureItem;

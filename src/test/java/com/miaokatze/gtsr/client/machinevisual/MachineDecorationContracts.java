@@ -29,7 +29,7 @@ import com.miaokatze.miaokatzecore.api.animation.Sampler;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 
-/** Actual authority policy, packaged geometry and bytecode boundaries; no World, GL, game or Testlab fixture. */
+/** Actual authority policy, packaged geometry and bytecode boundaries; no World, GL, game or game fixture. */
 public final class MachineDecorationContracts {
 
     private MachineDecorationContracts() {}

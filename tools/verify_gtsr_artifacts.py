@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the reobfuscated GTSR pair against the same build's source sets."""
+"""Check the ordinary reobfuscated GTSR archive against its production source set."""
 from __future__ import annotations
 
 import argparse
@@ -20,9 +20,6 @@ else:
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = "META-INF/MANIFEST.MF"
-SPI = "com.miaokatze.gtsr.main.LabLifecycle"
-SERVICE = "META-INF/services/" + SPI
-PROVIDER = "com.miaokatze.gtsr.common.dimension.testlab.TestLabSupport"
 MOD = "com/miaokatze/gtsr/"
 # Biome searches, altar lookup and structure sampling are gameplay algorithms.
 GAMEPLAY_PROBES = {
@@ -30,9 +27,9 @@ GAMEPLAY_PROBES = {
     MOD + "common/dimension/prosperity/altar/SavedAltarCandidateProbe.class",
     MOD + "common/dimension/prosperity/altar/SavedAltarCandidateProbe$Result.class",
 }
-FORBIDDEN = re.compile(r"(^|/)(test|tests|testlab|jqwik|junit|jupiter|probe|probes)/|testlab|\.jar$", re.I)
+FORBIDDEN = re.compile(r"(^|/)(test|tests|testlab|jqwik|junit|jupiter|probe|probes)/|testlab|LabLifecycle|\.jar$", re.I)
 TEST_CLASS = re.compile(r"Probe|Fixture|/Test|Tests?(?:\$|\.class$)")
-TEST_LINK = re.compile(rb"org/junit/|net/jqwik/|junit/framework/|/testlab/|/test/")
+TEST_LINK = re.compile(rb"org/junit/|net/jqwik/|junit/framework/|testlab|LabLifecycle|gtsrtest|/test/|miaotestlab", re.I)
 
 
 def entries(jar: zipfile.ZipFile) -> set[str]:
@@ -68,8 +65,8 @@ def class_inventory(root: Path, source_set: str) -> set[str]:
     return result
 
 
-def quest_leaves(base: zipfile.ZipFile, full: zipfile.ZipFile, root: Path):
-    """The testlab parity check compares the two archives. Also compare each native leaf with its author bytes."""
+def quest_leaves(base: zipfile.ZipFile, root: Path):
+    """Each native quest must still match its author bytes."""
     prefix = "assets/gtsr/bqquests/"
     source = root / "src/main/resources"
     index = prefix + "index.json"
@@ -77,10 +74,9 @@ def quest_leaves(base: zipfile.ZipFile, full: zipfile.ZipFile, root: Path):
     branches = tuple(prefix + name + "/" for name in ("Quests", "QuestLines"))
     if not (source / index).is_file() and MOD + "crossmod/bq/BqQuestInjector.class" not in base.namelist():
         return
-    for jar in (base, full):
-        # The runtime deliberately recognizes loose directory entries, including empty ones.
-        if any(name.startswith(branches) for name in jar.namelist()):
-            raise ValueError("Loose BQ resources in runtime JAR")
+    # The runtime recognizes loose directory entries, including empty ones.
+    if any(name.startswith(branches) for name in base.namelist()):
+        raise ValueError("Loose BQ resources in runtime JAR")
     data = (source / index).read_bytes()
     if base.read(index) != data:
         raise ValueError("Changed BQ manifest")
@@ -110,17 +106,16 @@ def quest_leaves(base: zipfile.ZipFile, full: zipfile.ZipFile, root: Path):
             remaining -= item.file_size
 
 
-def verify(normal: Path, testlab: Path, *, root: Path = ROOT, release: bool = False,
+def verify(normal: Path, *, root: Path = ROOT, release: bool = False,
            expected_commit: str | None = None) -> dict:
-    if any(p.name.endswith(("-dev.jar", "-sources.jar")) for p in (normal, testlab)):
-        raise ValueError("Use reobfuscated JARs only")
-    with zipfile.ZipFile(normal) as base, zipfile.ZipFile(testlab) as full:
-        a, b = entries(base), entries(full)
-        quest_leaves(base, full, root)
-        meta, replacement = manifest(base), manifest(full)
-        variant = "miaokatze-testlab-variant"
-        if variant in meta or replacement.pop(variant, None) != "replacement" or meta != replacement:
-            raise ValueError("Unmatched production/replacement manifests")
+    if normal.name.endswith(("-dev.jar", "-sources.jar", "-testlab.jar")):
+        raise ValueError("Use an ordinary reobfuscated JAR")
+    with zipfile.ZipFile(normal) as base:
+        names = entries(base)
+        quest_leaves(base, root)
+        meta = manifest(base)
+        if "miaokatze-testlab-variant" in meta:
+            raise ValueError("Test variant in production")
         commit, dirty = meta.get("miaokatze-source-commit", ""), meta.get("miaokatze-source-dirty")
         if not re.fullmatch("[0-9a-f]{40}", commit) or (expected_commit and commit != expected_commit):
             raise ValueError("Missing or unexpected source commit")
@@ -129,47 +124,30 @@ def verify(normal: Path, testlab: Path, *, root: Path = ROOT, release: bool = Fa
         mods = json.loads(base.read("mcmod.info"))["modList"]
         if len(mods) != 1 or mods[0]["modid"] != "gtsr" or not mods[0]["version"]:
             raise ValueError("Expected one versioned GTSR mod")
-        providers = full.read(SERVICE).decode("utf-8").split()
-        if providers != [PROVIDER]:
-            raise ValueError("Invalid Testlab provider")
-        runtime, lab = class_inventory(root, "main"), class_inventory(root, "testlab")
-        runtime.update({MOD + "Tags.class", MOD + "main/GTSteamReborn.class", SPI.replace(".", "/") + ".class"})
-        lab.add(PROVIDER.replace(".", "/") + ".class")
-        prod, all_classes = ({n for n in names if n.endswith(".class")} for names in (a, b))
-        leaks = {n for n in a if n == SERVICE or FORBIDDEN.search(n)
+        runtime = class_inventory(root, "main")
+        runtime.update({MOD + "Tags.class", MOD + "main/GTSteamReborn.class"})
+        prod = {n for n in names if n.endswith(".class")}
+        leaks = {n for n in names if FORBIDDEN.search(n)
                  or (n in prod and n not in GAMEPLAY_PROBES and TEST_CLASS.search(n))}
-        changed = []
-        for name in sorted(a - {MANIFEST}):
-            data = base.read(name)
-            if name in prod and TEST_LINK.search(data):
+        for name in sorted(names - {MANIFEST}):
+            data = base.read(name)  # Always check the CRC, including resources.
+            if (name in prod or name.startswith("META-INF/services/")) and TEST_LINK.search(data):
                 leaks.add(name)
-            if name in b and data != full.read(name):
-                changed.append(name)
-        for name in b - a - {SERVICE}:
-            full.read(name)  # verify CRC on replacement-only entries as well
         errors = {
-            "leaks": sorted(leaks | (prod & lab)),
+            "leaks": sorted(leaks),
             "missingNormal": sorted(runtime - prod),
             "unexpectedNormal": sorted(prod - runtime),
-            "missingTestlab": sorted((a | lab) - b),
-            "unexpectedTestlab": sorted(b - a - lab - {SERVICE}),
-            "changed": changed,
         }
         if release:
-            # A TestLab replacement is loaded on Linux too. Parity alone cannot catch a
-            # client event descriptor in a class that exists only in the replacement.
             errors["clientReferences"] = [
-                {"jar": jar.name, "path": item.path, "rule": item.rule, "message": item.message}
-                for jar in (normal, testlab)
-                for item in verify_jar_client_boundaries(jar)
+                {"jar": normal.name, "path": item.path, "rule": item.rule, "message": item.message}
+                for item in verify_jar_client_boundaries(normal)
             ]
         return {
             "status": "FAIL" if any(errors.values()) else "PASS",
             "version": mods[0]["version"], "sourceCommit": commit, "sourceDirty": dirty == "true",
             "normalSha256": hashlib.sha256(normal.read_bytes()).hexdigest(),
-            "testlabSha256": hashlib.sha256(testlab.read_bytes()).hexdigest(),
-            "normalClasses": len(prod), "testlabClasses": len(all_classes),
-            "sharedClasses": len(prod & all_classes), "differentClasses": len(prod.intersection(changed)),
+            "normalClasses": len(prod),
             **errors,
         }
 
@@ -177,9 +155,8 @@ def verify(normal: Path, testlab: Path, *, root: Path = ROOT, release: bool = Fa
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--normal", required=True, type=Path)
-    parser.add_argument("--testlab", required=True, type=Path)
     parser.add_argument("--expected-commit")
-    parser.add_argument("--release", action="store_true", help="Require clean source and scan both JARs for client references")
+    parser.add_argument("--release", action="store_true", help="Require clean source and scan the ordinary JAR for client references")
     try:
         result = verify(**vars(parser.parse_args(argv)))
     except (OSError, ValueError, KeyError, TypeError, RuntimeError, zipfile.BadZipFile, zlib.error) as exc:

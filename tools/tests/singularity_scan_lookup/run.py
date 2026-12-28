@@ -3,11 +3,10 @@
 """Compile the production lookup against small native-API models; no Minecraft/performance claim."""
 import json
 import subprocess
-import sys
 from pathlib import Path
 
 repo = Path(__file__).resolve().parents[3]
-out = repo.parent / '.artifacts/gtsr-singularity-hotpath-20261117/lookup-contract'
+out = repo / 'build/singularity-lookup-contract'
 src = out / 'src'
 sources = {
     'net/minecraft/block/Block.java': 'package net.minecraft.block; public class Block {}',
@@ -67,14 +66,10 @@ for name, text in sources.items():
     path = src / name
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, 'utf-8')
-sys.path.insert(0, str(repo.parent / 'tools/testlab'))
-import host
-registry = host.load_registry()
-java = Path(registry['java_home']) / 'bin'
 classes = out / 'classes'
 classes.mkdir(parents=True, exist_ok=True)
 production = repo / 'src/main/java/com/miaokatze/gtsr/common/blocks/SingularityBlockLookup.java'
-subprocess.run([str(java/'javac.exe'), '-d', str(classes), str(production), *map(str, src.rglob('*.java'))], check=True)
-result = subprocess.run([str(java/'java.exe'), '-cp', str(classes), 'com.miaokatze.gtsr.common.blocks.SingularityBlockLookupContract'], capture_output=True, text=True, check=True)
+subprocess.run(['javac', '-d', str(classes), str(production), *map(str, src.rglob('*.java'))], check=True)
+result = subprocess.run(['java', '-cp', str(classes), 'com.miaokatze.gtsr.common.blocks.SingularityBlockLookupContract'], capture_output=True, text=True, check=True)
 (out / 'result.json').write_text(json.dumps({'status': 'PASS', 'scope': 'Production helper with native API models, no real game or performance evidence', 'output': result.stdout.strip()}, indent=2), 'utf-8')
 print(result.stdout.strip())

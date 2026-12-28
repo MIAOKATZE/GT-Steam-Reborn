@@ -64,7 +64,6 @@ import gregtech.api.enums.Mods;
  */
 public class CommonProxy {
 
-    private LabLifecycle lab;
     private GTSRDimensionDef prosperityDef;
 
     /** Client context only; common providers must not link Minecraft on a dedicated server. */
@@ -168,7 +167,6 @@ public class CommonProxy {
         com.miaokatze.gtsr.bootstrap.GTNHCompatibilityBootstrap.initialize();
         com.miaokatze.gtsr.common.critical.CriticalChunkTicketManager.register();
         Config.synchronizeConfiguration(new File(event.getModConfigurationDirectory(), "gtsr/gtsr.cfg"));
-        lab = LabLifecycle.preInit(Config.testLabEnabled);
         // dim1 S3：繁荣四空气材料 handler 必须在 GTSR 自身首次触碰 gregtech Materials 类之前登记
         // （此处为 CommonProxy.preInit 最早处）。Materials.add 仅登记；GT 于自身 preInit 的
         // Materials.init()（参考库 GTMod.java:337）末尾回调 onMaterialsInit 完成注册——gtsr 为
@@ -404,7 +402,6 @@ public class CommonProxy {
      * 用于注册服务器端命令。
      */
     public void serverStarting(FMLServerStartingEvent event) {
-        if (lab != null) lab.serverStarting(event);
         event.registerServerCommand(new GTSRCommand());
         event.registerServerCommand(new SpacetimeAuditCommand());
         event.registerServerCommand(new com.miaokatze.gtsr.common.commands.WeaponAuditCommand());

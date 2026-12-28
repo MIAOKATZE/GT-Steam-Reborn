@@ -13,8 +13,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 CACHES = (
-    ROOT / "build/gradle-testlab-private/caches/modules-2/files-2.1",
-    Path.home() / ".gradle/caches/modules-2/files-2.1",
+    Path(os.environ.get("GRADLE_USER_HOME", Path.home() / ".gradle")) / "caches/modules-2/files-2.1",
 )
 PRODUCT_CLASSES = (
     "com/miaokatze/gtsr/common/terminal/MachineTerminalHistory.class",

@@ -19,8 +19,6 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
 
-import com.miaokatze.gtsr.common.dimension.testlab.FilmReadoutContracts;
-
 /** Exercise real DO-01 casts on the common native combat arena, without a renderer or synthetic damage. */
 public final class CourtSkillContracts {
 
@@ -50,9 +48,9 @@ public final class CourtSkillContracts {
         for (int slot = 1; slot <= 15; ++slot) {
             recorder.combat.begin(slot, recorder.player);
             check(recorder.boss.getSkillId() == slot, "recordable C" + slot);
-            FilmReadoutContracts.court(recorder.boss, recorder.player);
+            check(get(recorder.combat, "basis") != null, "court cast anchor");
             recorder.combat.cancel();
-            FilmReadoutContracts.court(recorder.boss, recorder.player);
+            check(recorder.boss.getSkillId() == 0 && get(recorder.combat, "basis") == null, "court cast released");
         }
         new CourtSkillContracts().run(1, 0, 14, 64, 108);
         new CourtSkillContracts().run(2, 0, 14, 62, 112);

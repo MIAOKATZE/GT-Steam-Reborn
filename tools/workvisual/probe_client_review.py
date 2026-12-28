@@ -83,7 +83,7 @@ def definition_source():
     entries = []
     for definition in definitions:
         # This historical feedback contract exercises the original five-machine profile.
-        # Rebuilt turbines have separate full-cube fixture and native TestLab contracts.
+        # Rebuilt turbines have separate full-cube fixture and native MiaoTestLab checks.
         if definition["id"] not in {"air_compressor", "atmospheric_centrifuge", "steam_fluid_drill",
                                     "crust_steam_borer", "gear_steam_compressor"}:
             continue

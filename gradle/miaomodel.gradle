@@ -190,7 +190,7 @@ tasks.register('verifyModelPack') {
 def previewLibs = build.resolve('miaomodel/libs').toFile()
 if (mode != 'pack') {
     tasks.withType(AbstractArchiveTask).configureEach {
-        if (name in ['jar', 'testlabJar', 'reobfJar', 'reobfTestlabJar', 'sourcesJar'])
+        if (name in ['jar', 'reobfJar', 'sourcesJar'])
             destinationDirectory.set(previewLibs)
     }
 }

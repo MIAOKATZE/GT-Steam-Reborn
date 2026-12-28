@@ -80,7 +80,7 @@ class RoyalCourtTest(unittest.TestCase):
         self.assertEqual(Counter(supports.values()), nodes)
         self.assertEqual(blocks.count(1) + blocks.count(2), tree["solidCount"])
 
-        # Bound the open-air path to a permanent lamp. TestLab checks actual block light at night.
+        # Bound the open-air path to a permanent lamp. Confirm actual night lighting in MiaoTestLab.
         def check_light(x, y, z, limit):
             frontier = {index(x, y, z)}
             seen = set(frontier)

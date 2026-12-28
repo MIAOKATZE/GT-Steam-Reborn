@@ -740,7 +740,6 @@ public class EntitySilentKing extends EntityEncounterBase {
         return true;
     }
 
-    /** Also used by the isolated TestLab bridge. All placement and effects still follow the real server cast. */
     void beginSkill(int id, EntityPlayer target) {
         if (RoyalTechniques.phase(id) == 0 || court.sealed() && RoyalTechniques.phase(id) > 1) return;
         if (id == SKILL_EDICT) {

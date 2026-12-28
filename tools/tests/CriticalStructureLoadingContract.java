@@ -20,7 +20,7 @@ import com.miaokatze.gtsr.common.machine.MTECriticalMachine;
 /** Uses preexisting APIs so the same regression can run against the released v2.0.17 jar. */
 public final class CriticalStructureLoadingContract {
     private static void rejectHistoricalEntry() {
-        throw new IllegalStateException("Frozen historical critical loading contract; use tools/critical/CriticalRecoveryContracts.java and tools/testlab/recovery_restart_driver.py");
+        throw new IllegalStateException("Frozen historical critical loading contract; use tools/critical/CriticalRecoveryContracts.java and MiaoTestLab");
     }
 
     private static void ticks(CriticalMachineState state, int ticks) throws Exception {

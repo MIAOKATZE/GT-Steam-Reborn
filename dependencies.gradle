@@ -123,7 +123,7 @@ def resolveLocalCoreJar = { String explicitProp, String coreVersion, String clas
     if (providers.gradleProperty("miaokatzeCoreRepository").isPresent()) {
         return null
     }
-    // Use the same indexed assembly for both variants, even while the next Core tag is pending.
+    // Use the indexed ordinary assembly while the next Core tag is pending.
     def index = layout.projectDirectory.file("../MIAOKATZE-Core/build/local-core/${coreVersion}.txt")
     def stem = providers.fileContents(index).asText.orNull?.trim()
     def base = "miaokatzecore-v${coreVersion}"
@@ -183,17 +183,5 @@ dependencies {
         add(coreApi.name, files(coreDevJar))
     } else {
         add(coreApi.name, "com.miaokatze.miaokatzecore:miaokatzecore:${coreVersion}:dev") { transitive = false }
-    }
-
-    def resolvedCoreTestlabDevJar = resolveLocalCoreJar(
-        "miaokatzeCoreTestlabDevJar",
-        coreVersion, "testlab-dev"
-    )
-    def testlabCore = resolvedCoreTestlabDevJar != null
-        ? project.files(resolvedCoreTestlabDevJar)
-        : project.dependencies.create("com.miaokatze.miaokatzecore:miaokatzecore:${coreVersion}:testlab-dev") { transitive = false }
-    testImplementation(testlabCore)
-    configurations.matching { it.getName() == "testlabImplementation" }.configureEach {
-        project.dependencies.add("testlabImplementation", testlabCore)
     }
 }

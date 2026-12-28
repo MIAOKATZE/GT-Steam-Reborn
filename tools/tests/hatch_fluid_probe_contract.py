@@ -1,7 +1,7 @@
 """Compile production hatch access methods against deterministic API boundary models.
 
 These assertions cover bounded requests, filtering and source identity. They do not
-claim to instantiate Minecraft tiles or an AE network; TestLab supplies that check.
+claim to instantiate Minecraft tiles or an AE network; verify those separately in MiaoTestLab.
 """
 
 from pathlib import Path

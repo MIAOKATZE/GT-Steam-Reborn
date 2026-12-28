@@ -1,6 +1,7 @@
 """Small real LaunchWrapper/UniMixins diagnostic; no Minecraft process is launched."""
 import argparse
 import hashlib
+import os
 import json
 from pathlib import Path
 import subprocess
@@ -9,24 +10,27 @@ import zipfile
 
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_JDK = Path.home() / ".gradle/jdks/azul_systems__inc_-8-amd64-windows.2"
+GRADLE = Path(os.environ.get("GRADLE_USER_HOME", Path.home() / ".gradle"))
+DEFAULT_JDK = GRADLE / "jdks/azul_systems__inc_-8-amd64-windows.2"
 
 
 def main():
     parser = argparse.ArgumentParser(__doc__)
     parser.add_argument("--jdk", type=Path, default=DEFAULT_JDK)
+    parser.add_argument("--launcher-libraries", required=True, type=Path)
+    parser.add_argument("--mods", required=True, type=Path)
     parser.add_argument("--pipeline", choices=["early", "late", "absent"])
     parser.add_argument("--side", choices=["CLIENT", "SERVER"], default="CLIENT")
     parser.add_argument("--gtsr-jar", type=Path, help="Use compiled production classes/configs instead of source javac")
     parser.add_argument("--out", type=Path, default=ROOT / "build/launchwrapper-diagnose")
     args = parser.parse_args()
-    cache = Path.home() / ".gradle/caches/modules-2/files-2.1"
+    cache = GRADLE / "caches/modules-2/files-2.1"
     libraries = [
         next((cache / "net.minecraft/launchwrapper/1.12").glob("*/*.jar")),
-        ROOT / "build/client-testlab-task03-gt265/mods/+unimixins-all-1.7.10-0.3.1.jar",
+        args.mods / "+unimixins-all-1.7.10-0.3.1.jar",
         next((cache / "net.sf.jopt-simple/jopt-simple/4.5").glob("*/*.jar")),
     ]
-    launcher = Path("E:/CodeGT/plan/stage07-20261101/testlab-launcher/libraries")
+    launcher = args.launcher_libraries
     libraries += list(launcher.glob("org/apache/logging/log4j/*/2.0-beta9-fixed/*.jar"))
     libraries += [next((cache / "commons-io/commons-io/2.4").glob("*/*.jar"))]
     libraries += [next((cache / "org.apache.commons/commons-lang3/3.3.2").glob("*/*.jar"))]
@@ -35,7 +39,7 @@ def main():
     forge = next(launcher.glob("net/minecraftforge/forge/1.7.10-10.13.4.1614-1.7.10/*.jar"))
     asm = next((cache / "org.ow2.asm/asm-debug-all/5.0.4").glob("*/*.jar"))
     raw_cp = ";".join(map(str, libraries + [forge, asm]))
-    personalspace = ROOT / "build/client-testlab-task03-gt265/mods/personalspace-1.0.41.jar"
+    personalspace = args.mods / "personalspace-1.0.41.jar"
     with zipfile.ZipFile(personalspace) as jar:
         assert len(jar.read("me/eigenraven/personalspace/world/PersonalWorldProvider.class")) > 0
     out = args.out.resolve()

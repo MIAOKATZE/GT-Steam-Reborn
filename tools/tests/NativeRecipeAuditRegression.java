@@ -20,7 +20,7 @@ import com.miaokatze.gtsr.ContractSupport;
 import gregtech.api.util.GTRecipe;
 import gregtech.api.util.GTRecipe.GTRecipe_WithAlt;
 
-/** Run with the TestLab and test runtime classpaths plus fastutil. No world or mod startup. */
+/** Run with the ordinary test runtime classpath plus fastutil. No world or mod startup. */
 public final class NativeRecipeAuditRegression {
 
     public static void main(String[] args) throws Exception {

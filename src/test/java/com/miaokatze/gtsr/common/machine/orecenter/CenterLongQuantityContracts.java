@@ -55,7 +55,7 @@ final class CenterLongQuantityContracts {
         System.out.println("PASS center long quantities: " + (checks() - before) + " checks; game_started=false");
         System.out.println(
             "LIMIT coil/cinnabar quantities use GT .277 production coefficients in native recipe maps, "
-                + "with fixture identities; full production loader and real output ports require Testlab");
+                + "with fixture identities; full production loader and real output ports require MiaoTestLab");
     }
 
     private static Item item(boolean raw) throws Exception {
