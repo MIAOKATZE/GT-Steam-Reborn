@@ -70,6 +70,7 @@ public final class LoreRegistry {
             GameRegistry.registerItem(relic, "ProsperityRelic_" + id);
             CreativeTabManager.addItemToTab(new ItemStack(relic));
         }
+        EchoTrophy.register();
         silentKingDefeated = new Achievement("achievement.gtsr.silentKing", "gtsr.silentKing", 0, 0, kingCrown(), null)
             .setSpecial()
             .registerStat();

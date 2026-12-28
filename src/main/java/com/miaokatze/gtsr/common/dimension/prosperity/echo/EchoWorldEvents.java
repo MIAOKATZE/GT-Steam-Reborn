@@ -179,7 +179,7 @@ public final class EchoWorldEvents {
                 }
                 if (cappedNeighbor || !distanceEligible(nearest, owner.getDistanceSq(x + .5, y, z + .5))) continue;
                 if (ForgottenLakeEncounterData.excludesNightSpawn(world, x, y, z)) continue;
-                EntityOldEcho echo = new EntityOldEcho(world);
+                EntityOldEcho echo = EchoSpecies.create(world, kind);
                 echo.initializeEcho(kind, "", x + .5, y, z + .5, true);
                 echo.setHomeYaw(random.nextFloat() * 360);
                 if (!RemasterSpawn.safe(world, echo, !kind.flies())) continue;

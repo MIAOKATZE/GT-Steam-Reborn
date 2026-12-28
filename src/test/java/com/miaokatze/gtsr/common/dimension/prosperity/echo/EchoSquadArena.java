@@ -1433,6 +1433,9 @@ final class EchoSquadArena extends WorldServer {
         String name = "gtsr.OldEcho";
         EntityList.classToStringMapping.put(EntityOldEcho.class, name);
         EntityList.stringToClassMapping.put(name, EntityOldEcho.class);
+        String beeId = EchoSpecies.entityName(EchoKind.DR18);
+        EntityList.classToStringMapping.put(EchoSpecies.DR18.class, beeId);
+        EntityList.stringToClassMapping.put(beeId, EchoSpecies.DR18.class);
         TileEntity.addMapping(TileRemasterNode.class, "gtsr.remasterNode7");
         try {
             Chunk chunk = new Chunk(this, x >> 4, z >> 4);
@@ -1492,6 +1495,7 @@ final class EchoSquadArena extends WorldServer {
             cage.updateEntity();
             check(loadedEntityList.size() == 2 && data.remaining(id) == 32, "two independent bees");
             for (Entity e : loadedEntityList) {
+                check(e instanceof EchoSpecies.DR18, "upgraded cage spawns the capturable bee species");
                 EntityOldEcho echo = (EntityOldEcho) e;
                 check(
                     echo.getKind() == EchoKind.DR18 && echo.getEncounterId()
@@ -1538,6 +1542,8 @@ final class EchoSquadArena extends WorldServer {
             else blocks.put(block.id(), previous);
             EntityList.classToStringMapping.remove(EntityOldEcho.class);
             EntityList.stringToClassMapping.remove(name);
+            EntityList.classToStringMapping.remove(EchoSpecies.DR18.class);
+            EntityList.stringToClassMapping.remove(beeId);
         }
     }
 

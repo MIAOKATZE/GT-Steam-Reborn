@@ -3,6 +3,7 @@
 
 package com.miaokatze.gtsr.common.dimension.prosperity.echo;
 
+import java.util.ArrayList;
 import java.util.UUID;
 
 import net.minecraft.entity.Entity;
@@ -10,32 +11,42 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.projectile.EntityArrow;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.DamageSource;
 import net.minecraft.world.World;
 import net.minecraftforge.common.MinecraftForge;
 
+import com.kuba6000.mobsinfo.api.IMobInfoProvider;
+import com.kuba6000.mobsinfo.api.MobDrop;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind.BattleStyle;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BattleRounds;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossVitality;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EncounterDamage;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EncounterHitboxes;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntityEncounterBase;
+import com.miaokatze.gtsr.common.dimension.prosperity.loot.EchoLoot;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionTimeline;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.HistoryEvents;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.LoreRegistry;
+import com.miaokatze.gtsr.common.dimension.prosperity.lore.LoreSources;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterRuntime;
 import com.miaokatze.gtsr.common.weapons.EntityWeaponProjectile;
 
+import cpw.mods.fml.common.registry.GameRegistry;
+
 /** Server owns combat, while clients consume watched animation phases. */
+@cpw.mods.fml.common.Optional.Interface(iface = "com.kuba6000.mobsinfo.api.IMobInfoProvider", modid = "mobsinfo")
 public class EntityOldEcho extends EntityEncounterBase
-    implements cpw.mods.fml.common.registry.IEntityAdditionalSpawnData {
+    implements cpw.mods.fml.common.registry.IEntityAdditionalSpawnData, IMobInfoProvider {
 
     public static final int COURT_SENTENCE = CourtCombat.SENTENCE;
     public static final int IDLE = 0, COMBAT = 1, RETURNING = 2, DYING = 4;
     public static final int DEMONSTRATION_BIRTH_TICKS = 120, DEMONSTRATION_DEATH_START = 200,
         DEMONSTRATION_END_TICKS = 440;
+    private final EchoKind registeredKind;
     private boolean initialized, nightSpawn, deathRecorded, wounded;
     private int objectiveLayout, objectiveZone = -1;
     private boolean objectiveBoss;
@@ -401,6 +412,16 @@ public class EntityOldEcho extends EntityEncounterBase
             && !battlefieldContains(x, y, z)
             && worldObj.getEntityByID(getEntityId()) == this) return;
         super.setLocationAndAngles(x, y, z, yaw, pitch);
+        // Powered spawners may try several positions. A vial also restores the old position before placing its mob.
+        if (!addedToChunk && registeredKind != null
+            && !registeredKind.hasBossBar()
+            && !worldObj.isRemote
+            && getEncounterId().isEmpty()
+            && !isSummonedEcho()) {
+            dimension = worldObj.provider.dimensionId;
+            if (!initialized) initializeEcho(registeredKind, "", x, y, z, false);
+            else initialize("", -1, x, y, z);
+        }
     }
 
     public void loseBroodSeat(UUID child, String kind) {
@@ -516,8 +537,36 @@ public class EntityOldEcho extends EntityEncounterBase
     }
 
     public EntityOldEcho(World world) {
+        this(world, null);
+    }
+
+    EntityOldEcho(World world, EchoKind registeredKind) {
         super(world);
-        configure(EchoKind.DR01, true);
+        this.registeredKind = registeredKind;
+        configure(registeredKind == null ? EchoKind.DR01 : registeredKind, true);
+    }
+
+    @Override
+    protected boolean interact(EntityPlayer player) {
+        ItemStack held = player.getCurrentEquippedItem();
+        if (held == null || held.getItem() != GameRegistry.findItem("EnderIO", "itemSoulVessel"))
+            return super.interact(player);
+        EchoKind kind = getKind();
+        if (worldObj.isRemote || !isEntityAlive() || !kind.isMinor() || kind.hasBossBar() || isSummonedEcho())
+            return true;
+        if (registeredKind != null && !nightSpawn && getEncounterId().isEmpty()) return super.interact(player);
+
+        // Old saves share an ID; guards and patrols also have world-local ownership. Offer Ender IO a detached
+        // specimen, and only retire the original after the vial has actually consumed it (never in creative).
+        EntityOldEcho specimen = EchoSpecies.create(worldObj, kind);
+        specimen.initializeEcho(kind, "", posX, posY, posZ, false);
+        specimen.setHealth(getHealth());
+        if (held.interactWithEntity(player, specimen) && specimen.isDead) {
+            if (getEncounterId().startsWith("echo:"))
+                RuinObjectives.onGuardDeath(worldObj, getEncounterId(), getPlatformId(), objectiveZone);
+            setDead();
+        }
+        return true;
     }
 
     @Override
@@ -626,7 +675,7 @@ public class EntityOldEcho extends EntityEncounterBase
     }
 
     public void initializeEcho(EchoKind kind, String structureId, double x, double y, double z, boolean night) {
-        kind = kind.canonical();
+        kind = registeredKind == null ? kind.canonical() : registeredKind;
         initialize(structureId == null ? "" : structureId, -1, x, y, z);
         configure(kind, true);
         setPosition(x, y, z);
@@ -1544,24 +1593,39 @@ public class EntityOldEcho extends EntityEncounterBase
 
     @Override
     protected void dropFewItems(boolean hit, int looting) {
-        if (worldObj.isRemote || nightSpawn || isSummonedEcho() || isApparition()) return;
+        if (worldObj.isRemote || isSummonedEcho() || isApparition()) return;
         if (isCourtBattle()) {
-            entityDropItem(new net.minecraft.item.ItemStack(LoreRegistry.heterogeneousCore), .35F);
+            entityDropItem(new ItemStack(LoreRegistry.heterogeneousCore), .35F);
             return;
         }
         if (isObserverBattle()) {
-            entityDropItem(new net.minecraft.item.ItemStack(LoreRegistry.causalFragment), .35F);
+            entityDropItem(new ItemStack(LoreRegistry.causalFragment), .35F);
             return;
         }
-        String witness = com.miaokatze.gtsr.common.dimension.prosperity.lore.LoreSources.bossRelic(getKind());
-        net.minecraft.item.Item item = com.miaokatze.gtsr.common.dimension.prosperity.lore.LoreRegistry.RELICS
-            .get(witness);
-        if (item != null) entityDropItem(new net.minecraft.item.ItemStack(item), .1F);
+        EchoKind kind = getKind();
+        if (!kind.isMinor() && !kind.isHeavy()) return;
+        Item witness = LoreRegistry.RELICS.get(LoreSources.bossRelic(kind));
+        if (!nightSpawn && witness != null) entityDropItem(new ItemStack(witness), .1F);
+        EchoLoot.drop(this, kind.code);
+    }
+
+    @Override
+    @cpw.mods.fml.common.Optional.Method(modid = "mobsinfo")
+    public void provideDropsInformation(ArrayList<MobDrop> drops) {
+        // The original shared ID is retained for old saves, summons and scripted appearances only.
+        if (getClass() == EntityOldEcho.class) return;
+        EchoKind kind = getKind();
+        Item witness = LoreRegistry.RELICS.get(LoreSources.bossRelic(kind));
+        if (witness != null) drops.add(MobDrop.create(witness));
+        EchoLoot.describe(drops, kind.code);
     }
 
     @Override
     public void writeEntityToNBT(NBTTagCompound n) {
         super.writeEntityToNBT(n);
+        // Upgrade an existing actor on its next native save, without replacing it in a live chunk.
+        if (registeredKind == null && n.hasKey("id") && !isSummonedEcho() && !isApparition())
+            n.setString("id", EchoSpecies.entityName(getKind()));
         if (industrialCombat != null) industrialCombat.write(n);
         authored.write(n);
         squad.write(n);
@@ -1621,8 +1685,8 @@ public class EntityOldEcho extends EntityEncounterBase
         EchoKind kind;
         boolean retiredAlias;
         try {
-            kind = savedEchoKind(n.getString("echoKind"));
-            retiredAlias = !kind.code.equalsIgnoreCase(n.getString("echoKind"));
+            kind = registeredKind == null ? savedEchoKind(n.getString("echoKind")) : registeredKind;
+            retiredAlias = registeredKind == null && !kind.code.equalsIgnoreCase(n.getString("echoKind"));
         } catch (IllegalArgumentException e) {
             kind = EchoKind.DR01;
             retiredAlias = false;

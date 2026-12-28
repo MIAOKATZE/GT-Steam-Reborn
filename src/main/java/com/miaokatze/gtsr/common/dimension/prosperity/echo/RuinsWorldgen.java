@@ -105,8 +105,9 @@ public final class RuinsWorldgen {
                     data.markCreated(id, node);
                     continue;
                 }
-                EntityOldEcho entity = new EntityOldEcho(w);
-                entity.initializeEcho(EchoKind.byCode(n.mob), id, x + .5, y, z + .5, false);
+                EchoKind kind = EchoKind.byCode(n.mob);
+                EntityOldEcho entity = EchoSpecies.create(w, kind);
+                entity.initializeEcho(kind, id, x + .5, y, z + .5, false);
                 entity.setNodeIndex(n.index);
                 entity.configureObjective(s.layout, n.zone, "BOSS".equals(n.role));
                 entity.setHomeYaw(180);

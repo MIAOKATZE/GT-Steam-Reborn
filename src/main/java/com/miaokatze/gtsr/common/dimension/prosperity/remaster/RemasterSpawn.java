@@ -11,6 +11,7 @@ import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.World;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoSpecies;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
 
 /** Server spawn admission: no platforms, unloaded-space guesses or quota before successful admission. */
@@ -22,7 +23,7 @@ public final class RemasterSpawn {
         boolean objectiveGate) {
         if (world == null || world.isRemote || kind == null) return null;
         kind = kind.canonical();
-        EntityOldEcho entity = new EntityOldEcho(world);
+        EntityOldEcho entity = EchoSpecies.create(world, kind);
         // Keep authored floor ownership: a missing support never relocates an industrial guard to another level.
         entity.initializeEcho(kind, owner, x, kind.flies() ? y : Math.floor(y), z, false);
         RemasterSite site = RemasterData.get(world)

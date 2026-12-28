@@ -1,0 +1,353 @@
+{
+  "items": {
+    "enderPearl": "minecraft:ender_pearl",
+    "netherQuartz": "minecraft:quartz",
+    "gunpowder": "minecraft:gunpowder",
+    "magmaCream": "minecraft:magma_cream",
+    "blazeRod": "minecraft:blaze_rod",
+    "slimeBall": "minecraft:slime_ball",
+    "spiderEye": "minecraft:spider_eye",
+    "leather": "minecraft:leather",
+    "ironIngot": "minecraft:iron_ingot",
+    "diamond": "minecraft:diamond",
+    "goldIngot": "minecraft:gold_ingot",
+    "netherWart": "minecraft:nether_wart",
+    "ghastTear": "minecraft:ghast_tear",
+    "glowstoneDust": "minecraft:glowstone_dust",
+    "inkSac": "minecraft:dye",
+    "lapis": "minecraft:dye:4",
+    "redstone": "minecraft:redstone",
+    "sugarCane": "minecraft:reeds",
+    "string": "minecraft:string",
+    "emerald": "minecraft:emerald",
+    "vines": "minecraft:vine",
+
+    "enderFragment": "EnderZoo:enderFragment",
+
+    "entropyShard": "Thaumcraft:ItemShard:5",
+    "fireShard": "Thaumcraft:ItemShard:1",
+    "taintedGoo": "Thaumcraft:ItemResource:11",
+    "taintTendril": "Thaumcraft:ItemResource:12",
+    "enchantedFabric": "Thaumcraft:ItemResource:7",
+    "balancedShard": "Thaumcraft:ItemShard:6",
+    "orderShard": "Thaumcraft:ItemShard:4",
+    "quicksilver": "Thaumcraft:ItemResource:3",
+    "magicTallow": "Thaumcraft:ItemResource:4",
+    "amber": "Thaumcraft:ItemResource:6",
+    "salisMundus": "Thaumcraft:ItemResource:14",
+    "visFilter": "Thaumcraft:ItemResource:8",
+    "primalCharm": "Thaumcraft:ItemResource:15",
+    "voidSeed": "Thaumcraft:ItemResource:17",
+    "waterShard": "Thaumcraft:ItemShard:2",
+    "airShard": "Thaumcraft:ItemShard",
+    "nitor": "Thaumcraft:ItemResource:1",
+    "mirroredGlass": "Thaumcraft:ItemResource:10",
+    "earthShard": "Thaumcraft:ItemShard:3",
+    "alumentum": "Thaumcraft:ItemResource",
+
+    "certusDust": "ore:dustCertusQuartz",
+    "fluixDust": "appliedenergistics2:item.ItemMultiMaterial:8",
+    "netherQuartzDust": "ore:dustNetherQuartz",
+    "enderDust": "ore:dustEnderPearl",
+    "skyDust": "appliedenergistics2:item.ItemMultiMaterial:45",
+
+    "enderDew": "witchery:ingredient:67",
+    "creeperHeart": "witchery:ingredient:74",
+    "mandrakeRoot": "witchery:ingredient:22",
+    "belladonnaFlower": "witchery:ingredient:21",
+    "foulFume": "witchery:ingredient:28",
+    "enhancedMutandis": "witchery:ingredient:15",
+    "impregnatedLeather": "witchery:ingredient:72",
+    "demonBlood": "witchery:ingredient:80",
+    "icyNeedle": "witchery:ingredient:78",
+    "frozenHeart": "witchery:ingredient:79",
+    "rowanBerries": "witchery:ingredient:63",
+    "entSprig": "witchery:ingredient:82",
+    "goddessTear": "witchery:ingredient:37",
+    "batWool": "witchery:ingredient:24",
+    "magicBreath": "witchery:ingredient:34",
+    "refinedEvil": "witchery:ingredient:38",
+    "luckDrop": "witchery:ingredient:39",
+    "demonHeart": "witchery:ingredient:23",
+
+    "manaPearl": "Botania:manaResource:1",
+    "blazeQuartz": "Botania:quartz:2",
+    "prismarineShard": "Botania:manaResource:10",
+    "manaDiamond": "Botania:manaResource:2",
+    "livingWood": "Botania:livingwood",
+    "livingRock": "Botania:livingrock",
+    "livingWoodTwig": "Botania:manaResource:3",
+    "pixieDust": "Botania:manaResource:8",
+    "earthRune": "Botania:rune:2",
+    "dragonstone": "Botania:manaResource:9",
+    "airRune": "Botania:rune:3",
+    "manaString": "Botania:manaResource:16",
+    "redString": "Botania:manaResource:12",
+    "manaQuartz": "Botania:quartz:1",
+    "elvenQuartz": "Botania:quartz:5",
+    "redQuartz": "Botania:quartz:4",
+    "sunnyQuartz": "Botania:quartz:6",
+    "manaGlass": "Botania:manaGlass",
+    "fireRune": "Botania:rune:1",
+    "manaRune": "Botania:rune:8",
+    "waterRune": "Botania:rune",
+    "blackLotus": "Botania:blackLotus",
+
+    "omegaHoney": "Forestry:honeyDrop:2",
+    "silk": "Forestry:craftingMaterial:3",
+    "iceShard": "Forestry:craftingMaterial:5",
+    "pollen": "Forestry:pollen",
+    "honeyDrop": "Forestry:honeyDrop",
+    "refractoryWax": "Forestry:refractoryWax",
+    "crystallinePollen": "Forestry:pollen:1",
+    "pulsatingPropolis": "Forestry:propolis:2",
+    "silkyPropolis": "Forestry:propolis:3",
+    "chargedHoney": "Forestry:honeyDrop:1",
+    "royalJelly": "Forestry:royalJelly",
+    "stickyPropolis": "Forestry:propolis:1",
+    "silkWisp": "Forestry:craftingMaterial:2",
+
+    "enderCrystalPowder": "EnderIO:itemMaterial:16",
+    "prescientCrystalPowder": "EnderIO:itemMaterial:17",
+    "pulsatingPowder": "EnderIO:itemMaterial:14",
+
+    "dustPlatinumMetallicPowder": "ore:dustPlatinumMetallicPowder",
+    "dustPalladiumMetallicPowder": "ore:dustPalladiumMetallicPowder",
+    "dustSamariumOreConcentrate": "ore:dustSamariumOreConcentrate",
+    "dustRareEarthIII": "ore:dustRareEarthIII",
+    "dustScheelite": "ore:dustScheelite",
+    "dustTungstate": "ore:dustTungstate",
+    "dustTantalite": "ore:dustTantalite",
+    "dustMolybdenite": "ore:dustMolybdenite",
+    "dustVanadiumMagnetite": "ore:dustVanadiumMagnetite",
+    "dustChromite": "ore:dustChromite",
+    "dustCobaltite": "ore:dustCobaltite",
+    "dustPentlandite": "ore:dustPentlandite",
+    "dustRareEarthII": "ore:dustRareEarthII",
+    "dustMonazite": "ore:dustMonazite",
+    "dustChalcopyrite": "ore:dustChalcopyrite",
+    "dustSphalerite": "ore:dustSphalerite",
+    "dustRoquesite": "ore:dustRoquesite",
+    "dustAlburnite": "ore:dustAlburnite",
+    "dustRareEarthI": "ore:dustRareEarthI",
+    "dustNeodymiumOreConcentrate": "ore:dustNeodymiumOreConcentrate",
+    "dustLanthanumOreConcentrate": "ore:dustLanthanumOreConcentrate",
+    "dustRutile": "ore:dustRutile",
+    "dustHuebnerite": "ore:dustHuebnerite",
+    "dustFluorcaphite": "ore:dustFluorcaphite",
+    "dustIlmenite": "ore:dustIlmenite",
+    "dustNichromite": "ore:dustNichromite",
+    "dustTerbiumOreConcentrate": "ore:dustTerbiumOreConcentrate",
+    "dustDysprosiumOreConcentrate": "ore:dustDysprosiumOreConcentrate",
+    "dustYtterbiumOreConcentrate": "ore:dustYtterbiumOreConcentrate",
+    "dustPraseodymiumOreConcentrate": "ore:dustPraseodymiumOreConcentrate",
+
+    "dustNaquadah": "ore:dustNaquadah",
+    "dustAntimony": "ore:dustAntimony",
+    "dustNickel": "ore:dustNickel",
+    "dustGold": "ore:dustGold",
+    "dustSilicon": "ore:dustSilicon",
+    "dustCobalt": "ore:dustCobalt",
+    "dustChrome": "ore:dustChrome",
+
+    "coalCoke": "Railcraft:fuel.coke",
+    "saltpeter": "ore:dustSaltpeter",
+    "sulfur": "ore:dustSulfur",
+
+    "flameString": "Natura:barleyFood:7",
+    "impLeather": "Natura:barleyFood:6",
+    "cotton": "Natura:barleyFood:3",
+
+    "crepitous": "AWWayofTime:crepitous",
+    "weakBloodShard": "AWWayofTime:weakBloodShard",
+    "aether": "AWWayofTime:aether",
+    "blankSlate": "AWWayofTime:blankSlate",
+    "reinforcedSlate": "AWWayofTime:reinforcedSlate",
+    "demonBloodShard": "AWWayofTime:demonBloodShard",
+    "imbuedSlate": "AWWayofTime:imbuedSlate",
+    "demonicSlate": "AWWayofTime:demonicSlate",
+
+    "blueSlimeDrop": "TConstruct:jerky:6",
+    "glueBall": "TConstruct:materials:36",
+    "essenceBerry": "TConstruct:oreBerries:5",
+    "blueSlimeCrystal": "TConstruct:materials:17",
+    "coagulatedBlood": "TConstruct:jerky:7",
+
+    "stickyResin": "IC2:itemHarz",
+    "rubber": "IC2:itemRubber",
+
+    "greedShard": "ForbiddenMagic:NetherShard:6",
+    "wrathShard": "ForbiddenMagic:NetherShard",
+    "shadowInk": "ForbiddenMagic:FMResource:1",
+    "slothShard": "ForbiddenMagic:NetherShard:5",
+    "bloodShard": "ForbiddenMagic:FMResource:3",
+    "prideShard": "ForbiddenMagic:NetherShard:3",
+
+    "firePropolis": "MagicBees:propolis:2",
+    "luxDrop": "MagicBees:drop:4",
+    "waterPropolis": "MagicBees:propolis:3",
+    "magicWax": "MagicBees:wax",
+    "enchantingDrop": "MagicBees:drop",
+    "intellectDrop": "MagicBees:drop:1",
+    "airPropolis": "MagicBees:propolis:1",
+    "unusualPollen": "MagicBees:pollen",
+    "soulWax": "MagicBees:wax:1",
+
+    "gemSapphire": "ore:gemSapphire",
+    "gemRuby": "ore:gemRuby",
+    "gemOlivine": "ore:gemOlivine",
+    "gemAmethyst": "ore:gemAmethyst",
+    "gemBlueTopaz": "ore:gemBlueTopaz",
+    "gemGreenSapphire": "ore:gemGreenSapphire",
+    "gemGarnetRed": "ore:gemGarnetRed",
+
+    "iridiumComb": "gregtech:gt.comb:70",
+    "osmiumComb": "gregtech:gt.comb:72"
+  },
+  "pools": {
+    "dr-01": [
+      {"enderPearl": 4, "netherQuartz": 16, "enderFragment": 8, "entropyShard": 6},
+      {"certusDust": 16, "fluixDust": 8, "netherQuartzDust": 16, "enderDust": 8, "skyDust": 8},
+      {"enderDew": 4, "manaPearl": 3, "omegaHoney": 6, "enderCrystalPowder": 3},
+      {"dustPlatinumMetallicPowder": 1, "dustPalladiumMetallicPowder": 1, "dustSamariumOreConcentrate": 1, "dustRareEarthIII": 1, "dustNaquadah": 1}
+    ],
+    "dr-03": [
+      {"gunpowder": 24, "magmaCream": 8, "coalCoke": 16, "blazeRod": 6},
+      {"saltpeter": 12, "sulfur": 12, "flameString": 8, "fireShard": 8},
+      {"dustScheelite": 6, "dustTungstate": 6, "dustTantalite": 6, "dustMolybdenite": 6, "dustAntimony": 6},
+      {"crepitous": 6, "creeperHeart": 2}
+    ],
+    "dr-04": [
+      {"slimeBall": 12, "spiderEye": 12, "mandrakeRoot": 8, "blueSlimeDrop": 8},
+      {"stickyResin": 8, "taintedGoo": 6, "belladonnaFlower": 8, "glueBall": 8},
+      {"foulFume": 4, "taintTendril": 4, "weakBloodShard": 3, "essenceBerry": 8},
+      {"enhancedMutandis": 3, "aether": 2}
+    ],
+    "dr-09": [
+      {"leather": 12, "gunpowder": 16, "ironIngot": 12, "rubber": 8},
+      {"silk": 5, "impregnatedLeather": 4, "impLeather": 6, "enchantedFabric": 4},
+      {"dustVanadiumMagnetite": 10, "dustChromite": 10, "dustCobaltite": 10, "dustPentlandite": 10, "dustNickel": 10},
+      {"diamond": 4, "balancedShard": 6}
+    ],
+    "dr-11": [
+      {"orderShard": 8, "quicksilver": 6, "goldIngot": 6, "magicTallow": 6},
+      {"amber": 8, "salisMundus": 4, "visFilter": 4, "greedShard": 4},
+      {"dustPlatinumMetallicPowder": 4, "dustPalladiumMetallicPowder": 4, "dustRareEarthII": 4, "dustMonazite": 4, "dustGold": 4},
+      {"primalCharm": 2, "voidSeed": 2}
+    ],
+    "dr-12": [
+      {"blazeRod": 8, "netherWart": 16, "flameString": 8, "magmaCream": 8},
+      {"impLeather": 6, "blankSlate": 8, "wrathShard": 4, "fireShard": 8},
+      {"reinforcedSlate": 4, "demonBlood": 3, "firePropolis": 4, "ghastTear": 3},
+      {"demonBloodShard": 2, "blazeQuartz": 8}
+    ],
+    "dr-14": [
+      {"slimeBall": 12, "glowstoneDust": 16, "inkSac": 16, "waterShard": 8},
+      {"blueSlimeDrop": 8, "iceShard": 8, "luxDrop": 8, "prismarineShard": 8},
+      {"icyNeedle": 4, "waterPropolis": 6, "ghastTear": 3, "enderDew": 3},
+      {"frozenHeart": 2, "manaPearl": 4}
+    ],
+    "dr-15": [
+      {"netherQuartz": 16, "lapis": 16, "redstone": 24, "spiderEye": 12},
+      {"gemSapphire": 6, "gemRuby": 6, "gemOlivine": 6, "gemAmethyst": 6},
+      {"dustChalcopyrite": 6, "dustSphalerite": 6, "dustRoquesite": 6, "dustAlburnite": 6, "dustSilicon": 6},
+      {"manaDiamond": 3, "prescientCrystalPowder": 3}
+    ],
+    "dr-17": [
+      {"sugarCane": 24, "stickyResin": 10, "cotton": 16, "livingWood": 12},
+      {"livingRock": 12, "livingWoodTwig": 8, "pollen": 8, "rowanBerries": 4},
+      {"pixieDust": 6, "earthRune": 2, "entSprig": 3, "manaPearl": 4},
+      {"dragonstone": 2, "goddessTear": 1}
+    ],
+    "dr-18": [
+      {"honeyDrop": 12, "refractoryWax": 16, "crystallinePollen": 8, "pulsatingPropolis": 8},
+      {"silkyPropolis": 8, "magicWax": 8, "enchantingDrop": 8, "chargedHoney": 8},
+      {"iridiumComb": 4, "osmiumComb": 4, "royalJelly": 12},
+      {}
+    ],
+    "dr-20": [
+      {"redstone": 24, "lapis": 16, "airShard": 8, "luxDrop": 8},
+      {"chargedHoney": 8, "nitor": 5, "gemAmethyst": 6, "gemSapphire": 6},
+      {"dustRareEarthI": 4, "dustRareEarthII": 4, "dustNeodymiumOreConcentrate": 4, "dustSamariumOreConcentrate": 4, "dustCobalt": 4},
+      {"intellectDrop": 6, "airRune": 3}
+    ],
+    "di-01": [
+      {"enderPearl": 16, "enderFragment": 24, "netherQuartz": 48, "entropyShard": 24},
+      {"fluixDust": 48, "skyDust": 32, "enderDust": 32, "certusDust": 64, "netherQuartzDust": 48},
+      {"manaPearl": 12, "enderDew": 8, "enderCrystalPowder": 12, "omegaHoney": 24},
+      {"dustRareEarthIII": 2, "dustSamariumOreConcentrate": 2, "dustNeodymiumOreConcentrate": 2, "dustLanthanumOreConcentrate": 2, "dustNaquadah": 2}
+    ],
+    "di-02": [
+      {"rubber": 32, "slimeBall": 32, "glueBall": 24, "stickyPropolis": 24},
+      {"dustRutile": 24, "dustTantalite": 24, "dustHuebnerite": 24, "dustCobaltite": 24, "dustNickel": 24},
+      {"magmaCream": 24, "blueSlimeCrystal": 12, "blazeQuartz": 16, "firePropolis": 16},
+      {"dustPlatinumMetallicPowder": 8, "dustPalladiumMetallicPowder": 8, "dustSamariumOreConcentrate": 8, "dustRareEarthII": 8, "dustChrome": 8}
+    ],
+    "di-04": [
+      {"enderPearl": 16, "batWool": 16, "airShard": 24, "enderFragment": 24},
+      {"manaPearl": 12, "pulsatingPowder": 16, "enderDew": 8, "magicBreath": 12},
+      {"refinedEvil": 3, "goddessTear": 3, "enhancedMutandis": 12, "foulFume": 16},
+      {"luckDrop": 2, "demonHeart": 1}
+    ],
+    "di-05": [
+      {"string": 48, "spiderEye": 24, "cotton": 32, "silkWisp": 32},
+      {"silk": 16, "manaString": 12, "enchantedFabric": 12, "impregnatedLeather": 12},
+      {"visFilter": 8, "shadowInk": 4, "slothShard": 8, "redString": 6},
+      {"voidSeed": 4, "primalCharm": 6}
+    ],
+    "di-07": [
+      {"ironIngot": 32, "coalCoke": 32, "goldIngot": 16, "rubber": 32},
+      {"dustTantalite": 24, "dustMonazite": 24, "dustFluorcaphite": 24, "dustHuebnerite": 24, "dustNickel": 24},
+      {"dustPlatinumMetallicPowder": 16, "dustPalladiumMetallicPowder": 16, "dustMolybdenite": 16, "dustScheelite": 16, "dustChrome": 16},
+      {"diamond": 12, "emerald": 16}
+    ],
+    "di-08": [
+      {"netherQuartz": 48, "redstone": 48, "lapis": 48, "gemSapphire": 16},
+      {"manaQuartz": 24, "elvenQuartz": 16, "redQuartz": 24, "sunnyQuartz": 16},
+      {"gemBlueTopaz": 16, "mirroredGlass": 12, "gemGreenSapphire": 16, "gemAmethyst": 16},
+      {"manaDiamond": 8, "prescientCrystalPowder": 10}
+    ],
+    "di-10": [
+      {"leather": 32, "orderShard": 24, "earthShard": 24, "impLeather": 16},
+      {"dustVanadiumMagnetite": 24, "dustIlmenite": 24, "dustChromite": 24, "dustNichromite": 24, "dustNickel": 24},
+      {"gemRuby": 16, "diamond": 12, "balancedShard": 16, "manaGlass": 24},
+      {"dustPlatinumMetallicPowder": 12, "dustPalladiumMetallicPowder": 12, "dustScheelite": 12, "dustNeodymiumOreConcentrate": 12, "dustChrome": 12}
+    ],
+    "di-11": [
+      {"stickyResin": 32, "livingWood": 48, "vines": 32, "crystallinePollen": 24},
+      {"pixieDust": 24, "fireRune": 6, "rowanBerries": 12, "manaRune": 6},
+      {"earthRune": 6, "dragonstone": 8, "airRune": 6, "waterRune": 6},
+      {"goddessTear": 4, "blackLotus": 3}
+    ],
+    "di-12": [
+      {"inkSac": 48, "netherWart": 32, "weakBloodShard": 16, "coagulatedBlood": 16},
+      {"reinforcedSlate": 16, "imbuedSlate": 12, "waterShard": 32, "demonBlood": 8},
+      {"demonBloodShard": 6, "aether": 8, "frozenHeart": 4, "bloodShard": 6},
+      {"demonHeart": 3, "demonicSlate": 4}
+    ],
+    "di-13": [
+      {"redstone": 48, "gemAmethyst": 16, "lapis": 48, "airShard": 24},
+      {"nitor": 16, "airPropolis": 16, "gemBlueTopaz": 16, "intellectDrop": 16},
+      {"dustRareEarthI": 16, "dustRareEarthII": 16, "dustSamariumOreConcentrate": 16, "dustNeodymiumOreConcentrate": 16, "dustCobalt": 16},
+      {"dustRareEarthIII": 10, "dustTerbiumOreConcentrate": 10, "dustDysprosiumOreConcentrate": 10, "dustYtterbiumOreConcentrate": 10, "dustChrome": 10}
+    ],
+    "dc-02": [
+      {"ironIngot": 64, "coalCoke": 64, "blazeRod": 48, "rubber": 48, "goldIngot": 32, "magmaCream": 48},
+      {"diamond": 24, "gemRuby": 32, "gemGreenSapphire": 32, "gemGarnetRed": 32, "blazeQuartz": 32, "alumentum": 16},
+      {"dustPlatinumMetallicPowder": 32, "dustPalladiumMetallicPowder": 32, "dustRareEarthII": 32, "dustNeodymiumOreConcentrate": 32, "dustChrome": 32},
+      {"dustRareEarthIII": 4, "dustSamariumOreConcentrate": 4, "dustLanthanumOreConcentrate": 4, "dustPraseodymiumOreConcentrate": 4, "dustNaquadah": 4}
+    ],
+    "dc-08": [
+      {"royalJelly": 64, "crystallinePollen": 64, "honeyDrop": 64, "refractoryWax": 64, "silk": 32, "magicWax": 48},
+      {"enchantingDrop": 32, "intellectDrop": 32, "unusualPollen": 24, "pixieDust": 48, "manaDiamond": 32, "weakBloodShard": 48},
+      {"manaRune": 12, "dragonstone": 16, "demonBloodShard": 12, "aether": 16, "goddessTear": 6, "soulWax": 32},
+      {"luckDrop": 6, "demonHeart": 4, "demonicSlate": 8}
+    ],
+    "dc-10": [
+      {"emerald": 48, "enchantedFabric": 48, "visFilter": 32, "orderShard": 48, "greedShard": 32, "goldIngot": 48},
+      {"primalCharm": 24, "prideShard": 24, "bloodShard": 24, "shadowInk": 16, "refinedEvil": 16, "voidSeed": 16},
+      {"dustPlatinumMetallicPowder": 24, "dustPalladiumMetallicPowder": 24, "dustSamariumOreConcentrate": 24, "dustRareEarthIII": 24, "dustGold": 24},
+      {"demonHeart": 6, "luckDrop": 8, "goddessTear": 10}
+    ]
+  }
+}

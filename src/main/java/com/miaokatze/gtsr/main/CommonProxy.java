@@ -26,6 +26,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRui
 import com.miaokatze.gtsr.common.dimension.prosperity.air.GTSRProsperityAirMaterials;
 import com.miaokatze.gtsr.common.dimension.prosperity.air.ProsperityAirIntake;
 import com.miaokatze.gtsr.common.dimension.prosperity.biome.ProsperityBiomes;
+import com.miaokatze.gtsr.common.dimension.prosperity.compatibility.EchoAspects;
 import com.miaokatze.gtsr.common.dimension.prosperity.entity.GTSRCreatureRegistry;
 import com.miaokatze.gtsr.common.dimension.prosperity.entity.GTSRCreatureRoster;
 import com.miaokatze.gtsr.common.dimension.prosperity.industrial.ProsperityIndustrialMaterials;
@@ -285,6 +286,7 @@ public class CommonProxy {
      */
     @SuppressWarnings({ "unused" })
     public void init(FMLInitializationEvent event) {
+        if (Loader.isModLoaded(Mods.Thaumcraft.ID)) EchoAspects.register();
         com.miaokatze.gtsr.loader.RequiredRegistration
             .run("init", "isotope-powders", com.miaokatze.gtsr.common.isotope.IsotopeMaterials::registerPowders);
         RockBreakerCatalysts.registerIndustrialRule();

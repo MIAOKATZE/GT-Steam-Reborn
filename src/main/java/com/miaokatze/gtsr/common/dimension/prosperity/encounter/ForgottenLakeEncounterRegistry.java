@@ -13,6 +13,7 @@ import net.minecraftforge.event.world.ChunkEvent;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRuins;
 import com.miaokatze.gtsr.common.dimension.prosperity.architecture.RuinsArchitecture;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoSpecies;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.BranchBeeSpawner;
 import com.miaokatze.gtsr.common.dimension.prosperity.travel.SpacetimeTravel;
@@ -109,14 +110,8 @@ public final class ForgottenLakeEncounterRegistry {
             .getMod();
         EntityRegistry.registerModEntity(EntityResidualOathguard.class, "ResidualOathguard", 40, mod, 96, 3, true);
         EntityRegistry.registerModEntity(EntitySilentKing.class, "SilentKing", 41, mod, 160, 1, true);
-        EntityRegistry.registerModEntity(
-            com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho.class,
-            "OldEcho",
-            42,
-            mod,
-            192,
-            2,
-            true);
+        EntityRegistry.registerModEntity(EntityOldEcho.class, "OldEcho", 42, mod, 192, 2, true);
+        EchoSpecies.register(mod);
         EntityRegistry.registerModEntity(
             com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoCombatProjectile.class,
             "EchoCombatProjectile",

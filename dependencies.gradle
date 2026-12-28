@@ -74,6 +74,8 @@ dependencies {
 
     // Altar activation uses the TC4 wand centivis API; supplied by GTNH at runtime.
     compileOnly("thaumcraft:Thaumcraft:1.7.10-4.2.3.5:dev") { transitive = false }
+    compileOnly("com.github.GTNewHorizons:Mobs-Info:0.6.0-GTNH:dev") { transitive = false }
+    testImplementation("com.github.GTNewHorizons:Mobs-Info:0.6.0-GTNH:dev") { transitive = false }
 
     // Botania is required for Tiny Planet crafting recipe (GTSRRecipeLoader.registerTinyPlanetRecipe).
     // Optional at runtime: if Botania is not loaded, the recipe is silently skipped.

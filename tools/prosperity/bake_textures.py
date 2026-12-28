@@ -990,6 +990,49 @@ def relics():
         ...034aa320... ....033220.... .....0110..... ......00......''',
          a=aqua[2], b=aqua[4], c=aqua[6])
 
+    # The armour follows each guardian's palette. Amber in the two foundry
+    # pieces marks molten seams, while the hive's nectar sits under the shell.
+    icon('furnace_plate', steel, '''
+        .......000000. ....0006654430 ..005554aa3620 .0654b3a023210 0543320b344320
+        043643ab433210 043210b3322110 .04343acb0120. .03a2031ba00.. .02bba32ab0...
+        ..011acb0a0... ..0000b0.00... ......a0...... ......0.......''',
+         a=amber[2], b=amber[4], c=amber[6])
+    icon('overload_valve', brass, '''
+        ....000000.... ...06555440... ...03333220... ....0abcc0.... .000055430000.
+        06540aaabd0440 04330abbdc0320 03220bbdcc0220 .0000ccc11000. ...05300030...
+        ...06554430... ....0abc20.... ....0abc20.... .....0000.....''',
+         a=steel[6], b=steel[4], c=steel[2], d='#db4a30')
+    icon('hive_shell', steel, '''
+        .........000.. ......000a540. ....005564320. ...0a54432130. ..0544320a410.
+        .054310554320. .04305543210.. 0530a4321bb0.. 0420431bbcd0.. 03031bbcd10...
+        .012bcd100.... ..011100...... ...000........''', a=aqua[5], b=amber[2], c=amber[5], d=amber[3])
+    icon('echo_sac', amber, '''
+        .....00.00... ....0aa0ba0.. ...0b0ab00... ...00bcb0....
+        ....0abcb0... ...0b6553b0.. ..0b654433b0. .0b6544433b0.
+        .0b6443322b0. .0b54a3321b0. ..0b3aa21b0.. ...0bc11b0...
+        ....0abb0.... .....000.....''', a=aqua[5], b=steel[3], c=aqua[2])
+    regalia = ramp('231e2d 392739 59354a 88374e ab5368 da91a9 f5d8e7')
+    icon('royal_scale', regalia, '''
+        ..0000000000.. .0abbbbbbbbc0. .0b0b2222b0c0. .0cb543334bc0.
+        .0b43222223c0. .0b3b2552b3c0. .0b23b66b32c0. .0c23b55b32c0.
+        ..0b23bb32c0.. ..0c223322c0.. ...0b2112c0... ....0b11c0....
+        .....0bc0..... ......00......''', a=brass[6], b=brass[5], c=brass[3])
+    icon('silent_seal', regalia, '''
+        .....0000..... ....0abbb0.... ....0bcbb0.... .....0bc0.....
+        ...00abbc00... ..0abbbbbcc0.. .0bc111111cc0. .0b15b1a1b3c0.
+        .0b14bbab13c0. .0b13bbb1b2c0. .0bc333122cc0. ..0bbbc1ccc0..
+        ...02221220... ....000000....''', a=brass[6], b=brass[5], c=brass[3])
+    icon('echo_flake', indigo, '''
+        ..........00.. ..00.....0a0.. .0a30...0b30.. ..00...0b30...
+        ......0a430... ....00b4320... ...0ab4320.00. ..0ba4320.0b0.
+        .0b44320...0.. .033210..00... ..000...0c0... ........00....''',
+         a=aqua[6], b=aqua[4], c=aqua[3])
+    icon('solid_echo', indigo, '''
+        ......00...... .....0a50..... ....0ab430.... ...0b513230...
+        ..0b41aa1230.. .0a531ab21320. .05421bb21320. .0431cbbc1220.
+        .032cbbbbc120. ..021cccc110.. ...02311210... ....03c210....
+        .....0320..... ......00......''', a=aqua[6], b=aqua[4], c=aqua[2])
+
     icon('webbed_shuttle', cedar, '''
         ...........000 .........00550 ........055430 ......005ab30. .....055bba30.
         ...0055bba30.. ..0555bba30... .0555bba30.... .054bba30..... 0544aa30......
@@ -1088,7 +1131,7 @@ def bake(out):
     sprites = {'blocks/'+name: tile.draw() for name, tile in blocks.items()}
     sprites.update({'items/'+name: tile.draw() for name, tile in items.items()})
     sprites.update({'blocks/'+name: img for name, img in grey.items()})
-    if len(blocks) != 133 or len(items) != 40 or len(grey) != 63 or len(sprites) != 236:
+    if len(blocks) != 133 or len(items) != 48 or len(grey) != 63 or len(sprites) != 244:
         raise ValueError('Incomplete sprite set')
     atlas = Image.new('RGBA', (256, 256))
     receipt, files, unique = {}, {}, set()

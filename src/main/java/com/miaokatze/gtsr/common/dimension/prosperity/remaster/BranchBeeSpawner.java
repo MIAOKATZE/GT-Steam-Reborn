@@ -20,6 +20,7 @@ import net.minecraftforge.event.world.ChunkEvent;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRuins;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoSpecies;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterData;
 
@@ -35,7 +36,7 @@ public final class BranchBeeSpawner extends MobSpawnerBaseLogic {
     BranchBeeSpawner(TileRemasterNode tile, int delay) {
         this.tile = tile;
         NBTTagCompound n = new NBTTagCompound();
-        n.setString("EntityId", EntityList.classToStringMapping.get(EntityOldEcho.class));
+        n.setString("EntityId", EchoSpecies.entityName(EchoKind.DR18));
         n.setShort("Delay", (short) Math.max(-1, Math.min(800, delay)));
         n.setShort("SpawnCount", (short) 2);
         n.setShort("MaxNearbyEntities", (short) 6);

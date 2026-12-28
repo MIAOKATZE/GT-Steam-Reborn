@@ -37,6 +37,15 @@ standalone_lore = re.findall(r'GameRegistry\.registerItem\(\w+,\s*"([^"]+)"\s*\)
 assert set(standalone_lore) == {'ProsperityHistory', 'DimensionalHeterogeneousCore', 'CausalFragment'}
 assert len(legacy_relics) == 8 and len(new_relics) == 27
 item_names += standalone_lore + ['ProsperityRelic_' + name for name in legacy_relics + new_relics]
+echo_source = source('common/dimension/prosperity/lore/EchoTrophy.java')
+echo_trophies = {name.lower(): group for name, group in
+                 re.findall(r'^\s+([A-Z_]+)\("([a-z]+)"\)[,;]', echo_source, re.MULTILINE)}
+assert len(echo_trophies) == 8 and 'EchoTrophy.register();' in lore
+assert set(echo_trophies).isdisjoint(legacy_relics + new_relics)
+item_names += ['EchoTrophy_' + name for name in echo_trophies]
+for name in echo_trophies:
+    icon = ROOT / 'src/main/resources/assets/gtsr/textures/items/lore' / (name + '.png')
+    assert icon.read_bytes()[16:24] == (16).to_bytes(4, 'big') * 2, icon
 center = source('common/items/CenterModuleItems.java')
 assert 'GameRegistry.registerItem(instance, "ore_integration_module");' in center
 item_names.append('ore_integration_module')
@@ -85,7 +94,7 @@ for language in ('zh_CN', 'en_US'):
             else:
                 assert not reads, (language, name, tier)
 item_names += armory
-assert len(item_names) == len(set(item_names)) == 75
+assert len(item_names) == len(set(item_names)) == 83
 
 block_names = re.findall(r'GameRegistry\s*\.registerBlock\([\s\S]*?"([^"]+)"\s*\)', source('loader/BlockLoader.java'))
 assert len(block_names) == 38
@@ -379,7 +388,7 @@ public final class TooltipContract {
    check(declaration.toolTip.contains(GTSRUtils.getAddedByLine()),"actual declaration brand: "+fields[1]);
    for(String key:GTSRTooltipCatalog.descriptionKeys(stack)) check(java.nio.file.Files.readString(java.nio.file.Path.of(args[1])).contains(key+"="),"translated declaration use");
   }
-  check(items==75&&blocks==195,"real static declaration inventory");
+  check(items==83&&blocks==195,"real static declaration inventory");
   for(int variant=0;variant<4;variant++){
    ItemStack base=own("RunawaySingularity");base.item.block=new net.minecraft.block.Block();
    ItemTooltipEvent node=new ItemTooltipEvent(new ItemStack(base.item,variant));
@@ -423,6 +432,8 @@ trophy_lines = {f'item.prosperity.{item}.{part}'
                 for item, parts in (('causal_fragment', ('source', 'use', 'effect')),
                                     ('heterogeneous_core', ('source',)))
                 for part in parts}
+trophy_lines.update(f'item.prosperity.{item}.{part}' for item in echo_trophies for part in ('name', 'detail'))
+trophy_lines.update(f'item.prosperity.trophy.{group}.source' for group in echo_trophies.values())
 observer_lines = {'echo.name.do-02', 'lore.chapter.causal_observer.title',
                   'gtsr.causal_observer.started', 'achievement.gtsr.defeat.do-02.desc',
                   'item.prosperity.causal_fragment.source'}

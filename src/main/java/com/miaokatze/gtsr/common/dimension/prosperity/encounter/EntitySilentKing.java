@@ -24,14 +24,18 @@ import net.minecraft.util.DamageSource;
 import net.minecraft.world.World;
 
 import com.google.common.collect.MapMaker;
+import com.kuba6000.mobsinfo.api.IMobInfoProvider;
+import com.kuba6000.mobsinfo.api.MobDrop;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatEffects;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatEffects.GravitySignal;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CombatGeometry;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoCombatProjectile;
+import com.miaokatze.gtsr.common.dimension.prosperity.loot.EchoLoot;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.LoreRegistry;
 
 /** Server authoritative throne encounter. Summoned guards never alter the native platform ledger. */
-public class EntitySilentKing extends EntityEncounterBase {
+@cpw.mods.fml.common.Optional.Interface(iface = "com.kuba6000.mobsinfo.api.IMobInfoProvider", modid = "mobsinfo")
+public class EntitySilentKing extends EntityEncounterBase implements IMobInfoProvider {
 
     public static final int DORMANT = 0, AWAKENING = 1, ACTIVE = 2, RECOVERING = 3, DEFEATED = 4;
     public static final int ALERT_RADIUS = 55, AWAKENING_TICKS = 200;
@@ -1225,7 +1229,16 @@ public class EntitySilentKing extends EntityEncounterBase {
 
     @Override
     protected void dropFewItems(boolean recentlyHit, int looting) {
+        if (worldObj.isRemote) return;
         entityDropItem(LoreRegistry.kingCrown(), 0);
+        EchoLoot.drop(this, "dc-10");
+    }
+
+    @Override
+    @cpw.mods.fml.common.Optional.Method(modid = "mobsinfo")
+    public void provideDropsInformation(ArrayList<MobDrop> drops) {
+        drops.add(MobDrop.create(LoreRegistry.kingCrown()));
+        EchoLoot.describe(drops, "dc-10");
     }
 
     private void writeIds(NBTTagCompound n, String key, Set<UUID> ids) {

@@ -10,6 +10,9 @@ import net.minecraft.world.World;
 import com.miaokatze.gtsr.common.blocks.BlocksGTSR;
 import com.miaokatze.gtsr.common.dimension.framework.structure.StructureBuilder;
 import com.miaokatze.gtsr.common.dimension.prosperity.architecture.RoyalArchitecture;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoSpecies;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.BranchBeeSpawner;
 
 /** Shared deterministic geometry; mutable nodes are initialized only by their owner chunk. */
@@ -1425,20 +1428,13 @@ public final class ForgottenLakeEncounterStructure {
             double y = y0 + trunkH * (.58 + (i % 5) * .035);
             String node = "wildBee82:" + i;
             if (!owner((int) Math.floor(x), (int) Math.floor(z), cx, cz) || data.created(id, node)) continue;
-            com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho bee = new com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho(
-                world);
-            bee.initializeEcho(com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind.DR18, "", x, y, z, false);
+            EntityOldEcho bee = EchoSpecies.create(world, EchoKind.DR18);
+            bee.initializeEcho(EchoKind.DR18, "", x, y, z, false);
             for (int rise = 0; rise <= 40 && y + rise < 249; rise += 2) {
                 bee.setPosition(x, y + rise, z);
                 if (!com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterSpawn.safe(world, bee, false))
                     continue;
-                bee.initializeEcho(
-                    com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoKind.DR18,
-                    "",
-                    x,
-                    y + rise,
-                    z,
-                    false);
+                bee.initializeEcho(EchoKind.DR18, "", x, y + rise, z, false);
                 if (world.spawnEntityInWorld(bee)) data.createdNode(id, node);
                 break;
             }
