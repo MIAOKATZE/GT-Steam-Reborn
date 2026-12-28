@@ -140,10 +140,11 @@ public class ProsperityWorldGenerator implements IWorldGenerator, GTSROwnedGener
         final int rosterIndex = biomeRosterIndex(world, chunkX, chunkZ);
         int tier = vegRosterIndex(worldSeed, chunkX, chunkZ, rosterIndex);
         if (authored.isEmpty()) {
-            // Keep grass between the sleepers, but leave room for trestles only where they actually survive.
-            boolean line = Config.prosperityRuinsEnabled
-                && IndustrialLine.place(world, worldSeed, chunkX, chunkZ, tier, sink);
-            ProsperityDecorPlacer.decorate(world, worldSeed, chunkX, chunkZ, tier, sink, line);
+            // A line gets first refusal. Suppress tall vegetation only when a structure actually landed.
+            boolean built = Config.prosperityRuinsEnabled && (IndustrialLine
+                .place(world, worldSeed, chunkX, chunkZ, tier, sink)
+                || (Config.prosperityRuinChance > 0 && FieldRuins.place(world, worldSeed, chunkX, chunkZ, tier, sink)));
+            ProsperityDecorPlacer.decorate(world, worldSeed, chunkX, chunkZ, tier, sink, built);
         } else {
             // Low plants and scree can fill the open corners without cutting a tree at a wall or blocking a door.
             BlockSink outside = RemasterWorldgen.uncoveredGround(authored, chunkX, chunkZ, sink);

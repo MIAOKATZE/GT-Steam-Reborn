@@ -10,7 +10,6 @@ import net.minecraft.world.World;
 import com.miaokatze.gtsr.common.dimension.framework.structure.BlockSink;
 import com.miaokatze.gtsr.common.dimension.framework.structure.GTSRWorldgenHash;
 import com.miaokatze.gtsr.common.dimension.prosperity.CompactSceneTerrain;
-import com.miaokatze.gtsr.common.dimension.prosperity.ProsperityTerrainProfile;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterRuntime;
 
 /** The plant owns the alignment. Each surviving span owns its supports, even at the edge of an old save. */
@@ -46,28 +45,16 @@ final class IndustrialLine {
         long hash = GTSRWorldgenHash.splitmix64(GTSRWorldgenHash.chunkSeed(route, cx, cz));
         if ((hash & 7) == 0) return false;
         // A successful span suppresses the tree pass. Never take ownership from any slice of the island canopy.
-        double[][] anchors = new double[MegaTreeAnchors.ENUM_CAP][MegaTreeAnchors.ANCHOR_OUT_LEN];
-        if (MegaTreeAnchors.enumerateAnchors(seed, cx, cz, MegaTreeAnchors.CANOPY_RADIUS, anchors) != 0) return false;
+        if (MegaTreeAnchors.coversChunk(seed, cx, cz)) return false;
         return new IndustrialLine(
             cx,
             cz,
             freight,
             freight ? plant.freightX() : plant.centerZ,
             tier,
-            (x, z) -> groundAt(world, seed, x, z),
+            (x, z) -> ProsperityDecorPlacer.constructionGround(world, seed, x, z, 23),
             (x, y, z, key, meta, flags) -> sink.setBlock(x, y, z, RemasterRuntime.resolve((String) key), meta, flags))
                 .build(hash);
-    }
-
-    private static int groundAt(World world, long seed, int x, int z) {
-        int y = world.getHeightValue(x, z) - 1;
-        if (y <= 0 || y > 200
-            || !ProsperityDecorPlacer.isNaturalTop(world.getBlock(x, y, z))
-            || GrottoCarver.grottoSiteAt(seed, x, z)
-            || ProsperityTerrainProfile.windArchOpeningAt(seed, x, z)) return -1;
-        // Height maps omit transparent obstacles. Six blocks of grade plus the highest crossarm and cap fit here.
-        for (int i = 1; i <= 23; i++) if (!world.isAirBlock(x, y + i, z)) return -1;
-        return y;
     }
 
     IndustrialLine(int cx, int cz, boolean freight, int cross, int tier, IntBinaryOperator survey, BlockSink sink) {

@@ -12,17 +12,21 @@ import java.util.List;
 import java.util.Random;
 
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.init.Blocks;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.WeightedRandom;
 import net.minecraft.util.WeightedRandomChestContent;
+import net.minecraft.world.World;
 import net.minecraftforge.common.ChestGenHooks;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.miaokatze.gtsr.common.dimension.framework.structure.BlockSink;
+import com.miaokatze.gtsr.common.dimension.framework.structure.GTSRWorldgenHash;
 
 import bartworks.system.material.WerkstoffLoader;
 import cpw.mods.fml.common.registry.GameRegistry;
@@ -39,6 +43,34 @@ public final class SealedChestLoot {
     private static final JsonArray TIERS = load();
 
     private SealedChestLoot() {}
+
+    /** Unlocked field cache. Roll only the tier's ordinary GT supplies, before touching the world. */
+    public static boolean place(World world, BlockSink sink, int x, int y, int z, boolean hv, long seed, int facing) {
+        BlockUnsealedChest block = ForgottenLakeEncounterRegistry.unsealedChest;
+        if (block == null || world.isRemote || y < 1 || y > 254 || facing < 2 || facing > 5) return false;
+        if (!world.isAirBlock(x, y, z) || !world.isAirBlock(x, y + 1, z) || world.getTileEntity(x, y, z) != null)
+            return false;
+        Random random = new Random(GTSRWorldgenHash.splitmix64(GTSRWorldgenHash.blockSeed(seed, x, y, z)));
+        int tier = hv ? 2 : 1;
+        JsonObject table = TIERS.get(tier - 1)
+            .getAsJsonObject();
+        List<Candidate> circuits = candidates(table.getAsJsonArray("circuits"));
+        if (circuits.isEmpty()) return false;
+        ItemStack metal = ingot(tier, random);
+        if (metal == null) return false;
+        int target = 3 + random.nextInt(3);
+        List<ItemStack> plan = new ArrayList<>(target);
+        add(plan, choose(random, circuits).roll(random), target);
+        add(plan, metal, target);
+        if (plan.size() != 2) return false;
+        fillDistinct(plan, candidates(table.getAsJsonArray("parts")), target, random);
+        if (plan.size() != target) return false;
+        Prepared reward = arrange(plan, tier, random, null);
+        if (!sink.setBlock(x, y, z, block, facing, BlockSink.FLAG_POPULATE)) return false;
+        if (world.getTileEntity(x, y, z) instanceof TileEntityUnsealedChest chest) return store(chest, reward);
+        if (world.getBlock(x, y, z) == block) sink.setBlock(x, y, z, Blocks.air, 0, BlockSink.FLAG_POPULATE);
+        return false;
+    }
 
     public static void fill(TileEntityUnsealedChest chest, int tier, ItemStack relic) {
         if (!chest.canBeginReward()) return;
@@ -59,7 +91,10 @@ public final class SealedChestLoot {
         tier = Math.max(1, Math.min(5, tier));
         Random root = chest.getWorldObj().rand;
         Random roll = new Random(root.nextLong()), layout = new Random(root.nextLong());
-        List<ItemStack> plan = plan(chest, tier, roll);
+        return arrange(plan(chest, tier, roll), tier, layout, relic);
+    }
+
+    private static Prepared arrange(List<ItemStack> plan, int tier, Random layout, ItemStack relic) {
         if (plan.size() > 53) throw new IllegalStateException("Sealed chest reward exceeds capacity");
         ItemStack[] contents = new ItemStack[54];
         int[] positions = new int[53];
@@ -79,13 +114,18 @@ public final class SealedChestLoot {
         return new Prepared(tier, contents);
     }
 
-    /** Commit an already checked plan once; no registry lookup, generation or random draw occurs here. */
-    public static boolean apply(TileEntityUnsealedChest chest, Prepared prepared) {
+    private static boolean store(TileEntityUnsealedChest chest, Prepared prepared) {
         if (prepared == null || prepared.applied || !chest.beginReward(prepared.tier)) return false;
         prepared.applied = true;
         for (int slot = 0; slot < prepared.contents.length; slot++)
             if (prepared.contents[slot] != null) chest.setInventorySlotContents(slot, prepared.contents[slot].copy());
         chest.markDirty();
+        return true;
+    }
+
+    /** Commit an already checked plan once; no registry lookup, generation or random draw occurs here. */
+    public static boolean apply(TileEntityUnsealedChest chest, Prepared prepared) {
+        if (!store(chest, prepared)) return false;
         if (chest.getWorldObj() != null && !chest.getWorldObj().isRemote) {
             chest.getWorldObj()
                 .markBlockForUpdate(chest.xCoord, chest.yCoord, chest.zCoord);
@@ -113,6 +153,17 @@ public final class SealedChestLoot {
         }
     }
 
+    private static ItemStack ingot(int tier, Random random) {
+        Materials metal = tier == 5 ? WerkstoffLoader.RhodiumPlatedPalladium.getGTMaterial()
+            : new Materials[] { Materials.Aluminium, Materials.StainlessSteel, Materials.Titanium,
+                Materials.TungstenSteel }[tier - 1];
+        ItemStack ingot = GTOreDictUnificator.get(OrePrefixes.ingot, metal, 1);
+        if (ingot == null) return null;
+        ingot = ingot.copy();
+        ingot.stackSize = 1 + random.nextInt(3);
+        return ingot;
+    }
+
     private static List<ItemStack> plan(IInventory chest, int tier, Random random) {
         int target = between(random, ORDINARY[tier - 1]);
         JsonObject table = TIERS.get(tier - 1)
@@ -122,13 +173,8 @@ public final class SealedChestLoot {
         List<Candidate> circuits = candidates(table.getAsJsonArray("circuits"));
         if (circuits.isEmpty()) throw new IllegalStateException("No concrete GT circuit for chest tier " + tier);
         add(plan, choose(random, circuits).roll(random), target);
-        Materials metal = tier == 5 ? WerkstoffLoader.RhodiumPlatedPalladium.getGTMaterial()
-            : new Materials[] { Materials.Aluminium, Materials.StainlessSteel, Materials.Titanium,
-                Materials.TungstenSteel }[tier - 1];
-        ItemStack ingot = GTOreDictUnificator.get(OrePrefixes.ingot, metal, 1);
+        ItemStack ingot = ingot(tier, random);
         if (ingot == null) throw new IllegalStateException("No GT ingot for chest tier " + tier);
-        ingot = ingot.copy();
-        ingot.stackSize = 1 + random.nextInt(3);
         add(plan, ingot, target);
         for (JsonElement element : table.getAsJsonArray("rare")) {
             JsonObject reward = element.getAsJsonObject();
@@ -175,12 +221,7 @@ public final class SealedChestLoot {
         List<Candidate> known = candidates(table.getAsJsonArray("parts"));
         known.addAll(circuits);
         known.addAll(candidates(table.getAsJsonArray("treasures")));
-        known.removeIf(candidate -> contains(plan, candidate.stack));
-        while (plan.size() < target && !known.isEmpty()) {
-            Candidate next = choose(random, known);
-            known.removeIf(candidate -> same(candidate.stack, next.stack));
-            add(plan, next.roll(random), target);
-        }
+        fillDistinct(plan, known, target, random);
         if (plan.size() != target) throw new IllegalStateException(
             "Insufficient distinct sealed chest rewards: tier=" + tier
                 + ", target="
@@ -188,6 +229,15 @@ public final class SealedChestLoot {
                 + ", actual="
                 + plan.size());
         return plan;
+    }
+
+    private static void fillDistinct(List<ItemStack> plan, List<Candidate> known, int target, Random random) {
+        known.removeIf(candidate -> contains(plan, candidate.stack));
+        while (plan.size() < target && !known.isEmpty()) {
+            Candidate next = choose(random, known);
+            known.removeIf(candidate -> same(candidate.stack, next.stack));
+            add(plan, next.roll(random), target);
+        }
     }
 
     private static List<ItemStack> dungeonCandidate(IInventory chest, Random random, List<ItemStack> dungeon,

@@ -805,6 +805,8 @@ public final class ProsperityTerrainProfile {
         }
         if (wild) {
             y = TerrainVariants.shoreHeight(worldSeed, x, z, y, lake);
+            y = LocalLandforms.heightAt(worldSeed, x, z, rosterIndex, y);
+            y = DeepValley.heightAt(worldSeed, x, z, y);
             if (rosterIndex == 2) {
                 WindArch arch = WindArch.at(worldSeed, x, z);
                 if (arch != null) y += arch.rise(x, z);

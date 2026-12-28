@@ -18,6 +18,7 @@ import com.miaokatze.gtsr.common.dimension.framework.structure.BlockSink;
 import com.miaokatze.gtsr.common.dimension.framework.structure.ChunkSliceSink;
 import com.miaokatze.gtsr.common.dimension.framework.structure.GTSRWorldgenHash;
 import com.miaokatze.gtsr.common.dimension.framework.structure.StructureBuilder;
+import com.miaokatze.gtsr.common.dimension.prosperity.ProsperityTerrainProfile;
 import com.miaokatze.gtsr.common.dimension.prosperity.TerrainVariants;
 import com.miaokatze.gtsr.common.dimension.prosperity.river.GTSRVoronoiRiverField;
 
@@ -1656,6 +1657,17 @@ public final class ProsperityDecorPlacer {
             }
         }
         builder.setBlock(x, y, z, leaves, 0, BlockSink.FLAG_POPULATE);
+    }
+
+    /** Construction needs solid footings and headroom even for obstructions absent from the height map. */
+    static int constructionGround(World world, long seed, int x, int z, int clearance) {
+        int y = world.getHeightValue(x, z) - 1;
+        if (y <= 0 || y > 200
+            || !isNaturalTop(world.getBlock(x, y, z))
+            || GrottoCarver.grottoSiteAt(seed, x, z)
+            || ProsperityTerrainProfile.windArchOpeningAt(seed, x, z)) return -1;
+        for (int i = 1; i <= clearance; i++) if (!world.isAirBlock(x, y + i, z)) return -1;
+        return y;
     }
 
     /** Return the height of an exposed natural surface, or -1 for unsuitable columns. */

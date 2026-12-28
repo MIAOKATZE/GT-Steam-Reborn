@@ -51,6 +51,10 @@ public final class MegaTreeAnchors {
 
     private MegaTreeAnchors() {}
 
+    static boolean coversChunk(long seed, int cx, int cz) {
+        return enumerateAnchors(seed, cx, cz, CANOPY_RADIUS, new double[ENUM_CAP][ANCHOR_OUT_LEN]) != 0;
+    }
+
     /**
      * 跨 chunk 枚举窗边长（chunk 数，恒奇数）：派生式 {@code 2*ceil((2*radius+1)/16)-1}——
      * 锚点列距本 chunk 任一列 ≤ radius ⇒ 落在以本 chunk 为心的 (2h+1)² 窗内（h = 派生半窗）。

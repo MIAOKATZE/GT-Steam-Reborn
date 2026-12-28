@@ -200,6 +200,8 @@ public final class TileEntityUnsealedChest extends TileEntity implements IInvent
     }
 
     public void updateEntity() {
+        // Opening registers a lease. Keep the recount for stale leases and finish both lid frames before idling.
+        if (viewers == 0 && lidAngle == 0 && prevLidAngle == 0 && modularViewers.isEmpty()) return;
         if (!worldObj.isRemote && ++ticks % 200 == 0) {
             modularViewers.clear();
             for (Object obj : worldObj.getEntitiesWithinAABB(

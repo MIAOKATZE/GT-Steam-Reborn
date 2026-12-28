@@ -1709,7 +1709,7 @@ public final class TerrainVariants {
         return (int) Math.round((tread * (2.2D + 1.3D * bend) + trough * (2.35D * bar - 1.30D)) * dry);
     }
 
-    private static double s01(double t) {
+    static double s01(double t) {
         final double c = Math.max(0.0D, Math.min(1.0D, t));
         return c * c * (3.0D - 2.0D * c);
     }
