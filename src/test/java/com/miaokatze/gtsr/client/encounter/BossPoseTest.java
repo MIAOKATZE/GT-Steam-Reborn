@@ -212,6 +212,39 @@ class BossPoseTest {
     }
 
     @Test
+    void eclipseFacesTheFloorThroughBothSlamsRegardlessOfTargetHeight() throws IOException {
+        RigAsset rig = rig("do-02");
+        double form = BossRigMotion.formTick(4, 0, 0);
+        for (int sight : new int[] { -18, 0, 31, 80 }) {
+            BossPose pose = new BossPose();
+            double last = 0;
+            for (int t = 0; t < ObserverClock.end(ObserverClock.ECLIPSE); t++) {
+                pose.begin("final_erasure", t, t, 60, 0);
+                pose.sampleObserver(ObserverClock.ECLIPSE, t, 4, 0, sight, false);
+                Matrix4d eye = pose.bone(rig, "pupil", t, form);
+                Vector3d axis = eye.transformDirection(new Vector3d(0, 0, -1))
+                    .normalize();
+                if (t >= 39 && t <= 163) {
+                    assertEquals(-1, axis.y, 1e-7);
+                    double height = 6.25 + .3 * eye.transformPosition(new Vector3d(0, 20, -17.5)).y;
+                    assertTrue(height > 4);
+                    if (t == 60 || t == 112 || t == 134 || t == 154) {
+                        for (int i = 0; i < 20; i++) {
+                            String name = "cognition_" + i / 4 + "_mass_" + i % 4;
+                            Vector3d normal = pose.bone(rig, name, t, form)
+                                .transformDirection(new Vector3d(0, 0, -1))
+                                .normalize();
+                            assertTrue(normal.y < -.9, name + " tilted away from the floor at " + t);
+                        }
+                    }
+                    if (t == 134 || t == 154) assertTrue(height < last);
+                    last = height;
+                } else if (t == 174) assertTrue(axis.y > -.9);
+            }
+        }
+    }
+
+    @Test
     void observerUsesActualPortsAndEightActualLeaves() throws IOException {
         RigAsset rig = rig("do-02");
         double form = BossRigMotion.formTick(4, 0, 0);

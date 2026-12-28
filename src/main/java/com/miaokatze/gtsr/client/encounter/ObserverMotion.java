@@ -29,6 +29,7 @@ final class ObserverMotion {
     private final Flight blades = new Flight();
     private int action;
     private double frame, plate, negative, mirror, detach, floor, azimuth, modelScale, bloom, fold;
+    private double flat, shellRadius, shellAngle, shellTilt;
     private boolean released;
     private double last = Double.NaN, drag, bank, spasm;
     private float heading;
@@ -66,7 +67,7 @@ final class ObserverMotion {
         if (precise) spasm = 0;
         action = skill;
         frame = tick;
-        plate = negative = mirror = detach = azimuth = bloom = fold = 0;
+        plate = negative = mirror = detach = azimuth = bloom = fold = flat = 0;
         floor = -6.25;
         modelScale = .3;
         Arrays.fill(page, 0);
@@ -239,9 +240,16 @@ final class ObserverMotion {
             - 90 * pulse(tick - 147, 13, 22);
         iris = crank + 52 * crown - 27 * slam;
         roll = -19 * launch + 13 * detach - 26 * crown + 7 * slam;
-        pitch += -11 * launch + 10 * close * detach + 24 * slam;
-        plunge = 6.7 * launch + 3.8 * detach + 7 * crown - 11 * slam;
-        depth = -5.3 * detach + 5 * crown - 6 * slam;
+        // Turn the whole chassis over before the blades descend. During the two impacts the optical
+        // axis stays vertical. Recoil is translation along that axis, independent of the target's height.
+        flat = smooth((tick - 3) / 36) * smooth((174 - tick) / 11);
+        pitch += (90 - pitch) * flat;
+        aim += (Math.PI / 2 - aim) * flat;
+        plunge = 7.6 * launch + (20 - 7.4 * close) * flat + 13 * crown - 4.8 * slam;
+        depth = -4.3 * flat + 2 * crown - 2 * slam;
+        shellRadius = 9.6 - 3.9 * close + 2.1 * crown + 1.65 * slam;
+        shellAngle = .014 * tick + .85 * close - .46 * slam;
+        shellTilt = .14 + .26 * crown;
         shear = -29 * fold + 22 * (pulse(tick - 134, 5, 12) - pulse(tick - 154, 5, 14));
         slit = (.52 * detach + .48 * fold) * (1 - slam);
         flash = .48 * detach + .9 * pulse(tick - 60, 6, 11) + 1.2 * slam;
@@ -366,7 +374,9 @@ final class ObserverMotion {
                     int arm = (petal & 1) == 0 ? -1 : 1;
                     if (!authored) out.scale(.882, .882, 1.085);
                     out.rotateZ(toRadians(sign * (4 * flip + 6 * hurt) + arm * (7 * plate + 6 * negative)));
-                    if (action == ObserverClock.VOLLEY && detach > 0) {
+                    if (flat > 0) {
+                        orbit(layer, petal, parent, out);
+                    } else if (action == ObserverClock.VOLLEY && detach > 0) {
                         for (int i = 0; i < PORTS.length; i++) if (name.equals(PORTS[i])) port(i, parent, out);
                     }
                 } else {
@@ -394,6 +404,20 @@ final class ObserverMotion {
             lift += smooth((t + 16) / 3) * smooth((-3 - t) / 9);
         }
         return result.set(5.6 * i, 18.1 - .58 * i * i + 1.4 * lift, 1.47 + 1.31 * Math.abs(i) - 1.84 * lift);
+    }
+
+    /** The twenty shell panels counter-rotate in two tiers behind the downward-facing aperture. */
+    private void orbit(int layer, int petal, Matrix4d parent, Matrix4d out) {
+        int index = petal * page.length + layer;
+        double sign = (index & 1) == 0 ? 1 : -1;
+        double a = (index - 2) * Math.PI / 10 + sign * shellAngle;
+        double r = shellRadius * (sign > 0 ? 1.22 : .93);
+        double y = 9.4 + modelScale * (plunge + depth) + .74 * sign + .34 * Math.sin(3 * a);
+        blades.position.set(-Math.sin(a) * r, floor + y, -Math.cos(a) * r)
+            .div(modelScale);
+        blades.turn.rotationYXZ(a, -Math.PI / 2 + sign * shellTilt, petal * Math.PI / 2 + .14 * sign);
+        double size = (petal & 1) == 0 ? .19 : .22;
+        blades.align(parent, out, flat, size * shellRadius / 9.6 / modelScale);
     }
 
     private void port(int index, Matrix4d parent, Matrix4d out) {
