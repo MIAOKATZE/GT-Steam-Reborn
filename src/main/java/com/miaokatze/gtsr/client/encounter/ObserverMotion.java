@@ -277,8 +277,8 @@ final class ObserverMotion {
         depth += 2.7 * recoil;
         if (skill == ObserverClock.BLADE) {
             iris += -62 * fling;
-            shear -= -24 * fling;
-            depth += -4.2 * fling;
+            shear += 24 * fling;
+            depth -= 4.2 * fling;
         } else if (skill == ObserverClock.CINDER) {
             double breath = smooth(t / 5) * smooth((27 - t) / 14);
             depth += 2.6 * breath;
@@ -499,6 +499,10 @@ final class ObserverMotion {
         if (slit > 0) out.scale(1 - .72 * slit * centred, 1, 1);
         if (radius > 1e-6)
             out.rotate(centred * Math.min(.154, Math.asin(Math.min(1, radius))), y / radius, -x / radius, 0);
+    }
+
+    float illumination() {
+        return (float) light;
     }
 
     float light(String name) {

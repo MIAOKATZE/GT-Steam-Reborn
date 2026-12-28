@@ -48,7 +48,7 @@ final class BossPose {
     private double last, start, blend, drive, recoil, hurt, fall, turn;
     private boolean changed;
     private float facing;
-    float glow = 1;
+    private float glow = 1;
     FoundryMotion foundry;
     private HiveMotion hive;
     double guard;
@@ -172,6 +172,26 @@ final class BossPose {
     static float ignition(boolean dormant, boolean waking, double age, int duration) {
         if (dormant) return 0;
         return waking ? (float) BossRigMotion.smooth(age / duration * 1.6) : 1;
+    }
+
+    /** The authored sequence extinguishes the sockets before the geometry disappears. */
+    float ornamentLight() {
+        if (clip.startsWith("death")) {
+            if (foundry != null) return foundry.illumination();
+            if (hive != null) return HiveMotion.light(hive, "crown_0");
+            if (eye == null && court == null) return (float) fall;
+        }
+        if ("spawn".equals(clip) || clip.startsWith("death")) {
+            if (eye != null) return eye.illumination();
+            if (court != null) return court.light("meridian_stratum_0");
+        }
+        return glow;
+    }
+
+    /** Render-thread scratch; consume before transforming the next point. */
+    Vector3d socket(String joint, Vector3d localPoint) {
+        Matrix4d transform = observerJoint(joint);
+        return transform == null ? null : transform.transformPosition(localPoint, position);
     }
 
     float radiance(String code, String bone) {

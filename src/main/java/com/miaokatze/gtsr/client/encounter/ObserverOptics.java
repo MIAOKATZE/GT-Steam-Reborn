@@ -236,7 +236,8 @@ final class ObserverOptics {
         if (power <= .001) return;
         if (skill == ObserverClock.GAZE) {
             double edge = Math.toRadians(ObserverPattern.sweep(t));
-            double trail = t < 90 ? -.12 : .12;
+            // The rotating iris overtakes the arc in the opposite direction (1.6x plus the body's roll).
+            double trail = t < 90 ? .12 : -.12;
             for (int i = 0; i < 5; i++) {
                 double a = edge + i * trail;
                 color(i == 0 ? PEARL : ObserverGlass.CRIMSON, power * (1 - i * .19));

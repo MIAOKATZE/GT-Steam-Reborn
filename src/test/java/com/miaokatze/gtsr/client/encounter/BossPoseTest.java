@@ -95,6 +95,26 @@ class BossPoseTest {
     }
 
     @Test
+    void noLitSocketsBeforeMaterializationOrAfterTheCarrierGoesDark() {
+        BossPose hive = new BossPose(), foundry = new BossPose(), eye = new BossPose(), court = new BossPose();
+        hive.begin("death", 44, 44, 0, 0);
+        hive.sampleHive(-1, 44, 4, 0, -1);
+        assertEquals(0F, hive.ornamentLight());
+        foundry.begin("death", 58, 58, 0, 0);
+        foundry.sampleFoundry(-1, 58, 4, -1);
+        assertEquals(0F, foundry.ornamentLight());
+        for (String name : new String[] { "spawn", "death" }) {
+            int t = name.equals("spawn") ? 0 : 132;
+            court.begin(name, t, t, 0, 0);
+            court.sampleCourt(0, t, 0);
+            assertEquals(0F, court.ornamentLight());
+            eye.begin(name, t, t, 0, 0);
+            eye.sampleObserver(0, t, 4, 0, 0, false);
+            assertEquals(0F, eye.ornamentLight());
+        }
+    }
+
+    @Test
     void lateCausesRemainNeutralThroughTheWoundAndThenLaunchTogether() throws IOException {
         RigAsset rig = rig("do-02");
         for (int skill = 1; skill <= ObserverClock.LANCE; skill++) {

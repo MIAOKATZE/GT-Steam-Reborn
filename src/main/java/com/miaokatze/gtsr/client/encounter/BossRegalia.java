@@ -14,7 +14,7 @@ import org.lwjgl.opengl.GL11;
 
 import com.miaokatze.gtsr.client.singularity.SingularityShaderCompat;
 
-/** Cut stones, bezels and furnace louvers in author space. One batch, using this frame's actual joint matrices. */
+/** Cut stones, bezels and furnace louvers in author space. Batched using this frame's actual joint matrices. */
 final class BossRegalia {
 
     private static final int BRASS = 0xffac3f, JADE = 0x70ffd1, PEARL = 0xfff6ce, ICE = 0x85dfff, RUBY = 0xff415a;
@@ -193,15 +193,28 @@ final class BossRegalia {
         GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
         Tessellator t = Tessellator.instance;
         t.startDrawingQuads();
-        if (pose.glow > 0) t.setBrightness(0xf000f0);
+        float glow = pose.ornamentLight();
+        if (glow > 0) t.setBrightness(0xf000f0);
         for (Stone stone : stones) {
             Matrix4d m = pose.observerJoint(stone.joint);
             if (m == null) continue;
             float coverage = alpha * pose.opacity(stone.joint);
             if (coverage <= 0) continue;
-            stone.draw(t, m, coverage, pose.glow);
+            stone.draw(t, m, coverage, glow);
         }
         t.draw();
+        if (glow <= 0) return;
+        // Only the brighter face catches light. A single atlas pass, with no particle or world-light lifetime.
+        GL11.glDepthMask(false);
+        try (TechniqueLight light = TechniqueLight.begin(0)) {
+            for (Stone stone : stones) {
+                Vector3d tip = pose.socket(stone.joint, stone.points[8]);
+                if (tip == null) continue;
+                // Follow the existing pressure, brood and ring channels.
+                double power = Math.min(1, pose.radiance(code, stone.joint));
+                stone.shine(light, tip, alpha * glow * pose.opacity(stone.joint) * (.22 + .68 * power));
+            }
+        }
     }
 
     static final class Stone {
@@ -209,11 +222,13 @@ final class BossRegalia {
         final String joint;
         private final Vector3d[] points = new Vector3d[10];
         private final int color;
+        private final double radius;
 
         Stone(String joint, double x, double y, double z, double width, double height, double depth, double roll,
             double yaw, int color, boolean louver) {
             this.joint = joint;
             this.color = color;
+            radius = Math.sqrt(width * height) * 1.92;
             for (int i = 0; i < 8; i++) {
                 double a = (i + (louver ? .5 : 0)) * Math.PI / 2;
                 double r = (louver ? Math.sqrt(2) : 1) * (i < 4 ? 1 : .74);
@@ -226,6 +241,21 @@ final class BossRegalia {
                 .add(x, y, z);
             points[9] = new Vector3d(0, 0, depth).rotateY(-yaw)
                 .add(x, y, z);
+        }
+
+        void shine(TechniqueLight light, Vector3d p, double power) {
+            light.beam(
+                TechniqueLight.SPORE,
+                color,
+                power,
+                p.x,
+                p.y - radius,
+                p.z,
+                p.x,
+                p.y + radius,
+                p.z,
+                radius,
+                radius);
         }
 
         void draw(Tessellator t, Matrix4d m, float coverage, float glow) {

@@ -870,6 +870,10 @@ public final class FoundryMotion {
     }
 
     /** Keep a cold housing on the unladen side. The exposed coal bed is the only white-hot surface. */
+    float illumination() {
+        return (float) power;
+    }
+
     static float light(FoundryMotion pose, String bone) {
         double power = pose == null ? 1 : pose.power;
         if (bone.equals("head__glow")) return (float) (.78 * power);
