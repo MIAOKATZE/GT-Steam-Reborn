@@ -104,6 +104,7 @@ import tectech.thing.metaTileEntity.hatch.MTEHatchEnergyMulti;
 /**
  * The controller owns inventory, payment, progress and all rolled output. Module buildings display its configuration.
  */
+@IMetaTileEntity.SkipGenerateDescription
 public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMultiBlockBase<MTEMineralIntegrationCenter>
     implements ISurvivalConstructable, INEIPreviewModifier, MachineVisualHost {
 

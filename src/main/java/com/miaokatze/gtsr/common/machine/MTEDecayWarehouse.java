@@ -244,11 +244,6 @@ public final class MTEDecayWarehouse extends MTEGTSRExtendedPowerMultiBlockBase<
     protected MultiblockTooltipBuilder createTooltip() {
         String casing = RadiationProofMachineCasing.getLocalizedName();
         return new MultiblockTooltipBuilder()
-            .addMachineType(StatCollector.translateToLocal("gt.mbtt.machine_type.decay_warehouse"))
-            .addInfo(StatCollector.translateToLocal("gtsr.decay.hint.storage"))
-            .addInfo(StatCollector.translateToLocal("gtsr.decay.hint.speed"))
-            .addInfo(StatCollector.translateToLocal("gtsr.decay.hint.supply"))
-            .addInfo(StatCollector.translateToLocal("gtsr.decay.hint.terminal"))
             .beginStructureBlock(7, 5, 7, false)
             .addController(StatCollector.translateToLocal("gt.mbtt.structure.front_center_2nd_layer"))
             .addCasing("≤91", casing, false)

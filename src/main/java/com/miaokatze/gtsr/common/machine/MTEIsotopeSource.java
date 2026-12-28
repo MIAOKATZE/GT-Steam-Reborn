@@ -494,11 +494,6 @@ public final class MTEIsotopeSource extends MTEGTSRExtendedPowerMultiBlockBase<M
     protected MultiblockTooltipBuilder createTooltip() {
         String casing = casing().getLocalizedName();
         return new MultiblockTooltipBuilder()
-            .addMachineType(
-                StatCollector.translateToLocal(isProton() ? "gtsr.recipe.protonsource" : "gtsr.recipe.activation"))
-            .addInfo(StatCollector.translateToLocal("gtsr.source.supply"))
-            .addInfo(StatCollector.translateToLocal("gtsr.source.coil"))
-            .addInfo(StatCollector.translateToLocal("gtsr.source.medium"))
             .beginStructureBlock(9, top() + 2, 9, false)
             .addCasing(
                 isProton() ? "238" : "210",

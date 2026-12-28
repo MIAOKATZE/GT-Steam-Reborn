@@ -1,6 +1,6 @@
-"""Check registered MTE ownership and exercise GT205's unchanged tooltip methods.
+"""Check registered MTE ownership and exercise GT5's unchanged tooltip methods.
 
-Run with --gt-source <GT5-Unofficial source checkout>. The JVM fixture compiles
+Use the local reference matching dependencies.gradle or pass --gt-source <checkout>. The JVM fixture compiles
 the real ItemMachines description methods and SkipGenerateDescription annotation
 against bounded language/registry seams; it does not launch Minecraft.
 """
@@ -14,18 +14,30 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--gt-source', type=Path, required=True)
+parser.add_argument('--gt-source', type=Path)
 args = parser.parse_args()
+if args.gt_source is None:
+    dependencies = (ROOT / 'dependencies.gradle').read_text(encoding='utf-8')
+    version, = re.findall(r'com\.github\.GTNewHorizons:GT5-Unofficial:([\d.]+)', dependencies)
+    args.gt_source = ROOT.parent / 'Source_Code_Reference_Collection' / f'GT5-Unofficial-{version}'
+if not (args.gt_source / 'src/main/java/gregtech/common/blocks/ItemMachines.java').is_file():
+    parser.error(f'GT5 sources missing at {args.gt_source}. Pass --gt-source <GT5-Unofficial checkout>.')
 OUT = ROOT / 'build/gt-machine-tooltip-cache-contract'
 OUT.mkdir(parents=True, exist_ok=True)
 source_root = ROOT / 'src/main/java/com/miaokatze/gtsr'
 loader = (source_root / 'loader/MachineLoader.java').read_text(encoding='utf-8')
-classes = sorted(set(re.findall(r'new (MTE\w+)\s*\(', loader)))
+# Isotope machines use qualified constructors. Revised controllers use a factory for both metadata IDs.
+direct = re.findall(r'\bnew\s+(?:\w+\.)*(MTE\w+)\s*\(', loader)
+factories = re.findall(r'\b(MTE\w+)\s*::\s*new\b', loader)
+owners = set(re.findall(r'GTSRItemList\.(\w+)', loader))
+assert len(direct) + len(factories) == len(owners), 'Machine registration or factory not covered'
+classes = sorted(set(direct + factories))
 sources = {p.stem: p for p in source_root.rglob('*.java')}
 assert classes, 'No registered machines discovered'
 for name in classes:
     text = sources[name].read_text(encoding='utf-8')
-    assert '@IMetaTileEntity.SkipGenerateDescription' in text, name
+    assert re.search(r'@IMetaTileEntity\.SkipGenerateDescription\s+(?:public\s+)?(?:final\s+)?class\s+'
+                     + re.escape(name) + r'\b', text), name
     assert 'import gregtech.api.interfaces.metatileentity.IMetaTileEntity;' in text, name
     assert not re.search(r'\baddFormattedString\s*\(', text), name
 
@@ -171,7 +183,7 @@ evidence = {
     'gt_sources': {str(p): hashlib.sha256(p.read_bytes()).hexdigest()
                    for p in (item_path, annotation_path)},
     'result': result.stdout.strip(),
-    'boundary': 'GT205 source methods compiled with bounded registry seams; Minecraft rendering is not exercised',
+    'boundary': 'GT5 source methods compiled with bounded registry seams; Minecraft rendering is not exercised',
 }
 (OUT / 'result.json').write_text(json.dumps(evidence, indent=2), encoding='utf-8')
 print(f'PASS {len(classes)} registered GTSR concrete machine classes annotated')

@@ -15614,10 +15614,6 @@
           },
           {
             "type": "line",
-            "text": "按住 [key:左 Shift] 查看结构与仓位。"
-          },
-          {
-            "type": "line",
             "text": "§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"
           }
         ],
@@ -15645,10 +15641,6 @@
           {
             "type": "warning",
             "text": "能级不符时不投料。概率产出落空仍消耗原料。"
-          },
-          {
-            "type": "line",
-            "text": "按住 [key:左 Shift] 查看结构与仓位。"
           },
           {
             "type": "line",
@@ -15885,10 +15877,6 @@
           },
           {
             "type": "line",
-            "text": "按住 [key:左 Shift] 查看结构与仓位。"
-          },
-          {
-            "type": "line",
             "text": "§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"
           }
         ]
@@ -16057,10 +16045,6 @@
           },
           {
             "type": "line",
-            "text": "按住 [key:左 Shift] 查看结构与仓位。"
-          },
-          {
-            "type": "line",
             "text": "§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"
           }
         ],
@@ -16084,10 +16068,6 @@
           {
             "type": "warning",
             "text": "保存新设置会将堆温清零。换燃料保温，停机后迅速冷却。"
-          },
-          {
-            "type": "line",
-            "text": "按住 [key:左 Shift] 查看结构与仓位。"
           },
           {
             "type": "line",
@@ -16381,10 +16361,6 @@
           },
           {
             "type": "line",
-            "text": "按住 [key:左 Shift] 查看结构与仓位。"
-          },
-          {
-            "type": "line",
             "text": "§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"
           }
         ]
@@ -16532,10 +16508,6 @@
           },
           {
             "type": "line",
-            "text": "按住 [key:左 Shift] 查看结构与仓位。"
-          },
-          {
-            "type": "line",
             "text": "§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"
           }
         ],
@@ -16563,10 +16535,6 @@
           {
             "type": "warning",
             "text": "开工后锁定能级，调整只对下一批生效。"
-          },
-          {
-            "type": "line",
-            "text": "按住 [key:左 Shift] 查看结构与仓位。"
           },
           {
             "type": "line",
@@ -16803,10 +16771,6 @@
           },
           {
             "type": "line",
-            "text": "按住 [key:左 Shift] 查看结构与仓位。"
-          },
-          {
-            "type": "line",
             "text": "§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"
           }
         ]
@@ -16860,10 +16824,6 @@
           },
           {
             "type": "line",
-            "text": "按住 [key:左 Shift] 查看结构与仓位。"
-          },
-          {
-            "type": "line",
             "text": "§f添加模组： §bGT§a-§6Steam§c-§9Reborn§r"
           }
         ],
@@ -16891,10 +16851,6 @@
           {
             "type": "line",
             "text": "流体每 §e1,000 mB§r 算 1 份。零头也能提速，攒满 1 份才衰变。"
-          },
-          {
-            "type": "line",
-            "text": "按住 [key:左 Shift] 查看结构与仓位。"
           },
           {
             "type": "line",
@@ -16989,10 +16945,6 @@
           {
             "type": "line",
             "text": "用螺丝刀切换原料导出，取回尚未衰变的核素。"
-          },
-          {
-            "type": "line",
-            "text": "按住 [key:左 Shift] 查看结构与仓位。"
           },
           {
             "type": "line",

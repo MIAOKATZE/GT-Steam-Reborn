@@ -15606,10 +15606,6 @@
           },
           {
             "type": "line",
-            "text": "Hold [key:Left Shift] for structure and hatches."
-          },
-          {
-            "type": "line",
             "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r"
           }
         ],
@@ -15637,10 +15633,6 @@
           {
             "type": "warning",
             "text": "Outside the band, no input is taken. Failed rolls consume input."
-          },
-          {
-            "type": "line",
-            "text": "Hold [key:Left Shift] for structure and hatches."
           },
           {
             "type": "line",
@@ -15877,10 +15869,6 @@
           },
           {
             "type": "line",
-            "text": "Hold [key:Left Shift] for structure and hatches."
-          },
-          {
-            "type": "line",
             "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r"
           }
         ]
@@ -16049,10 +16037,6 @@
           },
           {
             "type": "line",
-            "text": "Hold [key:Left Shift] for structure and hatches."
-          },
-          {
-            "type": "line",
             "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r"
           }
         ],
@@ -16076,10 +16060,6 @@
           {
             "type": "warning",
             "text": "Saving changes resets heat. Swapping fuel keeps it. Stopping cools the core rapidly."
-          },
-          {
-            "type": "line",
-            "text": "Hold [key:Left Shift] for structure and hatches."
           },
           {
             "type": "line",
@@ -16373,10 +16353,6 @@
           },
           {
             "type": "line",
-            "text": "Hold [key:Left Shift] for structure and hatches."
-          },
-          {
-            "type": "line",
             "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r"
           }
         ]
@@ -16524,10 +16500,6 @@
           },
           {
             "type": "line",
-            "text": "Hold [key:Left Shift] for structure and hatches."
-          },
-          {
-            "type": "line",
             "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r"
           }
         ],
@@ -16555,10 +16527,6 @@
           {
             "type": "warning",
             "text": "Energy locks at startup. Changes apply to the next batch."
-          },
-          {
-            "type": "line",
-            "text": "Hold [key:Left Shift] for structure and hatches."
           },
           {
             "type": "line",
@@ -16795,10 +16763,6 @@
           },
           {
             "type": "line",
-            "text": "Hold [key:Left Shift] for structure and hatches."
-          },
-          {
-            "type": "line",
             "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r"
           }
         ]
@@ -16852,10 +16816,6 @@
           },
           {
             "type": "line",
-            "text": "Hold [key:Left Shift] for structure and hatches."
-          },
-          {
-            "type": "line",
             "text": "§fAdded by §bGT§a-§6Steam§c-§9Reborn§r"
           }
         ],
@@ -16883,10 +16843,6 @@
           {
             "type": "line",
             "text": "Fluids decay in §e1,000 mB§r lots. A partial lot boosts speed but waits until full."
-          },
-          {
-            "type": "line",
-            "text": "Hold [key:Left Shift] for structure and hatches."
           },
           {
             "type": "line",
@@ -16981,10 +16937,6 @@
           {
             "type": "line",
             "text": "Toggle feed export with a screwdriver to retrieve undecayed material."
-          },
-          {
-            "type": "line",
-            "text": "Hold [key:Left Shift] for structure and hatches."
           },
           {
             "type": "line",
