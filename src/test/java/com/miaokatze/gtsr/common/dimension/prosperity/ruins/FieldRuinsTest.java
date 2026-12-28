@@ -97,10 +97,12 @@ class FieldRuinsTest {
     @Test
     void everyOrientationFitsTheOwnerAndBuildsDownToUnevenGround() {
         int[] dx = { 0, 0, -1, 1 }, dz = { -1, 1, 0, 0 };
-        for (int turn = 0; turn < 4; turn++) {
+        for (int variant = 0; variant < 8; variant++) {
+            int turn = variant & 3;
+            long detail = turn << 6 | (long) (variant / 4) << 36;
             for (RelicShapes.Kind kind : RelicShapes.Kind.values()) {
                 int x = -11, z = -22;
-                FieldRuins site = new FieldRuins(x, z, turn << 6, false);
+                FieldRuins site = new FieldRuins(x, z, detail, false);
                 assertTrue(site.fit((i, j) -> {
                     assertEquals(-1, i >> 4);
                     assertEquals(-2, j >> 4);
