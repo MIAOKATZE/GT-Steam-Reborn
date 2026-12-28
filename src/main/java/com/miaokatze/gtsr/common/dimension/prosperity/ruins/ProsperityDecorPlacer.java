@@ -1661,9 +1661,17 @@ public final class ProsperityDecorPlacer {
 
     /** Construction needs solid footings and headroom even for obstructions absent from the height map. */
     static int constructionGround(World world, long seed, int x, int z, int clearance) {
+        return constructionGround(world, seed, x, z, clearance, false);
+    }
+
+    // Only lakeside and dry-channel relics can stand on exposed, non-falling sediment.
+    static int constructionGround(World world, long seed, int x, int z, int clearance, boolean shore) {
         int y = world.getHeightValue(x, z) - 1;
-        if (y <= 0 || y > 200
-            || !isNaturalTop(world.getBlock(x, y, z))
+        if (y <= 0 || y > 200) return -1;
+        Block top = world.getBlock(x, y, z);
+        if ((!isNaturalTop(top)
+            && !(shore && (top == BlocksGTSR.prosperitySilicaSand || top == BlocksGTSR.prosperityCoarseSand
+                || top == BlocksGTSR.prosperityRiverGravel)))
             || GrottoCarver.grottoSiteAt(seed, x, z)
             || ProsperityTerrainProfile.windArchOpeningAt(seed, x, z)) return -1;
         for (int i = 1; i <= clearance; i++) if (!world.isAirBlock(x, y + i, z)) return -1;

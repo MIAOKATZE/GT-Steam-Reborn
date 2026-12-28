@@ -141,9 +141,9 @@ public class ProsperityWorldGenerator implements IWorldGenerator, GTSROwnedGener
         int tier = vegRosterIndex(worldSeed, chunkX, chunkZ, rosterIndex);
         if (authored.isEmpty()) {
             // A line gets first refusal. Suppress tall vegetation only when a structure actually landed.
-            boolean built = Config.prosperityRuinsEnabled && (IndustrialLine
-                .place(world, worldSeed, chunkX, chunkZ, tier, sink)
-                || (Config.prosperityRuinChance > 0 && FieldRuins.place(world, worldSeed, chunkX, chunkZ, tier, sink)));
+            boolean built = Config.prosperityRuinsEnabled
+                && (IndustrialLine.place(world, worldSeed, chunkX, chunkZ, tier, sink)
+                    || (Config.prosperityRuinChance > 0 && FieldRuins.place(world, worldSeed, chunkX, chunkZ, sink)));
             ProsperityDecorPlacer.decorate(world, worldSeed, chunkX, chunkZ, tier, sink, built);
         } else {
             // Low plants and scree can fill the open corners without cutting a tree at a wall or blocking a door.
