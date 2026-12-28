@@ -61,6 +61,8 @@ public final class EchoBossOverlay extends Gui {
         String caption = null;
         if (scene.state == 0) {
             if (scene.kind == 1 && scene.remaining == 0) caption = local("throne");
+            else if (scene.targetY >= 0) caption = local(
+                (scene.kind == SceneBossSignal.HIVE ? "hive." : "foundry.") + (scene.total - scene.remaining));
             else caption = StatCollector.translateToLocalFormatted(
                 "echo.bar." + (scene.kind == 1 ? "guard" : "steps"),
                 scene.kind == 1 ? scene.remaining : scene.total - scene.remaining,
@@ -299,7 +301,14 @@ public final class EchoBossOverlay extends Gui {
                 Math.min(width - 14, 234),
                 accent,
                 true);
-            if (!status.isEmpty()) centered(mc, status, x + 128, y + 14, 110, 0xFFFFFF, false);
+            if (seal && scene.targetY >= 0) {
+                String steps = StatCollector
+                    .translateToLocalFormatted("echo.bar.steps", scene.total - scene.remaining, scene.total);
+                if (scene.holdPercent > 0) steps += "   " + scene.holdPercent + "%";
+                centered(mc, steps, x + 132, y + 14, 160, 0xFFFFFF, false);
+                String target = "X " + scene.targetX + "   Y " + scene.targetY + "   Z " + scene.targetZ;
+                centered(mc, target, x + 128, y + 49, Math.min(width - 14, 256), accent, true);
+            } else if (!status.isEmpty()) centered(mc, status, x + 128, y + 14, 110, 0xFFFFFF, false);
             if (phase > 0) mc.fontRenderer.drawStringWithShadow(PHASE[phase], x + 39, y + 14, 0xFFFBED);
             if (!seal && layers > 0) {
                 String count = "×" + layers;

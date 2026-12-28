@@ -184,6 +184,7 @@ final class VerdictScene extends BattlefieldScenes.Scene {
         double eyeDistance = b.eyeX * b.eyeX + b.eyeZ * b.eyeZ + (b.eyeY - center) * (b.eyeY - center);
         boolean inside = eyeDistance < 2.5 * 2.5;
         double glow = inside || b.detail == 2 ? 0 : 1 - smooth(t, 215, 223);
+        double descent = smooth(t, RoyalGravity.SEALED, RoyalGravity.IMPACT);
         for (Brick p : BRICKS) {
             if (b.full()) return;
             double x = p.x, y = .54, z = p.z, rx = 0, ry = 0, rz = 0, size = 1, heat = 0;
@@ -204,7 +205,7 @@ final class VerdictScene extends BattlefieldScenes.Scene {
                 size = (.927 + .04 * squeeze) * entry;
                 rx = (f - .5) * (1 - squeeze) * .62;
                 rz = (g - .5) * (1 - squeeze) * .62;
-                heat = entry * (.23 + .54 * squeeze) * (1 - smooth(age, 1, 20));
+                heat = entry * (.23 + .54 * squeeze + .22 * arc(age, -14, 2)) * (1 - smooth(age, 1, 20));
                 if (age > 0) {
                     double scatter = smooth(age, 0, 9);
                     x += (f - .5) * 1.06 * scatter;
@@ -308,7 +309,13 @@ final class VerdictScene extends BattlefieldScenes.Scene {
                 b.transform.translation(x * .93, center + (y - center) * .93, z * .93)
                     .rotateY(Math.atan2(x, z))
                     .rotateX(-Math.atan2(y - center, Math.hypot(x, z)));
-                b.card(Skin.EMBER, size * 1.32 * pulse, size * 1.42 * pulse, 0xffac46);
+                // A warm front sweeps down the shell as the king closes his palms.
+                double front = Math.max(0, 1 - .46 * Math.abs(p.by - 6 + descent * 12));
+                b.card(
+                    Skin.EMBER,
+                    size * 1.32 * pulse,
+                    size * (1.42 + .37 * front) * pulse,
+                    front > .62 ? 0xffedbc : 0xffac46);
             }
         }
         if (b.detail == 2) return;

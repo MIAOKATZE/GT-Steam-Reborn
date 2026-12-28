@@ -67,6 +67,64 @@ class SceneBossSignalTest {
     }
 
     @Test
+    void industrialObjectiveTravelsWithItsSceneAndOnlyWhileDormant() {
+        for (int kind : new int[] { SceneBossSignal.FOUNDRY, SceneBossSignal.HIVE }) {
+            SceneBossSignal s = scene(kind);
+            s.state = 0;
+            s.total = kind == SceneBossSignal.HIVE ? 2 : 3;
+            s.remaining = 1;
+            SceneBossSignal original = roundTrip(s);
+            assertEquals(-1, original.targetY);
+            s.targetX = -1264;
+            s.targetY = 30;
+            s.targetZ = 1281;
+            assertFalse(original.sameReading(s));
+            SceneBossSignal at = roundTrip(s);
+            s.holdPercent = 50;
+            assertFalse(at.sameReading(s));
+            if (kind == SceneBossSignal.HIVE) {
+                assertEquals(.75F, roundTrip(s).sealProgress());
+                s.remaining = 2;
+                assertFalse(s.sane());
+            } else assertFalse(s.sane());
+            s.holdPercent = 0;
+            s.remaining = 0;
+            assertEquals(s.targetY, roundTrip(s).targetY);
+            assertEquals(1F, s.sealProgress());
+            s.state = 1;
+            assertFalse(s.sane());
+        }
+    }
+
+    @Test
+    void truncatedObjectiveCannotLeakCoordinatesIntoTheNextScene() {
+        SceneBossSignal s = scene(SceneBossSignal.HIVE);
+        s.state = 0;
+        s.total = 2;
+        s.remaining = 1;
+        s.targetY = 42;
+        s.holdPercent = 72;
+        ByteBuf b = Unpooled.buffer();
+        try {
+            s.toBytes(b);
+            SceneBossSignal decoded = new SceneBossSignal();
+            for (int n = 1; n < 10; n++) {
+                decoded.fromBytes(b.slice(0, b.readableBytes() - n));
+                assertFalse(decoded.valid);
+            }
+            decoded.fromBytes(b);
+            assertTrue(decoded.valid);
+            scene(SceneBossSignal.KING).toBytes(b.clear());
+            decoded.fromBytes(b);
+            assertTrue(decoded.valid);
+            assertEquals(-1, decoded.targetY);
+            assertEquals(0, decoded.holdPercent);
+        } finally {
+            b.release();
+        }
+    }
+
+    @Test
     void everyReservedNumberSurvivesItsOwnBossHeaderWithoutClamping() {
         for (int kind = 0; kind < CODES.length; kind++) {
             SceneBossSignal s = scene(kind);

@@ -43,4 +43,37 @@ class HiveFieldTest {
             }
         }
     }
+
+    @Test
+    void theSeekerShadowClosesWhileThePodHoversAndTheOuterWarningStaysFixed() {
+        BossFieldMesh mesh = new BossFieldMesh((x, y, z) -> y);
+        mesh.eye(0, 90, -22);
+        CombatEffects.Signal s = new CombatEffects.Signal();
+        s.stage = 0;
+        s.skill = 14;
+        s.geometry = new CombatGeometry(CombatGeometry.POINT, 0, 84, 14, 1.05, -1.8, 6.5, 0);
+        for (boolean low : new boolean[] { true, false }) {
+            for (int beat = 0; beat < 6; beat++) {
+                s.direction = beat;
+                s.duration = HiveClock.span(14, beat, 0);
+                double previous = Double.MAX_VALUE;
+                for (int age = -13; age < 0; age++) {
+                    HiveField.build(mesh, null, s, s.duration + age, low);
+                    assertTrue(mesh.size <= (low ? BossFieldMesh.COMPACT_LIMIT : BossFieldMesh.LIMIT));
+                    double rim = 0, shadow = 0;
+                    for (int i = 0; i < mesh.size; i++) {
+                        if (mesh.y[i] > 84.3) continue;
+                        double r = Math.hypot(mesh.x[i], mesh.z[i] - 14);
+                        if (mesh.rgb[i] == 0x16372b) shadow = Math.max(shadow, r);
+                        rim = Math.max(rim, r);
+                    }
+                    assertTrue(shadow > 1 && shadow <= previous + 1E-6);
+                    if (age == -13) assertTrue(shadow > 3);
+                    if (age >= -7) assertTrue(shadow < 1.3);
+                    assertEquals(6.5, rim, .01);
+                    previous = shadow;
+                }
+            }
+        }
+    }
 }

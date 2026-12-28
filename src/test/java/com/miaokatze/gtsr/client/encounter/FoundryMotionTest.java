@@ -196,8 +196,61 @@ class FoundryMotionTest {
     }
 
     @Test
+    void ventLightsStayOnTheirMovingPetalsAndExtinguishInOrder() throws IOException {
+        RigAsset rig = rig();
+        FoundryMotion motion = new FoundryMotion();
+        Vector3d lip = new Vector3d(), light = new Vector3d();
+        int start = FoundryClock.contact(6, 0);
+        for (int phase = 3; phase <= 4; phase++) for (int dt = 0; dt <= FoundryClock.EXPOSED; dt++) {
+            int t = start + dt;
+            motion.nozzle(6, t, phase, lip);
+            BossPose pose = at(6, t, phase);
+            for (int i = 0; i < 8; i++) {
+                String glow = "arc_" + i + "__glow";
+                double a = i * Math.PI / 4;
+                Vector3d strip = point(
+                    pose,
+                    rig,
+                    t,
+                    phase,
+                    glow,
+                    1.505 * Math.cos(a),
+                    9.03 + 1.505 * Math.sin(a),
+                    -1.54);
+                motion.rim(lip, i, phase, light);
+                assertEquals(0, strip.distance(light), .001, glow);
+                double end = (i + 1) * FoundryClock.EXPOSED / 8.0;
+                if (dt >= end) assertEquals(.17, FoundryMotion.light(motion, glow), 1E-5);
+                if (dt < end - 2) assertTrue(FoundryMotion.light(motion, glow) > .9);
+            }
+        }
+    }
+
+    @Test
+    void poursShiftTheWeightBetweenStationaryFeet() throws IOException {
+        RigAsset rig = rig();
+        for (int slot : new int[] { 5, 7 }) for (String foot : new String[] { "foot_l", "foot_r" }) {
+            int start = FoundryClock.contact(slot, 0);
+            Vector3d planted = point(at(slot, start, 3), rig, start, 3, foot, 0, 0, 0);
+            boolean lifted = false;
+            for (int t = 0; t <= FoundryClock.through(slot); t++) {
+                Vector3d sample = point(at(slot, t, 3), rig, t, 3, foot, 0, 0, 0);
+                if (t < start) lifted |= sample.y > 1;
+                else assertEquals(0, planted.distance(sample), 1E-6);
+            }
+            assertTrue(lifted);
+        }
+    }
+
+    @Test
     void headFollowsTheLiveAngleAndTheHookStaysFixedWhileTheMachineTravels() throws IOException {
         RigAsset rig = rig();
+        Vector3d glow = new Vector3d();
+        for (int t = 13; t <= FoundryClock.contact(8, 0); t++) {
+            FoundryMotion.windingWrist(t, glow);
+            Vector3d wrist = point(at(8, t, 4), rig, t, 4, "hand_l", 4.91, 3.45, .0225);
+            assertEquals(0, wrist.distance(glow), 1E-6);
+        }
         for (int t = 46; t <= 100; t++) {
             Vector3d p = point(at(8, t, 4), rig, t, 4, "ram_l", 4.91, 2.82, -5.32);
             assertEquals(22, Math.hypot(p.x, p.z), .01);

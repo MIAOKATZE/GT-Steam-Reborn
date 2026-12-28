@@ -56,7 +56,7 @@ final class HiveField {
             case 1, 7, 8, 11 -> nest(id, age, progress, source, s.sequence & 31);
             case 3 -> {
                 if (age < 0) mesh.build(BossFieldMesh.Style.HIVE, g, id, s.stage, clock, duration, low, s.sequence);
-                pollen(age);
+                pollen(age, source);
             }
             case 4, 14 -> {
                 if (age < 0) {
@@ -296,12 +296,41 @@ final class HiveField {
                 sac(px, py, pz, size, size, size * 1.42, a, JADE, start * smooth((age + HiveClock.lead(id)) / 4));
             }
         }
+        // Fold the shadow into the locked footprint. The outer damage rim never contracts with it.
+        if (age >= -14) {
+            double lock = smooth((age + 14) / (heavy ? 7 : 14));
+            double shadow = (heavy ? 3.06 : 2.22) * (1 - lock) + .45;
+            double shade = smooth((age + 14) / 3);
+            int petals = low ? 3 : 6;
+            for (int i = 0; i < petals; i++) {
+                double a = TAU * i / petals + .51 * lock;
+                double px = g.x + shadow * Math.sin(a), pz = g.z + shadow * Math.cos(a);
+                double dx = .76 * Math.sin(a), dz = .76 * Math.cos(a);
+                ribbon(px, pz, px + dx, pz + dz, .124, .21, 0x16372b, .91 * shade, true);
+                ribbon(px, pz, px + .58 * dx, pz + .58 * dz, .14, .09, heavy ? JADE : HONEY, shade, true);
+            }
+        }
         if (!heavy) return;
         ring(x, z, .65 * r, y - g.y - .48, .077, BONE, .83, low ? 8 : 16, false);
         if (age >= -14 && age < -4) {
             double lock = smooth((age + 14) / 7);
             ring(x, z, 1.34 - .6 * lock, y - g.y - 1, .098, JADE, .92, 12, false);
-            if (!low) spray(x, y - 1, z, 1.23 - .6 * lock, 1, .78, JADE);
+            if (!low) {
+                for (int i = 0; i < 6; i++) {
+                    double a = TAU * i / 6 + .51 * lock, side = 1.61 - .73 * lock;
+                    double dx = side * Math.sin(a), dz = side * Math.cos(a);
+                    streak(
+                        x + dx,
+                        y - 1,
+                        z + dz,
+                        -.31 * dx,
+                        -1.4 - lock,
+                        -.31 * dz,
+                        .15,
+                        JADE,
+                        .82 * mesh.airVisibility(x + dx, y - 1, z + dz, .6));
+                }
+            }
         }
         for (int side = -1; side <= 1; side += 2) {
             double px = g.x + side * .26, pz = g.z + side * .18;
@@ -311,7 +340,7 @@ final class HiveField {
     }
 
     /** The lowest six shutters vent downward, then the jet rolls out across the floor, within the locked rim. */
-    private void pollen(double age) {
+    private void pollen(double age, EntityOldEcho source) {
         double load = smooth((age + 28) / 26), heat = load * smooth((10 - age) / 5);
         if (heat <= 0) return;
         double axis = Math.atan2(g.tx - g.x, g.tz - g.z);
@@ -321,8 +350,12 @@ final class HiveField {
         Matrix4d body = ventPose.emission(3, age + HiveClock.contact(3, 0), axis);
         double spread = smooth((age + 4) / 5), tip = 2.51 + 1.46 * spread;
         for (int i = 0; i < 6; i++) {
-            double angle = TAU * i / 6;
-            body.transformPosition(slit.set(-radius * Math.sin(angle), 5.44, -radius * Math.cos(angle)));
+            // Keep the warning readable even if the caster itself is culled and has no sampled lamps.
+            if (source == null || source.getSkillId() != 3
+                || HiveMotion.lamp(source, (float) (age - Math.floor(age)), 2, i, slit) < 0) {
+                double angle = TAU * i / 6;
+                body.transformPosition(slit.set(radius * Math.sin(angle), 5.44, -radius * Math.cos(angle)));
+            }
             double port = Math.hypot(slit.x, slit.z), top = slit.y, a = Math.atan2(slit.x, slit.z);
             double w = .13 + .18 * spread, h = .43 + .33 * Math.cos(2 * i + age * .52);
             double distance = mesh.airVisibility(g.x + port * Math.sin(a), g.y + 2, g.z + port * Math.cos(a), 3);

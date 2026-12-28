@@ -103,15 +103,18 @@ final class CreaseScene extends BattlefieldScenes.Scene {
                 BlockMotionSample cap = tile(i, (int) Math.round(at));
                 IIcon face = cap == null ? b.icon(Skin.PAVING) : cap.icon(1);
                 double width = Math.abs(i) == 7 ? .25 : .5;
+                double gleam = .5 + .5 * Math.cos(.59 * i - .31 * at);
+                int rim = RuinBatch.color(0xD8FFFF, .71 + .47 * gleam, 0);
                 for (int j = 4; j <= 6; j += 2) {
-                    double q = a * .23;
+                    double q = a * (.17 + .19 * gleam);
                     double z = depth[5] + q * (depth[j] - depth[5]);
                     double y = top + .024 + q * (rise[j] - top);
+                    int wall = j == 4 ? 0x47657B : 0x93BDCC;
                     b.face(0xF000F0);
-                    b.vertex(face, -width, top + .024, depth[5], 0, .49, 0xD8FFFF);
-                    b.vertex(face, width, top + .024, depth[5], 1, .49, 0xD8FFFF);
-                    b.vertex(face, width, y, z, 1, .49 + q * (j - 5), 0x779CAD);
-                    b.vertex(face, -width, y, z, 0, .49 + q * (j - 5), 0x779CAD);
+                    b.vertex(face, -width, top + .024, depth[5], 0, .49, rim);
+                    b.vertex(face, width, top + .024, depth[5], 1, .49, rim);
+                    b.vertex(face, width, y, z, 1, .49 + q * (j - 5), wall);
+                    b.vertex(face, -width, y, z, 0, .49 + q * (j - 5), wall);
                 }
             }
         }

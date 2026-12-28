@@ -23,13 +23,13 @@ public final class FoundryMotion {
 
         final FoundryArm tool = new FoundryArm();
         float coverage = 1;
-        double arm, elbow, spread, ram, strike, lift, foot, lateral, bank, thigh, knee, pressure;
+        double arm, elbow, spread, ram, strike, lift, foot, lateral, bank, thigh, knee, collar, pressure;
 
         void reset() {
             tool.active = tool.detached = false;
             arm = 5;
             elbow = 11;
-            spread = ram = strike = lift = foot = lateral = pressure = 0;
+            spread = ram = strike = lift = foot = lateral = collar = pressure = 0;
         }
 
         // Match the authored hip (5.48,.29), knee (3.11,.25) and root-bound ankle (.90,.24).
@@ -58,13 +58,13 @@ public final class FoundryMotion {
 
     private final Side right = new Side(), left = new Side();
     private final Matrix4d shoe = new Matrix4d();
-    private final Vector3d closest = new Vector3d();
+    private final Vector3d closest = new Vector3d(), source = new Vector3d();
     private final Quaterniond level = new Quaterniond(), rotation = new Quaterniond();
     private double drop, lean, shift, pitch, roll, yaw, nod, vent, door, fan, power;
     private final FoundryCable line = new FoundryCable();
     private int action;
     private double shell, tension, heat, rootPitch, rootRoll, vault, drift;
-    private double frame, sealedAge;
+    private double frame, sealedAge, radiance;
     private float bodyCoverage = 1;
 
     private static double pulse(double t, double rise, double hold, double release) {
@@ -110,6 +110,7 @@ public final class FoundryMotion {
         int stopped = FoundryClock.stopped(flags);
         action = skill;
         frame = t;
+        radiance = 0;
         sealedAge = -1;
         power = skill < 0 ? 1 - smooth((t - 21) / 37) : 1;
         right.reset();
@@ -209,6 +210,8 @@ public final class FoundryMotion {
         lean += (.77 + .37 * lock) * settle;
         pitch += (-13 + 7 * lock) * settle;
         nod -= 14 * settle;
+        left.collar += (.6 - .73 * lock) * settle;
+        right.collar += (.6 - .73 * lock) * settle;
         left.tool.unlock(-1, 1 - smooth(age / 10));
         right.tool.unlock(1, 1 - smooth((age - 2) / 10));
         left.lateral += 1.24 * settle;
@@ -221,9 +224,13 @@ public final class FoundryMotion {
 
     void cable(EntityOldEcho owner, float partial) {
         if (shell > 0) seams();
+        // Only the loaded joint spills light onto nearby steel. Keep the material-only fallback on low settings.
+        if (radiance > .02 && TechniqueLight.volumeReady()) try (TechniqueLight light = TechniqueLight.begin(frame)) {
+            light.pulse(0xFF883C, radiance, source.x, source.y, source.z, .91, 3.42);
+        }
         // The girder pass draws this span together with the load.
         if (action == FoundryClock.SUNDER && owner.getSkillTicks() >= 10 && owner.getSkillTicks() <= 180) return;
-        line.draw(left.tool, tension, owner.getDeathAlpha(partial));
+        line.draw(left.tool, tension, frame, owner.getDeathAlpha(partial));
     }
 
     /** The seam rides the breastplate even if the owner turns or charges while the armour is up. */
@@ -242,7 +249,7 @@ public final class FoundryMotion {
                     double y = 2.31 + 1.17 * row, t = age - 22 - row * 5;
                     double flash = pulse(t, 2, .5, 5);
                     double ember = (.28 + .04 * Math.cos(.11 * age)) * smooth((closed - .8) * 5);
-                    light.tube(TechniqueLight.HEAT, 0xFF6029, ember, 0, y - .52, -4.16, 0, y + .52, -4.16, .16, .73);
+                    light.tube(TechniqueLight.HEAT, 0xDC3214, ember, 0, y - .52, -4.16, 0, y + .52, -4.16, .13, .73);
                     if (flash <= 0) continue;
                     light.pulse(0xFFF0BD, flash, 0, y, -4.24, .79, 2.41);
                     for (int side = -1; side <= 1; side += 2) {
@@ -268,6 +275,27 @@ public final class FoundryMotion {
             .rotateZ(toRadians(roll))
             .add(shift, 5.6 - drop, .3225 - lean)
             .mul(-1, 1, -1);
+    }
+
+    /** The exposed leaves darken one at a time. Their moving lights and material share this clock. */
+    public static double petalPower(int leaf, double age) {
+        double end = (leaf + 1) * FoundryClock.EXPOSED / 8.0;
+        return 1 - smooth((age - end + 2) / 2);
+    }
+
+    /** Use the same local furnace plane as nozzle(), including the roll of each piston stroke. */
+    public void rim(Vector3d lip, int leaf, int phase, Vector3d point) {
+        double a = leaf * Math.PI / 4;
+        // Centre of the original arc_n__glow strip relative to the hinge, then relative to the furnace lip.
+        point.set(.365, 0, -.2)
+            .rotateZ(.23 * door)
+            .add(1.14 + .58 * door, 0, 1.3 - .89 * door + (phase == 3 ? 1.5 * (1 - door) : 0))
+            .rotateZ(a)
+            .rotateX(toRadians(pitch))
+            .rotateY(toRadians(yaw))
+            .rotateZ(toRadians(roll))
+            .mul(-1, 1, -1)
+            .add(lip);
     }
 
     private static double unit(double t, double a, double b) {
@@ -315,7 +343,10 @@ public final class FoundryMotion {
         roll += 5 * press;
         fan = .51 * wind + .72 * down;
         vent = .55 * pulse(t - 42, 2, 3, 12) + .71 * pulse(t - echo, 2, 1, 8);
-        right.pressure = Math.max(wind, .73 * down);
+        right.collar = wind - .7 * kick - .41 * press + .47 * pry;
+        left.collar = -.42 * brace + .36 * pry;
+        right.pressure = Math.max(wind, .66 * down + .25 * press);
+        // The bracing arm carries the weight but its piston never fires.
         // The breaker face is 1.75 blocks in front of the wrist. Pin its centre over (0,9) through the rebound.
         right.tool.target(
             4.88 + 2.31 * wind - 5 * down - 2.25 * arc(t, 31, 40),
@@ -382,8 +413,11 @@ public final class FoundryMotion {
         pose.nod = 24 * draw - 27 * hold(t, 35, 56, 86, 98);
         pose.fan = .62 * hook + .75 * hit;
         pose.vent = .65 * bay.catchQ + .74 * hold(t, 101, 108, 113, 137);
-        pose.left.pressure = hook;
-        pose.right.pressure = hold(t, 29, 93, 115, 152);
+        pose.nod += 13 * launch - 9 * kick - 11 * buckle;
+        pose.left.collar = arc(t, 0, 25) - .53 * draw + .65 * launch;
+        pose.right.collar = .79 * brace - .95 * bay.catchQ + launch - .75 * kick - .67 * buckle;
+        pose.left.pressure = hook + .54 * buckle;
+        pose.right.pressure = .6 * hold(t, 29, 93, 115, 152) + .4 * (bay.catchQ + pulse(t - 108, 9, 1, 6) + buckle);
         pose.left.tool.target(lx, ly, lz, 0, 0, 0);
         pose.left.tool.detach(hook);
         double weld = hold(t, 40, 55, 123, 158);
@@ -433,14 +467,16 @@ public final class FoundryMotion {
         roll = 5 * brace + 9 * run + 3 * stride - 7 * brake;
         right.spread += 11 * run;
         left.spread += 13 * run;
-        right.arm += 43 * press;
-        left.arm += 25 * press;
+        right.arm += 43 * press - 7 * stride;
+        left.arm += 25 * press + 12 * stride;
+        right.collar = .92 * run + .26 * stride - .61 * brake;
+        left.collar = -.38 * brace - .39 * stride + .52 * brake;
         right.elbow += 42 * press;
         left.elbow += 26 * press;
         right.ram = left.ram = .73 * run - 1.35 * brake;
         fan = .54 * press + .8 * brake;
-        right.pressure = Math.min(1, brace + .75 * run);
-        left.pressure = .36 * run;
+        right.pressure = Math.max(brace, .78 * run + .22 * stride);
+        left.pressure = Math.max(.36 * run - .22 * stride, .69 * brake);
     }
 
     /** Mobile attacks circle or retreat while their warning stays fixed. Step only if the body actually moved. */
@@ -479,6 +515,8 @@ public final class FoundryMotion {
             Side arm = s < 0 ? left : right;
             double lift = hold(t, s < 0 ? 1 : 10, s < 0 ? 21 : 29, 89, 114);
             double close = hold(t, 18, 32, 81, 104);
+            arm.collar = lift - .4 * close - .73 * lock;
+            arm.pressure = lift * (1 - close);
             arm.tool.target(
                 s * (4.94 + 2.42 * arc(t, 2, 24) - 1.94 * close),
                 3.24 + 4.39 * lift + 2.23 * arc(t, s < 0 ? 1 : 10, s < 0 ? 21 : 31) - .52 * lock,
@@ -517,7 +555,8 @@ public final class FoundryMotion {
                 -s * Math.PI * .5 * wide,
                 0,
                 s * .93 * wind);
-            arm.pressure = reach;
+            arm.collar = wind - .31 * grind - .48 * kick - .91 * recoil + .62 * tug;
+            arm.pressure = .53 * wind + .49 * reach + .46 * pulse(t - 63, 9, 1, 5);
         }
     }
 
@@ -545,8 +584,11 @@ public final class FoundryMotion {
                 s * .22 * brace,
                 0,
                 0);
-            arm.lateral = -s * 1.34 * brace;
-            arm.foot = s * .71 * side;
+            arm.collar = .34 * brace + .63 * s * side - .59 * kick;
+            arm.pressure = (.62 + .37 * s * side) * fire;
+            // Let the hips carry the sweep between two planted shoes.
+            step(arm, t, s < 0 ? 1 : 10, s < 0 ? 11 : 23, s * 1.34, s * .58, 1.15);
+            step(arm, t, s < 0 ? 108 : 126, s < 0 ? 126 : 147, 0, 0, .84);
         }
     }
 
@@ -577,6 +619,10 @@ public final class FoundryMotion {
         drop = 1.66 * door + .92 * intake + .83 * recoil - 1.35 * pulse(t - contact(FoundryClock.VENT, 2) - 1, 2, 2, 9);
         lean = 1.14 * intake - 1.87 * surge;
         yaw = -6 * door + 24 * twist;
+        right.collar = .84 * starboard - .49 * surge - .51 * recoil;
+        left.collar = .84 * port - .49 * surge - .51 * recoil;
+        right.pressure = Math.max(.73 * starboard, .62 * surge);
+        left.pressure = Math.max(.73 * port, .62 * surge);
         double root = hold(t, 7, 22, 85, 108);
         right.tool.target(
             4.94 + 1.59 * root + 1.36 * starboard,
@@ -627,9 +673,26 @@ public final class FoundryMotion {
                 -s * .39 * pour,
                 0,
                 0);
-            arm.foot = -.74 * s * pour;
-            arm.lateral = -.78 * s * pour;
+            arm.collar = .86 * draw - .31 * stream - .68 * kick;
+            arm.pressure = .37 * draw + .73 * stream;
+            step(arm, t, s < 0 ? 1 : 12, s < 0 ? 12 : 25, s * .94, -s * 1.18, 1.23);
+            step(arm, t, s < 0 ? 115 : 131, s < 0 ? 131 : 150, 0, 0, 1.09);
         }
+    }
+
+    private static double flailAngle(double t) {
+        return toRadians(FoundryClock.angle(8, t)) - 2 * Math.PI * (1 - smooth(unit(t, 8, 44)));
+    }
+
+    private static double flailReach(double lash, double wind) {
+        return mix(6.82, FoundryClock.outer(8) - 5.34, lash) + 4.98 * wind;
+    }
+
+    /** Airborne wrist after pickup and before first ground contact. No extra rig samples for the afterglow. */
+    public static void windingWrist(double t, Vector3d point) {
+        double a = flailAngle(t), wind = hold(t, 9, 24, 34, 46);
+        double reach = flailReach(hold(t, 18, 46, 103, 139), wind);
+        point.set(reach * Math.sin(a), 3.055 + 7.32 * wind, reach * Math.cos(a));
     }
 
     private void flail(double t, int stopped) {
@@ -642,9 +705,9 @@ public final class FoundryMotion {
         double strike = strike(t, jam ? stopped : 100);
         double stumble = jam ? hold(t, stopped, stopped + 8, 105, 134) : hold(t, 98, 113, 119, 142);
         // Spin once behind the back, then follow the exact head angle. Only a clear strike follows through.
-        double a = toRadians(FoundryClock.angle(8, live)) - 2 * Math.PI * (1 - smooth(unit(t, 8, 44)));
+        double a = flailAngle(live);
         if (!jam) a += 2.68 * (1 - Math.pow(1 - unit(t, 100, 124), 2));
-        double reach = mix(6.82, FoundryClock.outer(8) - 5.34, lash) + 4.98 * wind - .93 * release;
+        double reach = flailReach(lash, wind) - .93 * release;
         double turn = a + Math.PI * .5 + .88 * coil + .34 * arc(t, 21, 37) - .41 * release;
         double recoverYaw = jam ? Math.rint(turn / (2 * Math.PI)) * 2 * Math.PI : 2 * Math.PI;
         double yawAngle = mix(turn, recoverYaw, recovery);
@@ -671,7 +734,10 @@ public final class FoundryMotion {
             .54 * wind,
             .74 * carry + .17 * strike);
         left.tool.swing(tension);
-        left.pressure = jam ? 0 : drag;
+        left.collar = wind - .55 * stumble - .78 * strike;
+        right.collar = -.39 * wind + .49 * drag + .43 * strike;
+        left.pressure = jam ? 0 : Math.max(.62 * wind, drag);
+        right.pressure = .53 * tension;
         right.tool.target(
             6.13 * Math.cos(yawAngle) + .72 * stumble,
             Math.max(2.66, 3.26 + 1.12 * coil + 2.72 * drag - 1.49 * stumble + .77 * arc(t, 104, 119)),
@@ -729,7 +795,11 @@ public final class FoundryMotion {
             0,
             -1.03 * raise + .63 * lift);
         left.tool.swing(Math.max(hook, wind));
-        left.pressure = wind;
+        left.collar = raise - .62 * tug + .77 * lift - .53 * recoil;
+        right.collar = .58 * fly - .47 * brake - .72 * kick + .43 * wind;
+        left.pressure = Math.max(.63 * raise + .74 * tug, wind);
+        right.pressure = .83 * brake + .41 * lift;
+        nod = -14 * tug + 12 * fly - 11 * kick + 9 * lift;
         right.tool.target(
             4.94 - 2.34 * pull + 1.61 * wind,
             mix(3.31 + 3.5 * fly, 2.66, brake) + 2.45 * wind,
@@ -777,6 +847,12 @@ public final class FoundryMotion {
         roll = 13 * prep - 14 * jump;
         heat = .82 * hold(t, 0, 47, 73, 120);
         tension = .5 * tip;
+        double catchArm = pulse(t - second, 5, 1, 9);
+        right.collar = jump - .88 * shock - .58 * catchArm + 2.65 * pry;
+        left.collar = .57 * jump - .83 * shock - .51 * catchArm;
+        right.pressure = .55 * tip + .42 * catchArm + 1.69 * pry;
+        left.pressure = jump;
+        nod = -11 * prep + 16 * jump - 13 * shock + 31 * pry;
         left.tool.target(-6.82 - 2.41 * jump, 3.055 + 5.47 * jump, .88 + 5.42 * tip - 5.34 * jump, 0, 0, 0);
         left.tool.swing(tip);
         right.tool.target(
@@ -810,11 +886,19 @@ public final class FoundryMotion {
             return (float) (power * (.39 + .61 * open + .39 * Math.max(0, heat) * (1 - open))
                 * (1 + Math.min(0, heat)));
         }
-        double pressure = 0;
-        if (pose != null) pressure = bone.contains("_r") ? pose.right.pressure
-            : bone.contains("_l") ? pose.left.pressure : Math.min(1, Math.max(0, pose.vent));
-        double load = bone.startsWith("shoulder_") ? .78 : bone.startsWith("ram_") ? .64 : .54;
-        return (float) (power * (.17 + load * pressure * (1 - open)));
+        if (pose == null) return .17f;
+        if (bone.startsWith("arc_") && pose.action == FoundryClock.VENT) {
+            double age = pose.frame - contact(FoundryClock.VENT, 0);
+            double lit = pose.heat < 0 ? 0 : petalPower(bone.charAt(4) - '0', age);
+            return (float) (.17 + .8 * open * lit);
+        }
+        Side side = bone.contains("_r") ? pose.right : bone.contains("_l") ? pose.left : null;
+        double pressure = side == null ? pose.vent : side.pressure;
+        boolean cap = bone.startsWith("shoulder_");
+        if (cap && side != null && pressure > 0) pressure = Math.max(pressure, .85 * Math.abs(side.collar));
+        if (cap && pose.action == 2) pressure *= 1 - open;
+        double load = cap ? .78 : bone.startsWith("ram_") ? .72 : .56;
+        return (float) (power * (.17 + load * Math.min(1, Math.max(0, pressure)) * (1 - .45 * open)));
     }
 
     // Sample the existing 96-frame death clip clock, already stretched to the encounter's exit deadline.
@@ -865,8 +949,28 @@ public final class FoundryMotion {
                 out.rotateX(limb.knee);
                 if (action > 0) seatGuard(parent, out, s);
             }
-            case "shoulder_l", "shoulder_r" -> out.rotateZ(toRadians(s * (limb.spread * .32 + 3 * fan)))
-                .rotateX(toRadians(limb.arm * .16));
+            // The shoulder cap travels on its own slide. Its recoil must never shift the wrist or the locked plates.
+            case "shoulder_l", "shoulder_r" -> {
+                double clamp = sealedAge < 0 ? shell : 1 - smooth(sealedAge / 12);
+                out.translate(0, .54 * limb.collar, 0)
+                    .rotateZ(
+                        s * (toRadians(limb.spread * .32 + 3 * fan) + .23 * limb.collar + .14 * vent + .19 * clamp))
+                    .rotateY(-s * .54 * clamp)
+                    .rotateX(toRadians(limb.arm * .16));
+                if (s < 0 && (action == 2 || action == FoundryClock.FALL || action == FoundryClock.SUNDER)) {
+                    out.transformPosition(-1.7, .73, -3.12, source);
+                    parent.transformPosition(source);
+                    radiance = .86 * limb.pressure;
+                }
+            }
+            case "breaker_r" -> {
+                if (action == 1) {
+                    out.translate(0, 1.12 * hold(frame, 2, 26, 38, 40), 0);
+                    out.transformPosition(.06, -1.54, -3.1, source);
+                    parent.transformPosition(source);
+                    radiance = limb.pressure;
+                }
+            }
             case "arm_l", "arm_r" -> {
                 if (limb.tool.active) limb.tool.arm(parent, out, s, floor(rig, form, s));
                 else out.rotateZ(toRadians(s * limb.spread))

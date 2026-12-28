@@ -25,6 +25,19 @@ import io.netty.buffer.Unpooled;
 class CourtRulesTest {
 
     @Test
+    void reflectedLightRunsFromPointToHiltOnlyOnRelease() {
+        int dark = CourtBlades.facet(-1, 0);
+        int tip = CourtBlades.facet(0, 0);
+        assertTrue(tip > dark);
+        assertEquals(dark, CourtBlades.facet(0, 3));
+        assertTrue(CourtBlades.facet(1.3, 3) > CourtBlades.facet(1.3, 0));
+        for (int i = 0; i < 5; i++) {
+            assertEquals(dark, CourtBlades.facet(-.01, i));
+            assertEquals(dark, CourtBlades.facet(3, i));
+        }
+    }
+
+    @Test
     void localStrikeShowsItsFirstFrameEvenWhenTwoTicksPrecedeOneRender() {
         for (int i = 0; i < 90; ++i) {
             double first = i / 30.;

@@ -97,6 +97,12 @@ public final class RoyalFlight {
         level[i] = y;
     }
 
+    /** The final tooth leaves the ground last. Geometry and residual embers use the same stagger. */
+    static double nailRelease(int i, double tick) {
+        int start = RoyalTechniques.impact(EntitySilentKing.SKILL_SEAL, 6) + 11 + i;
+        return blend(tick, start, start + 15);
+    }
+
     boolean locked(int i) {
         return (waiting & 1 << i) == 0;
     }
@@ -157,8 +163,7 @@ public final class RoyalFlight {
                 double contact = RoyalTechniques.impact(slot, i);
                 double land = Math.max(0, Math.min(1, (t - contact + 9) / 9));
                 double aim = locked(i) ? blend(t, RoyalTechniques.warning(slot, i), contact - 9) : 0;
-                double pull = RoyalTechniques.impact(slot, 6) + 11 + i;
-                double release = blend(t, pull, pull + 15);
+                double release = nailRelease(i, t);
                 double high = 11.9 - .16 * v * v + .5 * Math.sin(t * .06 + i) + 2.4 * Math.sin(Math.PI * aim);
                 // Unfired teeth hang above the throne. A released tooth fans out only after leaving the ground.
                 double locked = aim * (1 - release);

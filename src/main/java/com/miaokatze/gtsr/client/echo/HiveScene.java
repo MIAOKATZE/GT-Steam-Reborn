@@ -12,7 +12,6 @@ import net.minecraft.client.renderer.ActiveRenderInfo;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.AxisAlignedBB;
 
-import org.joml.Matrix4d;
 import org.joml.Vector3d;
 import org.joml.Vector4d;
 
@@ -36,7 +35,8 @@ public final class HiveScene extends BattlefieldScenes.Scene {
 
     private static final int NECTAR = 0xffb648, MINT = 0x52f4b1, PEARL = 0xffefac;
     private static final Int2FloatOpenHashMap lamps = new Int2FloatOpenHashMap(80);
-    private static final HiveMotion lightPose = new HiveMotion();
+    private static final String[] TIPS = { "elytron_1_0", "elytron_1_1", "elytron_1_2", "elytron_-1_0", "elytron_-1_1",
+        "elytron_-1_2" };
     private static final Vector3d lightPort = new Vector3d();
     private static WeakReference<WorldClient> lightWorld = new WeakReference<>(null);
     private static long stamp;
@@ -200,8 +200,11 @@ public final class HiveScene extends BattlefieldScenes.Scene {
         if (!singing && !gift) return remaining;
         EntityOldEcho queen = HiveBrood.source(unit);
         if (queen == null || singing && queen.hiveVoiceMask() == 0) return remaining;
-        double pulse = .5 + .5 * Math.cos((queen.ticksExisted + partial) * .26 - .49 * (unit.getEntityId() & 7));
-        gland(l, NECTAR, .39 + .42 * pulse, x, y + unit.height * .62, z, .71 + .46 * pulse);
+        // Gold travels down each blessing thread. The chorus answers in unison despite staggered thread LOD.
+        double beat = queen.ticksExisted + partial;
+        double pulse = singing ? .5 + .5 * Math.cos(beat * .36)
+            : .5 + .5 * Math.cos((beat + (unit.getEntityId() & 7)) * (2 * Math.PI / 36));
+        gland(l, singing ? MINT : NECTAR, .34 + .51 * pulse, x, y + unit.height * .62, z, .71 + .59 * pulse);
         if (gift) {
             // Regeneration glints stay on the actual recipients as the queen turns to attack.
             double t = unit.ticksExisted + partial;
@@ -220,16 +223,118 @@ public final class HiveScene extends BattlefieldScenes.Scene {
         return remaining;
     }
 
-    /** Egg ejection precedes touchdown by 23 ticks. Other summons leave their gates on the contact beat. */
+    /** The shell lifts before impact. The wing keeps cutting for the full sweep. */
     private static double breath(int id, double time) {
-        if (id != 1 && id != 3 && id != 5 && id != 7 && id != HiveClock.CHORUS && id != 12 && id != 13) return 0;
-        int lead = id == HiveClock.CHORUS || id == 5 ? 34 : id == 3 ? 24 : id == 13 ? 21 : 12;
-        double strength = 0;
+        if (id < 1 || id > 14) return 0;
+        int lead = switch (id) {
+            case 5, 9, 10 -> 34;
+            case 3, 11 -> 24;
+            case 13 -> 21;
+            case 7 -> 16;
+            default -> 12;
+        };
+        double strength = id == HiveClock.SPORE ? flash(time - HiveClock.RELEASE, 12, 0, 8) : 0;
         for (int i = 0; HiveClock.contact(id, i) >= 0; i++) {
             double age = time - HiveClock.contact(id, i) + HiveClock.lead(id);
-            strength = Math.max(strength, smooth(age, -lead, -1) * (1 - smooth(age, 0, 12)));
+            int hold = id == 6 ? 18 : id == 9 ? HiveClock.SILK - 12 : 0;
+            strength = Math.max(strength, flash(age, lead, hold, id == 11 ? 28 : 12));
         }
         return strength;
+    }
+
+    private static double flash(double age, int lead, int hold, int fade) {
+        return smooth(age, -lead, -1) * (1 - smooth(age, hold, hold + fade));
+    }
+
+    private static int release(TechniqueLight l, EntityOldEcho queen, int id, double time, double heading, double x,
+        double y, double z, float partial, int remaining) {
+        double dx = Math.sin(heading), dz = Math.cos(heading);
+        if (id == HiveClock.SPORE || id == 13) {
+            double light = id == 13 ? breath(id, time) : flash(time - HiveClock.RELEASE, 12, 0, 8);
+            lightPort.set(0, HiveClock.MOUTH_Y, -HiveClock.MOUTH_FORWARD);
+            if (light > .01 && HiveMotion.socket(queen, partial, "launcher", lightPort)) remaining = focus(
+                l,
+                remaining,
+                PEARL,
+                light,
+                x + lightPort.x,
+                y + lightPort.y,
+                z + lightPort.z,
+                .68 + .83 * light,
+                2.31);
+        } else if (id == 4 || id == 14) {
+            boolean heavy = id == 14;
+            for (int i = 0; HiveClock.contact(id, i) >= 0; i++) {
+                double age = time - HiveClock.contact(id, i) + HiveClock.lead(id);
+                double light = flash(age, heavy ? 12 : 9, 0, 6);
+                if (light < .01) continue;
+                double across = heavy ? ((i & 1) == 0 ? -1.05 : 1.05) : .51 * (i - 3);
+                double forward = heavy ? -1.8 : -1.7;
+                // The centre shot draws from both sacs. Bridge the moving shell to its fixed release point.
+                for (int side = -1; side <= 1; side += 2) {
+                    if (side * across > 0) continue;
+                    lightPort.set(side * .99, 14.61, 1.98);
+                    if (!HiveMotion.socket(queen, partial, side > 0 ? "dorsal_1" : "dorsal_-1", lightPort)) continue;
+                    double px = x + lightPort.x, h = y + lightPort.y, pz = z + lightPort.z;
+                    remaining = focus(l, remaining, heavy ? MINT : NECTAR, light, px, h, pz, .85 + light, 2.65);
+                    l.beam(
+                        TechniqueLight.SPARK,
+                        PEARL,
+                        flash(age, 4, 0, 5),
+                        px,
+                        h,
+                        pz,
+                        x + dx * forward + dz * across,
+                        y + HiveClock.altitude(id, -HiveClock.lead(id), i),
+                        z + dz * forward - dx * across,
+                        .56,
+                        .14);
+                }
+            }
+        } else if (id == 6) {
+            for (int i = 0; i < TIPS.length; i++) {
+                int row = i % 3;
+                double age = time - HiveClock.contact(id, i / 3);
+                double light = flash(age, 12, 18, 9);
+                if (light < .01) continue;
+                lightPort.set((i < 3 ? 1 : -1) * (6.612 - .81 * row), 4.302 - 1.13 * row, 3.849 + .75 * row);
+                if (!HiveMotion.socket(queen, partial, TIPS[i], lightPort)) continue;
+                remaining = focus(
+                    l,
+                    remaining,
+                    row == 0 ? PEARL : NECTAR,
+                    light,
+                    x + lightPort.x,
+                    y + lightPort.y,
+                    z + lightPort.z,
+                    1.24 - .19 * row,
+                    2.36);
+            }
+        } else if (id == 9) {
+            double age = time - HiveClock.contact(9, 0);
+            double tension = .5 + .5 * Math.cos(age * .21);
+            double light = flash(age, 32, HiveClock.SILK - 12, 12) * (.36 + .23 * tension + .41 * flash(age, 7, 0, 8));
+            double reach = smooth(age, -29, -12) * (1 - smooth(age, HiveClock.SILK - 9, HiveClock.SILK));
+            for (int side = -1; side <= 1; side += 2) {
+                lightPort.set(side * 1.98, 1.49, -4.13);
+                if (!HiveMotion.socket(queen, partial, side > 0 ? "mandible_1" : "mandible_-1", lightPort)) continue;
+                double px = x + lightPort.x, h = y + lightPort.y, pz = z + lightPort.z;
+                gland(l, 0xeacfff, .83 * light, px, h, pz, 1.22);
+                l.beam(
+                    TechniqueLight.ARC,
+                    0xd7b6ff,
+                    .84 * light,
+                    px,
+                    h,
+                    pz,
+                    px + (x + 2 * dx - side * 10 * dz - px) * reach,
+                    h + (y + .42 - h) * reach,
+                    pz + (z + 2 * dz + side * 10 * dx - pz) * reach,
+                    .23,
+                    .075);
+            }
+        }
+        return remaining;
     }
 
     private static int mother(TechniqueLight l, EntityOldEcho queen, double x, double y, double z, float partial,
@@ -240,50 +345,45 @@ public final class HiveScene extends BattlefieldScenes.Scene {
                 + net.minecraft.util.MathHelper.wrapAngleTo180_float(queen.rotationYaw - queen.prevRotationYaw)
                     * partial);
         double time = queen.getSkillTicks() + partial, glow = breath(id, time);
-        if (glow > 0) {
-            Matrix4d body = lightPose.emission(id, time, heading);
-            // Shared with the actual DR18 launch positions. Only the lower six open for the eggs and pollen.
-            boolean sides = id == 1 || id == 12;
-            int first = sides ? 0 : id == 3 || id == 7 ? 2 : 1;
-            int last = id == 12 || id == 13 ? 2 : id == 1 ? 1 : first;
-            // The lit pair follows the next bank to discharge. The other openings keep their subtler glow.
-            int bank = id == 12 ? Math.max(0, (int) ((time - 30) / 20)) % 3 : last;
+        if (glow > 0) remaining = release(l, queen, id, time, heading, x, y, z, partial, remaining);
+        if (glow > 0 && id != 4 && id != 6 && id != 9 && id != 14) {
+            int first = id == 3 ? 2 : id == 5 || id == 13 ? 1 : 0;
+            int last = id == 1 || id == 5 ? 1 : 2;
             double fall = id == 3 ? smooth(time - HiveClock.contact(3, 0), 0, 2.5) : 0;
             double front = 3.58 + (HiveClock.PULSE_RADIUS - 4) * smooth(time - HiveClock.contact(3, 0), 0, 5);
             for (int row = first; row <= last; row++) {
-                double radius = 4.82 - row * 1.16 + 1.24 * glow;
-                double height = row == 0 ? 11.65 : row == 1 ? 8.35 : 5.44;
                 for (int i = 0; i < 6; i++) {
-                    if (id == 13 && i != 1 && i != 5) continue;
-                    if (sides && (i % 3 == 0 || id == 1 && (i == 2 || i == 4))) continue;
-                    if (id == 1 && time > 48 && (time < 64 ? i == 1 : i == 5)) continue;
-                    double a = i * Math.PI / 3;
-                    double dx = Math.sin(heading + a), dz = Math.cos(heading + a);
-                    body.transformPosition(lightPort.set(-radius * Math.sin(a), height, -radius * Math.cos(a)));
+                    boolean pair = i == 1 || i == 5;
+                    if ((id == 1 || id == 8 || id == 11 || id == 13) && !pair || id == 12 && i % 3 == 0) continue;
+                    double heat = glow * HiveMotion.lamp(queen, partial, row, i, lightPort);
+                    if (heat < .02) continue;
+                    double a = heading - i * Math.PI / 3;
+                    double dx = Math.sin(a), dz = Math.cos(a);
                     double px = x + lightPort.x, h = y + lightPort.y, pz = z + lightPort.z;
-                    int color = id == HiveClock.CHORUS ? PEARL : NECTAR;
-                    if (row == bank && (i == 1 || i == 5 || i == 0)) {
+                    int color = id == 8 || id == 11 ? MINT : id == HiveClock.CHORUS ? PEARL : NECTAR;
+                    boolean highlight = id == 8 || id == 12 ? heat > .55 : row == last && (pair || i == 0);
+                    if (highlight) {
                         remaining = focus(
                             l,
                             remaining,
                             color,
-                            .94 * glow,
+                            .94 * heat,
                             px + (x + dx * front - px) * fall,
                             h + (y + .64 - h) * fall,
                             pz + (z + dz * front - pz) * fall,
-                            .76 + .53 * glow,
+                            .76 + .53 * heat,
                             fall > 0 ? 2.8 : 2.36);
-                    } else gland(l, color, .47 * glow, px, h, pz, 1.14 + .73 * glow);
+                    } else gland(l, color, .47 * heat, px, h, pz, 1.14 + .73 * heat);
                     if (!low) l.beam(
                         TechniqueLight.ARC,
                         PEARL,
-                        .34 * glow,
+                        .34 * heat,
                         px,
                         h,
                         pz,
-                        px + dx * glow,
-                        h - 1.48 * glow,
-                        pz + dz * glow,
+                        px + dx * heat,
+                        h - 1.48 * heat,
+                        pz + dz * heat,
                         .37,
                         .09);
                 }
@@ -291,7 +391,8 @@ public final class HiveScene extends BattlefieldScenes.Scene {
         }
         if (voices == 0) return remaining;
         // Six highlights climb the honeycomb independently of the mother's next cast.
-        double t = queen.ticksExisted + partial, strength = .65 + .35 * Math.min(1, voices / 12.);
+        double t = queen.ticksExisted + partial;
+        double strength = (.65 + .35 * Math.min(1, voices / 12.)) * (.85 + .15 * Math.cos(t * .36));
         for (int i = 0; i < 6; i++) {
             double a = heading + i * Math.PI / 3 + t * .004, dx = Math.sin(a), dz = Math.cos(a);
             double u = (t / 49 + i / 6.) % 1, pulse = Math.sin(Math.PI * u) * strength;

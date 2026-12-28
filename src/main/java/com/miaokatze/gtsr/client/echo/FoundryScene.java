@@ -595,6 +595,7 @@ final class FoundryScene extends BattlefieldScenes.Scene {
         if (flow > .01) {
             l.pulse(0xFF863B, .75 * flow, tip.x, tip.y + .12, tip.z, .82, 2.04);
             l.pulse(0xFFBA58, .92 * flow, head.x, head.y, head.z, .93, 2.42);
+            if (detail == 0 && flow > .22) droplets(l, t);
         }
         if (FoundryClock.liveBeat(skill, (int) t) < 0) return;
         boolean jet = skill == 5;
@@ -662,6 +663,30 @@ final class FoundryScene extends BattlefieldScenes.Scene {
         }
     }
 
+    /** Follow stream()'s parabola, including partial pours. Hot beads split off on either side of the dark crust. */
+    private void droplets(TechniqueLight l, double t) {
+        double dx = head.x - tip.x, dz = head.z - tip.z, drop = tip.y + .26 - head.y;
+        double angle = skill == 5 ? Math.toRadians(FoundryClock.angle(5, t)) : 0;
+        double cx = Math.cos(angle), cz = -Math.sin(angle);
+        for (int i = 0; i < 8; i++) {
+            double u = (t * .11 + .618 * i) % 1, v = Math.max(0, u - .079);
+            double side = (i % 2 == 0 ? 1 : -1) * (.38 + .69 * u);
+            double x = tip.x + cx * side, z = tip.z + cz * side, y = tip.y + .31 + .19 * Math.sin(3 * i + t);
+            l.beam(
+                TechniqueLight.SPARK,
+                i % 3 == 0 ? 0xFFF5CA : EDGE,
+                .81 * flow * (1 - u * u),
+                x + u * dx,
+                y - u * u * drop,
+                z + u * dz,
+                x + v * dx,
+                y - v * v * drop,
+                z + v * dz,
+                .16,
+                .04);
+        }
+    }
+
     /** A few incandescent filings, each drawn from the head back along its own ballistic path. */
     private void filings(TechniqueLight l, double age, double x, double z, double direction, double reach) {
         if (age < 0 || age >= 13) return;
@@ -688,10 +713,17 @@ final class FoundryScene extends BattlefieldScenes.Scene {
 
     private void forge(TechniqueLight l, double t) {
         double age = t - last;
+        if (age >= 0 && age < 4) {
+            double flash = 1 - smooth(age, 0, 4);
+            double z = FoundryClock.JAW_Z;
+            l.tube(TechniqueLight.HEAT, 0xFFF5D8, flash, 0, .42, z - 4.9, 0, .42, z + 4.9, .68 * flash, 2.7);
+        }
         for (int side = -1; side <= 1; side += 2) {
             if (age < 0) {
                 // Move with the inner face. Lower the heat as both sources converge on the seam.
                 double x = side * (FoundryClock.jaw(t) - FoundryClock.JAW);
+                if (detail == 0)
+                    filings(l, t - first, side * FoundryClock.JAW_START, FoundryClock.JAW_Z, side * 1.57, 3);
                 double power = (.52 + .3 * smooth(Math.abs(x), 0, 1.5)) * smooth(t, first, first + 2);
                 l.tube(
                     TechniqueLight.HEAT,
@@ -715,6 +747,31 @@ final class FoundryScene extends BattlefieldScenes.Scene {
 
     /** Only the loaded teeth generate heat. On a jam their last contact cools in place. */
     private void grind(TechniqueLight l, double t, int stop) {
+        if (t < first) {
+            double wind = smooth(t, 13, 20) * (1 - smooth(t, first - 5, first));
+            FoundryMotion.windingWrist(t, head);
+            for (int i = 1; i <= 8; i++) {
+                double ago = .72 * i;
+                if (t - ago < 13) break;
+                FoundryMotion.windingWrist(t - ago, tip);
+                tip.y -= .08 * ago * ago;
+                double u = i / 9.0;
+                l.beam(
+                    TechniqueLight.SPARK,
+                    i % 3 == 1 ? EDGE : RIM,
+                    .71 * wind * (1 - u),
+                    head.x,
+                    head.y,
+                    head.z,
+                    tip.x,
+                    tip.y,
+                    tip.z,
+                    .28 * (1 - u),
+                    .13 * (1 - u));
+                head.set(tip);
+            }
+            return;
+        }
         double end = stop > 0 ? stop - 1 : last;
         double head = Math.min(t, end);
         double angle = Math.toRadians(FoundryClock.angle(8, head) + FoundryClock.halfArc(8));
@@ -775,7 +832,7 @@ final class FoundryScene extends BattlefieldScenes.Scene {
             case 4 -> t >= first && t < last + 13;
             case 5, 7 -> pouredAt == t && t >= first - (skill == 5 ? 10 : 14) && t < last + 1;
             case 6 -> wave || age >= 0 && age < FoundryClock.EXPOSED && (owner == null || owner.isExposed());
-            case 8 -> t > first && t < strike + 12;
+            case 8 -> t > (detail == 0 ? 14 : first) && t < strike + 12;
             case 9 -> stop == 0 && (t > 32 && t < 45 || t >= first && t < last + 8);
             case 10 -> age > 0 && age < 15;
             default -> false;
@@ -790,21 +847,15 @@ final class FoundryScene extends BattlefieldScenes.Scene {
                     case 5, 7 -> current(light, t);
                     case 6 -> {
                         if (wave) flare(light, beat, pulse);
-                        motion.nozzle(skill, t, owner == null ? 3 : owner.getCombatPhase(), tip);
+                        int phase = owner == null ? 3 : owner.getCombatPhase();
+                        motion.nozzle(skill, t, phase, tip);
                         double burst = wave ? 1 - smooth(pulse, 0, 7) : 0;
                         light.pulse(0xFFEFCA, .88 + burst, tip.x, tip.y, tip.z, .83 + burst, 2.56 + burst);
-                        for (int i = 0; i < 8; i++) {
-                            double power = 1 - smooth(age, (i + 1) * 6.875 - 2, (i + 1) * 6.875);
+                        if (owner == null || owner.isExposed()) for (int i = 0; i < 8; i++) {
+                            double power = FoundryMotion.petalPower(i, age);
                             if (power <= 0) continue;
-                            double a = i * Math.PI * .25;
-                            light.pulse(
-                                0xFFF0C7,
-                                .56 * power,
-                                tip.x + 1.34 * Math.sin(a),
-                                tip.y + 1.34 * Math.cos(a),
-                                tip.z,
-                                .31,
-                                .74);
+                            motion.rim(tip, i, phase, head);
+                            light.pulse(0xD0F2FF, .73 * power, head.x, head.y, head.z, .39, .93);
                         }
                     }
                     case 8 -> grind(light, t, stop);
@@ -857,7 +908,7 @@ final class FoundryScene extends BattlefieldScenes.Scene {
             Tessellator v = Tessellator.instance;
             v.startDrawingQuads();
             if (skill == 6) {
-                motion.nozzle(skill, t, owner == null ? 3 : owner.getCombatPhase(), tip);
+                // A steam wave always runs the hot pass above. Reuse its moving nozzle.
                 steamFront(v, beat, pulse, Math.hypot(ox - x, oz - z));
                 for (int side = -1; side <= 1; side += 2) steam(v, tip, side, pulse);
             } else if (skill == 10) {

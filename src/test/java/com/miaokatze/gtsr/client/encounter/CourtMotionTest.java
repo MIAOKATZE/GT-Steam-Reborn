@@ -15,6 +15,7 @@ import org.joml.Matrix4d;
 import org.joml.Vector3d;
 import org.junit.jupiter.api.Test;
 
+import com.google.gson.JsonArray;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CourtClock;
 
 public class CourtMotionTest {
@@ -33,6 +34,57 @@ public class CourtMotionTest {
 
     private static Matrix4d frame(RigAsset rig, BossPose pose, String group, int t) {
         return new Matrix4d().set(pose.matrix(rig, group, t, 180));
+    }
+
+    private static Vector3d pivot(RigAsset rig, BossPose pose, String group, int t) {
+        JsonArray p = rig.groups.get(group)
+            .getAsJsonArray("pivot");
+        Vector3d pivot = new Vector3d(
+            p.get(0)
+                .getAsDouble(),
+            p.get(1)
+                .getAsDouble(),
+            p.get(2)
+                .getAsDouble());
+        return frame(rig, pose, group, t).transformPosition(pivot);
+    }
+
+    private static double radius(RigAsset rig, String ring, int slot, int t) {
+        BossPose pose = new BossPose();
+        pose.begin(CourtClock.clip(slot), t, t, CourtClock.contact(slot, 0), 0);
+        pose.sampleCourt(slot, t, 180);
+        Vector3d center = pivot(rig, pose, ring, t);
+        double sum = 0;
+        for (int i = 0; i < 3; i++) sum += center.distance(pivot(rig, pose, ring + "_stratum_" + i, t));
+        return sum / 3;
+    }
+
+    @Test
+    public void shardsContractAtArrestAndBreatheWithTheThreePressureBeats() throws IOException {
+        RigAsset rig = rig();
+        for (String ring : RINGS) {
+            double open = radius(rig, ring, CourtClock.STASIS, 0);
+            for (int t = CourtClock.STOP; t <= CourtClock.RESUME; t++)
+                assertTrue(radius(rig, ring, CourtClock.STASIS, t) < open, ring + " at " + t);
+            double outside = radius(rig, ring, CourtClock.SURGE, 98);
+            assertTrue(radius(rig, ring, CourtClock.SURGE, 60) + 3 < outside);
+            assertTrue(radius(rig, ring, CourtClock.SURGE, 136) + 3 < outside);
+        }
+    }
+
+    @Test
+    public void crossSlantsInOppositeDirectionsAndBoilSuppressesTheRims() throws IOException {
+        RigAsset rig = rig();
+        BossPose pose = new BossPose();
+        for (int i = 0; i < 3; i++) {
+            int t = CourtClock.contact(CourtClock.CROSS, i);
+            pose.begin(CourtClock.clip(CourtClock.CROSS), t, t, 58, 0);
+            pose.sampleCourt(CourtClock.CROSS, t, 180);
+            assertEquals(i - 1, Math.signum(frame(rig, pose, "root", t).m01()), 1e-6);
+        }
+        pose.begin(CourtClock.clip(CourtClock.BOIL), 44, 44, CourtClock.BOIL_START, 0);
+        pose.sampleCourt(CourtClock.BOIL, 44, 180);
+        for (String ring : RINGS) assertTrue(pose.radiance("do-01", ring) < .4F);
     }
 
     @Test

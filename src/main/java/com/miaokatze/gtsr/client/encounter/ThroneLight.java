@@ -108,10 +108,13 @@ final class ThroneLight {
         if (b instanceof TesselatorAccessor accessor && accessor.gt5u$isDrawing()) return;
         int detail = Minecraft.getMinecraft().gameSettings.particleSetting;
         fine = detail == 0 && distance < 23 && crowd <= 4;
-        width = .28 + .48 * unit(distance / 15);
+        // The first glint marks the catch. The second follows measured descent, including early releases.
+        double flare = Math.max(Math.sin(Math.PI * unit(age / RoyalGravity.APEX)), fall);
+        width = (.28 + .48 * unit(distance / 15)) * (1 + .39 * flare);
         opacity = unit((distance - 1.6) / 2) * unit((40 - distance) / 9)
             * unit(age / 5)
-            * unit((RoyalGravity.HOLD + 5 - age) / 5);
+            * unit((RoyalGravity.HOLD + 5 - age) / 5)
+            * (.87 + .26 * flare);
         try (GlScope ignored = new GlScope()) {
             GL11.glDisable(GL11.GL_TEXTURE_2D);
             GL11.glDisable(GL11.GL_LIGHTING);
@@ -173,7 +176,7 @@ final class ThroneLight {
                 .rotateZ(turn)
                 .translate(Math.cos(a) * r, (1 - 2 * phase) * 21, Math.sin(a) * r);
             int colour = (i & 1) == 0 ? GOLD : VIOLET;
-            double alpha = opacity * fade * Math.sin(phase * Math.PI);
+            double alpha = Math.min(1, opacity * fade * Math.sin(phase * Math.PI));
             if (fall > 0 && i % 3 != 1) {
                 double trail = (9 + i % 4 * 4) * fall;
                 box(b, -.26, -trail, -.26, .26, 0, .26, colour, (int) (170 * alpha * fall));

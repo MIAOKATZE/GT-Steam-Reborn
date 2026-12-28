@@ -56,6 +56,24 @@ final class ObserverEclipse {
             color(0xff9697, (.57 + .31 * flash) * weight);
             sector(sweep - .03, sweep + .03, aperture, r - .28, 1.7, 2);
         }
+        // Two counter-rotating banks of glass around the objective only. No particles over floor gaps.
+        for (int i = 0; i < 72; i++) {
+            double layer = (i & 1) == 0 ? 1 : -1;
+            double a = i * TAU / 72 + layer * (.034 * t + .57 * flash);
+            double wave = Math.sin(.164 * t + 1.31 * i);
+            double d = r + 2.7 + 1.65 * wave + layer * 2 + 4 * flash;
+            double z = 3 + layer * 1.7 + 2 * wave;
+            color(i % 9 == 0 ? ICE : layer < 0 ? RIM : ROSE, weight * (.68 + .27 * wave));
+            ObserverGlass.ray(
+                d * Math.sin(a),
+                z,
+                d * Math.cos(a),
+                (d + layer) * Math.sin(a + layer * .123),
+                z + 1.5,
+                (d + layer) * Math.cos(a + layer * .123),
+                .42 + .31 * flash,
+                .06);
+        }
         color(PEARL, .95 * weight);
         sector(0, TAU, aperture - .42, aperture, 2, 72);
         b.draw();

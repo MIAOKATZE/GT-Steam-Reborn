@@ -73,7 +73,7 @@ public final class BossRigMotion {
     static final class Command {
 
         final Arm left = new Arm(), right = new Arm();
-        double bend, twist, lean, nod, gaze, tilt, crest, seal, mantle;
+        double bend, twist, lean, nod, gaze, tilt, crest, seal, mantle, spread;
         int slot, phase;
         double time;
 
@@ -90,25 +90,29 @@ public final class BossRigMotion {
             time = tick;
             slot = skill;
             phase = stage;
+            int recover = RoyalTechniques.recovery(skill);
+            spread = smooth(time / 23) * smooth((recover - time) / 14);
             left.set(0, 0, 0, 0, 0, 0, 0);
             right.set(0, 0, 0, 0, 0, 0, 0);
             bend = twist = lean = nod = gaze = tilt = crest = seal = mantle = 0;
             switch (skill) {
                 case EntitySilentKing.SKILL_ECHO -> {
-                    double finger = hold(10, 32, 33, 40), contact = pulse(36, 50);
-                    double raise = hold(2, 29, 33, 52);
+                    // Keep the forearm on the armrest. The wrist snaps shut before the weight reaches the chest.
+                    double finger = hold(10, 31, 34, 40), tap = hold(35, 40, 41, 48);
+                    double rebound = pulse(41, 54);
                     left.set(
-                        .21 * raise,
-                        -12 * raise,
-                        24 * raise,
-                        7 * raise,
+                        .04 * finger,
+                        -5 * finger,
+                        7 * finger,
                         0,
-                        57 * finger - 18 * contact,
-                        18 * finger);
-                    twist = 8 * raise;
-                    bend = 5 * raise - 8 * contact;
-                    nod = -9 * pulse(28, 56);
-                    mantle = contact;
+                        -12 * finger,
+                        62 * finger + 9 * rebound,
+                        21 * finger);
+                    twist = 6 * finger - 4 * tap;
+                    bend = 3 * finger - 7 * tap;
+                    nod = -11 * tap + 4 * rebound;
+                    mantle = pulse(37, 54);
+                    seal = 47 * finger - 21 * tap;
                 }
                 case EntitySilentKing.SKILL_PULSE -> {
                     double wrist = hold(12, 42, 64, 92), drift = hold(33, 55, 68, 90);
@@ -118,36 +122,43 @@ public final class BossRigMotion {
                     lean = 9 * drift;
                     twist = -11 * drift;
                     right.set(.11 * up, -16 * drift, 16 * up, 5 * drift, 0, 19 * up, -28 * wrist);
+                    tilt = 12 * wrist - 6 * pulse(69, 93);
                     mantle = pulse(35, 80);
+                    seal = 62 * wrist - 36 * drift;
                 }
                 case EntitySilentKing.SKILL_SHOCK -> {
                     double up = hold(3, 29, 47, 70), sweep = hold(24, 37, 41, 67);
-                    double swing = 47 * sweep - 17 * pulse(0, 33);
+                    double swing = 58 * sweep - 23 * pulse(0, 33) - 8 * pulse(44, 69);
                     left.set(.16 * up, swing, 31 * up, 9 * sweep, swing, 28 * up, 72 * up);
-                    twist = 14 * sweep;
+                    double counter = pulse(17, 49);
+                    right.set(.11 * counter, -22 * counter, 16 * counter, 0, 0, 19 * counter, -31 * counter);
+                    twist = 17 * sweep - 9 * pulse(4, 29);
                     gaze = 19 * sweep;
-                    lean = 6 * sweep;
+                    lean = 8 * sweep - 4 * pulse(46, 68);
                     mantle = pulse(25, 65);
                 }
                 case EntitySilentKing.SKILL_SWEEP -> {
-                    double raised = hold(4, 54, 57, 104);
-                    double order = 0;
+                    int last = RoyalTechniques.impact(skill, RoyalTechniques.count(skill) - 1);
+                    double raised = hold(4, 54, last + 1, last + 25);
+                    double order = 0, reach = 0;
                     for (int i = 0; i < RoyalTechniques.count(skill); ++i) {
                         int at = RoyalTechniques.impact(skill, i);
-                        order += pulse(at - 7, at + 7);
+                        double press = hold(at - 7, at, at, at + 9);
+                        order += press;
+                        reach += (1 + i) * press;
                     }
                     left.set(
-                        .29 * raised,
+                        .29 * raised - .07 * reach,
                         -9 * raised,
-                        79 * raised,
+                        79 * raised - 7 * reach,
                         -8 * raised,
                         0,
                         88 * raised - 24 * order,
                         156 * hold(7, 34, 49, 63));
                     right.set(.22 * raised, 19 * raised, 41 * raised, 0, 0, 57 * raised - 31 * order, -79 * raised);
-                    bend = 5 * raised - 9 * order;
+                    bend = 5 * raised - 4 * reach;
                     nod = -8 * order;
-                    seal = 38 * raised;
+                    seal = 38 * raised + 16 * reach;
                     mantle = order;
                 }
                 case EntitySilentKing.SKILL_ORBIT -> {
@@ -155,9 +166,12 @@ public final class BossRigMotion {
                     right.set(.27 * cast, -12 * cast, 58 * cast, 13 * cast, 0, 55 * cast, 146 * cast);
                     left.set(.27 * receive, 12 * receive, 58 * receive, -13 * receive, 0, 55 * receive, -146 * receive);
                     gaze = 29 * hold(11, 49, 58, 92) - 28 * hold(67, 94, 107, 147);
-                    tilt = -7 * pulse(0, 40);
-                    twist = 13 * (cast - receive);
+                    double track = hold(45, 58, 96, 115);
+                    double turn = 1 - 2 * smooth((tick - 58) / 38);
+                    tilt = -7 * pulse(0, 40) + 6 * track * turn;
+                    twist = 13 * (cast - receive) + 10 * track * turn;
                     lean = 6 * (receive - cast);
+                    nod = -10 * track + 8 * pulse(96, 134);
                     mantle = pulse(34, 73) + pulse(96, 144);
                 }
                 case EntitySilentKing.SKILL_SEAL -> {
@@ -187,21 +201,28 @@ public final class BossRigMotion {
                     lean = -4 * sway;
                     bend = 5 * up - 7 * drive;
                     nod = 9 * pulse(24, 51) - 7 * drive + 13 * release;
-                    gaze = 11 * sway;
+                    double first = RoyalTechniques.impact(skill, 0);
+                    gaze = 9 * sway + 18 * up * (1 - 2 * smooth((tick - first) / (last - first)));
+                    tilt = -6 * sway;
+                    crest = 5 * release;
                     seal = 60 * up + 22 * drive;
                     mantle = .7 * drive + release;
                 }
                 case EntitySilentKing.SKILL_CROWN -> {
-                    double up = hold(7, 67, 105, 124);
                     double clasp = hold(76, 103, 111, 124);
-                    for (int s = -1; s <= 1; s += 2) (s < 0 ? left : right).set(
-                        .31 * up,
-                        -s * (31 * up - 47 * clasp),
-                        66 * up,
-                        s * 8 * up,
-                        s * 28 * clasp,
-                        78 * up,
-                        s * (140 * up - 60 * clasp));
+                    for (int s = -1; s <= 1; s += 2) {
+                        double up = hold(7, 67, 105, s < 0 ? 118 : 124);
+                        (s < 0 ? left : right).set(
+                            .31 * up,
+                            -s * (31 * up - 47 * clasp),
+                            66 * up,
+                            s * 8 * up,
+                            s * 28 * clasp,
+                            78 * up,
+                            s * (140 * up - 60 * clasp));
+                    }
+                    seal = 75 * clasp;
+                    mantle = 1.4 * pulse(109, 136);
                     nod = 16 * hold(66, 106, 110, 120) - 10 * pulse(116, 139);
                     bend = -5 * pulse(114, 141);
                 }
@@ -215,7 +236,9 @@ public final class BossRigMotion {
                         0,
                         28 * tap + 42 * salute,
                         s * 67 * salute);
-                    nod = -9 * pulse(9, 21) + 5 * salute;
+                    nod = -9 * pulse(9, 21) + 9 * salute;
+                    gaze = 13 * (pulse(2, 20) - pulse(15, 35));
+                    bend = -5 * tap + 4 * salute;
                     seal = 85 * salute;
                     mantle = pulse(10, 40);
                 }
@@ -231,6 +254,12 @@ public final class BossRigMotion {
                         -159 * hold(0, 27, 54, 73) - 16 * pass);
                     gaze = -17 * hold(0, 26, 51, 74) + 21 * hold(54, 78, 136, 164);
                     nod = 8 * hold(0, 27, 54, 80) - 8 * pulse(130, 163);
+                    // The world-space release at 54 is fixed. Let the other hand catch the drift after it leaves.
+                    double catchUp = hold(55, 79, 130, 158), recoil = pulse(134, 162);
+                    right.set(.13 * catchUp, 18 * catchUp, 37 * catchUp, 0, -12 * catchUp, 41 * catchUp, 79 * catchUp);
+                    twist = 11 * catchUp;
+                    lean = -7 * catchUp + 4 * recoil;
+                    mantle = catchUp;
                     seal = 97 * up;
                 }
                 case EntitySilentKing.SKILL_VERDICT -> verdict(tick);
@@ -264,6 +293,8 @@ public final class BossRigMotion {
                 bend = 2 * up - 6 * down;
                 nod = -4 * down;
                 seal = 30 * down;
+                mantle = up + down;
+                tilt = i == 2 ? 0 : (1 - 2 * i) * 5 * up;
                 return;
             }
             if (tick < RoyalGravity.verdict(2)) return;
@@ -290,7 +321,7 @@ public final class BossRigMotion {
             nod = 9 * lift * cup - 10 * smooth((t + 3) / 5) * settle;
             crest = -3 * press;
             seal = 70 * close * cup + 116 * press;
-            mantle = 6 * lift * cup;
+            mantle = 6 * lift * cup + 2 * pulse(RoyalGravity.IMPACT - 3, RoyalGravity.IMPACT + 19);
         }
 
     }

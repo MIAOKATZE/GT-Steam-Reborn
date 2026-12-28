@@ -75,6 +75,57 @@ final class RoyalInkTest {
         }
     }
 
+    @Test
+    void threeStairsArePressedOnTheirOwnContactWithIncreasingReach() {
+        BossRigMotion.Command pose = new BossRigMotion.Command();
+        int slot = EntitySilentKing.SKILL_SWEEP;
+        double previous = Double.POSITIVE_INFINITY;
+        for (int i = 0; i < RoyalTechniques.count(slot); ++i) {
+            int hit = RoyalTechniques.impact(slot, i);
+            pose.sample(slot, hit, 2);
+            double wrist = pose.left.palmPitch, drop = pose.left.pitch;
+            assertTrue(drop < previous && pose.nod < 0);
+            previous = drop;
+            for (double offset : new double[] { -4, 4 }) {
+                pose.sample(slot, hit + offset, 2);
+                assertTrue(pose.left.palmPitch > wrist && pose.left.pitch > drop);
+            }
+        }
+    }
+
+    @Test
+    void theEdictFoldsBeforeTheGuardShieldExpires() {
+        int slot = EntitySilentKing.SKILL_EDICT;
+        BossRigMotion.Command pose = new BossRigMotion.Command();
+        pose.sample(slot, 24, 4);
+        assertEquals(1, pose.spread);
+        pose.sample(slot, RoyalTechniques.WAKE, 4);
+        assertEquals(0, pose.spread);
+        assertEquals(0, pose.left.pitch);
+        assertEquals(0, pose.right.pitch);
+        assertTrue(RoyalTechniques.WAKE < RoyalTechniques.length(slot));
+    }
+
+    @Test
+    void pinLightTracksTheSameStaggeredExtractionAsTheBuriedTooth() {
+        int slot = EntitySilentKing.SKILL_SEAL;
+        RoyalFlight flight = new RoyalFlight();
+        int last = RoyalTechniques.impact(slot, 6);
+        for (int i = 0; i < 7; i++) {
+            int start = last + 11 + i;
+            assertEquals(0, RoyalFlight.nailRelease(i, start));
+            assertEquals(1, RoyalFlight.nailRelease(i, start + 15));
+            for (double time = start; time <= start + 15; time += .5) {
+                double release = RoyalFlight.nailRelease(i, time);
+                flight.sample(slot, time, 0, -14, 0);
+                Matrix4d joint = new Matrix4d();
+                flight.pose(i, joint, new Vector3d());
+                double high = 11.9 - .16 * (i - 3) * (i - 3) + .5 * Math.sin(time * .06 + i);
+                assertEquals(2.49 + (high - 2.49) * release, joint.m31(), 1e-7);
+            }
+        }
+    }
+
     private static void checkPath(int slot, int index, int start, int end) {
         RoyalInk ink = new RoyalInk();
         RoyalInk.Knot knot = new RoyalInk.Knot();

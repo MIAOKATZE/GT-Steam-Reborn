@@ -37,7 +37,7 @@ final class CourtScene extends BattlefieldScenes.Scene {
     final Vector3d mouth = new Vector3d(0, 34, 0);
     private static final int SPIKE_R = (int) CourtClock.area(CourtClock.SPIKES, 0).radius;
     private static final int DIAMETER = SPIKE_R * 2 + 1;
-    double crown = 33;
+    final Vector3d[] edges;
     private final CourtLight light;
     private final BlockMotionSample[] tiles;
     private final double[] px, pz, radii;
@@ -46,6 +46,9 @@ final class CourtScene extends BattlefieldScenes.Scene {
     CourtScene(CombatEffects.Signal s) {
         super(s);
         light = new CourtLight(skill);
+        edges = skill == CourtClock.CROSS
+            ? new Vector3d[] { new Vector3d(5.73, 33, -2.64), new Vector3d(-5.73, 33, 1.24) }
+            : null;
         int n = switch (skill) {
             case CourtClock.GATE -> (int) CourtClock.area(skill, 0).width;
             case CourtClock.SPIKES -> DIAMETER * DIAMETER;
@@ -134,11 +137,21 @@ final class CourtScene extends BattlefieldScenes.Scene {
     void lights(Minecraft mc, double ox, double oy, double oz, float partial) {
         Entity echo = mc.theWorld.getEntityByID(id);
         if (echo == null) return;
-        crown = echo.posY - y + 5;
-        if (!CourtMotion.socket(echo, partial, skill, mouth)) mouth.set(echo.posX, echo.posY + 6, echo.posZ);
-        double dx = mouth.x - x, dz = mouth.z - z;
-        mouth.set(dx * ux + dz * uz, mouth.y - y, dx * fx + dz * fz);
+        if (edges != null) {
+            for (int k = 0; k < edges.length; k++) {
+                if (CourtMotion.socket(echo, partial, skill, k, edges[k])) local(edges[k]);
+                else edges[k].set(k == 0 ? 5.73 : -5.73, echo.posY - y + 5, k == 0 ? -2.64 : 1.24);
+            }
+        } else if (skill == CourtClock.BOLT || skill == CourtClock.BOIL || skill == CourtClock.BOUNCE) {
+            if (!CourtMotion.socket(echo, partial, skill, 0, mouth)) mouth.set(echo.posX, echo.posY + 6, echo.posZ);
+            local(mouth);
+        }
         light.draw(this, ox, oy, oz, tick + partial, mc.gameSettings.particleSetting > 0);
+    }
+
+    private void local(Vector3d point) {
+        double dx = point.x - x, dz = point.z - z;
+        point.set(dx * ux + dz * uz, point.y - y, dx * fx + dz * fz);
     }
 
     @Override

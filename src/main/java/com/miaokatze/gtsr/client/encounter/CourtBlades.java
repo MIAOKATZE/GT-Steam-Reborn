@@ -371,6 +371,16 @@ final class CourtBlades {
         b.draw();
     }
 
+    // The strike catches first at the point. Reflected light runs back towards the hilt as it passes.
+    static int facet(double age, double z) {
+        if (age < 0 || age >= 3) return JADE;
+        double glow = 1 - ease(Math.abs(age - .43 * z) / .96);
+        int r = (int) ((JADE >> 16) + glow * ((ICE >> 16) - (JADE >> 16)));
+        int g = (int) ((JADE >> 8 & 255) + glow * ((ICE >> 8 & 255) - (JADE >> 8 & 255)));
+        int b = (int) ((JADE & 255) + glow * ((ICE & 255) - (JADE & 255)));
+        return r << 16 | g << 8 | b;
+    }
+
     private static void blade(Tessellator t, int index, double tick, boolean eyes, boolean distant) {
         double[] key = BANK[index];
         double start = 49 + index % 4;
@@ -395,7 +405,7 @@ final class CourtBlades {
             double aperture = near > 0 ? ease((along - near) / (.38 + near * .56)) : 1;
             double right = (cr * v.x - sr * v.y) * width * aperture;
             double up = (sr * v.x + cr * v.y) * width * aperture;
-            t.setColorOpaque_I(age >= 0 && age < 1 && v.color == JADE ? ICE : v.color);
+            t.setColorOpaque_I(v.color == JADE ? facet(age, v.z) : v.color);
             path.put(t, base, Math.max(near, along), right, up, v, eyes);
         }
     }

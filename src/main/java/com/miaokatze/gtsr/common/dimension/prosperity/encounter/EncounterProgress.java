@@ -160,6 +160,7 @@ public final class EncounterProgress {
             signal.revivalTicks = boss.revivalTicks;
             signal.health = boss.health;
             signal.maxHealth = boss.maxHealth;
+            awakening.objective(signal);
             return signal;
         }
     }

@@ -64,7 +64,13 @@ final class CourtWave {
                     corner(light, N - offset, k + 1, prev, alpha);
                 }
             }
-            if (roll > .001) spray(light, t, area, center, grow, roll, low);
+            if (roll > .001) {
+                // Foam peels off the near-vertical cut on the water side of the opening.
+                double x = area.x + (side == 0 ? 1 : -1) * (area.width * .5 - .21);
+                double h = crest(area, x, t) * grow;
+                light.ray(x, .1, center + 1.4, x, h, center + .36, .14, .047, CourtLight.WHITE, roll, .74 * roll);
+                spray(light, t, area, center, grow, roll, low);
+            }
         }
     }
 
@@ -75,7 +81,8 @@ final class CourtWave {
     }
 
     private static double crest(Area area, double x, double t) {
-        double edge = smooth(area.width * .5 - Math.abs(x - area.x), 0, 1.32);
+        boolean passage = (x - area.x) * area.x < 0;
+        double edge = smooth(area.width * .5 - Math.abs(x - area.x), 0, passage ? .23 : 1.32);
         double wave = .96 + .049 * sin(x * .76 + t * .137)
             + .039 * sin(x * 1.384 - t * .097)
             + .021 * sin(x * 3.44 + t * .156);

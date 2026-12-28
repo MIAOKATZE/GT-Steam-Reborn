@@ -22,6 +22,7 @@ import com.miaokatze.gtsr.client.singularity.SingularityShaderCompat;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverCombat;
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverPattern;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -206,6 +207,119 @@ final class ObserverOptics {
         }
     }
 
+    /** One exposure, one impact. The nine ports chant in unison; echoes never imply extra hits. */
+    static double accent(int skill, double t) {
+        if (t <= 0 || t >= ObserverClock.end(skill)) return 0;
+        if (ObserverClock.causal(skill)) {
+            double age = t - ObserverClock.contact(skill, 0) - ObserverClock.AFTER;
+            return smooth(age, 0, 3) * smooth(age, 25, 8);
+        }
+        if (skill == ObserverClock.SKIP) return ObserverMotion.afterimage(t);
+        if (skill == ObserverClock.EXPOSURE || skill == ObserverClock.VOLLEY) {
+            double value = 0;
+            for (int i = 0; i < ObserverClock.count(skill, 4); i++) {
+                double age = t - ObserverClock.contact(skill, i);
+                value = Math.max(value, smooth(age, -14, 0) * smooth(age, 7, 0));
+            }
+            return value;
+        }
+        if (skill == ObserverClock.GAZE)
+            return smooth(t, 40, 50) * smooth(t, 85, 80) + smooth(t, 89, 96) * smooth(t, 133, 126);
+        if (skill == ObserverClock.NEGATIVE || skill == ObserverClock.REVERSE)
+            return smooth(t, 8, 34) * smooth(t, ObserverClock.end(skill), 38);
+        return 0;
+    }
+
+    /** The lens mount is already in the moving iris frame. Leave the pupil and the firing axis clear. */
+    private static void signature(int skill, double t) {
+        double power = accent(skill, t);
+        if (power <= .001) return;
+        if (skill == ObserverClock.GAZE) {
+            double edge = Math.toRadians(ObserverPattern.sweep(t));
+            double trail = t < 90 ? -.12 : .12;
+            for (int i = 0; i < 5; i++) {
+                double a = edge + i * trail;
+                color(i == 0 ? PEARL : ObserverGlass.CRIMSON, power * (1 - i * .19));
+                sector(a - .055, a + .055, 8.6 + i, 17.6 - i, 1.8, 3);
+            }
+            return;
+        }
+        double launch = t - ObserverClock.contact(skill, 0) - ObserverClock.AFTER;
+        int count = switch (skill) {
+            case ObserverClock.BLADE -> 2;
+            case ObserverClock.VOLLEY -> 9;
+            case ObserverClock.CINDER -> 16;
+            default -> 8;
+        };
+        for (int i = 0; i < count; i++) {
+            double a = i * TAU / count;
+            double sign = (i & 1) == 0 ? 1 : -1;
+            switch (skill) {
+                case ObserverClock.EXPOSURE -> {
+                    color(PEARL, power);
+                    sector(a - .24 * power, a + .24 * power, 12.7 - 4.5 * power, 13.4, 1.17, 6);
+                }
+                case ObserverClock.SKIP -> {
+                    color(i % 2 == 0 ? HONEY : ObserverGlass.ICE, power);
+                    sector(a + sign * .54 * power - .19, a + sign * .54 * power + .19, 15, 16.1, 3.6 * power, 5);
+                }
+                case ObserverClock.NEGATIVE -> {
+                    color(0xe1f6ff, power);
+                    double iris = a + t * .049;
+                    sector(iris - .27, iris + .27, 12 - 2 * power, 13.1, 1 + 3 * power, 7);
+                }
+                case ObserverClock.BLADE -> {
+                    color(ObserverGlass.ICE, power);
+                    double cut = a + 1.57 - 1.21 * smooth(launch, 4, 10);
+                    sector(cut - .55, cut + .55, 13, 14.3, 1.2, 11);
+                    color(PEARL, power);
+                    sector(cut - .58, cut - .49, 9, 18, 1.6, 2);
+                }
+                case ObserverClock.CINDER -> {
+                    color(i % 3 == 0 ? PEARL : 0xff7132, power);
+                    double r = 13 + power * (4 + 3 * Math.sin(t * .52 + i * 3.8));
+                    ObserverGlass.ray(
+                        11 * Math.sin(a),
+                        1,
+                        11 * Math.cos(a),
+                        r * Math.sin(a - .31),
+                        3 + 3 * sign,
+                        r * Math.cos(a - .31),
+                        .86,
+                        .04);
+                }
+                case ObserverClock.VOLLEY -> {
+                    color(i % 3 == 0 ? PEARL : ObserverGlass.ICE, power);
+                    sector(a - .085, a + .085, 11.8, 12 + 5 * power, 2, 3);
+                }
+                case ObserverClock.IMPLOSION -> {
+                    color(ObserverGlass.ICE, power);
+                    double r = 10 + 13 * smooth(launch, 0, 19);
+                    sector(a - .34, a + .34, r - 1.1, r, 1 + power, 9);
+                }
+                case ObserverClock.REVERSE -> {
+                    double r = 17 - 9 * smooth(t, 12, 40);
+                    color(JADE, power);
+                    sector(a - .18, a + .18, r, r + 2, 1.21, 5);
+                    color(PEARL, power);
+                    sector(a - .06, a + .06, r - .53, r + .4, 1.38, 2);
+                }
+                case ObserverClock.LANCE -> {
+                    color(i % 2 == 0 ? PEARL : ObserverGlass.CRIMSON, power);
+                    ObserverGlass.ray(
+                        13 * Math.sin(a),
+                        1.5,
+                        13 * Math.cos(a),
+                        4 * Math.sin(a),
+                        4 + 9 * power,
+                        4 * Math.cos(a),
+                        .74,
+                        .13);
+                }
+            }
+        }
+    }
+
     private static void rim(double strike, EntityOldEcho eye, boolean guard, boolean white, boolean reverse,
         double inward, float partial) {
         double ghost = eye.getSkillId() == ObserverClock.SKIP ? ObserverMotion.afterimage(eye.getSkillTicks() + partial)
@@ -240,6 +354,7 @@ final class ObserverOptics {
                 }
             }
         }
+        signature(eye.getSkillId(), eye.getSkillTicks() + (double) partial);
         b.draw();
         if (inward <= 0) return;
         // Reverse film only: the bright end travels in from the actual hit bearing. Nothing flies back out.

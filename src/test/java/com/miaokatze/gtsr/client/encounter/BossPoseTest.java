@@ -71,6 +71,62 @@ class BossPoseTest {
         }
     }
 
+    @Test
+    void regaliaAnchorsBelongToTheRigAndOnlyWakeWithTheFight() throws IOException {
+        for (String code : new String[] { "dc-02", "dc-08", "dc-10", "do-01", "do-02" }) {
+            RigAsset rig = rig(code);
+            BossRegalia.Stone[] stones = BossRegalia.stones(code);
+            assertTrue(stones.length >= 6 && stones.length <= 32);
+            assertEquals(code.startsWith("do-"), stones.length >= 20);
+            for (BossRegalia.Stone stone : stones) assertTrue(rig.groups.containsKey(stone.joint), stone.joint);
+        }
+        for (int duration : new int[] { 208, EntitySilentKing.AWAKENING_TICKS }) {
+            float last = 0;
+            for (int i = 0; i <= duration; i++) {
+                assertEquals(0F, BossPose.ignition(true, false, i, duration));
+                float lit = BossPose.ignition(false, true, i, duration);
+                assertTrue(lit >= last && lit <= 1);
+                if (i == 0) assertEquals(0F, lit);
+                last = lit;
+            }
+            assertEquals(1F, last);
+            assertEquals(1F, BossPose.ignition(false, false, 0, duration));
+        }
+    }
+
+    @Test
+    void lateCausesRemainNeutralThroughTheWoundAndThenLaunchTogether() throws IOException {
+        RigAsset rig = rig("do-02");
+        for (int skill = 1; skill <= ObserverClock.LANCE; skill++) {
+            int end = ObserverClock.end(skill);
+            assertEquals(0, ObserverOptics.accent(skill, 0));
+            assertEquals(0, ObserverOptics.accent(skill, end));
+            double peak = 0;
+            for (double t = 0; t <= end; t += .25) {
+                double value = ObserverOptics.accent(skill, t);
+                assertTrue(value >= 0 && value <= 1);
+                peak = Math.max(peak, value);
+            }
+            if (skill != ObserverClock.ECLIPSE) assertTrue(peak > .8);
+            if (!ObserverClock.causal(skill)) continue;
+            int release = ObserverClock.contact(skill, 0) + ObserverClock.AFTER;
+            for (int dt = -18; dt <= 3; dt++) {
+                double t = release + dt;
+                BossPose pose = new BossPose(), base = new BossPose();
+                pose.begin("attack", t, t, ObserverClock.contact(skill, 0), 0);
+                pose.sampleObserver(skill, t, 4, 0, 0, false);
+                base.begin("idle", t, t, 0, 0);
+                base.sampleObserver(0, t, 4, 0, 0, false);
+                for (String bone : new String[] { "aperture", "shutter_1", "cognition_0_mass_2" }) {
+                    Matrix4d a = new Matrix4d().set(pose.matrix(rig, bone, t, -1));
+                    Matrix4d b = new Matrix4d().set(base.matrix(rig, bone, t, -1));
+                    assertEquals(dt <= 0, a.equals(b, 1e-6), skill + " / " + dt + " / " + bone);
+                }
+                assertEquals(dt <= 0, ObserverOptics.accent(skill, t) == 0);
+            }
+        }
+    }
+
     private RigAsset rig(String code) throws IOException {
         // A one-triangle mesh keeps the pure rig test independent of the optional model sources.
         byte[] triangle = "v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\ng root\nf 1/1 2/1 3/1\n".getBytes(StandardCharsets.UTF_8);
@@ -109,7 +165,8 @@ class BossPoseTest {
                             assertEquals(20, center.y, 1e-7);
                             assertEquals(1, pupil.m22(), 1e-7);
                         }
-                        boolean closed = q == (skill == ObserverClock.EXPOSURE ? 0 : -16);
+                        boolean closed = !ObserverClock.causal(skill)
+                            && q == (skill == ObserverClock.EXPOSURE ? 0 : -16);
                         for (int n = 0; n < 8; n++) {
                             Matrix4d leaf = new Matrix4d(eye)
                                 .mul(new Matrix4d().set(pose.matrix(rig, "shutter_" + n, t, form)));
@@ -126,7 +183,7 @@ class BossPoseTest {
                         if (closed) assertTrue(pose.radiance("do-02", "pupil__glow") < .05F);
                         if (q == 0 && !closed) {
                             assertEquals(-13.65, center.z, 1e-7);
-                            assertEquals(1F, pose.radiance("do-02", "pupil__glow"));
+                            assertEquals(ObserverClock.causal(skill) ? .6F : 1F, pose.radiance("do-02", "pupil__glow"));
                         }
                     }
                 }

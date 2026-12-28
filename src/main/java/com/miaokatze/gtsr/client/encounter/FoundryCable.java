@@ -22,7 +22,7 @@ final class FoundryCable {
         for (int i = 0; i < rings.length; i++) rings[i] = new Vector3d();
     }
 
-    void draw(FoundryArm arm, double tension, float alpha) {
+    void draw(FoundryArm arm, double tension, double frame, float alpha) {
         if (alpha <= 0 || !arm.anchors(start, end)) return;
         double length = start.distance(end);
         if (length < .21) return;
@@ -59,16 +59,22 @@ final class FoundryCable {
                         .fma(radius * Math.sin(a), up);
                 }
                 if (i == 0) continue;
+                // Pick out a pair of twisted brass wires. A travelling glint follows the line back to the winch.
+                double glint = tension > 0 ? tension * (.5 + .5 * Math.cos(u * 16 + .58 * frame)) : 0;
                 int previous = SIDES - ring;
                 for (int k = 0; k < SIDES; k++) {
                     int next = (k + 1) % SIDES;
                     double shade = .75 + .25 * Math.sin((k + .5) * Math.PI / 4 + i * .29);
                     if ((k & 1) == 0) shade *= .72;
-                    tess.setColorRGBA_F(
-                        (float) (shade * (ferrule ? .87 : .52)),
-                        (float) (shade * .52),
-                        (float) (shade * (ferrule ? .22 : .53)),
-                        alpha);
+                    if (ferrule || k % 4 == 1) {
+                        double lit = shade * (ferrule ? .87 : .69);
+                        tess.setColorRGBA_F(
+                            (float) (lit + (1 - lit) * glint),
+                            (float) (.6 * lit + .32 * glint),
+                            (float) (.26 * lit + .11 * glint),
+                            alpha);
+                    } else
+                        tess.setColorRGBA_F((float) (shade * .52), (float) (shade * .52), (float) (shade * .53), alpha);
                     vertex(tess, rings[previous + k]);
                     vertex(tess, rings[previous + next]);
                     vertex(tess, rings[ring + next]);

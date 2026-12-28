@@ -184,6 +184,16 @@ final class RoyalScene extends BattlefieldScenes.Scene {
                 for (int side = -1; side <= 1; side += 2) {
                     b.transform.translation(0, height - .89, 6 * (row - 1) + side * RoyalTechniques.STEP_DEPTH * .5);
                     b.box(Skin.OATH, null, RoyalTechniques.STEP_WIDTH + .02, .21, .13, 1.12, heat);
+                    // Tether each edge to its shadow. Stop at the underside, never above the walking surface.
+                    if (b.detail < 2 && height > 1) {
+                        for (int post = -1; post <= 1; ++post) {
+                            b.transform.translation(
+                                post * (RoyalTechniques.STEP_WIDTH * .5 - 1),
+                                (height - 1) * .5,
+                                6 * (row - 1) + side * RoyalTechniques.STEP_DEPTH * .5);
+                            b.box(Skin.AMBER, null, .068, height - 1, .068, 1, .68 + .8 * heat);
+                        }
+                    }
                 }
             } else if (t >= hit && t < hit + 18) {
                 for (int i = 0; i < 28; ++i) {

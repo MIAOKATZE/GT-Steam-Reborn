@@ -12,6 +12,7 @@ import org.joml.Matrix4d;
 import org.joml.Quaterniond;
 import org.joml.Vector3d;
 
+import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.HiveClock;
 
 /** DC-08. Pressure moves from the lower sac into one valve or one pair of wing roots at a time. */
@@ -23,10 +24,17 @@ public final class HiveMotion {
     private final Quaterniond resting = new Quaterniond(), aiming = new Quaterniond();
     private static final double[] X = { 0, .8660254, .8660254, 0, -.8660254, -.8660254 };
     private static final double[] Z = { -1, -.5, .5, 1, .5, -.5 };
+    private static final String[] LAMPS = new String[18];
+
+    static {
+        for (int i = 0; i < LAMPS.length; i++) LAMPS[i] = "lamp_" + i / 6 + "_" + i % 6;
+    }
+
     private final double[] valve = new double[18], fan = new double[6], sweep = new double[6];
+    private final double[] pump = new double[2], doors = new double[2];
     private int skill;
     private double tick, breath, open, wake, collapse, fold, pin, load, kick, heave, tilt, twist, nod, jaw, throat,
-        vent, sway, depth;
+        vent, sway, depth, bloom, thrust, compression;
 
     private static double pulse(double t, double before, double after) {
         return smooth(1 + t / before) * smooth(1 - t / after);
@@ -38,6 +46,9 @@ public final class HiveMotion {
         Arrays.fill(valve, 0);
         Arrays.fill(fan, 0);
         Arrays.fill(sweep, 0);
+        Arrays.fill(pump, 0);
+        Arrays.fill(doors, 0);
+        bloom = thrust = compression = 0;
         pin = load = kick = heave = tilt = twist = nod = jaw = throat = vent = sway = depth = 0;
         wake = "spawn".equals(clip) ? smooth((tick - 46) / 43) : 1;
         collapse = skill < 0 ? smooth((tick - 19) / 63) : 0;
@@ -57,6 +68,7 @@ public final class HiveMotion {
                 valve[i] = .34 + .53 * tremor;
             }
             vent = .46 + .26 * Math.sin(tick * .26);
+            bloom = .57 + .18 * Math.sin(tick * .36);
         }
         if (skill == 0) {
             if (wake < 1) {
@@ -81,6 +93,8 @@ public final class HiveMotion {
             nod = 19 * coil - 23 * recoil - 11 * split + 9 * close;
             twist = 12 * (split - close);
             fold = Math.max(fold, .72 * coil);
+            pump[0] = pump[1] = coil;
+            bloom = Math.max(bloom, .74 * split + .43 * close);
             stroke(0, t - 2, 68, 35);
             stroke(0, tick - HiveClock.contact(skill, 0), 47, -23);
             stroke(0, tick - HiveClock.contact(skill, 1), -23, 16);
@@ -119,6 +133,9 @@ public final class HiveMotion {
                         if (bank >= 0) excite(6 * n + 1, release);
                         if (bank <= 0) excite(6 * n + 5, release);
                     }
+                    // Lift the side about to empty. The opposite antenna remains behind the shell.
+                    for (int n = 0; n < 2; n++)
+                        if (bank == 0 || (bank > 0) == (n == 1)) doors[n] = Math.max(doors[n], pulse(t, 12, 10));
                     heave += 1.38 * hit - .89 * pull + .38 * settle;
                     depth += .8 * pull - .77 * hit;
                     nod += 12 * pull - 15 * hit + 9 * rebound;
@@ -130,7 +147,8 @@ public final class HiveMotion {
                 case 3 -> {
                     double pressure = smooth((t + 28) / 26) * smooth((19 - t) / 13);
                     double rise = pulse(t + 12, 27, 11);
-                    fold = Math.max(fold, .93 * pull);
+                    compression = smooth((t + 35) / 30) * smooth((1 - t) / 4);
+                    fold = Math.max(fold, .93 * compression);
                     heave += 2.16 * rise - 1.03 * hit - .62 * rebound + .53 * settle;
                     twist += 18 * rise - 14 * hit + 7 * settle;
                     nod += 8 * rise - 9 * hit;
@@ -144,6 +162,9 @@ public final class HiveMotion {
                 }
                 case 4 -> {
                     int bank = Integer.compare(3, i);
+                    double barrel = pulse(t + 2, 9, 4);
+                    if (bank >= 0) pump[1] = Math.max(pump[1], bank == 0 ? .66 * barrel : barrel);
+                    if (bank <= 0) pump[0] = Math.max(pump[0], bank == 0 ? .66 * barrel : barrel);
                     // Each barrel seats in turn as the attack traverses from left to right.
                     pin = Math.max(pin, pulse(t, 4, 4));
                     sway += bank * (1.06 * pull - .77 * rebound);
@@ -159,12 +180,13 @@ public final class HiveMotion {
                 case 5 -> {
                     double give = smooth((t + 27) / 21);
                     double bow = pulse(t + 22, 17, 15);
+                    bloom = Math.max(bloom, give);
                     heave += 1.61 * give + .58 * hit - 1.12 * bow;
                     nod += -18 * bow + 16 * pull;
                     twist += 24 * pulse(t + 14, 19, 13);
                     fold = Math.max(fold, .73 * bow);
                     vent += give * (.47 + .29 * Math.cos(t * .14));
-                    for (int n = 0; n < 6; n++) valve[6 + n] = give * (.68 + .27 * Math.sin(t * .18 - n));
+                    for (int n = 0; n < 6; n++) excite(6 + n, give * (.68 + .27 * Math.sin(t * .18 - n)));
                     stroke(0, t + 7, 61, -32);
                 }
                 case 6 -> {
@@ -176,13 +198,19 @@ public final class HiveMotion {
                     twist += side * (-32 * windup + 13 * stop);
                     sway += side * (1.32 * windup - .93 * stop);
                     heave += 1.12 * windup - 1.55 * sweep + .71 * stop;
+                    // Three shutters chase the cutting edge of the lowered wing.
+                    for (int n = 0; n < 3; n++) {
+                        excite(6 * n + (side == 1 ? 1 : 5), pulse(t - 6 * n, 9, 9));
+                    }
                     stroke(side, t + 13, 44, -35);
                     stroke(-side, t - 8, 61, 24);
                 }
                 case 7 -> {
+                    // Peristalsis moves from the top chambers down to a single clutch.
                     for (int n = 0; n < 6; n++) {
-                        int cell = 12 + n;
-                        valve[cell] = Math.max(valve[cell], pulse(t - n * .4, 10, 10));
+                        excite(n, .43 * pulse(t + 9, 7, 6));
+                        excite(6 + n, .72 * pulse(t + 5, 7, 6));
+                        excite(12 + n, pulse(t - n * .4, 10, 10));
                     }
                     heave += 1.52 * draw - 1.03 * hit + .63 * rebound;
                     tilt += side * (12 * draw - 15 * hit);
@@ -195,6 +223,8 @@ public final class HiveMotion {
                     int cell = (i % 3) * 6;
                     excite(cell + 1, pulse(t, 11, 9));
                     excite(cell + 5, pulse(t, 11, 9));
+                    bloom = Math.max(bloom, .78 * pulse(t - 3, 7, 10));
+                    stroke(-side, t - 3, 36, 19);
                     twist += side * (26 * draw + 13 * hit);
                     sway += side * (.74 * draw - .57 * rebound);
                     heave += (i % 3 - 1) * .62 * pull + .94 * hit;
@@ -210,7 +240,8 @@ public final class HiveMotion {
                     sway += 1.24 * Math.sin(.18 * t) * tension;
                     depth += (1.67 * tug - .79) * tension - 1.25 * hit;
                     heave += .83 * pull - .74 * hit + .57 * tug * tension;
-                    jaw += .82 * tension;
+                    jaw += (.47 + .53 * tug) * tension;
+                    thrust = (.36 + .71 * (1 - tug)) * tension;
                     throat -= .33 * tension;
                     stroke(1, t, 49, 37);
                     stroke(-1, t, -43, -32);
@@ -220,6 +251,7 @@ public final class HiveMotion {
                     double inhale = smooth((t + 40) / 29) * smooth((9 - t) / 9);
                     for (int n = 0; n < 18; n++) valve[n] = Math.max(valve[n], pulse(t, 15 + n / 6 * 8, 16));
                     vent += inhale;
+                    bloom = Math.max(bloom, inhale);
                     double crouch = pulse(t + 16, 23, 14);
                     heave += -.94 * crouch + 1.89 * draw + .56 * hit;
                     nod += 20 * crouch - 15 * draw;
@@ -229,7 +261,8 @@ public final class HiveMotion {
                 }
                 case 11 -> {
                     double gate = smooth((t + 23) / 20) * smooth((41 - t) / 12);
-                    for (int n = 0; n < 3; n++) valve[n * 6 + (i == 0 ? 1 : 5)] = gate;
+                    doors[i == 0 ? 1 : 0] = smooth((t + 32) / 22) * smooth((35 - t) / 23);
+                    for (int n = 0; n < 3; n++) excite(n * 6 + (i == 0 ? 1 : 5), gate);
                     tilt += 16 * side * gate;
                     twist += side * (27 * draw - 19 * rebound);
                     sway += side * (1.17 * gate - .74 * hit);
@@ -239,9 +272,12 @@ public final class HiveMotion {
                 }
                 case 12 -> {
                     double gate = pulse(t, 18, 16);
-                    for (int n = 0; n < 3; n++) for (int k = 1; k <= 5; k++) if (k != 3) {
-                        int cell = ((n + i) % 3) * 6 + k;
-                        valve[cell] = Math.max(valve[cell], pulse(t - n * 1.3, 15, 17));
+                    // The rear triad precedes the front triad, in HiveFormation's row order.
+                    for (int n = 0; n < 6; n++) {
+                        int row = (n + i) % 3, col = n < 3 ? 2 : 1;
+                        double slit = pulse(t + 4 - n * 1.35, 12, 11);
+                        excite(row * 6 + col, slit);
+                        excite(row * 6 + 6 - col, slit);
                     }
                     heave += 1.14 * gate + .71 * hit - .61 * rebound;
                     twist += side * (29 * pull - 19 * rebound);
@@ -252,6 +288,9 @@ public final class HiveMotion {
                 }
                 case 13 -> {
                     muzzle(t);
+                    // Stroke forward with the five spines, seating the centre barb again at release.
+                    thrust = Math.max(thrust, pulse(t + 7, 10, 7));
+                    jaw += .76 * pulse(t + 7, 10, 7);
                     for (int n = 1; n < 3; n++) {
                         double open = smooth((t + 21) / 12) * smooth((8 - t) / 8);
                         excite(6 * n + 1, open);
@@ -272,6 +311,9 @@ public final class HiveMotion {
                     nod += -22 * draw + 17 * rebound;
                     heave += -1.02 * draw + 1.67 * rebound;
                     depth += -1.08 * draw + .85 * rebound;
+                    // The server's first locked port is at negative across, local +X.
+                    int barrel = (i & 1) == 0 ? 1 : 0;
+                    pump[barrel] = Math.max(pump[barrel], pulse(t, 12, 7));
                     excite(i % 2 == 0 ? 2 : 4, pulse(t, 8, 7));
                     stroke(-side, t + 3, 61, 28);
                 }
@@ -387,6 +429,30 @@ public final class HiveMotion {
         return inverse.translate(0, -BODY_Y, 0);
     }
 
+    /** A socket follows the matrix actually drawn, including the phase's extra chamber travel. */
+    public static boolean socket(EntityOldEcho queen, float partial, String bone, Vector3d point) {
+        return socket(BossPose.recent(queen, partial), bone, point);
+    }
+
+    /** Return the light of a shutter with its physical lamp position, even while the queen turns or banks. */
+    public static double lamp(EntityOldEcho queen, float partial, int row, int column, Vector3d point) {
+        BossPose pose = BossPose.recent(queen, partial);
+        String bone = LAMPS[row * 6 + column];
+        double radius = 5.06 - row * 1.16;
+        point.set(radius * X[column], row == 0 ? 12.22 : row == 1 ? 8.73 : 5.73, radius * Z[column]);
+        if (!socket(pose, bone, point)) return -1;
+        return HiveClock.clamp((pose.radiance("dc-08", bone) - .08) / .92);
+    }
+
+    private static boolean socket(BossPose pose, String bone, Vector3d point) {
+        if (pose == null) return false;
+        Matrix4d joint = pose.observerJoint(bone);
+        if (joint == null) return false;
+        joint.transformPosition(point)
+            .rotateY(toRadians(180 - pose.facing()));
+        return true;
+    }
+
     void apply(RigAsset rig, String name, String clip, double time, Matrix4d out, double hurt, double turn) {
         if (name.endsWith("__glow")) return;
         if (skill < 0 || skill == 0 && !"exposed".equals(clip)) rig.transform(out, name, clip, time);
@@ -394,7 +460,22 @@ public final class HiveMotion {
         if (name.startsWith("chamber_")) {
             int cell = cell(name, 8), column = cell % 6;
             double travel = (cell / 6 + 1) * pressure * .48 + 1.24 * valve[cell] + .43 * open;
-            out.translate(X[column] * travel, .25 * valve[cell], Z[column] * travel);
+            double height = .25 * valve[cell];
+            if (skill == 3) {
+                travel += .59 * compression;
+                height += (cell / 6 - 1) * .65 * compression;
+            }
+            if (skill == 11 && (cell == 13 || cell == 17)) {
+                // Lower a bay almost to the floor; shield bearers emerge under its outer lip.
+                double gate = doors[column == 1 ? 1 : 0];
+                out.translate(0, -2.42 * gate, -.49 * gate)
+                    .scale(1 + .93 * gate, 1 + .74 * gate, 1 + .69 * gate);
+                travel *= 1 - .49 * gate;
+            }
+            out.translate(
+                X[column] * travel,
+                height,
+                Z[column] * travel - (cell == 13 || cell == 17 ? .93 * thrust : 0));
         } else if (name.startsWith("gate_")) {
             int cell = cell(name, 5);
             double spread = Math.max(open, valve[cell]);
@@ -404,33 +485,49 @@ public final class HiveMotion {
             int n = name.charAt(6) - '0';
             double steam = .79 * vent + .36 * kick + .31 * open;
             out.translate((X[n] + X[(n + 1) % 6]) * steam * .36, steam, (Z[n] + Z[(n + 1) % 6]) * steam * .36);
-            if (skill == 5 || skill == HiveClock.CHORUS) out.translate(0, .86 * vent, 0)
-                .rotateZ(toRadians(-18 * vent));
+            int side = n < 3 ? 1 : -1;
+            double flare = doors[n < 3 ? 1 : 0] + bloom * (.81 + .36 * Math.cos(tick * .17 - n));
+            if (skill == 12) flare += .79 * valve[n % 3 * 6 + (side > 0 ? 1 : 5)];
+            out.translate(0, flare - .54 * compression, 0)
+                .rotateZ(toRadians(-side * 21 * flare));
         } else if (name.startsWith("corolla_")) {
             double a = (name.charAt(8) - '0' + .5) * Math.PI / 3;
             double radius = .62 * load + 1.03 * open + .14 * breath;
-            out.translate(Math.sin(a) * radius, Math.cos(a) * radius, -.31 * kick);
-            if (skill == 5 || skill == HiveClock.CHORUS) out.rotate(toRadians(28 * vent), -Math.cos(a), Math.sin(a), 0);
-        } else if (name.startsWith("veil_") && skill > 0 && skill != 6) {
+            double fan = bloom * (.86 + .21 * Math.cos(tick * .14 + a));
+            out.translate(Math.sin(a) * (radius + fan), Math.cos(a) * (radius + fan), -.31 * kick)
+                .rotate(toRadians(33 * fan), -Math.cos(a), Math.sin(a), 0);
+        } else if (name.startsWith("veil_") && skill > 0) {
             int row = name.charAt(name.length() - 1) - '0';
             int i = row + (name.charAt(5) == '-' ? 0 : 3);
             // The membrane and shell share a hinge. Only the free edge trails the reversal.
-            out.rotateX(toRadians(.28 * sweep[i] - .11 * fan[i]));
+            if (skill == 6) {
+                double t = tick - HiveClock.contact(6, i < 3 ? 1 : 0);
+                double drag = pulse(t - 8 - row * 2, 13, 14) - .49 * pulse(t - 22 - row, 6, 7);
+                out.rotateX(toRadians((11 - 2 * row) * drag));
+            } else out.rotateX(toRadians(.28 * sweep[i] - .11 * fan[i]));
         } else if (name.startsWith("dorsal_")) {
             out.rotateX(toRadians(-16 * vent + 9 * load + 12 * hurt));
-            if (skill == HiveClock.SPORE) out.scale(1 + .23 * load, 1 + .19 * load - .08 * kick, 1 + .21 * load);
-            if (skill == 14 || skill == 4) out.rotateX(toRadians(22 * load - 24 * kick))
-                .translate(0, .44 * load - .3 * kick, 0);
+            if (skill == HiveClock.SPORE) {
+                double fill = pump[name.endsWith("-1") ? 0 : 1];
+                out.translate(0, .84 * fill, .28 * fill)
+                    .scale(1 + .33 * fill, 1 + .19 * load - .08 * kick, 1 + .29 * fill);
+            }
+            if (skill == 14 || skill == 4) {
+                double draw = pump[name.endsWith("-1") ? 0 : 1];
+                out.translate(0, (skill == 14 ? 1.78 : 1.09) * draw - .31 * kick, 0)
+                    .rotateX(toRadians(-32 * draw + 17 * kick))
+                    .scale(1 + .17 * draw, 1 + .1 * draw, 1 + .17 * draw);
+            }
         } else if (name.startsWith("mandible_")) {
             int side = name.endsWith("-1") ? -1 : 1;
             out.rotateY(toRadians(-side * (32 * jaw + 8 * open + 13 * collapse)))
                 .rotateZ(toRadians(side * (12 * jaw + 5 * hurt)));
         } else switch (name) {
             case "body" -> body(out, turn);
-            case "launcher" -> out.translate(0, 0, throat + .24 * open);
+            case "launcher" -> out.translate(0, 0, throat + .24 * open - 1.29 * thrust);
             case "will_core" -> out.translate(0, .56 * load + .23 * breath + .89 * open, -.79 * open);
             case "will_inner" -> out.rotateZ(toRadians(39 * load - 17 * kick + 48 * open));
-            case "mask" -> out.translate(0, 1.77 * open + .31 * load, .34 * hurt - .61 * kick)
+            case "mask" -> out.translate(0, 1.77 * open + .31 * load + .78 * bloom, .34 * hurt - .61 * kick)
                 .rotateX(toRadians(9 * hurt + 10 * load - 8 * kick - .24 * nod))
                 .rotateY(toRadians(-.47 * twist));
             case "royal_heart" -> out.translate(0, 0, -pressure - 1.15 * open)
@@ -449,6 +546,9 @@ public final class HiveMotion {
         if (name.startsWith("lamp_")) {
             double flow = hive.valve[cell(name, 5)];
             power = .08 + .92 * flow;
+        } else if (name.startsWith("corolla_")) {
+            double wave = .65 + .35 * Math.cos(hive.tick * .26 - (name.charAt(8) - '0') * Math.PI / 3);
+            power = .13 + .45 * hive.load + .76 * hive.kick + .84 * hive.open + hive.bloom * wave;
         } else if (core) power = .25 + .14 * hive.breath + .75 * hive.open;
         else if (name.startsWith("elytron_")) {
             int row = name.charAt(name.indexOf("__") - 1) - '0';

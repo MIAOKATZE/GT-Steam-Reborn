@@ -11,6 +11,7 @@ import net.minecraft.world.WorldServer;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EncounterNetwork;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.SceneBossSignal;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.TileEntitySealedChest;
 
 /** The site remembers completed operations. Only the player holding the sample in place owns the continuous timer. */
@@ -104,6 +105,17 @@ public final class IndustrialAwakening {
         if (!held || !hive(site) || remaining(site, state) != 1) return contact = 0;
         if (++contact == CONTACT_TICKS) state.setInteger(STEP, total(site));
         return contact;
+    }
+
+    /** Reuse the same saved-deck target as the station hint. A teammate may have advanced the site this tick. */
+    public void objective(SceneBossSignal signal) {
+        if (signal.state != 0 || shown != signal.total - signal.remaining) return;
+        // Returning from an unloaded boss chunk after the last console still needs the rendezvous.
+        if (target == null) target = target(site, shown);
+        signal.targetX = target[0];
+        signal.targetY = target[1];
+        signal.targetZ = target[2];
+        signal.holdPercent = signal.remaining == 1 ? 100 * contact / CONTACT_TICKS : 0;
     }
 
     public void tick(EntityPlayerMP player) {

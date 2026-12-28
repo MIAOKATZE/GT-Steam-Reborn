@@ -204,35 +204,43 @@ public final class RoyalInk {
         double down = f(33, 40), fade = 1 - f(40, 52);
         if (fade <= 0) return;
         if (t > 33) light.pulse(GOLD, down * fade, 0, .23, 0, .31, 1.34 + 1.45 * down);
+        double rise = f(3, 31) * (1 - down), rebound = f(40, 51);
         int count = detail > 1 ? 26 : 63;
         for (int i = 0; i < count; i++) {
             double a = i * 2.4, r = (RoyalTechniques.ECHO - .27) * Math.sqrt((i + .5) / count);
             double x = r * Math.sin(a), z = r * Math.cos(a);
-            double h = (.55 + (i % 7) * .64) * f(3, 31) * (1 - down);
+            double h = (.55 + (i % 7) * .64) * rise + (1.6 + (i % 5) * .68) * rebound;
             light.beam(SPARK, i % 2 == 0 ? GOLD : PEARL, fade * .89, x, h * .72 + .1, z, x, h + .12, z, .16, .044);
         }
         for (int i = 0; i < 7; i++) {
             double a = i * TAU / 7, dx = Math.sin(a), dz = Math.cos(a);
             double outer = RoyalTechniques.ECHO - .06;
-            double r = (outer - .09) * (1 - f(7, 40));
-            light.beam(ARC, PEARL, fade, dx * r, .1, dz * r, outer * dx, .1, outer * dz, .19, .08);
+            double curl = f(7, 40), r = (outer - .09) * (1 - curl);
+            double bend = 1.54 * curl * (1 - down), mid = .5 * (r + outer);
+            double x = mid * dx + bend * dz, z = mid * dz - bend * dx;
+            light.beam(ARC, PEARL, fade, dx * r, .1, dz * r, x, .1 + bend, z, .19, .13);
+            light.beam(ARC, GOLD, fade, x, .1 + bend, z, outer * dx, .1, outer * dz, .13, .08);
         }
     }
 
     private void wind(TechniqueLight light) {
         if (t > 79) return;
         double strength = f(0, 24) * (1 - f(66, 79));
+        double roll = f(26, 44), gust = .015 * Math.max(0, t - 26) * roll;
         int n = detail > 1 ? 27 : 84;
         for (int i = 0; i < n; ++i) {
-            double q = i * .417 + t * (.008 + .002 * (i % 7));
-            double x = RoyalTechniques.PULSE_WIDTH * (.5 - (q - Math.floor(q)));
+            double q = i * .417 + t * (.004 + .001 * (i % 7)) + gust;
+            double u = q - Math.floor(q), x = RoyalTechniques.PULSE_WIDTH * (.5 - u);
+            double opacity = strength * Math.min(1, 10 * Math.min(u, 1 - u));
             double z = (RoyalTechniques.PULSE_DEPTH * .5 - .3) * Math.sin(i * 3.72),
                 y = .24 + 2.9 * Math.pow(Math.cos(1.3 * i), 2);
-            if ((i & 7) == 0) light.tube(ARC, VIOLET, strength * .6, x, y, z, x + .94, y, z, .12, 1.18);
-            else light.beam(ARC, i % 3 == 1 ? GOLD : PEARL, strength * .72, x, y, z, x + .94, y, z, .12, .015);
+            double tail = Math.min(.46 + 1.87 * roll, RoyalTechniques.PULSE_WIDTH * .5 - x);
+            double high = y + .42 * (1 - roll);
+            if ((i & 7) == 0) light.tube(ARC, VIOLET, opacity * .6, x, y, z, x + tail, high, z, .12, 1.18);
+            else light.beam(ARC, i % 3 == 1 ? GOLD : PEARL, opacity * .72, x, y, z, x + tail, high, z, .12, .015);
         }
         for (int i = 0; i < 5; i++) {
-            double q = t * .014 + i * .2, x = (RoyalTechniques.PULSE_WIDTH - 4) * (.5 - (q - Math.floor(q)));
+            double q = t * .007 + gust + i * .2, x = (RoyalTechniques.PULSE_WIDTH - 4) * (.5 - (q - Math.floor(q)));
             for (int sign = -1; sign <= 1; sign += 2) light.beam(
                 ARC,
                 VIOLET,
@@ -251,16 +259,23 @@ public final class RoyalInk {
     private void hem(TechniqueLight light) {
         if (t > 61) return;
         double strength = f(7, 25) * (1 - f(45, 61));
-        for (int i = 0; i < 40; i++) {
-            double a = TAU * i / 40 + .009 * t, r = 3.5 + (RoyalTechniques.REPEL - 3.62) * f(12, 41);
+        double wave = f(12, 41);
+        int count = detail > 1 ? 20 : 40;
+        for (int i = 0; i < count; i++) {
+            double a = TAU * i / count + .48 * wave;
+            double phase = i * .381966 + t * .027;
+            phase -= Math.floor(phase);
+            boolean crest = i % 4 == 0;
+            double r = 3.5 + (RoyalTechniques.REPEL - 3.62) * wave - (crest ? 0 : 2.6 * (1 - phase));
             double dx = Math.sin(a), dz = Math.cos(a);
-            if (i % 4 == 0) {
+            double h = .22 + (crest ? .86 : 1.43 * Math.sin(phase * Math.PI)) * wave;
+            if (crest) {
                 light.tube(
                     SPARK,
                     GOLD,
                     strength * .78,
                     dx * r,
-                    .51 + .41 * Math.cos(t * .093),
+                    h,
                     dz * r,
                     dx * (r - 1.6),
                     .19,
@@ -271,14 +286,14 @@ public final class RoyalInk {
             }
             light.beam(
                 SPARK,
-                VIOLET,
-                strength,
+                (i & 1) == 0 ? PEARL : VIOLET,
+                strength * Math.sin(phase * Math.PI),
                 dx * r,
-                .51 + .41 * Math.cos(t * .093),
+                h,
                 dz * r,
-                dx * (r - 1.6),
+                dx * (r - .89) - .76 * dz,
                 .19,
-                dz * (r - 1.6),
+                dz * (r - .89) + .76 * dx,
                 .24,
                 .084);
         }
@@ -316,13 +331,12 @@ public final class RoyalInk {
     }
 
     private void nails(TechniqueLight light) {
-        double last = RoyalTechniques.impact(EntitySilentKing.SKILL_SEAL, 6);
-        double chain = 1 - f(last + 10, last + 19);
-        if (chain <= 0) return;
         int slot = EntitySilentKing.SKILL_SEAL;
         for (int i = 0; i < 7; i++) {
             double contact = RoyalTechniques.impact(slot, i), dt = t - contact;
             if (!flight.locked(i) || t < RoyalTechniques.warning(slot, i)) continue;
+            double lift = RoyalFlight.nailRelease(i, t);
+            if (lift >= 1) continue;
             double x = flight.nailX(i), z = flight.nailZ(i), y = flight.nailY(i) + H;
             double dx = eye.x - x, dz = eye.z - z;
             double ground = nailVisibility(dx, eye.y, dz, y, y + .44);
@@ -346,6 +360,25 @@ public final class RoyalInk {
                         .28,
                         .044);
                 }
+                // One notch per tooth, just inside the fixed hit radius. Two locked marks can coexist.
+                if (detail < 2) {
+                    for (int j = 0; j <= i; ++j) {
+                        double a = (j - .5 * i) * .23;
+                        double u = Math.sin(a), v = Math.cos(a), outer = RoyalTechniques.NAIL - .16;
+                        light.beam(
+                            EDGE,
+                            GOLD,
+                            ground,
+                            x + u * (outer - .56),
+                            y + .04,
+                            z + v * (outer - .56),
+                            x + u * outer,
+                            y + .04,
+                            z + v * outer,
+                            .051,
+                            .18);
+                    }
+                }
                 double guide = nailVisibility(dx, eye.y, dz, y, y + 12) * (1 - f(contact - 6, contact));
                 light.tube(RAY, VIOLET, guide * .52, x, y, z, x, y + 12, z, .32, 1.63);
                 light.beam(EDGE, PEARL, guide, x, y, z, x, y + 12, z, .13, .038);
@@ -356,6 +389,13 @@ public final class RoyalInk {
                 tip(second, slot, i, t - duration * .5, range);
                 tip(third, slot, i, t - duration, range);
                 Vector3d head = first.p, mid = second.p, tail = third.p;
+                if (dt < -7) {
+                    // Lead from the moving finial to its own lock before the vertical plunge takes over.
+                    double near = segmentDistanceSquared(head, right.set(x, y, z));
+                    double thread = wheelVisibility(near) * f(contact - RoyalTechniques.LOCK, contact - 12)
+                        * (1 - f(contact - 10, contact - 7));
+                    light.beam(ARC, GOLD, .72 * thread, head.x, head.y, head.z, x, y, z, .23, .046);
+                }
                 double near = Math.min(segmentDistanceSquared(head, mid), segmentDistanceSquared(mid, tail));
                 double glow = (1 - f(contact, contact + 7)) * wheelVisibility(near);
                 if (glow > .01 && duration > .02) {
@@ -385,7 +425,15 @@ public final class RoyalInk {
                 }
             }
             if (dt < 0) continue;
-            double ember = chain * ground * (.43 + .13 * Math.cos(dt * .47));
+            if (lift > 0 && detail < 2) {
+                double alpha = Math.sin(lift * Math.PI) * .74 * nailVisibility(dx, eye.y, dz, y, y + 4.3);
+                for (int j = 0; j < 5; ++j) {
+                    double a = TAU * j / 5 + lift + i, h = y + (2.4 + .45 * j) * lift;
+                    double u = x + .58 * Math.sin(a), v = z + .58 * Math.cos(a);
+                    light.beam(SPARK, GOLD, alpha, u, h, v, u, h - .73 * lift, v, .12, .03);
+                }
+            }
+            double ember = (1 - lift) * ground * (.43 + .13 * Math.cos(dt * .47));
             arc(light, GOLD, ember, x, z, .72, 0, TAU, y + .018);
             // A low, dim thread connects spent pins. It never looks like another active damage strip.
             if (i > 0 && flight.locked(i - 1)) {
@@ -470,7 +518,7 @@ public final class RoyalInk {
     private void wheel(TechniqueLight light) {
         // Only the free wheel is in mark space. The initial salute and reattachment belong to the king's pose.
         if (t <= 42 || t >= 131) return;
-        double alpha = f(42, 50) * (1 - f(121, 131));
+        double alpha = f(42, 50) * (1 - .72 * f(96, 106)) * (1 - f(121, 131));
         for (int i = 0; i < 7; ++i) {
             double span = Math.min(t - 42, 2.45 + .26 * Math.sin(i * 2.4 + t * .11) + f(99, 118));
             tip(first, EntitySilentKing.SKILL_ORBIT, i, t, range);
@@ -483,7 +531,16 @@ public final class RoyalInk {
             if (first.opacity < .01) continue;
             // The mid point is a sample on the blade's swept path, not a Bezier control point.
             light.curve(ARC, AMBER, 1.12 * first.opacity, a.x, a.y, a.z, mid.x, mid.y, mid.z, b.x, b.y, b.z, .36, 2.22);
-            if (detail < 2) glint(light, first, i, second);
+            if (detail < 2) {
+                // Short inner glints follow the rotating shafts while the full outer rim leaves the amber wake.
+                right.set(a)
+                    .fma(-1.52, first.axis);
+                up.set(mid)
+                    .fma(-1.52, second.axis);
+                double inner = .79 * first.opacity * wheelVisibility(segmentDistanceSquared(right, up));
+                light.beam(SPARK, PEARL, inner, right.x, right.y, right.z, up.x, up.y, up.z, .18, .037);
+                glint(light, first, i, second);
+            }
         }
     }
 
@@ -536,6 +593,14 @@ public final class RoyalInk {
         double reach = .87 * rim + 2.57 * spread;
         double under = Math.max(.35, height - .56 * rim);
         double heat = f(53, 91) * (1 - spread) * (.53 + .35 * fall);
+        // The violet wake separates from the fixed crown. Keep it behind the descending sphere.
+        double plume = f(113, 122) * (1 - f(124, 130));
+        if (plume > .01) {
+            double high = RoyalSkillVisual.meteorHeight(t - 6) + 2.7;
+            double alpha = plume * nailVisibility(eye.x, eye.y, eye.z, height, high);
+            light.beam(RAY, IRIS, .83 * alpha, 0, height, 0, 0, high, 0, 2.43, .29);
+            light.beam(ARC, PEARL, .7 * alpha, 0, height, 0, 0, high, 0, .56, .046);
+        }
         for (int i = 0; i < 7; i++) {
             double angle = a + TAU * i / 7, next = angle + TAU / 7;
             double x = r * Math.sin(angle), y = 9.2 + r * Math.cos(angle) * Math.cos(.89);
@@ -625,7 +690,10 @@ public final class RoyalInk {
                 || sentries[i] < 0
                 || !(king.worldObj.getEntityByID(sentries[i]) instanceof EntityResidualOathguard g)
                 || !g.isEntityAlive()
-                || g.royalSeat() != i) continue;
+                || g.royalSeat() != i
+                || !king.getEncounterId()
+                    .equals(g.getEncounterId()))
+                continue;
             double u = g.lastTickPosX + (g.posX - g.lastTickPosX) * partial - king.posX;
             double v = g.lastTickPosZ + (g.posZ - g.lastTickPosZ) * partial - king.posZ;
             double y = g.lastTickPosY + (g.posY - g.lastTickPosY) * partial - king.posY;
@@ -646,6 +714,10 @@ public final class RoyalInk {
                 .034);
             double glow = unit(dt, -4, 3) * (1 - unit(dt, 3, 24));
             if (i % 7 == 0 && glow > .02) light.pulse(AMBER, .74 * glow, x, y + 1.4, z, .32, 2.54);
+            if (detail < 2 && glow > .02) {
+                double half = Math.copySign(.61 * glow, start);
+                light.beam(SPARK, GOLD, glow, x - half, y + 1, z, x + half, y + 1.76, z, .054, .19);
+            }
             light.beam(SPARK, PEARL, glow, x, y + .06, z, x, y + 1.2 + 3.27 * unit(dt, 0, 12), z, .19, .03);
         }
     }
@@ -768,11 +840,12 @@ public final class RoyalInk {
             a = b;
             b = swap;
         }
-        double turn = .63 + .37 * f(55, 84), theta = .11 * t;
+        double drift = f(54, 78), release = f(138, 154);
+        double turn = .63 + .37 * drift, theta = .11 * t + .77 * drift + .53 * release;
         double cy = Math.cos(turn), cz = -Math.sin(turn);
         for (int j = 0; j < 6; ++j) {
             double angle = TAU * j / 6 + theta;
-            double r = size * (1.88 + .08 * Math.sin(3 * angle + theta));
+            double r = size * (1.88 + .08 * Math.sin(3 * angle + theta)) + 1.96 * release;
             Vector3d head = first.p, mid = second.p, tail = third.p;
             double visibility = orbitPoint(first, center, size, cy, cz, angle, r);
             visibility = Math.min(visibility, orbitPoint(second, center, size, cy, cz, angle - .46, r));
@@ -797,7 +870,7 @@ public final class RoyalInk {
         if (detail > 1) return;
         for (int i = 0; i < 14; ++i) {
             double angle = i * 2.4 - theta * (1 + i % 4 * .08);
-            double r = 1.27 + .21 * (i % 12) + 1.17 * f(54, 80);
+            double r = 1.27 + .21 * (i % 12) + 1.17 * drift + 1.63 * release;
             orbit(
                 light,
                 center,

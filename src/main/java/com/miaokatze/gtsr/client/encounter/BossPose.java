@@ -28,7 +28,6 @@ import com.miaokatze.gtsr.common.dimension.prosperity.echo.HiveClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossVitality;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
-import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalTechniques;
 
 /** One articulated pose per live boss. No world, entity, texture or mesh is held by the value. */
 final class BossPose {
@@ -49,6 +48,7 @@ final class BossPose {
     private double last, start, blend, drive, recoil, hurt, fall, turn;
     private boolean changed;
     private float facing;
+    float glow = 1;
     FoundryMotion foundry;
     private HiveMotion hive;
     double guard;
@@ -68,6 +68,17 @@ final class BossPose {
             && echo.getSkillId() > 0) clip = BossRigMotion.industrialClip(true, echo.getSkillId());
         int contact = BossRigMotion.contact(code, skill);
         pose.begin(clip, now, tick, contact, facing);
+        if (entity instanceof EntitySilentKing king) {
+            pose.glow = ignition(
+                king.awaitingChallenge(),
+                king.getEncounterState() == EntitySilentKing.AWAKENING,
+                king.getVisualPhaseTicks() + partial,
+                EntitySilentKing.AWAKENING_TICKS);
+        } else if (entity instanceof EntityOldEcho echo && echo.getKind()
+            .isHeavy()) {
+                int stage = echo.getIndustrialBossStage();
+                pose.glow = ignition(stage == 0, stage == 1, echo.getRevivalTicks() + partial, 208);
+            } else pose.glow = 1;
         if (entity instanceof EntitySilentKing || "dc-02".equals(code) && FoundryMotion.nearEye(skill)) pose.view(
             RenderManager.renderPosX + ActiveRenderInfo.objectX
                 - entity.lastTickPosX
@@ -156,6 +167,11 @@ final class BossPose {
     void sampleHive(int skill, double tick, int phase, int voices, double exposure) {
         if (hive == null) hive = new HiveMotion();
         hive.sample(clip, skill, tick, phase, voices, exposure);
+    }
+
+    static float ignition(boolean dormant, boolean waking, double age, int duration) {
+        if (dormant) return 0;
+        return waking ? (float) BossRigMotion.smooth(age / duration * 1.6) : 1;
     }
 
     float radiance(String code, String bone) {
@@ -292,10 +308,13 @@ final class BossPose {
                 .rotateX(Math.toRadians(arm.palmPitch - 10));
             local.rotate(rotation.normalize());
         } else if (name.equals("judgement_1") || name.equals("judgement_-1")) {
+            // Cancel the palm roll. The pendant swings on its own hinge when the wrist turns.
+            double swing = .26 * arm.pitch + .07 * arm.palmRoll + 3 * command.mantle;
             local.rotate(
                 parentPivot.getNormalizedRotation(rotation)
                     .conjugate()
-                    .rotateZ(Math.toRadians(side * 16)));
+                    .rotateZ(Math.toRadians(side * (16 + swing)))
+                    .rotateX(Math.toRadians(.15 * arm.palmPitch)));
         } else if (name.equals("astrolabe_0") || name.equals("astrolabe_1")) {
             double angle = command.seal;
             if (command.slot != EntitySilentKing.SKILL_VERDICT) {
@@ -303,16 +322,25 @@ final class BossPose {
                 angle += rate * command.time;
             }
             local.rotateZ(Math.toRadians(name.endsWith("0") ? angle : -angle));
-        } else if (name.startsWith("robe_") && command.slot == EntitySilentKing.SKILL_SHOCK) {
-            local.rotateZ(side * .77 * command.mantle)
-                .rotateX(-.44 * command.mantle);
+        } else if (name.startsWith("robe_")) {
+            int layer = name.charAt(name.length() - 1) - '0';
+            double wave = command.time * .084 - layer * .53;
+            double throwOut = command.slot == EntitySilentKing.SKILL_SHOCK ? .77 * command.mantle : 0;
+            double fan = command.phase == 4 ? .12 + .018 * command.mantle : .04;
+            double drift = command.slot == EntitySilentKing.SKILL_PULSE ? .025 * command.lean : 0;
+            local.rotateZ(side * (throwOut + (fan + .064 * Math.sin(wave)) * command.spread) + drift)
+                .rotateX(-.57 * throwOut + .092 * Math.cos(wave) * command.spread);
         } else if (name.startsWith("pinion_") && !name.endsWith("__glow")) {
-            double unfold = BossRigMotion.smooth(command.time / 34)
-                * BossRigMotion.smooth((RoyalTechniques.length(command.slot) - command.time) / 45);
+            int feather = name.charAt(name.length() - 1) - '0';
             double wing = command.slot == EntitySilentKing.SKILL_VERDICT ? .05 * command.mantle
-                : command.slot == EntitySilentKing.SKILL_EDICT ? .24 * command.mantle : 0;
-            if (command.phase == 4) local.translate(side * 1.4 * unfold, 0, 1.52 * unfold);
-            local.rotateZ(side * (wing + .04 * Math.sin(command.time * .06)));
+                : command.slot == EntitySilentKing.SKILL_EDICT ? .24 * command.mantle : .077 * command.mantle;
+            if (command.phase == 4) local.translate(side * 1.4 * command.spread, 0, 1.52 * command.spread);
+            local
+                .rotateZ(
+                    side * (wing + (.07 * Math.sin(command.time * .06 - feather) + .034 * feather) * command.spread))
+                .rotateX(-.096 * feather * command.spread);
+        } else if (name.startsWith("vacuum_ring_")) {
+            local.rotateY((name.endsWith("0") ? 1 : -1) * (.83 * command.spread + .004 * command.seal));
         }
     }
 
@@ -333,8 +361,8 @@ final class BossPose {
         } else if (name.equals("head")) {
             local.rotateZYX(
                 Math.toRadians(throne.focus),
-                Math.toRadians(-4.2 * throne.focus),
-                Math.toRadians(-1.1 * throne.breath + 2.2 * throne.high - 4.5 * throne.strike + 3 * hurt));
+                Math.toRadians(-4.2 * throne.focus - 7 * throne.high),
+                Math.toRadians(-1.1 * throne.breath + 8.2 * throne.high - 11.5 * throne.strike + 3 * hurt));
         } else if (name.startsWith("shoulder_")) {
             double raise = .76 * Math.pow(arm, .8);
             local.translate(0, .29709 * raise, -.0699 * raise)
@@ -370,6 +398,12 @@ final class BossPose {
                 .rotateZ(Math.toRadians(side * swing))
                 .rotateX(Math.toRadians(9 * arm));
             local.rotate(rotation.normalize());
+        } else if (name.startsWith("robe_")) {
+            double lift = (.11 + .024 * (name.charAt(name.length() - 1) - '0')) * throne.high;
+            local.rotateZ(side * (lift - .083 * throne.strike))
+                .rotateX(-lift);
+        } else if (name.startsWith("astrolabe_") && !name.endsWith("__glow")) {
+            local.rotateZ((name.endsWith("0") ? 1 : -1) * (2.7 * throne.high + .63 * throne.strike));
         }
     }
 

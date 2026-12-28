@@ -14,10 +14,33 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
+import com.miaokatze.gtsr.common.commands.RuinLocateCommand;
 import com.miaokatze.gtsr.common.dimension.framework.GTSRBiomeAuthority.BiomeId;
+import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterData;
+import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterRollout;
+import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterSite;
 import com.miaokatze.gtsr.common.dimension.prosperity.ruins.RelicShapes.Kind;
 
 class FieldRuinsTest {
+
+    @Test
+    void smallRelicsNeverBecomeSavedOrSearchableSites() {
+        RemasterData data = new RemasterData();
+        for (Kind kind : Kind.values()) {
+            String id = kind.name()
+                .toLowerCase(java.util.Locale.ROOT);
+            assertFalse(RemasterRollout.isActive(id));
+            assertFalse(
+                RuinLocateCommand.names()
+                    .contains(id));
+            RemasterSite relic = new RemasterSite(id, 0, 37L, 8, 70, 8);
+            data.register(relic);
+            assertTrue(
+                data.inChunk(0, 0)
+                    .isEmpty());
+            assertFalse(data.isDirty());
+        }
+    }
 
     @Test
     void allLocalFormsAreReachableAndBelongToExactlyOneBiome() {

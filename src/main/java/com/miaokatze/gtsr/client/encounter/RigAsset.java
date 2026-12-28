@@ -467,6 +467,7 @@ public final class RigAsset {
                     drawGroup(group, part.getValue(), glow ? -1 : first);
                 }
             }
+            if (pose != null) BossRegalia.draw(code, pose, alpha);
         }
     }
 

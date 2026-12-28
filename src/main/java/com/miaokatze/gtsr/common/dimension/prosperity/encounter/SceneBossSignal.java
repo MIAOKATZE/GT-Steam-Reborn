@@ -46,6 +46,8 @@ public final class SceneBossSignal implements IMessage {
     public State condition = State.NORMAL;
     public int skill, secondary;
     public int dimension, kind, state, remaining, total, revivalTicks, entity = -1;
+    /** Optional industrial objective, sampled for this visitor only. Y = -1 leaves the original packet unchanged. */
+    public int targetX, targetY = -1, targetZ, holdPercent;
     public UUID player;
     public float health, maxHealth;
     public String site = "", code = "";
@@ -59,6 +61,7 @@ public final class SceneBossSignal implements IMessage {
             && condition != null
             && (skill == 0 || TechniqueSlots.book(kind, skill) > 0)
             && (secondary == 0 || TechniqueSlots.book(kind, secondary) > 0)
+            && validObjective()
             && state >= 0
             && state <= 3
             && total >= 0
@@ -82,10 +85,25 @@ public final class SceneBossSignal implements IMessage {
                 && maxHealth == (kind == COURT ? BossVitality.COURT : BossVitality.CAUSAL_OBSERVER));
     }
 
+    private boolean validObjective() {
+        if (targetY == -1) return holdPercent == 0;
+        if (state != 0 || targetY < 0
+            || targetY > 255
+            || Math.abs((long) targetX) > 30000000
+            || Math.abs((long) targetZ) > 30000000) return false;
+        if (kind == FOUNDRY && total == 3) return holdPercent == 0;
+        return kind == HIVE && total == 2
+            && holdPercent >= 0
+            && holdPercent < 100
+            && (remaining == 1 || holdPercent == 0);
+    }
+
     @Override
     public void fromBytes(ByteBuf b) {
         valid = false;
-        if (b.readableBytes() < 51 || b.readableBytes() > 251) return;
+        targetY = -1;
+        targetX = targetZ = holdPercent = 0;
+        if (b.readableBytes() < 51 || b.readableBytes() > 261) return;
         dimension = b.readInt();
         player = new UUID(b.readLong(), b.readLong());
         kind = b.readUnsignedByte();
@@ -110,10 +128,16 @@ public final class SceneBossSignal implements IMessage {
         b.readBytes(text);
         site = new String(text, StandardCharsets.US_ASCII);
         n = b.readUnsignedByte();
-        if (n > 8 || b.readableBytes() != n) return;
+        if (n > 8 || b.readableBytes() != n && b.readableBytes() != n + 10) return;
         text = new byte[n];
         b.readBytes(text);
         code = new String(text, StandardCharsets.US_ASCII);
+        if (b.isReadable()) {
+            targetX = b.readInt();
+            targetY = b.readUnsignedByte();
+            targetZ = b.readInt();
+            holdPercent = b.readUnsignedByte();
+        }
         valid = sane();
     }
 
@@ -140,6 +164,12 @@ public final class SceneBossSignal implements IMessage {
         text = code.getBytes(StandardCharsets.US_ASCII);
         b.writeByte(text.length);
         b.writeBytes(text);
+        if (targetY >= 0) {
+            b.writeInt(targetX);
+            b.writeByte(targetY);
+            b.writeInt(targetZ);
+            b.writeByte(holdPercent);
+        }
     }
 
     public float visibleHealth() {
@@ -162,7 +192,7 @@ public final class SceneBossSignal implements IMessage {
     /** Sentries are counted down. The pressure valves and samples are filled in as they are found. */
     public float sealProgress() {
         if (state != 0 || total == 0) return 0;
-        return (kind == KING ? remaining : total - remaining) / (float) total;
+        return (kind == KING ? remaining : total - remaining + holdPercent * .01F) / total;
     }
 
     /** A cleared site releases its music, even while its last title fades. */
@@ -183,7 +213,11 @@ public final class SceneBossSignal implements IMessage {
             && maxHealth == other.maxHealth
             && revivalTicks == other.revivalTicks
             && remaining == other.remaining
-            && total == other.total;
+            && total == other.total
+            && targetX == other.targetX
+            && targetY == other.targetY
+            && targetZ == other.targetZ
+            && holdPercent == other.holdPercent;
     }
 
     public int layers() {

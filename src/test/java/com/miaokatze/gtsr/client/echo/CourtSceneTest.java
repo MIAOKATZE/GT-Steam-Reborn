@@ -60,6 +60,7 @@ public class CourtSceneTest {
         final int skill;
         int vertices, wash, anchors;
         double highest, left, right, center, highMark, nearestRibbon, lip, curtain, crest, leading;
+        double nearLeft, nearRight;
 
         Light(int slot) {
             super(slot);
@@ -91,6 +92,8 @@ public class CourtSceneTest {
                     throw new AssertionError("Wave outside the moving band");
                 if (x <= 2) left = Math.max(left, y);
                 else right = Math.max(right, y);
+                if (x >= 1.5 && x <= 2) nearLeft = Math.max(nearLeft, y);
+                if (x >= 10 && x <= 10.5) nearRight = Math.max(nearRight, y);
             }
         }
     }
@@ -105,6 +108,7 @@ public class CourtSceneTest {
                 for (int t = CourtClock.end(slot); t >= 0; --t) {
                     mesh.vertices = mesh.wash = 0;
                     mesh.highest = mesh.left = mesh.right = mesh.highMark = 0;
+                    mesh.nearLeft = mesh.nearRight = 0;
                     mesh.center = 27 * CourtClock.progress(CourtClock.TIDE, 0, t);
                     mesh.emit(scene, t, detail > 0);
                     assertTrue(mesh.vertices % 4 == 0 && mesh.vertices <= 16384);
@@ -113,7 +117,10 @@ public class CourtSceneTest {
                         if (t >= CourtClock.contact(slot, i) - 1 && t <= CourtClock.through(slot, i))
                             assertTrue(mesh.wash >= 4, "Missing warning for C" + slot + " at " + t);
                     }
-                    if (slot == 15 && t >= 64 && t <= 108) assertTrue(mesh.left > 8 && mesh.right > 8);
+                    if (slot == CourtClock.TIDE && t >= 64 && t <= 108) {
+                        assertTrue(mesh.left > 8 && mesh.right > 8);
+                        assertTrue(mesh.nearLeft > 6.5 && mesh.nearRight > 6.5);
+                    }
                     if (slot == CourtClock.RAIN) {
                         if (t >= 58 && t <= 69 || t >= 80 && t <= 91) assertEquals(20, mesh.wash);
                         if (t == 73 || t == 95) assertTrue(mesh.highest > 24);
