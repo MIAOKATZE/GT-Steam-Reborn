@@ -4939,7 +4939,7 @@ gtsr.critical.ui.terminal.action.dismantle_waiting=已预约 · 等待交付
 
 # Critical damage highlighting
 gtsr.critical.highlight_damage=标记缺损30秒
-gtsr.critical.ui.highlight.hint=框选已知主结构缺损30秒，并继续接收本次有界扫描结果。先清空标记位置的占位，再由织机修复；强拆后手放同型号仍然无效。每批最多1024处，截断时先修此批再标记。手搭织机与真实仓口仍需手工维护。
+gtsr.critical.ui.highlight.hint=标记主结构缺损30秒，每批至多1024处。清空占位，由织机修复后再标。手搭织机和仓口需手动修复。
 gtsr.critical.ui.highlight.entry_hint=手持机器终端右击拟态织机，点“标记缺损”可查看缺损位置 30 秒。
 gtsr.critical.ui.highlight.unavailable=主结构建成或修复期间可标记缺损；请在拟态织机的施工概览操作。
 gtsr.critical.ui.highlight.started=已开启30秒缺损框选；先清空占位，再由织机修复，强拆后手放同型号无效。
