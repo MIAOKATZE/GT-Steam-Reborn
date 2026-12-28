@@ -3,8 +3,6 @@
 
 package com.miaokatze.gtsr.client.encounter;
 
-import java.util.List;
-
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.audio.SoundCategory;
 import net.minecraft.client.gui.Gui;
@@ -37,7 +35,6 @@ import cpw.mods.fml.common.gameevent.TickEvent;
 /** Local HUD/music owner. Never sets vanilla BossStatus or cancels another mod's overlay. */
 public final class EncounterClient extends Gui implements IResourceManagerReloadListener {
 
-    private EntitySilentKing target;
     private final BattleScore music = new BattleScore();
     private final EchoBossOverlay echoOverlay = new EchoBossOverlay();
 
@@ -112,23 +109,7 @@ public final class EncounterClient extends Gui implements IResourceManagerReload
         GravityView.tick(mc);
         GripInterpolation.tick(mc);
         BossSkillVisuals.tick();
-        target = null;
-        if (mc.theWorld != null && mc.thePlayer != null
-            && mc.theWorld.provider instanceof WorldProviderProsperityRuins) {
-            double distance = 55 * 55;
-            List<?> entities = mc.theWorld.loadedEntityList;
-            for (Object object : entities) {
-                if (!(object instanceof EntitySilentKing)) continue;
-                EntitySilentKing king = (EntitySilentKing) object;
-                int state = king.getEncounterState();
-                double d = mc.thePlayer.getDistanceSqToEntity(king);
-                if (!king.isDead && !king.awaitingChallenge() && state != EntitySilentKing.DEFEATED && d < distance) {
-                    target = king;
-                    distance = d;
-                }
-            }
-        }
-        RoyalCue.tick(mc, target);
+        RoyalCue.tick(mc, BossSkillVisuals.king(mc));
         var scene = EncounterSignals.scene();
         BattleCamera.tick(mc, scene);
         music.tick(mc, scene);
@@ -146,7 +127,8 @@ public final class EncounterClient extends Gui implements IResourceManagerReload
         Minecraft mc = Minecraft.getMinecraft();
         if (mc.theWorld == null || mc.thePlayer == null
             || !(mc.theWorld.provider instanceof WorldProviderProsperityRuins)) return;
-        if (target != null && !target.isDead && target.worldObj == mc.theWorld) {
+        EntitySilentKing target = BossSkillVisuals.king(mc);
+        if (target != null) {
             echoOverlay.drawKing(event, target);
             return;
         }
@@ -156,11 +138,16 @@ public final class EncounterClient extends Gui implements IResourceManagerReload
 
     @Override
     public void onResourceManagerReload(IResourceManager manager) {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc.func_152345_ab()) reset(mc);
+        else mc.func_152344_a(() -> reset(mc));
+    }
+
+    private void reset(Minecraft mc) {
         BattleCamera.clear();
         RoyalCue.clear();
         // Active grips are connection-bound simulation state. Reloading the texture atlas must not free the player.
-        music.reset(Minecraft.getMinecraft());
-        target = null;
+        music.reset(mc);
         BossSkillVisuals.clear();
     }
 }

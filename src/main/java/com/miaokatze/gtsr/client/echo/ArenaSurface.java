@@ -116,6 +116,7 @@ final class ArenaSurface {
         double offset = (sequence * 73L & 255) / 256D;
         int count = throne ? RIDGES.length : verdict ? 32 : tiles.length;
         int cap = verdict ? Math.min(tiles.length, ordinary >= 20 ? 8 : 4) : tiles.length;
+        double[] p = throne ? null : new double[2];
         candidate: for (int i = 0; i < count && probes < cap; i++) {
             double u = (i * .61803398875 + offset) % 1, noise = (i * .41421356 + offset) % 1;
             double v = .22 + i % 3 * .29 + .13 * noise;
@@ -140,7 +141,7 @@ final class ArenaSurface {
                         v = g.inner > 0 ? .07 + .18 * noise : .32 + .34 * noise;
                     }
                 }
-                double[] p = CombatEffectsClient.point(g, u, lane ? 2 * v - 1 : v);
+                CombatEffectsClient.point(g, u, lane ? 2 * v - 1 : v, p);
                 x = (int) Math.floor(p[0]);
                 z = (int) Math.floor(p[1]);
             }

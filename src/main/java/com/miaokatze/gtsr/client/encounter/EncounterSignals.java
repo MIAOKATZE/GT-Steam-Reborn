@@ -79,7 +79,8 @@ public final class EncounterSignals {
     }
 
     public static com.miaokatze.gtsr.common.dimension.prosperity.encounter.SceneBossSignal scene() {
-        if (audience == null || !audience.current()) {
+        if (audience == null) return null;
+        if (!audience.current()) {
             clear();
             return null;
         }
@@ -107,8 +108,9 @@ public final class EncounterSignals {
     }
 
     public static void tick() {
+        if (audience == null) return;
         Minecraft mc = Minecraft.getMinecraft();
-        if (audience == null || !audience.current()) {
+        if (!audience.current()) {
             clear();
             return;
         }

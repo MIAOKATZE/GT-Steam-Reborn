@@ -4,8 +4,11 @@
 package com.miaokatze.gtsr.client.encounter;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.WorldClient;
@@ -30,11 +33,34 @@ public final class CubeRuneParticle {
     private static final int MAX_CUBES = 512, TICK_BUDGET = 48;
     private static final List<CubeRuneParticle> particles = new ArrayList<>();
     private static final List<BodyRune> bodyRunes = new ArrayList<>();
+    private static final List<EntityOldEcho> cores = new ArrayList<>();
+    private static final List<EntityEncounterBase> buffed = new ArrayList<>();
+    private static final List<Integer> ringSizes = new ArrayList<>();
+    private static final double[] SAMPLE = new double[8];
+
+    // The end-of-tick boss scan owns this snapshot. Camera distance still belongs to the render pass.
+    static void clearTargets() {
+        cores.clear();
+        buffed.clear();
+        ringSizes.clear();
+    }
+
+    static void collect(EntityEncounterBase entity) {
+        EntityOldEcho body = bodySource(entity);
+        if (body != null && body.getKind() == EchoKind.DC08) cores.add(body);
+        if (entity.getHealth() <= 0 || entity.getActivePotionEffects()
+            .isEmpty()) return;
+        int buffs = positiveBuffMask(entity);
+        if (buffs != 0) {
+            buffed.add(entity);
+            ringSizes.add(4 + Integer.bitCount(buffs) * 2);
+        }
+    }
 
     private static final class BodyRune {
 
         final int entity, kind, mask, index;
-        final java.util.UUID source;
+        final UUID source;
         final boolean awakening;
         int age;
 
@@ -48,10 +74,10 @@ public final class CubeRuneParticle {
         }
     }
 
-    private static final java.util.Map<java.util.UUID, DeathBurst> deaths = new java.util.LinkedHashMap<>();
-    private static final java.util.Set<java.util.UUID> deathSeen = new java.util.HashSet<>();
-    private static final java.util.Map<java.util.UUID, SpawnRune> spawns = new java.util.LinkedHashMap<>();
-    private static final java.util.Set<java.util.UUID> spawnSeen = new java.util.HashSet<>();
+    private static final Map<UUID, DeathBurst> deaths = new java.util.LinkedHashMap<>();
+    private static final Map<UUID, Entity> deathSeen = new HashMap<>();
+    private static final Map<UUID, SpawnRune> spawns = new java.util.LinkedHashMap<>();
+    private static final Map<UUID, Entity> spawnSeen = new HashMap<>();
 
     private static final class DeathBurst {
 
@@ -79,7 +105,7 @@ public final class CubeRuneParticle {
     private static final class SpawnRune {
 
         final int entity;
-        final java.util.UUID source;
+        final UUID source;
         final long born;
 
         SpawnRune(Entity source, long time) {
@@ -129,6 +155,7 @@ public final class CubeRuneParticle {
         Minecraft mc = Minecraft.getMinecraft();
         emitted = 0;
         if (mc.theWorld != owner) {
+            clearTargets();
             particles.clear();
             bodyRunes.clear();
             deaths.clear();
@@ -138,13 +165,7 @@ public final class CubeRuneParticle {
             owner = mc.theWorld;
         }
         if (owner == null || mc.thePlayer == null || mc.isGamePaused()) return;
-        if (!particles.isEmpty()) {
-            Iterator<CubeRuneParticle> it = particles.iterator();
-            while (it.hasNext()) {
-                CubeRuneParticle c = it.next();
-                if (++c.age >= c.life) it.remove();
-            }
-        }
+        if (!particles.isEmpty()) particles.removeIf(c -> ++c.age >= c.life);
         if (!bodyRunes.isEmpty()) {
             Iterator<BodyRune> bodyIt = bodyRunes.iterator();
             while (bodyIt.hasNext()) {
@@ -157,13 +178,15 @@ public final class CubeRuneParticle {
             }
         }
         long now = owner.getTotalWorldTime();
-        boolean trackLoaded = !deathSeen.isEmpty() || !spawnSeen.isEmpty();
-        java.util.Set<java.util.UUID> loaded = trackLoaded ? new java.util.HashSet<>() : null;
+        // Check only the sources already marked. Never copy every loaded entity UUID just to retire a few marks.
+        if (!deathSeen.isEmpty()) deathSeen.values()
+            .removeIf(CubeRuneParticle::unloaded);
+        if (!spawnSeen.isEmpty()) spawnSeen.values()
+            .removeIf(CubeRuneParticle::unloaded);
         int bodyBudget = 6;
         for (Object object : owner.loadedEntityList) {
             if (!(object instanceof Entity)) continue;
             Entity e = (Entity) object;
-            if (loaded != null) loaded.add(e.getUniqueID());
             EntityOldEcho body = bodySource(e);
             if (body != null && bodyBudget > 0
                 && (body.getKind() != EchoKind.DC02 || body.foundryExposureTicks() > 0)
@@ -178,12 +201,11 @@ public final class CubeRuneParticle {
             }
             if (e instanceof ProsperityDeathVisual) {
                 ProsperityDeathVisual visual = (ProsperityDeathVisual) e;
-                if (visual.getDeathAnimationTicks() > 0 && !deathSeen.contains(e.getUniqueID())
+                if (visual.getDeathAnimationTicks() > 0 && !deathSeen.containsKey(e.getUniqueID())
                     && deaths.size() < 96
                     && mc.thePlayer.getDistanceSqToEntity(e) < 64 * 64) {
                     deaths.put(e.getUniqueID(), new DeathBurst(e, visual, now));
-                    deathSeen.add(e.getUniqueID());
-                    if (loaded != null) loaded.add(e.getUniqueID());
+                    deathSeen.put(e.getUniqueID(), e);
                 }
             }
             if (e instanceof EntityEncounterBase && !e.isDead
@@ -191,13 +213,12 @@ public final class CubeRuneParticle {
                 && e.ticksExisted < 60
                 && body == null
                 && !(e instanceof EntitySilentKing)
-                && !spawnSeen.contains(e.getUniqueID())
+                && !spawnSeen.containsKey(e.getUniqueID())
                 && (((EntityEncounterBase) e).getSpawnerTier() > 0 || positiveBuffMask((EntityEncounterBase) e) > 0)
                 && spawns.size() < 24
                 && mc.thePlayer.getDistanceSqToEntity(e) < 64 * 64) {
                 spawns.put(e.getUniqueID(), new SpawnRune(e, now));
-                spawnSeen.add(e.getUniqueID());
-                if (loaded != null) loaded.add(e.getUniqueID());
+                spawnSeen.put(e.getUniqueID(), e);
             }
             if (e instanceof com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoCombatProjectile) {
                 com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoCombatProjectile bolt = (com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoCombatProjectile) e;
@@ -224,10 +245,6 @@ public final class CubeRuneParticle {
                 if (now - burst.born >= BoundedDeathVisual.duration(burst.gold)) dead.remove();
             }
         }
-        if (loaded != null) {
-            if (!deathSeen.isEmpty()) deathSeen.retainAll(loaded);
-            if (!spawnSeen.isEmpty()) spawnSeen.retainAll(loaded);
-        }
         if (!spawns.isEmpty()) {
             Iterator<SpawnRune> births = spawns.values()
                 .iterator();
@@ -241,6 +258,10 @@ public final class CubeRuneParticle {
                     births.remove();
             }
         }
+    }
+
+    private static boolean unloaded(Entity entity) {
+        return owner.getEntityByID(entity.getEntityId()) != entity;
     }
 
     public static int positiveBuffMask(net.minecraft.entity.EntityLivingBase entity) {
@@ -279,6 +300,8 @@ public final class CubeRuneParticle {
     public void render(RenderWorldLastEvent event) {
         Minecraft mc = Minecraft.getMinecraft();
         if (owner == null || owner != mc.theWorld || mc.renderViewEntity == null) return;
+        if (particles.isEmpty() && bodyRunes
+            .isEmpty() && cores.isEmpty() && deaths.isEmpty() && spawns.isEmpty() && buffed.isEmpty()) return;
         Entity camera = mc.renderViewEntity;
         double partial = event.partialTicks;
         double ox = net.minecraft.client.renderer.entity.RenderManager.renderPosX,
@@ -315,9 +338,10 @@ public final class CubeRuneParticle {
                 if (source == null || !source.getUniqueID()
                     .equals(rune.source) || bodySource(source) == null) continue;
                 double age = rune.kind == 1 ? rune.age + partial : source.ticksExisted + partial;
-                double[] c = BossBodyRunes.sample(rune.kind, rune.mask, age, rune.index, rune.awakening);
                 BossPose pose = BossPose.recent(source, partial);
                 if (pose == null) continue;
+                double[] c = SAMPLE;
+                BossBodyRunes.sample(rune.kind, rune.mask, age, rune.index, rune.awakening, c);
                 pose.attach(rune.kind, c);
                 double yaw = pose.facing();
                 double angle = Math.toRadians(180 - yaw);
@@ -338,11 +362,9 @@ public final class CubeRuneParticle {
                     true);
             }
             int coreBudget = 3;
-            for (Object object : owner.loadedEntityList) {
-                if (!(object instanceof Entity) || coreBudget <= 0) continue;
-                EntityOldEcho source = bodySource((Entity) object);
-                if (source == null || camera.getDistanceSqToEntity(source) > 64 * 64) continue;
-                if (source.getKind() != EchoKind.DC08) continue;
+            for (EntityOldEcho source : cores) {
+                if (coreBudget <= 0) break;
+                if (source.isDead || camera.getDistanceSqToEntity(source) > 64 * 64) continue;
                 int mask = bodyMask(source);
                 boolean awake = source.getIndustrialBossStage() == 1;
                 BossPose pose = BossPose.recent(source, partial);
@@ -373,10 +395,12 @@ public final class CubeRuneParticle {
             int deathBudget = 384;
             double now = owner.getTotalWorldTime() + partial;
             for (DeathBurst burst : deaths.values()) {
+                if (deathBudget <= 0) break;
                 if (camera.getDistanceSq(burst.x, burst.y, burst.z) > 64 * 64) continue;
                 for (int i = 0; i < burst.count && deathBudget > 0; i++) {
-                    double[] c = BoundedDeathVisual
-                        .sample(burst.seed, i, now - burst.born, burst.width, burst.height, burst.gold);
+                    double[] c = SAMPLE;
+                    BoundedDeathVisual
+                        .sample(burst.seed, i, now - burst.born, burst.width, burst.height, burst.gold, c);
                     if (c[4] <= 0) continue;
                     FineRuneRenderer.voxel(
                         burst.x + c[0],
@@ -415,13 +439,11 @@ public final class CubeRuneParticle {
                 }
             }
             int runeBudget = 96;
-            for (Object object : owner.loadedEntityList) {
-                if (!(object instanceof EntityEncounterBase)) continue;
-                EntityEncounterBase e = (EntityEncounterBase) object;
-                int buffs = positiveBuffMask(e), tier = e.getSpawnerTier();
-                if (buffs == 0 || e.getHealth() <= 0 || e.isDead || camera.getDistanceSqToEntity(e) > 48 * 48) continue;
-                int count = Math.min(runeBudget, 4 + Integer.bitCount(buffs) * 2);
-                if (count <= 0) break;
+            for (int i = 0; i < buffed.size() && runeBudget > 0; i++) {
+                EntityEncounterBase e = buffed.get(i);
+                if (e.isDead || camera.getDistanceSqToEntity(e) > 48 * 48) continue;
+                int tier = e.getSpawnerTier();
+                int count = Math.min(runeBudget, ringSizes.get(i));
                 runeBudget -= count;
                 float[] color = TIERS[Math.max(0, Math.min(2, tier - 1))];
                 try (GlScope ring = new GlScope()) {

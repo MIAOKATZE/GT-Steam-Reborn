@@ -5,6 +5,7 @@ package com.miaokatze.gtsr.client.echo;
 
 import java.util.Iterator;
 import java.util.Map;
+import java.util.UUID;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.WorldClient;
@@ -17,6 +18,7 @@ import net.minecraftforge.common.MinecraftForge;
 
 import org.lwjgl.opengl.GL11;
 
+import com.github.bsideup.jabel.Desugar;
 import com.gtnewhorizon.gtnhlib.client.renderer.shader.ShaderProgram;
 import com.miaokatze.gtsr.client.echo.BossFieldMesh.Style;
 import com.miaokatze.gtsr.client.encounter.CubeRuneParticle;
@@ -48,13 +50,17 @@ import cpw.mods.fml.relauncher.SideOnly;
 public final class CombatEffectsClient
     implements CombatEffects.Receiver, net.minecraft.client.resources.IResourceManagerReloadListener {
 
-    private final Map<String, Visual> active = new java.util.LinkedHashMap<>();
+    @Desugar
+    private record CastKey(UUID source, int sequence) {}
+
+    private final Map<CastKey, Visual> active = new java.util.LinkedHashMap<>();
     private final BossFieldMesh mesh = new BossFieldMesh(this::floor);
     private final BlockMotionRenderer blocks = new BlockMotionRenderer();
     private int probesLeft = ArenaSurface.PROBES_PER_TICK;
     private WorldClient world;
     private ClientRecipientIdentity.Audience audience;
-    private final Map<java.util.UUID, Integer> latest = new java.util.LinkedHashMap<>();
+    private final Map<UUID, Integer> latest = new java.util.LinkedHashMap<>();
+    private final double[] particlePoint = new double[2];
     private static final java.util.List<BattlefieldLayer> LAYERS = new java.util.ArrayList<>();
     private final BattlefieldScenes scenery = new BattlefieldScenes();
     private static boolean registered;
@@ -302,13 +308,13 @@ public final class CombatEffectsClient
                 }
                 if (e instanceof EntitySilentKing && s.skill == EntitySilentKing.SKILL_VERDICT
                     && (s.sequence & 31) / 4 >= 5) return;
-                String key = s.source + ":" + s.sequence;
+                CastKey key = new CastKey(s.source, s.sequence);
                 Visual old = active.get(key);
                 Integer last = latest.get(s.source);
                 int serial = s.sequence / 32;
                 if (last != null && serial < last && (old == null || s.stage == 0)) return;
                 if (last == null || serial > last) {
-                    if (latest.size() >= 128 && !latest.containsKey(s.source)) latest.remove(
+                    if (latest.size() >= 128 && last == null) latest.remove(
                         latest.keySet()
                             .iterator()
                             .next());
@@ -322,12 +328,12 @@ public final class CombatEffectsClient
                 if (s.stage == 2 && s.duration == 0) {
                     if (old == null || !old.brake()) active.remove(key);
                 } else {
-                    if (active.size() >= 128 && !active.containsKey(key)) return;
+                    if (active.size() >= 128 && old == null) return;
                     if (s.stage == 0 && old != null && old.boss == Style.COURT) return;
+                    if (s.stage == 1 && old != null && old.signal.stage == 1) return;
                     Visual v = new Visual(s, e);
                     boolean slam = BossFieldMesh.throneSlam(v.boss, v.skill, s.sequence);
                     if (slam && s.stage == 0) return;
-                    if (s.stage == 1 && old != null && old.signal.stage == 1) return;
                     if (v.boss != null && s.stage == 1 && s.duration > 0) {
                         // A late tracker must not replay contact feedback from an earlier frame.
                         if (s.duration == v.duration
@@ -453,10 +459,8 @@ public final class CombatEffectsClient
                     : warning ? 2 : dust ? 4 >> mc.gameSettings.particleSetting : impact ? 6 : 1);
             for (int i = 0; i < count; i++) {
                 double u = ((v.signal.sequence * 7L + age * 3L + i * 11L) & 255) / 256D;
-                double[] pos = point(
-                    g,
-                    u,
-                    g.shape == CombatGeometry.LINE || g.shape == CombatGeometry.CHAIN ? .5 : .55);
+                double[] pos = particlePoint;
+                point(g, u, g.shape == CombatGeometry.LINE || g.shape == CombatGeometry.CHAIN ? .5 : .55, pos);
                 double y = CombatGeometry.groundY(world, pos[0], g.y + 2, pos[1]);
                 if (dust && (Math.abs(y - g.y) > 1 || mc.thePlayer.getDistanceSq(pos[0], y, pos[1]) < 4)) continue;
                 double angle = u * Math.PI * 2;
@@ -714,15 +718,18 @@ public final class CombatEffectsClient
         return tops[slot];
     }
 
-    static double[] point(CombatGeometry g, double u, double v) {
+    static void point(CombatGeometry g, double u, double v, double[] out) {
         if (g.shape == CombatGeometry.LINE || g.shape == CombatGeometry.CHAIN) {
             double dx = g.tx - g.x, dz = g.tz - g.z, len = Math.max(.001, Math.sqrt(dx * dx + dz * dz));
-            return new double[] { g.x + dx * u - dz / len * g.radius * v, g.z + dz * u + dx / len * g.radius * v };
+            out[0] = g.x + dx * u - dz / len * g.radius * v;
+            out[1] = g.z + dz * u + dx / len * g.radius * v;
+            return;
         }
         if (g.shape == CombatGeometry.CONE) u = Math.max(0, Math.min(1, u));
         double angle = g.shape == CombatGeometry.CONE ? Math.atan2(g.tz - g.z, g.tx - g.x) + (u - .5) * Math.PI / 2
             : u * Math.PI * 2;
         double radius = g.inner + (g.radius - g.inner) * v;
-        return new double[] { g.x + Math.cos(angle) * radius, g.z + Math.sin(angle) * radius };
+        out[0] = g.x + Math.cos(angle) * radius;
+        out[1] = g.z + Math.sin(angle) * radius;
     }
 }

@@ -27,14 +27,25 @@ public final class BoundedDeathVisual {
 
     /** Births occupy only twelve ticks; no corpse emits another endless stream. */
     public static double[] sample(long seed, int index, double age, double width, double height, boolean golden) {
+        double[] out = new double[5];
+        sample(seed, index, age, width, height, golden, out);
+        return out;
+    }
+
+    static void sample(long seed, int index, double age, double width, double height, boolean golden, double[] out) {
         int cluster = index / 3;
         double birth = unit(seed, cluster, 0) * 12, elapsed = age - birth, life = golden ? 40 : 24;
-        if (elapsed < 0 || elapsed >= life) return new double[] { 0, 0, 0, 0, 0 };
+        if (elapsed < 0 || elapsed >= life) {
+            java.util.Arrays.fill(out, 0, 5, 0);
+            return;
+        }
         double progress = elapsed / life, angle = unit(seed, cluster, 1) * Math.PI * 2;
         double size = .03 + unit(seed, index, 3) * Math.min(.085, .025 + width * .012);
         double radius = width * (.15 + unit(seed, cluster, 2) * .29) + progress * (.25 + Math.min(1, width * .12));
-        return new double[] { Math.cos(angle) * radius + (index % 3 - 1) * size * 1.5,
-            unit(seed, cluster, 4) * height + progress * (.3 + Math.min(1, height * .1)), Math.sin(angle) * radius,
-            size * (1 - .25 * progress), .34 * Math.min(1, elapsed / 5) * (1 - progress) };
+        out[0] = Math.cos(angle) * radius + (index % 3 - 1) * size * 1.5;
+        out[1] = unit(seed, cluster, 4) * height + progress * (.3 + Math.min(1, height * .1));
+        out[2] = Math.sin(angle) * radius;
+        out[3] = size * (1 - .25 * progress);
+        out[4] = .34 * Math.min(1, elapsed / 5) * (1 - progress);
     }
 }

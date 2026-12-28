@@ -14,8 +14,10 @@ import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.StatCollector;
 
+import com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRuins;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossReadout;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntityEncounterBase;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 
 /** Cast counters drive short particle bursts. The title reads the current action even between announcements. */
@@ -23,6 +25,7 @@ public final class BossSkillVisuals {
 
     private static WorldClient world;
     private static EntityOldEcho nearest;
+    private static EntitySilentKing nearestKing;
     private static final Map<UUID, Casts> casts = new HashMap<>();
 
     private static final class Casts {
@@ -41,8 +44,18 @@ public final class BossSkillVisuals {
 
     public static void clear() {
         world = null;
-        nearest = null;
+        clearTargets();
         casts.clear();
+    }
+
+    private static void clearTargets() {
+        nearest = null;
+        nearestKing = null;
+        CubeRuneParticle.clearTargets();
+    }
+
+    static EntitySilentKing king(Minecraft mc) {
+        return nearestKing != null && nearestKing.worldObj == mc.theWorld && !nearestKing.isDead ? nearestKing : null;
     }
 
     static EntityOldEcho nearest(Minecraft mc) {
@@ -60,16 +73,24 @@ public final class BossSkillVisuals {
             return;
         }
         if (mc.isGamePaused()) return;
-        nearest = null;
-        double closest = Double.MAX_VALUE;
+        clearTargets();
+        double closest = Double.MAX_VALUE, closestKing = 55 * 55;
         for (Casts c : casts.values()) c.seen = false;
         for (Object object : world.loadedEntityList) {
-            if (!(object instanceof Entity)) continue;
-            Entity e = (Entity) object;
+            if (!(object instanceof EntityEncounterBase e) || e.isDead) continue;
+            CubeRuneParticle.collect(e);
             boolean king = e instanceof EntitySilentKing;
-            if (!king && !(e instanceof EntityOldEcho) || !e.isEntityAlive()) continue;
+            if (!king && !(e instanceof EntityOldEcho)) continue;
             double distance = mc.thePlayer.getDistanceSqToEntity(e);
-            if (distance > 128 * 128) continue;
+            // The HUD also covers awakening, before the first active cast or site packet.
+            if (e instanceof EntitySilentKing candidate && distance < closestKing
+                && world.provider instanceof WorldProviderProsperityRuins
+                && !candidate.awaitingChallenge()
+                && candidate.getEncounterState() != EntitySilentKing.DEFEATED) {
+                nearestKing = candidate;
+                closestKing = distance;
+            }
+            if (!e.isEntityAlive() || distance > 128 * 128) continue;
             if (king) {
                 if (((EntitySilentKing) e).getEncounterState() != EntitySilentKing.ACTIVE) continue;
             } else {
