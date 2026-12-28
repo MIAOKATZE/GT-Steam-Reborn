@@ -80,8 +80,10 @@ final class WindArch {
         double face = smooth((width - foot) / (4D - 3D * lintel));
         double apron = 4D * smooth((width + 5D - foot) / 6D) * (1D - lintel);
         int rise = (int) Math.round(taper * (apron + face * (height + 3D * shoulder)));
-        // Lose thin lips at the mouth instead of sealing the tunnel with two blocks of talus.
-        return lintel > 0D && rise < 8 ? 0 : rise;
+        if (lintel == 0D) return rise;
+        // A tapered lip can hang entirely below its neighbour's ceiling. Give the whole span a
+        // common band of stone above the tallest opening and leave the outer mouth unobstructed.
+        return rise < 8 ? 0 : Math.max(height, rise);
     }
 
     int opening(int x, int z, int rise) {

@@ -92,21 +92,50 @@ class ProsperityLandformTest {
         for (int trial = 0; trial < 24; trial++) {
             int gx = rng.nextInt(1000) - 500, gz = rng.nextInt(1000) - 500;
             WindArch arch = new WindArch(rng.nextLong(), gx, gz);
-            int open = 0, highest = 0;
+            int[] roof = new int[160 * 160], gap = new int[roof.length];
+            int open = 0, highest = 0, first = -1;
             for (int i = 0; i < 160; i++) {
                 for (int j = 0; j < 160; j++) {
                     int x = gx * 160 + i, z = gz * 160 + j;
-                    int rise = arch.rise(x, z);
-                    if (i < 16 || j < 16 || i >= 144 || j >= 144) assertEquals(0, rise);
-                    int gap = arch.opening(x, z, rise);
-                    if (gap == 0) continue;
-                    assertTrue(gap >= 2 && gap + 5 <= rise);
-                    highest = Math.max(highest, gap);
+                    int p = i + j * 160;
+                    roof[p] = arch.rise(x, z);
+                    if (i < 16 || j < 16 || i >= 144 || j >= 144) assertEquals(0, roof[p]);
+                    gap[p] = arch.opening(x, z, roof[p]);
+                    if (gap[p] == 0) continue;
+                    assertTrue(gap[p] >= 2 && gap[p] + 5 <= roof[p]);
+                    highest = Math.max(highest, gap[p]);
+                    first = p;
                     open++;
                 }
             }
             assertTrue(open >= 80 && highest >= 10);
+            assertConnectedSpan(roof, gap, first, open);
         }
+    }
+
+    // Each roof column is one solid interval (gap, roof]. Face contact requires an overlapping Y.
+    private static void assertConnectedSpan(int[] roof, int[] gap, int first, int open) {
+        int[] step = { -1, 1, -160, 160 };
+        int[] queue = new int[open];
+        boolean[] seen = new boolean[roof.length];
+        boolean[] shoulder = new boolean[4];
+        int count = 1;
+        queue[0] = first;
+        seen[first] = true;
+        for (int i = 0; i < count; i++) {
+            int p = queue[i];
+            for (int d = 0; d < step.length; d++) {
+                int q = p + step[d];
+                if (seen[q] || Math.max(gap[p], gap[q]) >= Math.min(roof[p], roof[q])) continue;
+                if (gap[q] == 0) shoulder[d] = true;
+                else {
+                    seen[q] = true;
+                    queue[count++] = q;
+                }
+            }
+        }
+        assertEquals(open, count, "Detached stone at arch mouth");
+        assertTrue(shoulder[0] && shoulder[1] || shoulder[2] && shoulder[3], "Arch must meet both shoulders");
     }
 
     @Test
