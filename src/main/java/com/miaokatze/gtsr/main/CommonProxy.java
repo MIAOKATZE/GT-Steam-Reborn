@@ -375,7 +375,9 @@ public class CommonProxy {
         BlockLoader.registerSteamMachineBlocks();
         com.miaokatze.gtsr.common.dimension.prosperity.encounter.LifeDisintegrationPotion
             .register(Config.lifeDisintegrationPotionId);
-        com.miaokatze.gtsr.common.dimension.prosperity.encounter.LifeDisintegrationPotion.registerEvents();
+        com.miaokatze.gtsr.common.dimension.prosperity.encounter.ObservationTerminationPotion
+            .register(Config.observationTerminationPotionId);
+        com.miaokatze.gtsr.common.dimension.prosperity.encounter.PlayerHealthPotion.registerEvents();
         com.miaokatze.gtsr.common.weapons.PortableWeapons.init();
         CriticalFoundationMaterials.registerFluid();
         RecipeRegistration.registerNativeAssemblyLine("gtsr", GTSRRecipeLoader::registerNativeAssemblyLineRecipes);

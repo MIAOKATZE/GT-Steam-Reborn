@@ -22,6 +22,7 @@ import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.attributes.AttributeModifier;
 import net.minecraft.entity.ai.attributes.IAttributeInstance;
 import net.minecraft.entity.ai.attributes.RangedAttribute;
+import net.minecraft.entity.monster.EntityZombie;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.entity.player.PlayerCapabilities;
@@ -37,10 +38,12 @@ import net.minecraft.util.FoodStats;
 import net.minecraft.util.IChatComponent;
 import net.minecraft.world.EnumDifficulty;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldProviderSurface;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.storage.WorldInfo;
 import net.minecraftforge.common.ForgeHooks;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.EntityJoinWorldEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
@@ -78,8 +81,22 @@ public final class BossCombatContracts {
                     + type.getProtectionDomain()
                         .getCodeSource());
         LifeDisintegrationPotion potion = LifeDisintegrationPotion.register(31);
-        LifeDisintegrationPotion.registerEvents();
+        for (int invalid : new int[] { -1, potion.id, 256 }) {
+            try {
+                ObservationTerminationPotion.register(invalid);
+                throw new AssertionError("Accepted occupied or out-of-range potion ID " + invalid);
+            } catch (IllegalStateException expected) {
+                check(ObservationTerminationPotion.instance() == null, "rejected ID leaves no new potion");
+            }
+        }
+        ObservationTerminationPotion terminal = ObservationTerminationPotion.register(30);
+        PlayerHealthPotion.registerEvents();
         check(Potion.potionTypes[potion.id] == potion && potion.isBadEffect(), "registered real harmful Potion");
+        check(
+            Potion.potionTypes[terminal.id] == terminal && terminal.isBadEffect()
+                && "potion.gtsr.observationTermination".equals(terminal.getName())
+                && ObservationTerminationPotion.register(30) == terminal,
+            "independent harmful potion has a stable slot and name");
         timing();
         com.miaokatze.gtsr.common.dimension.prosperity.echo.EchoSquadContracts.verify();
         com.miaokatze.gtsr.common.dimension.prosperity.echo.EndgameCombatContracts.verify();
@@ -88,7 +105,7 @@ public final class BossCombatContracts {
         scopeAndDamage(potion);
         lifecycle(potion);
         rejectionAndAbsorption(potion);
-        eclipse(potion);
+        eclipse(terminal);
         LakeSourceContracts.verify();
         com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterAdmissionContracts.verify();
         System.out.println("BOSS CONTRACT PASS checks=" + checks() + " scope=isolated-patched-MC-no-game");
@@ -294,7 +311,7 @@ public final class BossCombatContracts {
         }
     }
 
-    private static void eclipse(LifeDisintegrationPotion potion) throws Exception {
+    private static void eclipse(ObservationTerminationPotion potion) throws Exception {
         EchoAttacker observer = (EchoAttacker) allocate(EchoAttacker.class);
         observer.kind = EchoKind.DO02;
         FixturePlayer target = player();
@@ -315,7 +332,8 @@ public final class BossCombatContracts {
             equal(1, victim.getMaxHealth(), "eclipse supersedes ordinary wound and gear");
             equal(1, victim.getHealth(), "surviving HP clamped on contact");
             PotionEffect effect = victim.getActivePotionEffect(potion);
-            check(effect.getAmplifier() == 1 && effect.getDuration() == 600, "thirty-second eclipse");
+            check(effect.getAmplifier() == 0 && effect.getDuration() == 600, "thirty-second eclipse");
+            check(victim.isPotionActive(LifeDisintegrationPotion.instance()), "ordinary wound remains active");
             health.applyModifier(modifier(4, 40, 0));
             victim.heal(10);
             equal(1, victim.getHealth(), "gear and healing cannot bypass eclipse");
@@ -323,6 +341,7 @@ public final class BossCombatContracts {
             tick(victim, 23);
             equal(1, victim.getMaxHealth(), "unequipping percentage gear keeps one HP ceiling");
             hit(victim, DamageSource.magic, .125F);
+            equal(1, victim.getMaxHealth(), "ordinary hit cannot reduce the eclipse ceiling");
             check(
                 effect == victim.getActivePotionEffect(potion) && effect.getDuration() == 577,
                 "ordinary wound cannot replace or refresh eclipse");
@@ -334,7 +353,10 @@ public final class BossCombatContracts {
                 health.func_111122_c()
                     .size(),
                 "one modifier across repeated contacts");
-            tick(victim, 599);
+            tick(victim, 60);
+            check(!victim.isPotionActive(LifeDisintegrationPotion.instance()), "ordinary wound expires separately");
+            equal(1, victim.getMaxHealth(), "ordinary expiry preserves eclipse");
+            tick(victim, 539);
             equal(1, victim.getMaxHealth(), "refresh lasts through tick 599");
             tick(victim, 1);
             equal(240, victim.getMaxHealth(), "tick 600 restores current equipment");
@@ -362,6 +384,7 @@ public final class BossCombatContracts {
 
         FixturePlayer original = player();
         BossCombatEffects.hitEclipse(observer, original, 5);
+        check(!original.isPotionActive(LifeDisintegrationPotion.instance()), "eclipse alone applies no other effect");
         tick(original, 24);
         NBTTagCompound saved = original.getActivePotionEffect(potion)
             .writeCustomPotionEffectToNBT(new NBTTagCompound());
@@ -378,6 +401,28 @@ public final class BossCombatContracts {
         equal(100, original.getMaxHealth(), "death clears eclipse");
         MinecraftForge.EVENT_BUS.post(new PlayerEvent.Clone(restored, original, true));
         equal(100, restored.getMaxHealth(), "respawn clears copied eclipse");
+        FixturePlayer cleansed = player();
+        hit(cleansed, DamageSource.magic, 3);
+        BossCombatEffects.hitEclipse(observer, cleansed, 8);
+        cleansed.removePotionEffect(potion.id);
+        equal(94, cleansed.getMaxHealth(), "removing eclipse reveals the ordinary snapshot");
+        equal(1, cleansed.getHealth(), "cleansing does not heal");
+        cleansed.heal(15);
+        BossCombatEffects.hitEclipse(observer, cleansed, 3);
+        cleansed.clearActivePotions();
+        equal(100, cleansed.getMaxHealth(), "clearing both removes the shared modifier");
+        equal(1, cleansed.getHealth(), "clearing both preserves surviving HP");
+        cleansed.getEntityAttribute(SharedMonsterAttributes.maxHealth)
+            .applyModifier(new AttributeModifier(PlayerHealthPotion.MODIFIER_ID, "orphan", -.99, 2));
+        MinecraftForge.EVENT_BUS.post(new EntityJoinWorldEvent(cleansed, cleansed.worldObj));
+        equal(100, cleansed.getMaxHealth(), "login discards stale modifier without a matching active effect");
+        set(World.class, cleansed.worldObj, "provider", new WorldProviderSurface());
+        EntityZombie zombie = new EntityZombie(cleansed.worldObj);
+        float baseline = zombie.getMaxHealth();
+        zombie.addPotionEffect(new PotionEffect(potion.id, 600));
+        potion.performEffect(zombie, 0);
+        equal(baseline, zombie.getMaxHealth(), "even a directly added effect cannot cap a non-player");
+        equal(baseline, zombie.getHealth(), "non-player health is intact");
     }
 
     private static boolean hit(FixturePlayer target, DamageSource source, float amount) throws Exception {

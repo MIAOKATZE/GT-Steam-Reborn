@@ -79,16 +79,18 @@ final class BossPose {
                 int stage = echo.getIndustrialBossStage();
                 pose.glow = ignition(stage == 0, stage == 1, echo.getRevivalTicks() + partial, 208);
             } else pose.glow = 1;
-        if (entity instanceof EntitySilentKing || "dc-02".equals(code) && FoundryMotion.nearEye(skill)) pose.view(
-            RenderManager.renderPosX + ActiveRenderInfo.objectX
-                - entity.lastTickPosX
-                - (entity.posX - entity.lastTickPosX) * partial,
-            RenderManager.renderPosY + ActiveRenderInfo.objectY
-                - entity.lastTickPosY
-                - (entity.posY - entity.lastTickPosY) * partial,
-            RenderManager.renderPosZ + ActiveRenderInfo.objectZ
-                - entity.lastTickPosZ
-                - (entity.posZ - entity.lastTickPosZ) * partial);
+        if (entity instanceof EntitySilentKing || "dc-02".equals(code) && FoundryMotion.nearEye(skill)
+            || "do-02".equals(code) && skill == ObserverClock.ECLIPSE)
+            pose.view(
+                RenderManager.renderPosX + ActiveRenderInfo.objectX
+                    - entity.lastTickPosX
+                    - (entity.posX - entity.lastTickPosX) * partial,
+                RenderManager.renderPosY + ActiveRenderInfo.objectY
+                    - entity.lastTickPosY
+                    - (entity.posY - entity.lastTickPosY) * partial,
+                RenderManager.renderPosZ + ActiveRenderInfo.objectZ
+                    - entity.lastTickPosZ
+                    - (entity.posZ - entity.lastTickPosZ) * partial);
         if (skill == EntitySilentKing.SKILL_THRONE && entity instanceof EntitySilentKing king) {
             pose.sampleThrone(king.getSkillTicks() + (double) partial);
         } else pose.throne = null;
@@ -557,6 +559,8 @@ final class BossPose {
     /** Called after this group's matrix and all its parents have been evaluated. */
     float opacity(String group) {
         if (foundry != null) return foundry.opacity(group);
+        if (eye != null && group.startsWith("shutter_"))
+            return eye.opacity(group.charAt(8) - '0', observerJoint(group), renderEye);
         if (command != null && RoyalFlight.detached(command.slot)) return crown.opacity(group);
         return 1;
     }

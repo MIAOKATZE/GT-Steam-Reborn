@@ -92,9 +92,10 @@ public final class BossCombatEffects {
         float after = target.getHealth();
         // Absorption, cancellation and invulnerability can accept a hit without costing any actual HP.
         if (isBoss(attacker) && !target.worldObj.isRemote && after < before && after > 0 && target.isEntityAlive()) {
-            LifeDisintegrationPotion potion = LifeDisintegrationPotion.instance();
-            if (potion == null) throw new IllegalStateException("Life disintegration potion was not registered");
-            potion.lock(target, impact == Impact.ECLIPSE);
+            PlayerHealthPotion potion = impact == Impact.ECLIPSE ? ObservationTerminationPotion.instance()
+                : LifeDisintegrationPotion.instance();
+            if (potion == null) throw new IllegalStateException("Missing boss wound potion for " + impact);
+            potion.lock(target);
         }
         return accepted;
     }

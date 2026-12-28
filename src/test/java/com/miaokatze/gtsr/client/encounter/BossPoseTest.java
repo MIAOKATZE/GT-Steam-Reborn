@@ -253,6 +253,13 @@ class BossPoseTest {
                 blade.transformPosition(tip)
                     .mul(-.3, .3, -.3)
                     .add(0, 6.25, 0);
+                pose.renderEye.set(base)
+                    .lerp(tip, .5)
+                    .add(0, -6.25, 0)
+                    .mul(-1, 1, -1);
+                assertEquals(0, pose.opacity("shutter_" + k), 1e-6);
+                pose.renderEye.y += 10;
+                assertEquals(1, pose.opacity("shutter_" + k), 1e-6);
                 double outer = t == 154 ? 30 : t == 134 ? 18 : 35 - (t - 60) * 22 / 52D;
                 assertEquals(1.5, base.y, 1e-6);
                 assertEquals(outer - .6, base.x * Math.sin(angle) + base.z * Math.cos(angle), 1e-6);

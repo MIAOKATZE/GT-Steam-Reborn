@@ -17,6 +17,7 @@ public class Config {
 
     /** Stable potion slot; server and client must use the same value. */
     public static int lifeDisintegrationPotionId = 240;
+    public static int observationTerminationPotionId = 241;
 
     /** Reduce decorative 2D UI animation; authoritative construction and recipe information remain visible. */
     public static boolean criticalUiReducedMotion = false;
@@ -333,6 +334,13 @@ public class Config {
             lifeDisintegrationPotionId,
             "Life disintegration potion ID (0..255). Must be unused and identical on server and client; restart required.")
             .getInt(lifeDisintegrationPotionId);
+        observationTerminationPotionId = configuration
+            .get(
+                "potion",
+                "observationTerminationId",
+                observationTerminationPotionId,
+                "Observation Termination potion ID (0..255). Use an unused slot matching both sides and restart.")
+            .getInt(observationTerminationPotionId);
 
         machineVisualQuality = configuration.getString(
             "machineVisualQuality",

@@ -20,6 +20,7 @@ import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.common.MinecraftForge;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.LifeDisintegrationPotion;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ObservationTerminationPotion;
 import com.miaokatze.gtsr.main.GTSteamReborn;
 
 import cpw.mods.fml.common.eventhandler.EventPriority;
@@ -50,7 +51,9 @@ public final class LifeDisintegrationHud implements IResourceManagerReloadListen
         if (event.type != RenderGameOverlayEvent.ElementType.HEALTH) return;
         Minecraft mc = Minecraft.getMinecraft();
         LifeDisintegrationPotion potion = LifeDisintegrationPotion.instance();
-        if (potion == null || mc.thePlayer == null || !mc.thePlayer.isPotionActive(potion.id)) return;
+        ObservationTerminationPotion terminal = ObservationTerminationPotion.instance();
+        if (mc.thePlayer == null || !((potion != null && mc.thePlayer.isPotionActive(potion.id))
+            || (terminal != null && mc.thePlayer.isPotionActive(terminal.id)))) return;
         if (atlas == null && !failed) loadAtlas(mc);
         if (atlas != null) {
             // GuiIngameForge binds icons immediately before its HEALTH Pre event.

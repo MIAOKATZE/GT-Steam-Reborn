@@ -18,6 +18,7 @@ import static com.miaokatze.gtsr.client.encounter.TechniqueLight.RAY;
 import static com.miaokatze.gtsr.client.encounter.TechniqueLight.SPARK;
 import static java.lang.Math.toRadians;
 
+import net.minecraft.client.renderer.ActiveRenderInfo;
 import net.minecraft.client.renderer.Tessellator;
 
 import org.joml.Vector3d;
@@ -72,7 +73,11 @@ final class ObserverFields {
         if (id == ObserverClock.VOLLEY || id == ObserverClock.ECLIPSE) {
             b.startDrawingQuads();
             if (id == ObserverClock.VOLLEY) volley(null, eye, g, t, angle);
-            else ObserverEclipse.steel(t);
+            else {
+                double dx = ox + ActiveRenderInfo.objectX - g.x, dz = oz + ActiveRenderInfo.objectZ - g.z;
+                double cs = Math.cos(angle), sn = Math.sin(angle);
+                ObserverEclipse.steel(t, dx * cs - dz * sn, oy + ActiveRenderInfo.objectY - g.y, dx * sn + dz * cs);
+            }
             b.draw();
         }
         try (TechniqueLight light = TechniqueLight.begin(t)) {

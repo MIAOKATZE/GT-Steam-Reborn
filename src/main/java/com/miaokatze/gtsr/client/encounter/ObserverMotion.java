@@ -406,6 +406,23 @@ final class ObserverMotion {
         blades.align(parent, out, detach, .245 / modelScale);
     }
 
+    /** Fade the one shutter crossing the camera, including its glow. Use both ends of the posed blade. */
+    float opacity(int index, Matrix4d world, Vector3d view) {
+        if (action != ObserverClock.ECLIPSE || world == null) return 1;
+        double a = index * Math.PI / 4;
+        double x = Math.sin(a), y = Math.cos(a);
+        Vector3d base = world.transformPosition(blades.target.set(14.35 * x, 20 + 14.35 * y, -9.83))
+            .mul(modelScale);
+        Vector3d edge = world.transformDirection(blades.targetTemp.set(10.2 * x, 10.2 * y, 0))
+            .mul(modelScale);
+        double along = clamp((view.dot(edge) - base.dot(edge)) / Math.max(1e-8, edge.lengthSquared()));
+        return (float) ObserverGlass.smooth(
+            base.fma(along, edge)
+                .distance(view),
+            1.55,
+            4.5);
+    }
+
     private void eclipse(int index, Matrix4d parent, Matrix4d out) {
         double go = smooth((frame - 13 - 1.8 * index) / (41 - 1.8 * index))
             * smooth((165 + index - frame) / (11 + index));

@@ -169,7 +169,7 @@ final class ObserverEclipse {
     }
 
     /** Fold each sector into a long black face, a raised red spine and a white-hot bevel at floor level. */
-    static void steel(double t) {
+    static void steel(double t, double eyeX, double eyeY, double eyeZ) {
         double fade = metal(t), path = guide(t);
         if (fade + path <= 0) {
             for (int beat = 1; beat <= 2; beat++)
@@ -182,6 +182,13 @@ final class ObserverEclipse {
             if (path > 0) corridor(blade, inner, path);
             if (fade <= 0) continue;
             double axis = blade * TAU / 8;
+            // Keep the two low cutting edges legible when the player is inside this blade's raised back.
+            double across = eyeX * Math.cos(axis) - eyeZ * Math.sin(axis);
+            double along = eyeX * Math.sin(axis) + eyeZ * Math.cos(axis);
+            double near = Math.max(0, Math.abs(across) - outer * Math.sin(HALF));
+            double end = Math.max(0, Math.max(inner - along, along - outer));
+            double height = Math.max(0, eyeY - 3);
+            double body = fade * smooth(near * near + end * end + height * height, 1, 25);
             double x = Math.sin(axis - HALF), z = Math.cos(axis - HALF);
             for (int j = -8; j < 8; j++) {
                 double a = axis + HALF * (j + 1) / 8;
@@ -190,15 +197,15 @@ final class ObserverEclipse {
                 double p = .39 + h * .31 * rise, q = .39 + k * .31 * rise;
                 boolean lit = (j < 0 ? -j - 1 : j) % 4 < 2;
                 double gleam = smooth(Math.abs(Math.abs(j + .5) - sweep), 1.7, 0);
-                color(lit ? 0x970027 : 0x5e0b2a, .91 * fade);
+                color(lit ? 0x970027 : 0x5e0b2a, .79 * body);
                 fold(x, z, u, v, outer, .28, .28, outer - 1, h, k);
                 // A broken plane in the black steel catches the moving reflection on both flanks.
-                color(lit ? 0x261c3b : 0x120e22, .94 * fade);
+                color(lit ? 0x261c3b : 0x120e22, .66 * body);
                 fold(x, z, u, v, outer - 1, h, k, inner + 4.1, p, q);
-                color(lit ? 0x6a2448 : 0x371731, .94 * fade);
+                color(lit ? 0x6a2448 : 0x371731, .72 * body);
                 fold(x, z, u, v, inner + 4.1, p, q, inner + 1.4, .66, .66);
                 if (gleam > .002) {
-                    color(0xffbfa4, gleam * fade * .62);
+                    color(0xffbfa4, gleam * body * .62);
                     fold(x, z, u, v, inner + 4.1, p, q, inner + 3.83, .9 * p + .066, .9 * q + .066);
                 }
                 color(0xec1749, .88 * fade);
