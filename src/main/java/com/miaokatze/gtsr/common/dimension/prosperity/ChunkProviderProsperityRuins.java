@@ -76,6 +76,7 @@ public class ChunkProviderProsperityRuins extends GTSRChunkProviderBase {
         final long worldSeed = this.worldObj.getSeed();
         final int baseX = chunkX * 16;
         final int baseZ = chunkZ * 16;
+        final WindArch arch = WindArch.at(worldSeed, baseX, baseZ);
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
                 final int column = x << 12 | z << 8;
@@ -86,6 +87,12 @@ public class ChunkProviderProsperityRuins extends GTSRChunkProviderBase {
                 }
                 for (int y = bedrockTop + 1; y <= height; y++) {
                     blocks[column | y] = Blocks.stone;
+                }
+                if (arch != null) {
+                    int rise = arch.rise(baseX + x, baseZ + z);
+                    int gap = arch.opening(baseX + x, baseZ + z, rise);
+                    int floor = height - rise;
+                    for (int y = floor + 1; y <= floor + gap; y++) blocks[column | y] = null;
                 }
             }
         }
@@ -974,6 +981,11 @@ public class ChunkProviderProsperityRuins extends GTSRChunkProviderBase {
             return water > h[other] && floor >= water && floor - water <= 1;
         }
 
+        // poolOfPair takes the lowest anchor, rounds down and adds one. Water stops one below it.
+        private static final double MAX_SWAMP_WATER = GTSRVoronoiRiverField.styleForRosterIndex(3).bedTarget
+            + GTSRVoronoiRiverField.POOL_ANCHOR_OFFSET
+            + GTSRVoronoiRiverField.POOL_ANCHOR_AMP;
+
         SwampFieldGrid(long worldSeed, int regionX, int regionZ) {
             this.originX = regionX;
             this.originZ = regionZ;
@@ -985,49 +997,27 @@ public class ChunkProviderProsperityRuins extends GTSRChunkProviderBase {
                     final int x = regionX - SWAMP_FIELD_MARGIN + lx;
                     final int z = regionZ - SWAMP_FIELD_MARGIN + lz;
                     final int tier = ProsperityTerrainProfile.chainRosterIndexAt(worldSeed, x >> 2, z >> 2);
-                    final int pRaw = GTSRVoronoiRiverField.poolLevelAt(worldSeed, x, z, tier);
                     final int hv = ProsperityTerrainProfile.heightAt(worldSeed, x, z);
                     this.h[i] = hv;
                     top[i] = -1;
-                    fixed[i] = -1;
-                    this.st[i] = 0;
-                    final boolean sub = GTSRVoronoiRiverField.submergedAt(hv, pRaw);
-                    // ═══ v1.20.52 P29 C 片 C2：湖平面压力域门 ═══ 平面域（lake ≤ SHORE+JITTER，
-                    // 含抖动滩缘整环）内不建沼泽 nominal/档位（st 归 NONE 桶、nominal 留 −1）——
-                    // 湖滩沼泽水网的 roster 门根因腿收口（p29-r §2.3-3/4）。门放 heightAt 之后
-                    // （LAKE_MEMO 已热，+1 次 memo get/列）；域外（门=1）逐位同。湖 fixed=67 腿
-                    // （下方巨湖水腿，不在本 if 内）不动——湖自身水面照常；fillSwampPools 主体
-                    // 读场零改动。
-                    if (tier == 3 && TerrainVariants.lakePlaneTerrainAllowedAt(worldSeed, x, z) > 0.0D) {
-                        final int t = sub ? TerrainVariants.swampTierAt(worldSeed, x, z, 3) : 0;
-                        this.st[i] = (byte) t;
-                        // [v1.20.53 P30 II-AB 瀑布退役] 原 P27 §redirect2 潭心潭面钳低腿与 P28 ③B
-                        // 高水台腿（潭心深水 min(p−2, FLOOR) / 潭缘环名义水位 p−1+2×避让×入流门）整段
-                        // 删除——nominal 只剩三档/微池名义水位 poolLevelAt−1 原式，pool 段位表无消费者。
-                        // A3 边缘门：三档腿经 swampTierAt 的 SWG_TIER 槽已乘连续边缘门（v1.20.53
-                        // P30 II-AB 由 coarse Chebyshev 布尔阶梯连续化——TerrainVariants.swampGates
-                        // 单点分流，两侧同一真值）；微池腿显式乘同门 ≥ 0.5（= TV TIER_MIN 中点口径；
-                        // O1a：微池比较式并入 RVF swampPoolWaterAt 单一出口；三档腿用已求出的档位值
-                        // t 比较（一次求值），不并入 swampTieredAt 布尔出口）。
-                        if (sub && TerrainVariants.swampInteriorGateAt(worldSeed, x, z) >= 0.5D
-                            && (t != TerrainVariants.SWAMP_TIER_NONE
-                                || GTSRVoronoiRiverField.swampPoolWaterAt(worldSeed, x, z, 3))) {
-                            top[i] = pRaw - 1;
-                        }
+                    boolean lake = hv < ProsperityTerrainProfile.SEA_LEVEL
+                        && GTSRVoronoiRiverField.lakeAt(worldSeed, x, z) < GTSRVoronoiRiverField.LAKE_SHORE;
+                    fixed[i] = lake ? ProsperityTerrainProfile.SEA_LEVEL - 1 : -1;
+                    boolean river = GTSRVoronoiRiverField.wetAt(worldSeed, x, z, tier);
+                    boolean swamp = tier == 3 && hv < MAX_SWAMP_WATER
+                        && TerrainVariants.lakePlaneTerrainAllowedAt(worldSeed, x, z) > 0D;
+                    if (!swamp && !river) continue;
+                    int pool = GTSRVoronoiRiverField.poolLevelAt(worldSeed, x, z, tier);
+                    if (!GTSRVoronoiRiverField.submergedAt(hv, pool)) continue;
+                    if (river) fixed[i] = Math.max(fixed[i], pool - 1);
+                    if (!swamp) continue;
+                    int t = TerrainVariants.swampTierAt(worldSeed, x, z, 3);
+                    this.st[i] = (byte) t;
+                    if (TerrainVariants.swampInteriorGateAt(worldSeed, x, z) >= .5D
+                        && (t != TerrainVariants.SWAMP_TIER_NONE
+                            || GTSRVoronoiRiverField.swampPoolWaterAt(worldSeed, x, z, 3))) {
+                        top[i] = pool - 1;
                     }
-                    // 河/主干水腿（A1a 新门）：P23 R1（批2 S2）起 wetAt 恒 false——本腿成为死路径
-                    // （保留不删，S6 收口登记）；fixed 水面只剩巨湖一腿（原第二腿"残潭"随 P25 D7 退役）。
-                    if (sub && GTSRVoronoiRiverField.wetAt(worldSeed, x, z, tier)) {
-                        fixed[i] = pRaw - 1;
-                    }
-                    if (GTSRVoronoiRiverField.lakeAt(worldSeed, x, z) < GTSRVoronoiRiverField.LAKE_SHORE
-                        && hv < ProsperityTerrainProfile.SEA_LEVEL) {
-                        fixed[i] = Math.max(fixed[i], ProsperityTerrainProfile.SEA_LEVEL - 1); // 巨湖水
-                    }
-                    // [P25 D7 残潭退役] 原"残潭（A1b）"fixed 腿（swampRiverPoolColumnAt ⇒ fixed =
-                    // p + SWAMP_RIVER_POOL_FILL_TOP）已摘除：S1 同批删除 RVF swampRiverPoolAt 族，
-                    // 本场对其零消费；沼泽侧 fixed 水面由 nominal 的三档/微池两腿（swampTierAt /
-                    // swampPoolWaterAt）独占。
                 }
             }
             ProsperityTerrainProfile.settleWater(w, h, top, fixed);

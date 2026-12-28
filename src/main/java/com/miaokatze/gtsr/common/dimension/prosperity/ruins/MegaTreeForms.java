@@ -52,13 +52,15 @@ final class MegaTreeForms {
         ProsperityTree tree = new ProsperityTree(world, rand, x, y, z, radius, height, form == MEGA_BAYOU);
         int phase = rand.nextInt(8);
         if (form == MEGA_GREATOAK) {
-            // Split the trunk into high arms with a lower, outward fork.
+            // Turn the leader away from the first fork so the crown spans both sides of the trunk.
+            tree.lean(phase + 4, height / 2);
             for (int d = 0; d < 8; d += 2) {
                 buttress(tree, d, height / 3 + rand.nextInt(6), 2 + rand.nextInt(3));
             }
-            tree.branch(phase + 3, height / 2, 5, 3, 2, 2, 0);
-            tree.branch(phase, 2 * height / 3, 4, 3, 3, 2, 0);
-            tree.umbrella(phase + 2, 5 + rand.nextInt(3), 4, 3, 0);
+            tree.branch(phase, height / 2 - 2, 5, 4, 2, 2, 0);
+            tree.branch(phase + 3, height / 2, 4, 5, 3, 2, 0);
+            tree.branch(phase + 6, 2 * height / 3, 4, 3, 3, 2, 0);
+            tree.umbrella(phase + 1, 4 + rand.nextInt(2), 4, 3, 0);
         } else if (form == MEGA_REDWOOD) {
             // Individually grounded, tapering columns fit sloped terrain without clearing a nine-wide cube.
             for (int d = 0; d < 8; d++) {
@@ -72,12 +74,14 @@ final class MegaTreeForms {
             tree.spire(whorls, 3);
         } else {
             int bank = ProsperityTree.shore(world, x, y, z, phase);
+            tree.lean(bank < 0 ? phase : bank, height / 3);
             for (int d = 0; d < 8; d += 2) {
                 buttress(tree, d, 4 + rand.nextInt(3), 2 + rand.nextInt(2));
                 if (d == bank || rand.nextBoolean()) tree.root(3 * ProsperityTree.DX[d], 3 * ProsperityTree.DZ[d], 1);
             }
             tree.branch(bank < 0 ? phase + 3 : bank, height / 2, 4, 2, 2, 1, 2);
             tree.branch(bank < 0 ? phase : bank + 3, height - 7, 4, 1, 2, 1, 4);
+            tree.branch(bank < 0 ? phase + 5 : bank + 6, height - 8, 4, 3, 2, 1, 4);
             tree.umbrella(bank < 0 ? phase : bank, 5 + rand.nextInt(3), 4, 3, 5);
         }
         return tree.plant(builder, log, leaves);

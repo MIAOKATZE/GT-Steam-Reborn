@@ -1109,6 +1109,22 @@ public final class TerrainVariants {
                 if (wild) {
                     double wet = s01(2D * Math.max(deep, Math.max(pool, g[SWG_MARSH])));
                     nonWater -= wet * Math.max(0D, nonWater - SWAMP_NONWATER_RISE_MAX);
+                    // Pool and reed beds used to sit above their own water table. Let the same gates that
+                    // authorize backfill form connected shallow bays. Keep dry paths between adjacent lobes.
+                    double bay = Math.max(pool, g[SWG_MARSH]);
+                    if (bay > .22D) {
+                        // Oblique tidal cuts break up long, axis-aligned shores where two beds meet.
+                        double tide = GTSRWorldgenHash
+                            .valueNoise(worldSeed ^ 0x494E4C54L, (x - .67D * z) / 17D, (z + .67D * x) / 11D);
+                        double inlet = s01((bay - .38D + .16D * tide) / .55D);
+                        double interior = s01((w[3] - SWAMP_INTERIOR_GATE_LO) / SWAMP_INTERIOR_GATE_SPAN);
+                        double bank = 1D - s01(river / GTSRVoronoiRiverField.DRY_RIVERBED_CORE);
+                        double floor = (4.9D + 1.3D * pool + 1.75D * tide) * inlet
+                            * interior
+                            * bank
+                            * s01((.86D - gs) / .86D);
+                        nonWater -= Math.max(0D, floor - water);
+                    }
                     peatBank = 1D - s01(4D * wet);
                 } else if (tier != SWAMP_TIER_NONE) {
                     nonWater = Math.min(nonWater, SWAMP_NONWATER_RISE_MAX);
@@ -1121,7 +1137,11 @@ public final class TerrainVariants {
             }
         }
         // 软削顶 A 模板（两道哨兵在观测域内逐位恒等，见类注释）：先封顶 delta，再封顶结果高度
-        if (wild) delta += landform(worldSeed, x, z, w, river, peatBank, rosterIndex);
+        if (wild) {
+            delta += landform(worldSeed, x, z, w, river, peatBank, rosterIndex);
+            delta += (w[0] + w[1] + w[2])
+                * headland(worldSeed, x, z, GTSRVoronoiRiverField.lakeAt(worldSeed, x, z), river);
+        }
         final double capped = softMin(delta, DELTA_CAP, DELTA_CAP_K);
         final double adjusted = softMin(h0 + capped, HEIGHT_SENTINEL, 4.0D);
         return (int) Math.round(adjusted);
@@ -1528,7 +1548,7 @@ public final class TerrainVariants {
 
     static double poolBankWeight(long seed, int x, int z, double radius, double river) {
         double swamp = terrainWeightsAt(seed, x, z, true)[3];
-        double inland = s01((swamp - .50D) / .40D);
+        double inland = s01((swamp - .60D) / .30D);
         double channel = s01(1D - river / GTSRVoronoiRiverField.DRY_RIVERBED_CORE);
         return s01(2D - radius) * inland * channel * lakePlaneTerrainAllowedAt(seed, x, z);
     }
@@ -1577,7 +1597,13 @@ public final class TerrainVariants {
             }
             double fan = GTSRWorldgenHash
                 .valueNoise(seed ^ 0x46414E53L, (x + .42D * z) / 153D, (z - .42D * x + 13D * warp) / 74D);
-            shape += weights[0] * (1.9D * s01((fan + .16D) / .31D) + .95D * s01((fan - .28D) / .20D)
+            // A winding fault cuts the tilted grass terraces. Gaps in each scarp make crossing possible.
+            double fault = Math.abs(fan + .17D * warp);
+            double scarp = s01((region + .14D) / .48D) * s01((.65D - warp) / .47D);
+            double trough = 8D * s01((.29D - fault) / .16D) + 7D * s01((.115D - fault) / .09D);
+            double rim = 4D * s01((.19D - Math.abs(fault - .36D)) / .15D);
+            shape += weights[0] * (scarp * (rim - trough) + 1.9D * s01((fan + .16D) / .31D)
+                + .95D * s01((fan - .28D) / .20D)
                 - 1.15D
                 - .75D * s01((-fan - .22D) / .33D));
         }
@@ -1596,7 +1622,11 @@ public final class TerrainVariants {
             // A tributary cuts a saddle through the buttress instead of forming two parallel walls.
             double bench = s01((bank - .23D) / .26D);
             double pass = s01((.40D - fork) / .29D);
-            shape += weights[1] * (bench * (2.45D - 2.3D * pass) - 2.35D * s01((.29D - bank) / .24D) - .5D * branch);
+            double crest = s01((bank - .38D) / .29D);
+            double spur = s01((.13D - Math.abs(bank - .62D)) / .11D);
+            double mountain = s01((.29D - region) / .51D);
+            double divide = (2.45D * bench + mountain * (4D * bench + 9D * crest + 6D * spur)) * (1D - .91D * pass);
+            shape += weights[1] * (divide - 2.35D * s01((.29D - bank) / .24D) - (.5D + 2D * mountain) * branch);
         }
         if (weights[2] > 0D) {
             // Long, wind-aligned fins of harder strata protrude from the sand.
@@ -1611,7 +1641,11 @@ public final class TerrainVariants {
             double phase = (x - .39D * z + 13D * warp + 34D * region) / 76D;
             double u = phase - Math.floor(phase);
             double slip = s01(u / .73D) * s01((1D - u) / .27D);
-            shape += weights[2] * ((5.2D * slip - 2.25D) * (1D - .60D * cap) + 1.65D * cap * (1D - slot));
+            // Stepped bedrock crops out on the leeward side. The strongest caps survive as isolated towers.
+            double mesa = s01((seam - .12D) / .28D) + s01((seam - .42D) / .16D);
+            double tower = s01((seam - .55D + .14D * Math.abs(warp)) / .31D);
+            double rock = (5D * mesa + 15D * tower) * (1D - .78D * slot) * s01((region + .54D) / .56D);
+            shape += weights[2] * ((5.2D * slip - 2.25D) * (1D - .60D * cap) + rock);
         }
         if (weights[3] > 0D) {
             // Peat ridges follow the edge of shallow hollows without damming existing pools.
@@ -1622,7 +1656,7 @@ public final class TerrainVariants {
                 double bar = GTSRWorldgenHash
                     .valueNoise(seed ^ 0x52454544L, (x + .31D * z) / 102D, (z - .31D * x + 11D * warp) / 38D);
                 double ridge = s01((.46D - Math.abs(bar - .16D * peat)) / .36D);
-                shape += weights[3] * ridge * (1.1D + .9D * s01((warp + .43D) / .57D));
+                shape += weights[3] * ridge * peatBank * (1.1D + 2D * s01((warp + .43D) / .57D));
             }
             // Fade every overlapping biome's contribution, not just peat, at pool and cavern margins.
             if (roster == SWAMP_ROSTER) {
@@ -1630,6 +1664,8 @@ public final class TerrainVariants {
                 peatBank *= s01(pressure / GTSRVoronoiRiverField.SWAMP_POOL_WATER_LEVEL - 1.1D);
                 peatBank *= 1D - s01(GrottoCarver.grottoMAt(seed, x, z) / .43D);
             }
+            // A trace of marsh in the interpolation kernel must not switch off a neighbouring cliff.
+            peatBank = 1D - (1D - peatBank) * s01(weights[3] / .60D);
         }
         return delta * amount + shape * inland * peatBank;
     }
@@ -1652,6 +1688,16 @@ public final class TerrainVariants {
         return Math.min(height <= island ? island : slope, height + (int) Math.round(rise));
     }
 
+    /** Headlands stand behind the outermost possible shore, with gaps wide enough to walk down to the sand. */
+    static double headland(long seed, int x, int z, double lake, double river) {
+        double inland = lake - GTSRVoronoiRiverField.SANZU_BIOME_SHORE_MAX;
+        if (inland <= 0D || inland >= .085D || river >= GTSRVoronoiRiverField.DRY_RIVERBED_CORE) return 0;
+        double wave = GTSRWorldgenHash.valueNoise(seed ^ 0x54494445L, x / 61D, z / 61D);
+        double exposure = s01((wave + .12D) / .56D) * (1D - s01(river / GTSRVoronoiRiverField.DRY_RIVERBED_CORE));
+        double ledge = 5D * s01(inland / .011D) + 9D * s01((inland - .016D) / .012D);
+        return exposure * ledge * s01((.085D - inland) / .054D);
+    }
+
     /** Lower the inset channel but leave intermittent bars that let travellers cross the dry bed. */
     static int riverTerrace(long seed, int x, int z, double river, double lake) {
         if (river <= .29D || lake <= GTSRVoronoiRiverField.SANZU_BIOME_SHORE_MAX) return 0;
@@ -1660,7 +1706,7 @@ public final class TerrainVariants {
         double trough = s01((river - .72D) / .25D);
         double bar = s01((bend + .17D) / .48D);
         double dry = s01((lake - GTSRVoronoiRiverField.SANZU_BIOME_SHORE_MAX) / SWAMP_LAKE_SHORE_BAND);
-        return (int) Math.round((tread * (.94D + .46D * bend) + trough * (2.35D * bar - 1.30D)) * dry);
+        return (int) Math.round((tread * (2.2D + 1.3D * bend) + trough * (2.35D * bar - 1.30D)) * dry);
     }
 
     private static double s01(double t) {

@@ -49,8 +49,8 @@ import com.miaokatze.gtsr.common.dimension.prosperity.river.GTSRVoronoiRiverFiel
  * plan §G），掷骰次数/盐族/形态离散档位纪律不变，见 {@code #placeTreePass} 说明。
  * <p>
  * 让行纪律（不覆盖已有结构）：花草/沙砾逐块 {@code isAirBlock} 让行（02 §8.4 优先级 4 口径）；
- * 树整柱干 + 冠层中心列先查空气、有占用整树跳过。接地：逐列 {@code findSurfaceY}
- * （WorldGenRunawaySingularity.java:82-91 范式）。<b>落点门（P4 起）= 框架单一谓词
+ * 树干沿真实折线先验空。地被每簇用 {@code findSurfaceY} 找一处地面，邻株就近查坡度。
+ * <b>落点门（P4 起）= 框架单一谓词
  * {@link SurfaceGate}（见 {@link #isNaturalTop}）</b>：dim78 声明集 = 四群系自然区 top
  * ∪ {@code prosperitySurface}（后者 = 城内 meta0-5 冻结块与 S-A1 前旧地表；改造前装饰层漏认它，
  * 与结构层结论相反，属审计 D-5 缺陷，本片补齐）。草丛另有 {@link #tuftForGround} 变体选择器，
@@ -985,8 +985,9 @@ public final class ProsperityDecorPlacer {
         Random shape = new Random(GTSRWorldgenHash.cellSeed(worldSeed, x, z, SALT_TREE_FORM));
         ProsperityTree tree = new ProsperityTree(world, shape, x, surfaceY, z, SHRUB_RADIUS, trunkHeight, false);
         int dir = 2 * shape.nextInt(4);
-        tree.crown(0, trunkHeight, 0, 1 + shape.nextInt(2), 1, 0);
+        tree.crown(0, trunkHeight, 0, 1, 1, 0);
         tree.crown(ProsperityTree.DX[dir], 1, ProsperityTree.DZ[dir], 1, 1, 0);
+        if (shape.nextBoolean()) tree.crown(-ProsperityTree.DX[dir], 1, -ProsperityTree.DZ[dir], 1, 1, 0);
         tree.plant(builder, logOf(wood), leavesOf(wood));
     }
 
@@ -1016,73 +1017,97 @@ public final class ProsperityDecorPlacer {
         ProsperityTree tree = new ProsperityTree(world, shape, x, y, z, r, h, wood == WOOD_MARSH);
         switch (wood) {
             case WOOD_COPPER:
-                tree.spire(2 + shape.nextInt(2), 2);
+                tree.spire(Math.max(2, (h - 3) / 3), 3);
                 break;
             case WOOD_BRASS:
-                tree.umbrella(phase, 3 + shape.nextInt(3), r - 1, 2, 0);
+                tree.lean(phase + 4, Math.max(3, h / 3));
+                tree.branch(phase, h / 2, r - 1, 2, 2, 1, 0);
+                tree.branch(phase + 3, h / 2 + 1, r - 2, 3, 2, 2, 0);
+                tree.umbrella(phase + 5, 3 + shape.nextInt(2), r - 2, 2, 0);
                 break;
             case WOOD_MARSH:
                 int shore = ProsperityTree.shore(world, x, y, z, phase);
                 if (shore >= 0) phase = shore;
-                if (h <= 6) {
-                    // Low river willows fork close to the bank, with long curtains on the water side.
-                    tree.branch(phase, Math.max(3, h - 2), r - 1, 1, 1, 1, 3);
-                    tree.branch(phase + 4, Math.max(3, h - 1), 1, 0, 1, 1, 1);
+                if (r >= 3) tree.lean(phase, Math.max(3, h / 2));
+                if (tier.sandRolls > 0) {
+                    // A low, lopsided curtain on the sandy bank. Leave a gap above the landward fork.
+                    tree.branch(phase, Math.max(3, h - 2), r - 1, 1, 2, 1, 4);
+                    tree.branch(phase + 4, Math.max(3, h - 1), r - 1, 0, 1, 1, 1);
                     tree.crown(0, h, 0, 2, 1, 2);
                 } else {
                     for (int d = 0; d < 8; d += 2) {
                         if (d == shore || shape.nextBoolean()) tree.root(ProsperityTree.DX[d], ProsperityTree.DZ[d], 2);
                     }
-                    tree.umbrella(phase, 3 + shape.nextInt(2), r - 1, 2, shore < 0 ? 2 : 3);
+                    tree.umbrella(phase, 3 + shape.nextInt(2), r - 1, 2, shore < 0 ? 3 : 4);
                 }
                 break;
             default:
-                // A short trunk with a long windward fork and a smaller counterweight.
-                int fork = Math.max(3, h - 1);
-                tree.branch(phase, fork, r - 1, 1, 1, 1, 0);
-                tree.branch(phase + 3, fork, 1, 0, 1, 1, 0);
-                tree.crown(0, h + 1, 0, 1 + shape.nextInt(2), 1, 0);
+                // A low fork on the exposed side of a steppe slope and a smaller counterweight.
+                int fork = Math.max(3, h - 2);
+                for (int d = 0; d < 4; d++) {
+                    int side = (phase + 2 * d) & 6;
+                    if (!world.isAirBlock(x + 2 * ProsperityTree.DX[side], y, z + 2 * ProsperityTree.DZ[side]))
+                        continue;
+                    phase = side;
+                    break;
+                }
+                tree.lean(phase + 4, fork);
+                tree.branch(phase, fork, r, 1, 1, 1, 0);
+                tree.branch(phase + 3, Math.max(3, h - 1), 1, 0, 1, 1, 0);
+                tree.crown(0, h, 0, 2, 1, 0);
         }
         tree.plant(builder, logOf(wood), leavesOf(wood));
     }
 
     // ═════════════════════════════ 植被趟（花 + 草）═════════════════════════════
 
-    /** Spend the existing flower and grass rolls in small drifts, with sedges favoured at the waterline. */
+    /** One full height scan per drift. Followers only colonise the same terrace or its immediate slopes. */
     private static void placeVegetationPass(World world, StructureBuilder builder, Random rand, int chunkX, int chunkZ,
         VegTier tier, boolean shrubWood) {
         Block flower = flowerOf(tier.flowerKind);
         Block tuft = tuftOf(tier.grassKind);
         int flowers = flower == null ? 0 : tier.flowerRolls;
         int grass = tier.grassRolls + (shrubWood ? SHRUB_WOODLAND_GRASS_EXTRA : 0);
-        int anchorX = 0, anchorZ = 0;
-        for (int i = -flowers; i < grass; i++) {
-            int x, z;
-            if (i == -flowers || i % 3 == 0) {
-                x = anchorX = (chunkX << 4) + rand.nextInt(16);
-                z = anchorZ = (chunkZ << 4) + rand.nextInt(16);
-            } else {
-                int dir = rand.nextInt(8);
-                int distance = 1 + rand.nextInt(2);
-                x = anchorX + ProsperityTree.DX[dir] * distance;
-                z = anchorZ + ProsperityTree.DZ[dir] * distance;
+        for (int i = -flowers; i < grass; i += 3) {
+            int cx = (chunkX << 4) + rand.nextInt(16);
+            int cz = (chunkZ << 4) + rand.nextInt(16);
+            int top = findSurfaceY(world, cx, cz);
+            if (top <= 0 || top > MAX_SURFACE_Y) continue;
+            int base = driftFloor(world, cx, cz, top, 1);
+            if (base < 1) continue;
+            boolean shade = base < top;
+            int shore = tier.grassKind == GRASS_SEDGE ? ProsperityTree.shore(world, cx, base, cz, 0) : -1;
+            // Sedges follow the bank. On open ground flowers gather at the heart with grass at the margins.
+            int dir = shore >= 0 ? (shore + 2) & 7 : rand.nextInt(4);
+            int dx = ProsperityTree.DX[dir], dz = ProsperityTree.DZ[dir];
+            int length = (shore >= 0 ? 7 : shade || shrubWood ? 6 : 4) + rand.nextInt(3);
+            for (int n = 0; n < length; n++) {
+                int along = (n & 1) == 0 ? n / 2 : -(n + 1) / 2;
+                int across = n == 0 ? 0 : rand.nextInt(3) - 1;
+                int x = cx + along * dx - across * dz;
+                int z = cz + along * dz + across * dx;
                 if ((x >> 4) != chunkX || (z >> 4) != chunkZ) continue;
+                int y = n == 0 ? base : driftFloor(world, x, z, base + 2, Math.max(1, base - 2));
+                if (y <= 0 || y > MAX_SURFACE_Y || !world.isAirBlock(x, y + 1, z)) continue;
+                Block legacy = tuftForGround(world.getBlock(x, y, z));
+                if (legacy == null) continue;
+                Block plant;
+                if (i < 0 && n < 3 && (!shade || n == 0)) plant = flower;
+                else if (tuft != null && (shore >= 0 || !shade && rand.nextInt(LEGACY_TUFT_CHANCE_DENOM) != 0))
+                    plant = tuft;
+                else plant = legacy;
+                builder.setBlock(x, y + 1, z, plant, 0, BlockSink.FLAG_POPULATE);
             }
-            int y = findSurfaceY(world, x, z);
-            if (y <= 0 || y > MAX_SURFACE_Y) continue;
-            // Look through foliage for an open forest floor, never through logs, structures, water or soil.
-            Block top = world.getBlock(x, y, z);
-            while (y > 1 && (top == null || top.getMaterial() == Material.leaves || top.getMaterial() == Material.air))
-                top = world.getBlock(x, --y, z);
-            Block legacy = tuftForGround(top);
-            if (legacy == null || !world.isAirBlock(x, y + 1, z)) continue;
-            Block plant = flower;
-            if (i >= 0) {
-                boolean shore = tier.grassKind == GRASS_SEDGE && ProsperityTree.shore(world, x, y, z, 0) >= 0;
-                plant = tuft != null && (shore || rand.nextInt(LEGACY_TUFT_CHANCE_DENOM) != 0) ? tuft : legacy;
-            }
-            builder.setBlock(x, y + 1, z, plant, 0, BlockSink.FLAG_POPULATE);
         }
+    }
+
+    private static int driftFloor(World world, int x, int z, int high, int low) {
+        for (int y = high; y >= low; y--) {
+            Block block = world.getBlock(x, y, z);
+            if (block != null && block.getMaterial() != Material.leaves && block.getMaterial() != Material.air)
+                return y;
+        }
+        return -1;
     }
 
     /**
@@ -1558,8 +1583,7 @@ public final class ProsperityDecorPlacer {
     /**
      * <b>潭前植物加密趟</b>（P31 I-A 新增）：每 chunk {@link #GROTTO_LANDING_ROLLS} 次 hash 掷列，
      * 命中 {@link GrottoCarver#grottoLandingAt}（site ∧ tread==T−1 ∧ 潭邻的<b>潭前干台地</b>）才在
-     * 洞腔内 {@link GrottoCarver#grottoFloorYAt}+1 落 {@code prosperityTuftCopper}（零新资产——
-     * 洞内草趟先例；carve 已在 populate 期把该处置空，本趟只查空气让行草趟已落的格）。
+     * 洞腔内 {@link GrottoCarver#grottoFloorYAt}+1 落铜绿草，近水改为薹草，仅用实心地面。
      * <p>
      * 独立盐纪律（H-3，{@link #placeMarshSnagPass} 同款）：落点骰全走
      * {@code Random(chunkSeed ^ }{@link GrottoCarver#S_SWAMP_GROTTO_FLORA}{@code )} 的独立流，
@@ -1584,10 +1608,12 @@ public final class ProsperityDecorPlacer {
                 continue;
             }
             final int floorY = GrottoCarver.grottoFloorYAt(worldSeed, x, z);
-            if (!world.isAirBlock(x, floorY + 1, z)) {
-                continue; // 让行（草趟已落/结构占用）
-            }
-            builder.setBlock(x, floorY + 1, z, tuft, 0, BlockSink.FLAG_POPULATE);
+            Block floor = world.getBlock(x, floorY, z);
+            if (floor == null || !floor.getMaterial()
+                .isSolid() || !world.isAirBlock(x, floorY + 1, z)) continue;
+            int shore = ProsperityTree.shore(world, x, floorY, z, 0);
+            Block plant = shore < 0 ? tuft : BlocksGTSR.prosperityTuftSedge;
+            builder.setBlock(x, floorY + 1, z, plant == null ? tuft : plant, 0, BlockSink.FLAG_POPULATE);
         }
     }
 

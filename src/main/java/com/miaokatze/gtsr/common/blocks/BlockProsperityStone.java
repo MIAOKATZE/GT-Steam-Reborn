@@ -7,6 +7,9 @@ import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.util.IIcon;
+import net.minecraft.world.IBlockAccess;
+
+import com.miaokatze.gtsr.common.dimension.prosperity.block.ProsperityPalette;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -20,14 +23,12 @@ import cpw.mods.fml.relauncher.SideOnly;
  * Material.rock；掉落自身（无 getItemDropped 覆写，与仓内 NaturalBase 一致风格）。
  * topBlock/filler 表层链与名册外回落 {@code Blocks.stone} 均不在本类职责内。
  * <p>
- * 单 icon；贴图 gtsr:prosperity_stone（32px，tools/artgen/dim7879/draw32_dim78.py 幂等再生；
- * 注册名不变换贴图，双端安全 String 字段）。专用服字段剥离纪律：@SideOnly 字段不带字段级初始化器，
- * registerBlockIcons 内赋值。
+ * 岩壁在客户端按世界坐标显出锈色夹层与浅色细脉。复用已注册的地表图，背包图标仍为废岩。
  */
 public class BlockProsperityStone extends Block {
 
     @SideOnly(Side.CLIENT)
-    private IIcon icon;
+    private IIcon[] strata;
 
     /** 贴图名（gtsr 域内；注册名不变换贴图，双端安全 String 字段）。 */
     private final String texture;
@@ -45,12 +46,21 @@ public class BlockProsperityStone extends Block {
     @Override
     @SideOnly(Side.CLIENT)
     public void registerBlockIcons(IIconRegister register) {
-        this.icon = register.registerIcon(this.texture);
+        strata = new IIcon[] { register.registerIcon(texture),
+            register.registerIcon("gtsr:prosperity_surface_rust_stone"),
+            register.registerIcon("gtsr:prosperity_surface_rust_clay"),
+            register.registerIcon("gtsr:prosperity_silica_sand") };
     }
 
     @Override
     @SideOnly(Side.CLIENT)
     public IIcon getIcon(int side, int meta) {
-        return this.icon;
+        return strata[0];
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public IIcon getIcon(IBlockAccess world, int x, int y, int z, int side) {
+        return strata[ProsperityPalette.stratum(x, y, z)];
     }
 }

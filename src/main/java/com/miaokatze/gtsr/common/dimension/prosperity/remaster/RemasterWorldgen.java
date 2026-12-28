@@ -123,7 +123,10 @@ public final class RemasterWorldgen {
                 .getAsString();
             weather = "small".equals(category) || "ruin".equals(category);
             nature = "nature".equals(category);
-            apron = s.apron == 0 ? null : new SceneApron(s, p, placement, floor, ex, ez);
+            boolean inside = (cx << 4) > s.x + p.min[0] && (cx << 4) + 15 < s.x + p.max[0]
+                && (cz << 4) > s.z + p.min[2]
+                && (cz << 4) + 15 < s.z + p.max[2];
+            apron = s.apron == 0 || inside ? null : new SceneApron(s, p, placement, floor, ex, ez);
             authored = nature ? new byte[256] : null;
             int support = floor + (nature ? 1 : 0);
             int x0 = (cx << 4) - s.x, z0 = (cz << 4) - s.z;
@@ -182,7 +185,7 @@ public final class RemasterWorldgen {
                     && ground > floor
                     && sink.setBlock(x, floor, z, soil(x, z), 0, BlockSink.FLAG_POPULATE)) writes++;
                 // Dig out only the apron and buried footprints. Authored walls and props go in afterwards.
-                int clearTo = route && ground > floor ? floor + 1 : floor;
+                int clearTo = route ? ground : floor;
                 if (nature) clearTo = route ? floor + 2 : Math.min(floor + 2, ground);
                 for (int y = floor + 1; y <= clearTo; y++) {
                     if (nature && (authored[i] & (1 << (y - floor - 1))) != 0) continue;

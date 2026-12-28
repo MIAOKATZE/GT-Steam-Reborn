@@ -171,11 +171,13 @@ public final class ProsperityTerrainProfile {
         if (count == 0) return;
         int[] columns = new int[count];
         int[] next = new int[count];
+        boolean[] queued = null;
         for (int i = 0, n = 0; i < top.length; i++) if (top[i] >= 0) columns[n++] = i;
         for (int pass = 0; pass < 96; pass++) {
-            boolean changed = false;
+            int changed = 0;
             for (int n = 0; n < count; n++) {
                 int i = columns[n];
+                if (queued != null) queued[i] = false;
                 int x = i % side;
                 int z = i / side;
                 int level = top[i];
@@ -187,11 +189,36 @@ public final class ProsperityTerrainProfile {
                         level = Math.min(level, barrier);
                     }
                 }
-                next[n] = level;
-                if (level < top[i]) changed = true;
+                if (level < top[i]) {
+                    columns[changed] = i;
+                    next[changed++] = level;
+                }
             }
-            if (!changed) return;
-            for (int n = 0; n < count; n++) top[columns[n]] = next[n];
+            if (changed == 0) return;
+            for (int n = 0; n < changed; n++) top[columns[n]] = next[n];
+            // Only a neighbour of a lowered barrier can change on the next simultaneous pass.
+            if (queued == null) queued = new boolean[top.length];
+            count = 0;
+            for (int n = 0; n < changed; n++) {
+                int i = columns[n];
+                int barrier = Math.max(ground[i], top[i]);
+                if (fixed != null) barrier = Math.max(barrier, fixed[i]);
+                int x = i % side;
+                int z = i / side;
+                for (int row = Math.max(0, z - 1); row <= Math.min(side - 1, z + 1); row++) {
+                    int end = row * side + Math.min(side - 1, x + 1);
+                    for (int j = row * side + Math.max(0, x - 1); j <= end; j++) {
+                        if (!queued[j] && top[j] > barrier) {
+                            queued[j] = true;
+                            next[count++] = j;
+                        }
+                    }
+                }
+            }
+            if (count == 0) return;
+            int[] swap = columns;
+            columns = next;
+            next = swap;
         }
     }
 
@@ -595,6 +622,12 @@ public final class ProsperityTerrainProfile {
         return CompactSceneTerrain.heightAt(worldSeed, x, z);
     }
 
+    /** Columns with a rock ceiling above traversable air cannot safely take deep structure footings. */
+    public static boolean windArchOpeningAt(long seed, int x, int z) {
+        WindArch arch = WindArch.at(seed, x, z);
+        return arch != null && arch.opening(x, z, arch.rise(x, z)) > 0;
+    }
+
     /** Original relief, river and lake chain, before any compact-scene branch; cannot call a scene planner. */
     public static int originalHeightAt(long worldSeed, int x, int z) {
         return reliefAt(worldSeed, x, z, false);
@@ -770,7 +803,13 @@ public final class ProsperityTerrainProfile {
             && y < SEA_LEVEL - 1) {
             y = SEA_LEVEL - 1;
         }
-        if (wild) y = TerrainVariants.shoreHeight(worldSeed, x, z, y, lake);
+        if (wild) {
+            y = TerrainVariants.shoreHeight(worldSeed, x, z, y, lake);
+            if (rosterIndex == 2) {
+                WindArch arch = WindArch.at(worldSeed, x, z);
+                if (arch != null) y += arch.rise(x, z);
+            }
+        }
         return y < MIN_HEIGHT ? MIN_HEIGHT : Math.min(y, MAX_HEIGHT);
     }
 }

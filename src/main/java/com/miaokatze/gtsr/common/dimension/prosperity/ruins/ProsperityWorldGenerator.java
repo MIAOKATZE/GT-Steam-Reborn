@@ -16,6 +16,8 @@ import com.miaokatze.gtsr.common.dimension.framework.structure.ChunkClampedSink;
 import com.miaokatze.gtsr.common.dimension.framework.structure.PlacementGate;
 import com.miaokatze.gtsr.common.dimension.framework.structure.StructureBuilder;
 import com.miaokatze.gtsr.common.dimension.framework.structure.StructureRegistry;
+import com.miaokatze.gtsr.common.dimension.prosperity.CompactSceneDecor;
+import com.miaokatze.gtsr.common.dimension.prosperity.CompactSceneTerrain;
 import com.miaokatze.gtsr.common.dimension.prosperity.ProsperityTerrainProfile;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterSite;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterWorldgen;
@@ -31,18 +33,8 @@ import com.miaokatze.gtsr.main.GTSteamReborn;
 import cpw.mods.fml.common.IWorldGenerator;
 
 /**
- * 繁荣维度世界生成编排器（dim1 S4a，plan §1.2 S4a / 02 §8.2 代码 20 裁剪版）：
- * 仅 dim78 生效（维度过滤范式同 WorldGenRunawaySingularity.java:28-31，dimId 走 Config 可改口径）。
- * generate 顺序 = 城市段（<b>S4b 挂点，本切片留空调用</b>）→ 城外中型废墟 outpost（1/64，S-A5；
- * 命中则跳过机器）→ 残缺机器（1/prosperityMachineChance × 群系机器权重）→ 地表散布（<b>P5 起：
- * 每 chunk 件数 K × 群系散布权重，另有落块/掷点两道上限，全部取自 Config</b>；见
- * {@link ProsperitySurfaceScatter} 类注释）。矿洞/矿坑/矿脉在用户裁剪范围外（不实现）。
- * <p>
- * 群系权重按 <b>L1 维内名册下标</b>查表（{@link GTSRBiomeAuthority#ordinalAt(int, int)} 的
- * {@code ordinal}，P1 收口：不再读 {@code Chunk} 的 byte biome id、不再做 {@code id - idStart} 减法，
- * 也不 import 群系类做 instanceof）；每 chunk 一个 {@link ChunkClampedSink}（协议层钳制 + 越界计数），
- * 机器与散布共用同一 Sink。构造时向 {@link StructureRegistry} 登记 5 机型变体并输出注册证据日志
- * （plan S4a 验收：runServer 日志 grep 锚点）。
+ * 繁荣维度先生成已登记场景，工业地标的保留区由 {@link CompactSceneDecor} 独立装饰。
+ * 其余区块按场景占地选择货运遗迹和植被，写入限于本区块。旧结构保留注册，停止自然投放。
  */
 public class ProsperityWorldGenerator implements IWorldGenerator, GTSROwnedGenerator {
 
@@ -140,34 +132,23 @@ public class ProsperityWorldGenerator implements IWorldGenerator, GTSROwnedGener
         // Saved legacy buildings remain in the world; do not resume their geometry, nodes or actors.
         Collection<RemasterSite> authored = RemasterWorldgen.generateSites(world, chunkX, chunkZ);
         final long worldSeed = world.getSeed();
-        if (com.miaokatze.gtsr.common.dimension.prosperity.CompactSceneTerrain
-            .reservedChunk(worldSeed, chunkX, chunkZ)) {
-            com.miaokatze.gtsr.common.dimension.prosperity.CompactSceneDecor.decorate(world, chunkX, chunkZ);
+        if (CompactSceneTerrain.reservedChunk(worldSeed, chunkX, chunkZ)) {
+            CompactSceneDecor.decorate(world, chunkX, chunkZ);
             return;
         }
-        // 每 chunk 一个钳制 Sink：越界写入协议层丢弃并计数（每 256 chunk 汇总日志，02 代码 15 越界瑕疵修复）
         final BlockSink sink = new ChunkClampedSink(world, chunkX, chunkZ);
-        // P17 S-B2：本 chunk 的 L1 名册下标<b>只解析一次</b>，机器权重 / 散布权重 / 植被档三族共用
-        // （改造前是 biomeWeight 每次调用各解析一次，且装饰根本没有身份 ⇒ 旧 :182 的"零分流"根因）。
         final int rosterIndex = biomeRosterIndex(world, chunkX, chunkZ);
-
-        // —— 1. 古代城（S4b）：3×3 cell 检索邻域城市，仅渲染与 C 相交的交集切片（plan §3.1）——
-        // Containment keeps registry compatibility while pausing city, industrial and surface structures.
-
-        // —— 6. 自然区装饰（S-A1，plan §12 修订 5；<b>P17 S-B2 起带身份</b>：树趟 + 植被趟各按
-        // ProsperityDecorPlacer.VEG_TIERS_BY_ROSTER[名册下标] 取档 ⇒ 青铜森林树最多最大、平原矮树、
-        // 沼泽中等、荒漠零树，并新增花/新草/沙砾三件；城 buffer 窗由上方 citiesNear return 天然保证——
-        // <b>T7 起树趟扩三档（灌木/普通/巨树），植被身份走 vegRosterIndex</b>（sanzu 平面档当趟生效，
-        // 见 {@link #vegRosterIndex}；机器/散布/结构仍用 GenLayer 面 rosterIndex，不受影响）——
         int tier = vegRosterIndex(worldSeed, chunkX, chunkZ, rosterIndex);
         if (authored.isEmpty()) {
-            ProsperityDecorPlacer.decorate(world, worldSeed, chunkX, chunkZ, tier, sink);
+            // Keep grass between the sleepers, but leave room for trestles only where they actually survive.
+            boolean line = Config.prosperityRuinsEnabled
+                && IndustrialLine.place(world, worldSeed, chunkX, chunkZ, tier, sink);
+            ProsperityDecorPlacer.decorate(world, worldSeed, chunkX, chunkZ, tier, sink, line);
         } else {
             // Low plants and scree can fill the open corners without cutting a tree at a wall or blocking a door.
             BlockSink outside = RemasterWorldgen.uncoveredGround(authored, chunkX, chunkZ, sink);
             ProsperityDecorPlacer.decorate(world, worldSeed, chunkX, chunkZ, tier, outside, true);
         }
-        // Authored cache/machine/outpost/ruin families are selected by RemasterPlanner above.
     }
 
     /**

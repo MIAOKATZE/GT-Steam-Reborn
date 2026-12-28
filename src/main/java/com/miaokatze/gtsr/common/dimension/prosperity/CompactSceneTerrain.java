@@ -49,6 +49,11 @@ public final class CompactSceneTerrain {
             return centerZ - (roster == 2 ? 78 : 60);
         }
 
+        /** World X of the south loading gate, shared by its sightline and the old freight route. */
+        public int freightX() {
+            return centerX + (roster == 0 ? -42 : 0);
+        }
+
         public boolean overlaps(int x0, int z0, int x1, int z1, int margin) {
             int radius = outer(roster) + margin;
             return x0 <= centerX + radius && x1 >= centerX - radius && z0 <= centerZ + radius && z1 >= centerZ - radius;
@@ -327,8 +332,14 @@ public final class CompactSceneTerrain {
         if (!b.contains(x - radius, z - radius) || !b.contains(x + radius, z + radius)) return false;
         int reserve = outer(b.roster) - TRANSITION + (b.roster == 2 ? 0 : INDUSTRIAL_EXTENSION) + radius + 2;
         if (Math.abs(dx) <= reserve && Math.abs(dz) <= reserve) return false;
-        int routeX = b.roster == 0 ? -42 : 0;
-        return !(dz > HALF_Z && Math.abs(dx - routeX) <= 18 + radius);
+        return !(dz > HALF_Z && Math.abs(x - b.freightX()) <= 18 + radius);
+    }
+
+    /** Each plant has one north-south freight axis and one east-west pressure main in its own cell. */
+    public static Branch lineOwner(long seed, int cx, int cz) {
+        for (Branch b : branches(seed, Math.floorDiv(cx << 4, CELL_SIZE), Math.floorDiv(cz << 4, CELL_SIZE)))
+            if (cx == (b.freightX() >> 4) || cz == (b.centerZ >> 4)) return b;
+        return null;
     }
 
     /** Reserve only chunks intersecting these local branches from natural tree/scatter decoration. */

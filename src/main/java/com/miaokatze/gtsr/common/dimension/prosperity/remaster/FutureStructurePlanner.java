@@ -27,7 +27,7 @@ public final class FutureStructurePlanner {
     private static final Map<String, Grid> BY_ID = new LinkedHashMap<>();
     private static final Grid[] GRIDS = { new Grid("medium", 384, 90, 0x4D454449554D3832L),
         new Grid("small", 160, 90, 0x534D414C4C38324CL), new Grid("ruin", 160, 90, 0x5255494E5338324CL),
-        new Grid("nature", 128, 65, 0x57494C4453495445L) };
+        new Grid("nature", 128, 90, 0x57494C4453495445L) };
     private static final int RADIUS;
 
     static {
@@ -232,7 +232,9 @@ public final class FutureStructurePlanner {
             int y = floor - entry.get(1)
                 .getAsInt();
             if (y + s.minY() < 8 || y + s.maxY() > 250 || !drySite(seed, s, floor, ex, ez, nature())) return null;
-            return s.atSurface(y, nature() ? 0 : apronWidth(seed, s));
+            if (nature()) return s.atSurface(y, 0);
+            int width = apronWidth(seed, s, floor);
+            return width >= 0 && SceneApron.accessible(s, ex, ez, width, floor) ? s.atSurface(y, width) : null;
         }
     }
 
@@ -307,7 +309,9 @@ public final class FutureStructurePlanner {
     // Avoid constructing the provider's 384 x 384 water field for a single distant locate probe.
     private static boolean unsafe(long seed, int x, int z, int height) {
         if (GTSRVoronoiRiverField.lakeWaterAt(seed, x, z)) return true;
-        if (ProsperityTerrainProfile.chainRosterIndexAt(seed, x >> 2, z >> 2) != 3) return false;
+        int roster = ProsperityTerrainProfile.chainRosterIndexAt(seed, x >> 2, z >> 2);
+        if (roster == 2) return ProsperityTerrainProfile.windArchOpeningAt(seed, x, z);
+        if (roster != 3) return false;
         // The provider cuts the grotto after heightAt, before any of our owner chunks. A closed
         // throat also has a thin roof that a buried floor could breach.
         if (GrottoCarver.grottoSiteAt(seed, x, z)) return true;
@@ -315,20 +319,31 @@ public final class FutureStructurePlanner {
         return GTSRVoronoiRiverField.swampPoolWaterAt(seed, x, z, 3) || TerrainVariants.swampTieredAt(seed, x, z, 3);
     }
 
-    private static boolean unsafe(long seed, int x, int z) {
-        return unsafe(seed, x, z, ProsperityTerrainProfile.heightAt(seed, x, z));
+    private static int relief(long seed, int x, int z, int floor) {
+        int h = ProsperityTerrainProfile.heightAt(seed, x, z);
+        return unsafe(seed, x, z, h) ? Integer.MAX_VALUE : Math.abs(h - floor);
     }
 
-    // Leave one dry ring beyond the modified apron. Shorten the skirt instead of losing a rare bank site.
-    // Both owners grow inside the original 12-block gap, so locate and collision priority stay on the same slots.
-    private static int apronWidth(long seed, RemasterSite s) {
+    // Keep the widest dry skirt that can grade back to the unmodified bank in two-block courses.
+    // Only the doorway needs one-block treads. Both skirts stay within the original 12-block gap.
+    private static int apronWidth(long seed, RemasterSite s, int floor) {
         int limit = SceneApron.maxWidth(s.descriptor());
-        for (int d = 2; d <= limit + 1; d++) {
+        int width = -1;
+        for (int d = 1; d <= limit + 1; d++) {
             int x0 = s.minX() - d, x1 = s.maxX() + d, z0 = s.minZ() - d, z1 = s.maxZ() + d;
-            for (int x = x0; x <= x1; x++) if (unsafe(seed, x, z0) || unsafe(seed, x, z1)) return d - 2;
-            for (int z = z0 + 1; z < z1; z++) if (unsafe(seed, x0, z) || unsafe(seed, x1, z)) return d - 2;
+            int rise = 0;
+            for (int x = x0; x <= x1; x++) {
+                rise = Math.max(rise, Math.max(relief(seed, x, z0, floor), relief(seed, x, z1, floor)));
+                if (rise == Integer.MAX_VALUE) return width;
+            }
+            for (int z = z0 + 1; z < z1; z++) {
+                rise = Math.max(rise, Math.max(relief(seed, x0, z, floor), relief(seed, x1, z, floor)));
+                if (rise == Integer.MAX_VALUE) return width;
+            }
+            if (rise <= 2 * d) width = d - 1;
+            else if (rise > 2 * d + 8) break;
         }
-        return limit;
+        return width;
     }
 
     private static boolean drySite(long seed, RemasterSite s, int floor, int ex, int ez, boolean nature) {
@@ -342,13 +357,15 @@ public final class FutureStructurePlanner {
         }
         for (int x = ex - 2; x <= ex + 2; x++) for (int z = ez - 2; z <= ez + 2; z++) {
             int h = x == ex && z == ez ? floor : ProsperityTerrainProfile.heightAt(seed, x, z);
-            if (Math.abs(h - floor) > 1 || unsafe(seed, x, z, h)) return false;
+            if (Math.abs(h - floor) > (nature ? 1 : 2) || unsafe(seed, x, z, h)) return false;
         }
         int minX = s.minX() - 1, minZ = s.minZ() - 1, maxX = s.maxX() + 1, maxZ = s.maxZ() + 1;
         int limit = nature ? 2
             : "medium".equals(
                 placement(s.prefab).get("category")
-                    .getAsString()) ? 7 : 5;
+                    .getAsString()) ? 9 : 6;
+        // A terraced footing can extend further downhill than the exposed walls can cut into the hill.
+        int drop = nature ? limit : limit + 2;
         // Reject steep sites cheaply before checking every column including the one-block dry rim.
         for (int stride = 8; stride >= 1; stride /= 8)
             for (int x = minX; x <= maxX; x += stride) for (int z = minZ; z <= maxZ; z += stride) {
@@ -356,7 +373,7 @@ public final class FutureStructurePlanner {
                 if (Math.abs(x - ex) <= 2 && Math.abs(z - ez) <= 2) continue;
                 if (stride == 1 && (((x - minX) | (z - minZ)) & 7) == 0) continue;
                 int h = ProsperityTerrainProfile.heightAt(seed, x, z);
-                if (Math.abs(h - floor) > limit || unsafe(seed, x, z, h)) return false;
+                if (h - floor > limit || floor - h > drop || unsafe(seed, x, z, h)) return false;
             }
         return true;
     }

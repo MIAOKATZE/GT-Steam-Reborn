@@ -32,25 +32,27 @@ public final class CompactSceneDecor {
                 boolean core = landscapeColumn(b.roster, x - b.originX(), z - b.originZ(), 0);
                 if (!apron && !core) continue;
                 long h = GTSRWorldgenHash.cellSeed(seed, x, z, SALT);
+                int pick = (int) Math.floorMod(h, 100);
+                // Skip columns which cannot carry foliage, scree or a garden tree before sampling terrain.
+                if (pick > 54) continue;
+                double patch = GTSRWorldgenHash.valueNoise(seed ^ 0x464C4F5241L, x / 7.0D, z / 11.0D);
+                int cover = b.roster == 2 ? 10 : apron ? b.roster == 1 ? 32 : 26 : 17;
+                int floraChance = cover + (int) (patch * (b.roster == 2 ? 13 : 24));
+                boolean rock = pick == 39;
+                boolean tree = b.roster != 2 && pick == 54;
+                if (!rock && !tree && pick >= floraChance) continue;
                 int y = ProsperityTerrainProfile.heightAt(seed, x, z);
                 Block top = b.roster == 0 ? BlocksGTSR.prosperitySteppeTop
                     : b.roster == 2 ? BlocksGTSR.prosperityWastesTop : BlocksGTSR.prosperityForestTop;
-                // No height scan: geology and decorations share the same pure column supplier.
                 if (world.getBlock(x, y, z) != top || !world.isAirBlock(x, y + 1, z)) continue;
-                int pick = (int) Math.floorMod(h, 100);
-                // Patchy meadow grows over the buried roof; only short flora may enter its core.
-                long patch = GTSRWorldgenHash
-                    .cellSeed(seed, Math.floorDiv(x, 9), Math.floorDiv(z, 9), SALT ^ 0x464C4F5241L);
-                int floraChance = b.roster == 2 ? Math.floorMod(patch, 5) == 0 ? 24 : 6
-                    : apron ? b.roster == 1 ? 33 : 27 : Math.floorMod(patch, 5) == 0 ? 38 : 10;
-                if (pick < floraChance) {
+                if (!rock && !tree) {
+                    boolean bloom = patch > 0.1D && pick < floraChance / 3;
                     Block flora = b.roster == 2
-                        ? pick < 2 ? BlocksGTSR.prosperityFlowerBrass : BlocksGTSR.prosperityTuftBristle
-                        : pick < 5
-                            ? (b.roster == 0 ? BlocksGTSR.prosperityFlowerRust : BlocksGTSR.prosperityFlowerPatina)
+                        ? bloom ? BlocksGTSR.prosperityFlowerBrass : BlocksGTSR.prosperityTuftBristle
+                        : bloom ? (b.roster == 0 ? BlocksGTSR.prosperityFlowerRust : BlocksGTSR.prosperityFlowerPatina)
                             : (b.roster == 0 ? BlocksGTSR.prosperityTuftRust : BlocksGTSR.prosperityTuftCopper);
                     air(world, x, y + 1, z, flora);
-                } else if (pick == 39
+                } else if (rock
                     && (CompactSceneTerrain.decorColumn(b, x, z, 2)
                         || landscapeColumn(b.roster, x - b.originX(), z - b.originZ(), 2))
                     && (x & 15) >= 2
@@ -65,7 +67,7 @@ public final class CompactSceneDecor {
                                 air(world, x + ox, gy + 1, z + oz, BlocksGTSR.prosperityStone);
                         }
                         air(world, x, y + 2, z, BlocksGTSR.prosperityStone);
-                    } else if (b.roster != 2 && pick == 54
+                    } else if (tree
                         && (CompactSceneTerrain.decorColumn(b, x, z, 3)
                             || landscapeColumn(b.roster, x - b.originX(), z - b.originZ(), 3))
                         && (x & 15) >= 3

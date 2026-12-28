@@ -132,6 +132,52 @@ class SceneApronTest {
         }
     }
 
+    @Test
+    void landEntrancesReachTheDryRimInBothDirectionsWithThreeWalkableLanes() {
+        for (String id : RemasterCatalog.ids()) {
+            if (!FutureStructurePlanner.isFuture(id)) continue;
+            RemasterSite base = site(id, -16);
+            int width = SceneApron.maxWidth(base.descriptor());
+            if (width == 0) continue;
+            int ex = base.entryX(), ez = base.entryZ();
+            boolean west = ex - base.x < ez - base.z;
+            int reach = width + (west ? ex - base.minX() : ez - base.minZ());
+            int edge = west ? ex - base.x : ez - base.z;
+            int landing = ProsperityTerrainProfile
+                .heightAt(base.seed, west ? ex - reach - 1 : ex, west ? ez : ez - reach - 1);
+            assertTrue(edge <= reach - width, id);
+            for (int sign : new int[] { -1, 1 }) {
+                int floor = landing - sign * width;
+                assertTrue(SceneApron.accessible(base, ex, ez, width, floor), id);
+                assertFalse(SceneApron.accessible(base, ex, ez, width, floor - sign), id);
+                RemasterSite scene = base.atSurface(base.y + floor - base.entryY() + 1, width);
+                SceneApron apron = new SceneApron(
+                    scene,
+                    scene.plan(),
+                    scene.descriptor()
+                        .getAsJsonObject("placement")
+                        .getAsJsonObject("futurePlacement"),
+                    floor,
+                    ex,
+                    ez);
+                Map<Long, String> blocks = new HashMap<>();
+                int facing = (west ? 0 : 2) + (sign > 0 ? 1 : 0);
+                for (int run = reach - width + 1; run <= reach; run++) for (int lane = -1; lane <= 1; lane++) {
+                    int x = west ? ex - run : ex + lane, z = west ? ez + lane : ez - run;
+                    int y = floor + sign * (run - reach + width - (sign > 0 ? 1 : 0));
+                    apron.place((px, py, pz, block, meta, flags) -> {
+                        blocks.put(key(px, py, pz), block + "#" + meta);
+                        return true;
+                    }, x, z);
+                    String top = blocks.get(key(x, y, z)), stair = blocks.get(key(x, y + 1, z));
+                    assertTrue(top != null && !top.startsWith("minecraft:air"), id);
+                    assertTrue(stair != null && stair.endsWith("_stairs#" + facing), id);
+                    assertEquals("minecraft:air#0", blocks.getOrDefault(key(x, y + 2, z), "minecraft:air#0"), id);
+                }
+            }
+        }
+    }
+
     private static long key(int x, int y, int z) {
         return (long) x << 36 | (z & 0xfffffffL) << 8 | y;
     }

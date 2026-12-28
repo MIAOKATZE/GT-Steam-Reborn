@@ -138,7 +138,7 @@ public final class ProsperityTreeContracts {
 
     private static void giants() {
         for (int form = ProsperityDecorPlacer.MEGA_GREATOAK; form <= ProsperityDecorPlacer.MEGA_BAYOU; form++) {
-            int axes = 0;
+            int axes = 0, blocked = 0;
             for (int seed = 0; seed < 12; seed++) {
                 Scene slope = Scene.make(-1);
                 if (!slope.giant(form, seed)) continue;
@@ -152,16 +152,21 @@ public final class ProsperityTreeContracts {
                     }
                     if (slope.axis[i] == 4 || slope.axis[i] == 8) {
                         axes |= slope.axis[i];
-                        replay.barrier = i;
+                        // A bent leader can cross its own planting column. An obstacle on that column
+                        // hides the soil, so target a bough outside every possible giant's footing.
+                        int x = i & 15, z = (i >> 4) & 15;
+                        if (x < 6 || x > 9 || z < 6 || z > 9) replay.barrier = i;
                     }
                 }
                 if (replay.barrier != 0) {
+                    blocked++;
                     replay.giant(form, seed);
                     replay.verify();
                     check(!replay.wood.isEmpty(), "Blocked side branch erased the entire tree");
                 }
             }
             check(axes == 12, "Both horizontal branch orientations required for form " + form);
+            check(blocked > 0, "No outboard branch tested for form " + form);
         }
         Scene shallow = Scene.make(2);
         check(shallow.giant(ProsperityDecorPlacer.MEGA_BAYOU, 10), "Shallow bank rejected");
@@ -169,6 +174,51 @@ public final class ProsperityTreeContracts {
         check(shallow.wood.nextSetBit(0) >> 8 == Y - 1, "Stilt roots must touch the riverbed");
         Scene deep = Scene.make(4);
         check(!deep.giant(ProsperityDecorPlacer.MEGA_BAYOU, 10) && deep.wood.isEmpty(), "Deep water tree");
+    }
+
+    private static void bentLeader() {
+        int x = X + 8, z = Z + 8;
+        for (int dir = 0; dir < 8; dir += 2) {
+            int sx = x + ProsperityTree.DX[dir], sz = z + ProsperityTree.DZ[dir];
+            for (int obstruction = 0; obstruction < 3; obstruction++) {
+                Scene w = Scene.make(0);
+                if (obstruction == 1) w.barrier = Scene.index(sx, Y + 7, sz);
+                if (obstruction == 2) w.barrier = Scene.index(x, Y + 2, z);
+                ProsperityTree tree = new ProsperityTree(w, new Random(dir), x, Y, z, 3, 8, false);
+                tree.lean(dir, 4);
+                tree.branch(dir, 5, 2, 1, 1, 1, 0);
+                boolean placed = tree.plant(new StructureBuilder(w.sink), LOG, LEAF);
+                if (obstruction == 2) {
+                    check(!placed && w.wood.isEmpty() && w.leaves.isEmpty(), "Blocked foot left a partial tree");
+                } else {
+                    check(placed, "Bent tree rejected instead of using a clear leader");
+                    boolean bent = obstruction == 0;
+                    check(w.getBlock(bent ? sx : x, Y + 8, bent ? sz : z) == LOG, "Wrong leader position");
+                    check(w.getBlock(bent ? x : sx, Y + 8, bent ? z : sz) == AIR, "Duplicate leader");
+                    w.verify();
+                }
+            }
+        }
+    }
+
+    private static void groundCover() {
+        for (int tier = 0; tier < ProsperityDecorPlacer.VEG_TIERS_BY_ROSTER.length; tier++) {
+            int plants = 0;
+            for (int seed = 0; seed < 8; seed++) {
+                Scene w = Scene.make(tier >= 3 ? 2 : -1);
+                // A reserved lane crosses the middle of a slope or shallow pool. Never bypass the sink.
+                BlockSink outside = (x, y, z, block, meta, flags) -> z != Z + 8
+                    && w.sink.setBlock(x, y, z, block, meta, flags);
+                ProsperityDecorPlacer.decorate(w, seed, X >> 4, Z >> 4, tier, outside, true);
+                check(w.wood.isEmpty() && w.leaves.isEmpty(), "Tree in low-only habitat");
+                for (int x = X; x < X + 16; x++) {
+                    int floor = tier >= 3 ? Y : Y + Math.floorDiv(x - X - 8, 2);
+                    check(w.cells[Scene.index(x, floor + 1, Z + 8)] == null, "Plant in reserved lane");
+                }
+                plants += w.plants;
+            }
+            check(plants > 0, "No ground cover sampled in tier " + tier);
+        }
     }
 
     private static void fallenAndGarden() throws Exception {
@@ -221,9 +271,12 @@ public final class ProsperityTreeContracts {
         BlocksGTSR.prosperityTuftRust = BlocksGTSR.prosperityTuftCopper = PLANT;
         BlocksGTSR.prosperityTuftBristle = BlocksGTSR.prosperityTuftSedge = PLANT;
         BlocksGTSR.prosperityFlowerRust = BlocksGTSR.prosperityFlowerPatina = PLANT;
+        BlocksGTSR.prosperityFlowerBrass = BlocksGTSR.prosperityFlowerMarsh = PLANT;
         BlocksGTSR.prosperityRiverGravel = new Block(Material.ground) {};
         BlocksGTSR.abyssalFluid = WATER;
         giants();
+        bentLeader();
+        groundCover();
         fallenAndGarden();
         int wooded = 0;
         for (int seed = 0; seed < 32; seed++) {

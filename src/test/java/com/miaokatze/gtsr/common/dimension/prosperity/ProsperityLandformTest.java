@@ -73,6 +73,66 @@ class ProsperityLandformTest {
     }
 
     @Test
+    void densePoolsPropagateOnlyNinetySixStepsAcrossDiagonalConnections() {
+        int side = 128;
+        int[] floor = new int[side * side];
+        int[] top = new int[floor.length];
+        Arrays.fill(floor, 59);
+        Arrays.fill(top, 66);
+        top[0] = -1;
+        ProsperityTerrainProfile.settleWater(side, floor, top, null);
+        assertEquals(-1, top[0]);
+        assertEquals(59, top[96 * side + 96]);
+        assertEquals(66, top[97 * side + 97]);
+    }
+
+    @Test
+    void archesKeepStoneAboveTheOpeningAndClearEveryCellEdge() {
+        Random rng = new Random(20261001L);
+        for (int trial = 0; trial < 24; trial++) {
+            int gx = rng.nextInt(1000) - 500, gz = rng.nextInt(1000) - 500;
+            WindArch arch = new WindArch(rng.nextLong(), gx, gz);
+            int open = 0, highest = 0;
+            for (int i = 0; i < 160; i++) {
+                for (int j = 0; j < 160; j++) {
+                    int x = gx * 160 + i, z = gz * 160 + j;
+                    int rise = arch.rise(x, z);
+                    if (i < 16 || j < 16 || i >= 144 || j >= 144) assertEquals(0, rise);
+                    int gap = arch.opening(x, z, rise);
+                    if (gap == 0) continue;
+                    assertTrue(gap >= 2 && gap + 5 <= rise);
+                    highest = Math.max(highest, gap);
+                    open++;
+                }
+            }
+            assertTrue(open >= 80 && highest >= 10);
+        }
+    }
+
+    @Test
+    void headlandsLeaveTheBeachAndRiverMouthClear() {
+        double edge = GTSRVoronoiRiverField.SANZU_BIOME_SHORE_MAX;
+        double highest = 0D;
+        for (int i = -512; i <= 512; i++) {
+            assertEquals(0D, TerrainVariants.headland(22L, i, i, edge, 0D));
+            assertEquals(0D, TerrainVariants.headland(22L, i, i, edge + .03D, 1D));
+            assertEquals(0D, TerrainVariants.headland(22L, i, i, 1D, 0D));
+            highest = Math.max(highest, TerrainVariants.headland(22L, i, i, edge + .03D, 0D));
+        }
+        assertTrue(highest >= 12D);
+    }
+
+    @Test
+    void traceOfMarshDoesNotCutOffAnEntireRidge() {
+        double[] forest = { 0D, 1D, 0D, 0D };
+        double[] edge = { 0D, .9999D, 0D, .0001D };
+        for (int x = -600; x < 600; x++) {
+            double h = TerrainVariants.landform(12L, x, 47, forest, 0D, 1D, 1);
+            assertEquals(h, TerrainVariants.landform(12L, x, 47, edge, 0D, 0D, 1), .01D);
+        }
+    }
+
+    @Test
     void shoreStepsKeepAllNeighbouringClearancePredicates() {
         int sea = ProsperityTerrainProfile.SEA_LEVEL;
         int beach = sea + GTSRVoronoiRiverField.SANZU_DRY_BEACH_RISE;

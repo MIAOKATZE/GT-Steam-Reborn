@@ -32,6 +32,7 @@ public final class ProsperityTree {
     private final byte[] cells;
     private final short[] queue;
     private int count;
+    private int elbow, leanX, leanZ;
 
     ProsperityTree(World world, Random random, int x, int y, int z, int radius, int height, boolean wet) {
         this.world = world;
@@ -49,6 +50,23 @@ public final class ProsperityTree {
         cells = new byte[(height + ROOT_DEPTH + 8) * plane];
         queue = new short[cells.length];
         for (int i = 1; i <= height; i++) cells[origin + i * plane] = STEM;
+    }
+
+    /** Shift the leader one block above a low fork. Keep both ends of the elbow face-connected. */
+    void lean(int direction, int level) {
+        if (level < 3 || level >= height || y + height >= 256) return;
+        int dx = DX[direction & 6], dz = DZ[direction & 6];
+        // Survey the new column before changing the plan. Keep the straight leader if it is obstructed.
+        for (int h = level; h <= height; h++) if (!world.isAirBlock(x + dx, y + h, z + dz)) return;
+        elbow = level;
+        leanX = dx;
+        leanZ = dz;
+        for (int i = level + 1; i <= height; i++) {
+            cells[origin + i * plane] = 0;
+            wood(leanX, i, leanZ, STEM);
+        }
+        wood(0, level, 0, FORK);
+        wood(leanX, level, leanZ, FORK);
     }
 
     static boolean water(Block block) {
@@ -77,9 +95,13 @@ public final class ProsperityTree {
     /** A stepped bough stays face-connected, including at a diagonal change in direction. */
     void branch(int dir, int start, int reach, int lift, int spread, int depth, int drape) {
         int dx = DX[dir & 7], dz = DZ[dir & 7];
-        int px = 0, pz = 0, py = start;
+        int px = start >= elbow ? leanX : 0, pz = start >= elbow ? leanZ : 0, py = start;
+        // Reserve the outermost ring for foliage even on the leaning side.
+        if ((px == dx && dx != 0) || (pz == dz && dz != 0)) reach = Math.min(reach, radius - 2);
+        reach = Math.max(1, reach);
         for (int k = 1; k <= reach; k++) {
-            boolean rise = k * lift / reach > (k - 1) * lift / reach;
+            int target = start + k * lift / reach;
+            boolean rise = target > py;
             if (dx != 0) {
                 px += dx;
                 wood(px, py, pz, dz != 0 || rise ? FORK : ALONG_X);
@@ -88,7 +110,10 @@ public final class ProsperityTree {
                 pz += dz;
                 wood(px, py, pz, dx != 0 || rise ? FORK : ALONG_Z);
             }
-            if (rise) wood(px, ++py, pz, FORK);
+            while (py < target) {
+                py++;
+                wood(px, py, pz, py == target ? FORK : STEM);
+            }
         }
         crown(px, py, pz, spread, depth, drape);
     }
@@ -117,36 +142,40 @@ public final class ProsperityTree {
         if (cells[i] == 0) cells[i] = LEAF;
     }
 
-    /** Stagger the whorls instead of stacking identical discs on the trunk. */
+    /** Stagger sweeping lower boughs below a narrow, uninterrupted leader. */
     void spire(int whorls, int spacing) {
         int phase = random.nextInt(8);
         for (int tier = 0; tier < whorls; tier++) {
-            int h = height - (whorls - tier) * spacing;
+            int h = Math.max(4, height - (whorls - tier) * spacing);
             int width = radius - tier * (radius - 2) / Math.max(1, whorls - 1);
-            int spread = width >= 4 ? 2 : 1;
             int arms = 3 + random.nextInt(2);
             for (int b = 0; b < arms; b++) {
                 int dir = phase + 2 * b;
-                int length = Math.max(1, width - spread - random.nextInt(2));
-                branch(dir, h + random.nextInt(2), length, 0, spread, 1, 0);
+                int spread = width >= 4 && (b == 0 || random.nextBoolean()) ? 2 : 1;
+                int length = Math.max(1, width - spread - (b == 0 ? 0 : random.nextInt(2)));
+                int level = h + random.nextInt(2);
+                branch(dir, level, length, 0, spread, 1, 0);
+                if (length >= 2) crown(DX[dir & 7], level, DZ[dir & 7], 1, 1, 0);
             }
-            crown(0, h + 1, 0, spread, 1, 0);
+            crown(0, h + 1, 0, width >= 4 ? 2 : 1, 1, 0);
             phase += 1 + 2 * random.nextInt(2);
         }
-        crown(0, height, 0, Math.min(radius, 2), 2, 0);
+        crown(0, height - 1, 0, 2, 1, 0);
+        crown(0, height + 1, 0, 1, 1, 0);
         leaf(0, height + 3, 0);
     }
 
-    /** Each lobe grows on its own ascending branch. Wet crowns form long irregular skirts. */
+    /** Low lateral arms, then a raised crown with the smaller lobes set further back. */
     void umbrella(int phase, int branches, int reach, int spread, int drape) {
         for (int i = 0; i < branches; i++) {
             int dir = phase + 8 * i / branches;
             int length = Math.max(1, i == 0 ? reach : reach - random.nextInt(2));
             int lift = drape == 0 ? (length + 1) / 2 : 1;
-            int level = Math.max(3, height - lift - random.nextInt(spread + 1));
-            branch(dir, level, length, lift, spread, drape == 0 ? Math.max(1, spread - 1) : 1, drape);
+            int level = Math.max(3, height - lift - (i == 0 ? spread + 1 : random.nextInt(spread + 1)));
+            int size = i == 0 ? spread : Math.min(spread, Math.max(1, radius - length));
+            branch(dir, level, length, lift, size, drape == 0 ? Math.max(1, size - 1) : 1, drape);
         }
-        crown(0, height + 1, 0, spread, drape == 0 ? 2 : 1, 0);
+        crown(leanX, height + 1, leanZ, spread, drape == 0 ? 2 : 1, 0);
     }
 
     /** Bias the broadest side toward a real water edge, without probing another chunk. */
@@ -164,7 +193,9 @@ public final class ProsperityTree {
 
     boolean plant(StructureBuilder builder, Block log, Block leaves) {
         if (log == null || leaves == null || y <= ROOT_DEPTH || y + height + 4 >= 256) return false;
-        for (int h = 1; h <= height; h++) if (!world.isAirBlock(x, y + h, z)) return false;
+        // The upper section of a bent leader was checked by lean(). Nothing writes until land().
+        int stemTop = elbow == 0 ? height : elbow;
+        for (int h = 1; h <= stemTop; h++) if (!world.isAirBlock(x, y + h, z)) return false;
         int foot = origin + plane;
         if (wet) {
             for (int i = 0; i > -ROOT_DEPTH && water(world.getBlock(x, y + i, z)); i--) {
@@ -209,10 +240,16 @@ public final class ProsperityTree {
         boolean rust = world.getBlock(x, y, z) == BlocksGTSR.prosperitySteppeTop;
         ProsperityTree shape = new ProsperityTree(world, random, x, y, z, 2, height, false);
         int dir = random.nextInt(4) * 2;
-        shape.branch(dir, Math.max(3, height - 1), 1, 0, 1, 0, 0);
-        shape.crown(0, height + 1, 0, rust ? 2 : 1, 1, 0);
-        shape.crown(DX[dir], height, DZ[dir], 1, 1, 0);
-        if (!rust) shape.crown(0, height - 1, 0, 2, 0, 0);
+        if (rust) {
+            shape.lean(dir, height - 1);
+            shape.branch(dir + 3, Math.max(3, height - 1), 1, 1, 1, 1, 0);
+            shape.crown(DX[dir], height + 1, DZ[dir], 1, 1, 0);
+            shape.crown(0, height, 0, 2, 0, 0);
+        } else {
+            shape.branch(dir, Math.max(3, height - 1), 1, 0, 1, 0, 0);
+            shape.branch(dir + 4, height, 1, 0, 1, 1, 0);
+            shape.crown(0, height + 1, 0, 1, 1, 0);
+        }
         shape.plant(
             new StructureBuilder(new ChunkClampedSink(world, x >> 4, z >> 4)),
             rust ? BlocksGTSR.prosperityRustLog : BlocksGTSR.prosperityCopperLog,

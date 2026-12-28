@@ -7,6 +7,7 @@ import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.util.IIcon;
+import net.minecraft.world.IBlockAccess;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -16,9 +17,7 @@ import cpw.mods.fml.relauncher.SideOnly;
  * 既有 BlockProsperitySurface meta0-5 城内语义冻结不动）。四实例：锈草甸（Steppe）/ 铜绿（Forest）/
  * 黄铜丘沙（Wastes）/ 泥炭（Swamp），四群系读感互异。
  * <p>
- * 三面分置（top/side/bottom，vanilla BlockGrass 同构）；贴图占位（gtsr:prosperity_*_top 家族，
- * 后续 artgen 轮次换像素不改注册名/lang 键——BlockProsperitySurface 同款纪律）。不做 colorMultiplier
- * tint：独立方块自身差异化，避免占位贴图与群系草色相乘发暗（tint 消费移至草丛/叶）。
+ * 三面分置（top/side/bottom，vanilla BlockGrass 同构），按起伏轻微偏冷暖，保留各群系贴图的本色。
  * <p>
  * 专用服字段剥离纪律：@SideOnly IIcon 字段不带字段级初始化器（构造器双端执行 → 服侧
  * NoSuchFieldError），在 registerBlockIcons（客户端专用方法）内赋值；贴图名为 String 常量
@@ -60,5 +59,11 @@ public class BlockProsperityNaturalTop extends Block {
     @SideOnly(Side.CLIENT)
     public IIcon getIcon(int side, int meta) {
         return side == 1 ? this.topIcon : side == 0 ? this.bottomIcon : this.sideIcon;
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public int colorMultiplier(IBlockAccess world, int x, int y, int z) {
+        return ProsperityPalette.groundTint(x, y, z);
     }
 }
