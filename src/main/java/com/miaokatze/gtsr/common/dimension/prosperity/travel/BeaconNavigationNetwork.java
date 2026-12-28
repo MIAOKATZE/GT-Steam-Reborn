@@ -17,7 +17,6 @@ import net.minecraft.world.World;
 import com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRuins;
 import com.miaokatze.gtsr.common.dimension.prosperity.altar.SpacetimeAltarNavigationSearch;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterData;
-import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterSite;
 import com.miaokatze.gtsr.common.items.SpacetimeAnchorBeacon;
 import com.miaokatze.gtsr.common.network.ServerPacketAuthority;
 
@@ -63,9 +62,9 @@ public final class BeaconNavigationNetwork {
 
     /** Called only on the server thread, with the entrance returned by the bounded structure lookup. */
     public static boolean pin(EntityPlayerMP player, String structure, int x, int z) {
-        if (!(player.worldObj.provider instanceof WorldProviderProsperityRuins) || !SurveyTarget.inBounds(x, z))
+        if (!(player.worldObj.provider instanceof WorldProviderProsperityRuins)
+            || !SurveyTarget.pin(player.getEntityData(), player.dimension, player.worldObj.getSeed(), structure, x, z))
             return false;
-        SurveyTarget.pin(player.getEntityData(), player.dimension, player.worldObj.getSeed(), structure, x, z);
         syncSurvey(player, new int[] { x, z });
         return true;
     }
@@ -190,24 +189,8 @@ public final class BeaconNavigationNetwork {
             return SpacetimeAltarNavigationSearch.nearest(player.worldObj, player.posX, player.posZ);
         }
         if (!(player.worldObj.provider instanceof WorldProviderProsperityRuins)) return null;
-        RemasterSite nearest = null;
-        double distance = Double.POSITIVE_INFINITY;
-        // generatedOwners excludes merely planned/saved scenes and never loads chunks.
-        java.util.Set<String> seen = new java.util.HashSet<>();
-        for (RemasterData.GeneratedOwner owner : RemasterData.get(player.worldObj)
-            .generatedOwners()) {
-            RemasterSite site = owner.site;
-            if (site.seed != player.worldObj.getSeed() || !seen.add(site.id())) continue;
-            double dx = site.entryX() - player.posX, dz = site.entryZ() - player.posZ;
-            double candidate = dx * dx + dz * dz;
-            if (candidate < distance || (candidate == distance && nearest != null
-                && site.id()
-                    .compareTo(nearest.id()) < 0)) {
-                nearest = site;
-                distance = candidate;
-            }
-        }
-        return nearest == null ? null : new int[] { nearest.entryX(), nearest.entryZ() };
+        return SurveyTarget
+            .nearestGenerated(RemasterData.get(player.worldObj), player.worldObj.getSeed(), player.posX, player.posZ);
     }
 
     private static final class Session {

@@ -20,6 +20,23 @@ import com.google.gson.JsonObject;
 class RemasterPlanRevisionTest {
 
     @Test
+    void searchUsesTheBuildingCellEvenWhenItsEntranceCrossesTheCellEdge() {
+        for (int cell = -2; cell <= 2; cell++) {
+            int first = cell * 2048, last = first + 2047;
+            assertEquals(cell, RemasterPlanner.NearestSearch.centerCell(first - 2048 - 7, 2048, -7));
+            assertEquals(cell, RemasterPlanner.NearestSearch.centerCell(last + 2048 + 5, -2048, 5));
+        }
+        RemasterSite site = new RemasterSite("fallen_foundry", 0, 42L, -257, 70, 27);
+        int x = site.entryX() - 24576, z = site.entryZ();
+        assertTrue(
+            RemasterPlanner.beginNearest(42L, site.prefab, x, z, 12, s -> true)
+                .inRange(site));
+        assertFalse(
+            RemasterPlanner.beginNearest(42L, site.prefab, x, z - 1, 12, s -> true)
+                .inRange(site));
+    }
+
+    @Test
     void newCourtHasClearanceAndOldCourtKeepsItsBindings() {
         ExpandedPlazaAudit.main();
         RemasterSite fresh = new RemasterSite(ExpandedPlaza.ID, 0, 42, -9, 71, 29, "natural-prefab");

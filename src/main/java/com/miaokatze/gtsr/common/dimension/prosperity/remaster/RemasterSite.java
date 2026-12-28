@@ -6,6 +6,7 @@ package com.miaokatze.gtsr.common.dimension.prosperity.remaster;
 import net.minecraft.nbt.NBTTagCompound;
 
 import com.google.gson.JsonObject;
+import com.miaokatze.gtsr.common.dimension.prosperity.river.GTSRVoronoiRiverField;
 
 /** A persisted revision-seven anchor. The prefab name and variant never change after registration. */
 public final class RemasterSite {
@@ -179,6 +180,14 @@ public final class RemasterSite {
         JsonObject entry = entrance();
         return entry != null && entry.has("z") ? z + entry.get("z")
             .getAsInt() : z + authoredMin(2) + 4;
+    }
+
+    /** Predicted sites and old save anchors are navigable only inside the vanilla world boundary. */
+    public double entryDistanceSquared(double fromX, double fromZ) {
+        int ex = entryX(), ez = entryZ();
+        if (!GTSRVoronoiRiverField.ArrivalSearch.fitsWorld(ex, ez, 0)) return Double.POSITIVE_INFINITY;
+        double dx = ex - fromX, dz = ez - fromZ;
+        return dx * dx + dz * dz;
     }
 
     private int authoredMin(int axis) {

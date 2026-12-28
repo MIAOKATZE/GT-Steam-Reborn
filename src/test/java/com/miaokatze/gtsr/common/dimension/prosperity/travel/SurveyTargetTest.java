@@ -7,12 +7,16 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
 
 import org.junit.jupiter.api.Test;
+
+import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterData;
+import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterSite;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -42,6 +46,51 @@ class SurveyTargetTest {
             "kept",
             data.getCompoundTag(EntityPlayer.PERSISTED_NBT_TAG)
                 .getString("evidence"));
+    }
+
+    @Test
+    void rejectedPinsNeverOverwriteThePlayersPreviousSurvey() {
+        NBTTagCompound data = new NBTTagCompound();
+        assertTrue(SurveyTarget.inBounds(-30_000_000, 29_999_999));
+        assertFalse(SurveyTarget.inBounds(30_000_000, -30_000_000));
+        assertTrue(SurveyTarget.pin(data, 170, 42L, "fallen_foundry", -15, 22));
+        assertFalse(SurveyTarget.pin(data, 170, 42L, "mine_portal", 0, 0));
+        assertFalse(SurveyTarget.pin(data, 170, 42L, "fallen_foundry", 0, Integer.MIN_VALUE));
+        assertArrayEquals(new int[] { -15, 22 }, SurveyTarget.read(data, 170, 42L));
+    }
+
+    @Test
+    void automaticCompassCountsBuiltScenesOnceAndBreaksDistanceTiesById() {
+        RemasterData data = new RemasterData();
+        RemasterSite west = new RemasterSite("fallen_foundry", 0, 42L, -256, 65, -257);
+        RemasterSite east = new RemasterSite("fallen_foundry", 0, 42L, 256, 65, -257);
+        data.register(east);
+        data.register(west);
+        int mid = (west.entryX() + east.entryX()) / 2;
+        int z = west.entryZ();
+        assertNull(SurveyTarget.nearestGenerated(data, 42L, mid, z));
+        String first = "geom:" + (west.minX() >> 4) + ":" + (west.minZ() >> 4);
+        String last = "geom:" + (west.maxX() >> 4) + ":" + (west.maxZ() >> 4);
+        data.flag(east.id(), "geom:" + (east.minX() >> 4) + ":" + (east.minZ() >> 4), true);
+        data.flag(west.id(), first, true);
+        data.flag(west.id(), last, true);
+        assertEquals(
+            3,
+            data.generatedOwners()
+                .size());
+        assertEquals(
+            2,
+            data.generatedSites()
+                .size());
+        assertSame(data.generatedSites(), data.generatedSites());
+        assertNull(SurveyTarget.nearestGenerated(data, 43L, mid, z));
+        int[] left = { west.entryX(), z }, right = { east.entryX(), z };
+        assertArrayEquals(left, SurveyTarget.nearestGenerated(data, 42L, mid, z));
+        assertArrayEquals(right, SurveyTarget.nearestGenerated(data, 42L, mid + 1, z));
+        data.flag(west.id(), first, false);
+        assertArrayEquals(left, SurveyTarget.nearestGenerated(data, 42L, mid, z));
+        data.flag(west.id(), last, false);
+        assertArrayEquals(right, SurveyTarget.nearestGenerated(data, 42L, mid, z));
     }
 
     @Test

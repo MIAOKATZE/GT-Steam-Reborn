@@ -6,20 +6,39 @@ package com.miaokatze.gtsr.common.dimension.prosperity.travel;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
 
+import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterData;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterRollout;
+import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterSite;
+import com.miaokatze.gtsr.common.dimension.prosperity.river.GTSRVoronoiRiverField;
 
-/** A player's last successful survey. Compasses remain stackable and never carry another player's destination. */
+/** Compass destinations come from the player's last successful survey or a previously generated scene. */
 final class SurveyTarget {
 
     private static final String KEY = "gtsr.surveyTarget";
 
     private SurveyTarget() {}
 
-    static boolean inBounds(int x, int z) {
-        return Math.abs((long) x) <= 30000000 && Math.abs((long) z) <= 30000000;
+    static int[] nearestGenerated(RemasterData data, long seed, double x, double z) {
+        RemasterSite nearest = null;
+        double distance = Double.POSITIVE_INFINITY;
+        // The index contains each built scene once, in stable ID order even for exact distance ties.
+        for (RemasterSite site : data.generatedSites()) {
+            if (site.seed != seed) continue;
+            double candidate = site.entryDistanceSquared(x, z);
+            if (candidate < distance) {
+                nearest = site;
+                distance = candidate;
+            }
+        }
+        return nearest == null ? null : new int[] { nearest.entryX(), nearest.entryZ() };
     }
 
-    static void pin(NBTTagCompound data, int dimension, long seed, String structure, int x, int z) {
+    static boolean inBounds(int x, int z) {
+        return GTSRVoronoiRiverField.ArrivalSearch.fitsWorld(x, z, 0);
+    }
+
+    static boolean pin(NBTTagCompound data, int dimension, long seed, String structure, int x, int z) {
+        if (!RemasterRollout.isActive(structure) || !inBounds(x, z)) return false;
         NBTTagCompound target = new NBTTagCompound();
         target.setInteger("dimension", dimension);
         target.setLong("seed", seed);
@@ -29,6 +48,7 @@ final class SurveyTarget {
         NBTTagCompound saved = data.getCompoundTag(EntityPlayer.PERSISTED_NBT_TAG);
         saved.setTag(KEY, target);
         data.setTag(EntityPlayer.PERSISTED_NBT_TAG, saved);
+        return true;
     }
 
     static boolean clear(NBTTagCompound data) {

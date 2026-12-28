@@ -32,6 +32,7 @@ public final class RemasterData extends WorldSavedData {
     private NBTBase frozenSites;
     private final Map<Long, List<String>> chunks = new HashMap<>();
     private List<GeneratedOwner> generatedOwners;
+    private List<RemasterSite> generatedSites;
     private List<GeneratedOwner> retryOwners;
 
     public static final class GeneratedOwner {
@@ -70,7 +71,23 @@ public final class RemasterData extends WorldSavedData {
             return id != 0 ? id : a.x != b.x ? Integer.compare(a.x, b.x) : Integer.compare(a.z, b.z);
         });
         generatedOwners = java.util.Collections.unmodifiableList(result);
+        generatedSites = null;
         return generatedOwners;
+    }
+
+    /** The owner index is grouped by site ID. All chunks of a record share its decoded site. */
+    public List<RemasterSite> generatedSites() {
+        List<GeneratedOwner> owners = generatedOwners();
+        if (generatedSites == null) {
+            List<RemasterSite> sites = new ArrayList<>();
+            RemasterSite previous = null;
+            for (GeneratedOwner owner : owners) {
+                if (owner.site != previous) sites.add(owner.site);
+                previous = owner.site;
+            }
+            generatedSites = java.util.Collections.unmodifiableList(sites);
+        }
+        return generatedSites;
     }
 
     /** Terrain-only slices and native tree chunks have no interactive nodes or actors to retry. */
@@ -137,8 +154,7 @@ public final class RemasterData extends WorldSavedData {
         for (NBTTagCompound record : records.values()) {
             if (!prefab.equals(record.getString("prefab")) || record.getLong("seed") != seed) continue;
             RemasterSite site = RemasterSite.read(record);
-            double dx = site.entryX() - (double) x, dz = site.entryZ() - (double) z;
-            double candidate = dx * dx + dz * dz;
+            double candidate = site.entryDistanceSquared(x, z);
             if (candidate < distance) {
                 best = site;
                 distance = candidate;

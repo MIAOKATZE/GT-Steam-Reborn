@@ -70,7 +70,7 @@ public final class RemasterPlanner {
 
         private final long seed, radiusSquared;
         private final String id;
-        private final int bx, bz, gx, gz, radius;
+        private final int bx, bz;
         private final java.util.function.Predicate<RemasterSite> eligible;
         private final List<Cell> pending = new ArrayList<>();
         private final boolean industrial;
@@ -104,11 +104,8 @@ public final class RemasterPlanner {
             this.bx = bx;
             this.bz = bz;
             this.eligible = eligible;
-            this.radius = Math.max(0, Math.min(16, radius));
-            long blocks = (long) this.radius * CompactSceneTerrain.CELL_SIZE;
-            radiusSquared = blocks * blocks;
-            gx = Math.floorDiv(bx, CompactSceneTerrain.CELL_SIZE);
-            gz = Math.floorDiv(bz, CompactSceneTerrain.CELL_SIZE);
+            int blocks = Math.max(0, Math.min(16, radius)) * CompactSceneTerrain.CELL_SIZE;
+            radiusSquared = (long) blocks * blocks;
             industrial = "fallen_foundry".equals(id) || "subsided_factory".equals(id)
                 || "fiction_expansion_project".equals(id);
             if (RemasterRollout.isActive(id) && !"forgotten_lake_court".equals(id)) {
@@ -135,24 +132,32 @@ public final class RemasterPlanner {
                             .get(2)
                             .getAsInt() / 2);
                 int rank = 0;
-                int centerMin = industrial ? 128 : 0, centerMax = industrial ? 1919 : 2047;
-                for (int dx = -this.radius; dx <= this.radius; dx++)
-                    for (int dz = -this.radius; dz <= this.radius; dz++, rank++) {
-                        long x = (long) (gx + dx) * CompactSceneTerrain.CELL_SIZE;
-                        long z = (long) (gz + dz) * CompactSceneTerrain.CELL_SIZE;
-                        double px = Math
-                            .max(0L, Math.max(x + centerMin + offsetX - bx, bx - (x + centerMax + offsetX)));
-                        double pz = Math
-                            .max(0L, Math.max(z + centerMin + offsetZ - bz, bz - (z + centerMax + offsetZ)));
-                        double lower = px * px + pz * pz;
-                        if (lower <= radiusSquared) pending.add(new Cell(gx + dx, gz + dz, rank, lower));
-                    }
+                int centerMin = industrial ? 128 : 0, centerMax = CompactSceneTerrain.CELL_SIZE - 1 - centerMin;
+                // A doorway across a cell edge still belongs to the cell containing the building's center.
+                int minX = centerCell(bx, -blocks, offsetX), maxX = centerCell(bx, blocks, offsetX);
+                int minZ = centerCell(bz, -blocks, offsetZ), maxZ = centerCell(bz, blocks, offsetZ);
+                for (int cx = minX; cx <= maxX; cx++) for (int cz = minZ; cz <= maxZ; cz++, rank++) {
+                    long x = (long) cx * CompactSceneTerrain.CELL_SIZE;
+                    long z = (long) cz * CompactSceneTerrain.CELL_SIZE;
+                    double px = Math.max(0L, Math.max(x + centerMin + offsetX - bx, bx - (x + centerMax + offsetX)));
+                    double pz = Math.max(0L, Math.max(z + centerMin + offsetZ - bz, bz - (z + centerMax + offsetZ)));
+                    double lower = px * px + pz * pz;
+                    if (lower <= radiusSquared) pending.add(new Cell(cx, cz, rank, lower));
+                }
                 pending.sort((a, b) -> {
                     int c = Double.compare(a.lower, b.lower);
                     return c == 0 ? Integer.compare(a.rank, b.rank) : c;
                 });
             }
             done = !RemasterRollout.isActive(id) || "forgotten_lake_court".equals(id);
+        }
+
+        static int centerCell(int origin, int delta, int entryOffset) {
+            return (int) Math.floorDiv((long) origin + delta - entryOffset, CompactSceneTerrain.CELL_SIZE);
+        }
+
+        public boolean inRange(RemasterSite saved) {
+            return saved != null && saved.entryDistanceSquared(bx, bz) <= radiusSquared;
         }
 
         public boolean done() {
@@ -202,7 +207,7 @@ public final class RemasterPlanner {
             }
             for (RemasterSite site : sites) {
                 if (!site.prefab.equals(id) || !eligible.test(site)) continue;
-                double x = site.entryX() - (double) bx, z = site.entryZ() - (double) bz, d = x * x + z * z;
+                double d = site.entryDistanceSquared(bx, bz);
                 // Equal-distance cells use the old dx/dz rank; within a cell slot order remains unchanged.
                 if (d <= radiusSquared && (d < distance || d == distance && current.rank < bestRank)) {
                     best = site;

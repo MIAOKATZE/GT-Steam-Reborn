@@ -191,7 +191,7 @@ public final class RuinLocateCommand {
             this.ox = ox;
             this.oz = oz;
             this.loaded = loaded;
-            done = !names().contains(id);
+            done = !RemasterRollout.isActive(id);
             river = !done && "forgotten_lake_court".equals(id)
                 ? GTSRVoronoiRiverField.beginNearestArrival(seed, ox, oz, this::courtFits)
                 : null;
@@ -252,11 +252,12 @@ public final class RuinLocateCommand {
                     RemasterData data = RemasterData.get(loaded);
                     if (site != null) {
                         RemasterSite saved = data.site(site.id());
-                        if (saved != null) site = saved;
+                        if (saved != null) site = search.inRange(saved) ? saved : null;
                     }
                     RemasterSite saved = data.nearestExisting(seed, id, ox, oz);
-                    if (RemasterRollout.allowsGeneration(saved)
-                        && (site == null || distance(saved, ox, oz) < distance(site, ox, oz))) site = saved;
+                    if (RemasterRollout.allowsGeneration(saved) && search.inRange(saved)
+                        && (site == null || saved.entryDistanceSquared(ox, oz) < site.entryDistanceSquared(ox, oz)))
+                        site = saved;
                 }
                 result = site == null ? null : new Location(site.entryX(), site.entryZ());
             }
@@ -276,11 +277,6 @@ public final class RuinLocateCommand {
             this.x = x;
             this.z = z;
         }
-    }
-
-    private static double distance(RemasterSite s, int x, int z) {
-        double dx = s.entryX() - (double) x, dz = s.entryZ() - (double) z;
-        return dx * dx + dz * dz;
     }
 
     private static void say(ICommandSender sender, String message) {

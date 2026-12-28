@@ -66,11 +66,11 @@ public final class FutureStructurePlanner {
         RADIUS = radius;
     }
 
-    // A slot, including an empty one, is evaluated once for all intersecting owner chunks.
-    private static final Map<String, RemasterSite> CACHE = new LinkedHashMap<String, RemasterSite>(256, .75f, true) {
+    // Share raw surveys and final admission under one budget. A search for another prefab may only need the former.
+    private static final Map<String, Candidate> CACHE = new LinkedHashMap<String, Candidate>(256, .75f, true) {
 
         @Override
-        protected boolean removeEldestEntry(Map.Entry<String, RemasterSite> e) {
+        protected boolean removeEldestEntry(Map.Entry<String, Candidate> e) {
             return size() > 8192;
         }
     };
@@ -139,6 +139,8 @@ public final class FutureStructurePlanner {
         final Grid grid;
         final int cx, cz;
         final long rank;
+        private RemasterSite raw, admitted;
+        private boolean resolved;
 
         Candidate(Grid grid, int cx, int cz, long rank) {
             this.grid = grid;
@@ -190,17 +192,23 @@ public final class FutureStructurePlanner {
                 "natural-prefab");
         }
 
-        RemasterSite resolve(long seed, String target) {
+        private Candidate survey(long seed) {
             String key = seed + ":" + grid.name + ":" + cx + ":" + cz;
-            if (CACHE.containsKey(key)) {
-                RemasterSite saved = CACHE.get(key);
-                return saved == null || target == null || target.equals(saved.prefab) ? saved : null;
+            Candidate cached = CACHE.get(key);
+            if (cached != null) return cached;
+            raw = footprint(seed);
+            CACHE.put(key, this);
+            return this;
+        }
+
+        RemasterSite resolve(long seed, String target) {
+            Candidate slot = survey(seed);
+            if (slot.raw == null || target != null && !target.equals(slot.raw.prefab)) return null;
+            if (!slot.resolved) {
+                slot.admitted = slot.admit(seed, slot.raw);
+                slot.resolved = true;
             }
-            RemasterSite footprint = footprint(seed);
-            if (footprint != null && target != null && !target.equals(footprint.prefab)) return null;
-            RemasterSite site = footprint == null ? null : admit(seed, footprint);
-            CACHE.put(key, site);
-            return site;
+            return slot.admitted;
         }
 
         private RemasterSite admit(long seed, RemasterSite s) {
@@ -212,7 +220,7 @@ public final class FutureStructurePlanner {
             }
             // Compare raw footprints, never the outcomes of an earlier chunk's admission.
             for (Candidate other : nearby) if (other.winsAgainst(this)) {
-                RemasterSite o = other.footprint(seed);
+                RemasterSite o = other.survey(seed).raw;
                 if (o != null && s.overlaps(o.minX(), o.minZ(), o.maxX(), o.maxZ(), GAP)) return null;
             }
             for (int gx = Math.floorDiv(s.minX() - 24, CELL); gx <= Math.floorDiv(s.maxX() + 24, CELL); gx++)
