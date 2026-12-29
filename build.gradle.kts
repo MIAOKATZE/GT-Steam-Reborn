@@ -3,6 +3,9 @@ plugins {
     id("com.gtnewhorizons.gtnhconvention")
 }
 
+val sourceSets = extensions.getByType<org.gradle.api.tasks.SourceSetContainer>()
+val javaToolchains = extensions.getByType<org.gradle.jvm.toolchain.JavaToolchainService>()
+
 abstract class RuntimeArchiveExec {
     @get:javax.inject.Inject
     abstract val execOperations: org.gradle.process.ExecOperations
@@ -223,7 +226,7 @@ val packQuestLeaves = tasks.register<Zip>("packQuestLeaves") {
     }
 }
 
-tasks.jar {
+tasks.named<Jar>("jar") {
     exclude("$questRoot/Quests/**", "$questRoot/QuestLines/**")
     from(packQuestLeaves) { into(questRoot) }
 }
@@ -624,12 +627,12 @@ tasks.named("reobfJar") {
 val physicalConstructionContracts = sourceSets.create("physicalConstructionContracts") {
     java.setSrcDirs(listOf("tools/tests", "tools/critical"))
     java.include("CriticalConstructionEconomyContract.java", "CriticalPhysicalConstructionContract.java", "CriticalV32Fixture.java")
-    compileClasspath += sourceSets.main.get().output + sourceSets.main.get().compileClasspath + sourceSets["patchedMc"].output
+    compileClasspath += sourceSets["main"].output + sourceSets["main"].compileClasspath + sourceSets["patchedMc"].output
     runtimeClasspath += output + compileClasspath
 }
-configurations.named(physicalConstructionContracts.implementationConfigurationName) { extendsFrom(configurations.implementation.get()) }
-configurations.named(physicalConstructionContracts.compileOnlyConfigurationName) { extendsFrom(configurations.compileOnly.get()) }
-configurations.named(physicalConstructionContracts.annotationProcessorConfigurationName) { extendsFrom(configurations.annotationProcessor.get()) }
+configurations.named(physicalConstructionContracts.implementationConfigurationName) { extendsFrom(configurations.getByName("implementation")) }
+configurations.named(physicalConstructionContracts.compileOnlyConfigurationName) { extendsFrom(configurations.getByName("compileOnly")) }
+configurations.named(physicalConstructionContracts.annotationProcessorConfigurationName) { extendsFrom(configurations.getByName("annotationProcessor")) }
 listOf(
     "verifyCriticalPhysicalConstruction" to "com.miaokatze.gtsr.common.critical.CriticalPhysicalConstructionContract",
     "verifyCriticalPhysicalEconomy" to "com.miaokatze.gtsr.common.critical.CriticalConstructionEconomyContract"
@@ -640,8 +643,8 @@ listOf(
         dependsOn(tasks.named(physicalConstructionContracts.classesTaskName))
         val candidate = providers.gradleProperty("criticalContractJar")
         classpath = physicalConstructionContracts.output +
-            (if (candidate.isPresent) files(candidate.get()) else sourceSets.main.get().output) +
-            sourceSets.main.get().compileClasspath + sourceSets["patchedMc"].output +
+            (if (candidate.isPresent) files(candidate.get()) else sourceSets["main"].output) +
+            sourceSets["main"].compileClasspath + sourceSets["patchedMc"].output +
             portableRecipeContractRuntime.filter { it.name.startsWith("jvmdowngrader-java-api-") }
         if (candidate.isPresent) args(candidate.get())
         mainClass.set(entry)
