@@ -20,6 +20,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossCombatEffects;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterSpawn;
 
 /** Server-only cast timelines. A resolved strike uses the exact area sent at windup. */
@@ -113,13 +114,14 @@ final class AuthoredEchoAbilities {
 
         final JsonObject event;
         CombatGeometry area;
-        final int id, at, warnAt;
+        final int id, at, warnAt, strike;
         final String type;
 
-        Step(JsonObject event, CombatGeometry area, int id) {
+        Step(JsonObject event, CombatGeometry area, int id, int strike) {
             this.event = event;
             this.area = area;
             this.id = id;
+            this.strike = strike;
             at = (int) number(event, "at", 0);
             type = text(event, "type", "");
             warnAt = "pull".equals(type) || "summon".equals(type) ? -1 : (int) number(event, "warn_at", 0);
@@ -153,13 +155,16 @@ final class AuthoredEchoAbilities {
                     .canonical().code + ".attack",
             .81F,
             .98F);
+        // Count authored strikes, even when a target dodges. Pulls and summons never advance the sequence.
+        int strike = 0;
         for (JsonElement element : skill(index).getAsJsonArray("events")) {
             JsonObject e = element.getAsJsonObject();
             String type = text(e, "type", "");
             if ("vfx".equals(type)) continue;
             CombatGeometry g = patient == null ? aim(e)
                 : new CombatGeometry(CombatGeometry.CHAIN, originX, targetY, originZ, targetX, targetZ, .18, 0);
-            Step step = new Step(e, g, serial * 32 + steps.size());
+            if ("damage".equals(type) || "projectile".equals(type)) strike++;
+            Step step = new Step(e, g, serial * 32 + steps.size(), strike);
             steps.add(step);
             if (step.warnAt >= 0) impact = Math.min(impact, step.at);
             if (step.warnAt == 0) warn(step);
@@ -416,6 +421,28 @@ final class AuthoredEchoAbilities {
         return (float) number(event, "amount", 0) * (1 + .1F * level);
     }
 
+    private boolean hit(EntityPlayer target, Step step) {
+        DamageSource source = DamageSource.causeMobDamage(owner);
+        int strike = step.strike;
+        EchoKind kind = owner.getKind();
+        boolean magic = switch (kind) {
+            case DI01, DI02, DI05, DI13, DR11, DR12, DR15, DR20 -> true;
+            case DI04, DI07, DI10, DI12, DR01, DR17 -> strike == 2;
+            case DI11 -> owner.getSkillId() == 2;
+            default -> false;
+        };
+        if (magic) source.setMagicDamage();
+        if (kind == EchoKind.DI07 && strike == 1) source.setExplosion();
+        boolean fire = switch (kind) {
+            case DI02 -> strike == 3;
+            case DI07 -> strike == 1;
+            case DI11 -> strike == 2;
+            case DR18 -> true;
+            default -> false;
+        };
+        return BossCombatEffects.hitFinal(owner, target, source, damage(step.event), fire ? 1 : 0);
+    }
+
     private boolean reachedMark() {
         EchoKind kind = owner.getKind();
         if (kind != EchoKind.DR18 && kind != EchoKind.DI04 && kind != EchoKind.DI12) return true;
@@ -451,7 +478,7 @@ final class AuthoredEchoAbilities {
                 }
                 continue;
             }
-            if (!p.attackEntityFrom(DamageSource.causeMobDamage(owner), damage(event))) continue;
+            if (!hit(p, step)) continue;
             if (!owner.isEntityAlive()) return;
             String effect = text(event, "effect", "");
             if ("ignite".equals(effect)) p.setFire(2);
@@ -501,7 +528,7 @@ final class AuthoredEchoAbilities {
         double dx = x - originX, dz = z - originZ, dy = aimY - y;
         // Native bolts apply gravity after each full flight step.
         double flight = Math.sqrt(dx * dx + dz * dz + dy * dy) / speed;
-        EchoCombatProjectile.fire(
+        EchoCombatProjectile.fireTracked(
             owner,
             originX,
             y,
@@ -513,7 +540,8 @@ final class AuthoredEchoAbilities {
             damage(step.event),
             g.radius,
             gravity,
-            palette());
+            palette(),
+            step.strike);
     }
 
     void write(net.minecraft.nbt.NBTTagCompound n) {

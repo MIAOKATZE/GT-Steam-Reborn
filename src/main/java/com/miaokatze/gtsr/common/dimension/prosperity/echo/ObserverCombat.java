@@ -391,6 +391,19 @@ public final class ObserverCombat {
         }
     }
 
+    private void wound(int skill) {
+        int total = ObserverClock.amount(skill, 0);
+        DamageSource magic = BossCombatEffects.indirectMagic(owner);
+        if (skill == ObserverClock.IMPLOSION) {
+            DamageSource explosion = BossCombatEffects.physical(owner)
+                .setExplosion();
+            BossCombatEffects.hitFinal(owner, focus, magic, total - 40, explosion, 40, 0);
+        } else {
+            int fire = skill == ObserverClock.CINDER ? 14 : skill == ObserverClock.LANCE ? 12 : 0;
+            BossCombatEffects.hitFinal(owner, focus, magic, total, fire);
+        }
+    }
+
     private void drift() {
         if (focus == null || !owner.inBattlefield(focus)) {
             owner.towardsCenter(.18);
@@ -433,8 +446,7 @@ public final class ObserverCombat {
         }
         look(id, age);
         if (causal) {
-            if (age == at && !noReflection) BossCombatEffects
-                .hitFinal(owner, focus, BossCombatEffects.indirectMagic(owner), ObserverClock.amount(id, 0));
+            if (age == at && !noReflection) wound(id);
         } else if (ObserverClock.amount(id, 0) == 0) {
             if (age == at) coat(id);
         } else if (age >= at && age <= ObserverClock.last(id)) {

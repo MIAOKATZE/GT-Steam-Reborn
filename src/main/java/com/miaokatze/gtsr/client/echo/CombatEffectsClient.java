@@ -591,8 +591,10 @@ public final class CombatEffectsClient
             // A long cross-cut can start far behind a player standing in its middle.
             double d = Math.min(mc.thePlayer.getDistanceSqToEntity(source), mc.thePlayer.getDistanceSq(g.x, g.y, g.z));
             if (d > 128 * 128 || verticesLeft < BossFieldMesh.COMPACT_LIMIT) continue;
-            double age = Math.max(0, v.duration - v.left + partial);
             boolean fold = v.boss == Style.COURT && v.skill == CourtClock.FOLD;
+            double step = partial;
+            if (fold && warning && source instanceof EntityOldEcho echo) step = echo.courtPartial((float) partial);
+            double age = Math.max(0, v.duration - v.left + step);
             if (fold && !warning && age >= CourtClock.FOLD_LAST - CourtClock.FOLD_START + 2) continue;
             boolean compact = d > 52 * 52 || verticesLeft < BossFieldMesh.LIMIT
                 || active.size() > 8

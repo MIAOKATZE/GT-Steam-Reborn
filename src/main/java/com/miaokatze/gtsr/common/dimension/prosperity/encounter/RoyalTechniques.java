@@ -119,8 +119,8 @@ public final class RoyalTechniques {
     }
 
     public static boolean physical(int slot, int beat) {
-        return slot == EntitySilentKing.SKILL_ORBIT || slot == EntitySilentKing.SKILL_SEAL
-            || slot == EntitySilentKing.SKILL_VERDICT && beat != 3;
+        return slot == EntitySilentKing.SKILL_ORBIT || slot == EntitySilentKing.SKILL_THRONE && beat == 1
+            || slot == EntitySilentKing.SKILL_VERDICT && beat < 3;
     }
 
     public static double wheelX(double tick) {

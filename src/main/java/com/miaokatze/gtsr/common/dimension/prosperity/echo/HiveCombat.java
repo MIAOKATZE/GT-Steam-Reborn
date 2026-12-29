@@ -376,10 +376,21 @@ final class HiveCombat extends EchoIndustrialCombat {
             if ((id == 6 || id == 3) && !owner.canEntityBeSeen(p)) continue;
             if (groupContacts == null) groupContacts = new HashMap<>();
             groupContacts.put(p.getUniqueID(), previous | mask);
-            BossCombatEffects
-                .hitFinal(owner, p, BossCombatEffects.physical(owner), amount(id, beat, owner.getCombatPhase()));
+            strike(p, id, beat);
             if (owner.getSkillId() != id || !owner.isEntityAlive()) return;
         }
+    }
+
+    private void strike(EntityPlayer player, int id, int beat) {
+        int total = amount(id, beat, owner.getCombatPhase());
+        DamageSource source = BossCombatEffects.physical(owner);
+        if (id != 6) source.setMagicDamage();
+        if (id == 2 || id == 3) {
+            int blast = id == 2 && beat != 0 ? 6 : 10;
+            DamageSource explosion = BossCombatEffects.physical(owner)
+                .setExplosion();
+            BossCombatEffects.hitFinal(owner, player, source, total - blast, explosion, blast, id == 3 ? 5 : 0);
+        } else BossCombatEffects.hitFinal(owner, player, source, total);
     }
 
     private void update(int skill, int i, int tick, EntityPlayer target) {

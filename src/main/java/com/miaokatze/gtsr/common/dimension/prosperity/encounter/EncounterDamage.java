@@ -103,9 +103,15 @@ public final class EncounterDamage {
         return Projectile.NONE;
     }
 
+    /** NONE means all three projectile families are uncapped in the opening phase. */
+    public static Projectile courtWeakness(int phase) {
+        if (phase <= 1) return Projectile.NONE;
+        return phase == 2 ? Projectile.DART : phase == 3 ? Projectile.BOW : Projectile.BOLT;
+    }
+
     public static boolean courtRestricts(int phase, Projectile type) {
-        if (type == Projectile.NONE || phase <= 1) return false;
-        return phase == 2 ? type != Projectile.DART : phase == 3 ? type != Projectile.BOW : type != Projectile.BOLT;
+        Projectile weakness = courtWeakness(phase);
+        return type != Projectile.NONE && weakness != Projectile.NONE && type != weakness;
     }
 
     static float cap(EntityEncounterBase victim, DamageSource source) {

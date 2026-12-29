@@ -69,7 +69,10 @@ public final class HiveCombatContracts {
             List<Double> first = new HiveCombatContracts(4).splitTrace(seed);
             check(first.equals(new HiveCombatContracts(4).splitTrace(seed)), "H2 replay " + seed);
         }
-        for (boolean shift : new boolean[] { true, false }) new HiveCombatContracts(3).reflected(shift);
+        for (boolean shift : new boolean[] { true, false }) {
+            new HiveCombatContracts(3).reflected(2, shift);
+            new HiveCombatContracts(3).reflected(3, shift);
+        }
         new HiveCombatContracts(2).crossingProjectile();
         new HiveCombatContracts(2).reload(39, 0);
         new HiveCombatContracts(2).reload(60, 30);
@@ -154,6 +157,12 @@ public final class HiveCombatContracts {
         return alive;
     }
 
+    private void checkTypes(int magic, int blast, int fire) throws Exception {
+        check((float) get(player, "magicDamage") == magic, "magic " + magic);
+        check((float) get(player, "explosionDamage") == blast, "blast " + blast);
+        check((float) get(player, "fireDamage") == fire, "fire " + fire);
+    }
+
     private float damage() throws Exception {
         return (float) get(player, "damage");
     }
@@ -187,12 +196,15 @@ public final class HiveCombatContracts {
         check(units().isEmpty() && damage() == 0, "broken channel cannot finish later");
     }
 
-    private void reflected(boolean transition) throws Exception {
+    private void reflected(int id, boolean transition) throws Exception {
         set(player, transition ? "reflectToPhase" : "reflect", true);
-        prepare(2);
+        prepare(id);
         player.setPosition(14, 40, 0);
-        advance(40);
-        check(transition ? boss.getPhaseLockTicks() == 60 : boss.isDead, "reflected H2");
+        advance(HiveClock.contact(id, 0));
+        check(transition ? boss.getPhaseLockTicks() == 60 : boss.isDead, "reflected H" + id);
+        int magic = id == 2 ? 20 : 24;
+        check(damage() == magic, "reflection cancels the remaining blast and fire of H" + id);
+        checkTypes(magic, 0, 0);
         check(boss.getSkillId() == 0 && !boss.isExposed() && combat.footprints().length == 0, "cancel siblings");
     }
 
@@ -262,11 +274,13 @@ public final class HiveCombatContracts {
         if (!wall) check((int) get(combat, "visible") == 127, "six landing shadows before the split");
         advance(8);
         check(damage() == (wall ? 0 : 30) && (float) get(other, "damage") == 0, "mother only");
+        checkTypes(wall ? 0 : 20, wall ? 0 : 10, 0);
         player.setPosition(x, 40, -7);
         advance(31);
         check(damage() == (wall ? 0 : 30) && (float) get(other, "damage") == 0, "no damage in flight");
         advance(1);
         check(damage() == (wall ? 0 : 50) && (float) get(other, "damage") == (wall ? 0 : 20), "split contact");
+        checkTypes(wall ? 0 : 34, wall ? 0 : 16, 0);
         advance(44);
         check(world.loadedEntityList.size() == 1, "no neighbor volley");
     }
@@ -415,7 +429,8 @@ public final class HiveCombatContracts {
         advance(39);
         check(damage() == 0, "no pre-pulse");
         advance(46);
-        check(damage() == 34, "single pulse on edge");
+        check(damage() == 39, "single pulse on edge");
+        checkTypes(24, 10, 5);
         player.setPosition(0, 40, 17);
         prepare(4);
         EntityPlayer centre = partner();
@@ -425,9 +440,9 @@ public final class HiveCombatContracts {
             check(mark.radius == 6.5, "mortar rim");
             player.setPosition(mark.x, 40, mark.z);
             advance(i == 0 ? 49 : 10);
-            check(damage() == 34 + 32 * i, "fixed mortar approach");
+            check(damage() == 39 + 32 * i, "fixed mortar approach");
             advance(1);
-            check(damage() == 66 + 32 * i, "fixed mortar " + i);
+            check(damage() == 71 + 32 * i, "fixed mortar " + i);
         }
         check((float) get(centre, "damage") == 96, "standing on the centreline takes three different shells");
         player.setPosition(0, 40, 10);
@@ -439,8 +454,9 @@ public final class HiveCombatContracts {
             double a = HiveClock.wing(beat, t - HiveClock.contact(6, beat));
             player.setPosition(15.4 * Math.sin(a), 40, 15.4 * Math.cos(a));
             advance(1);
-            check(damage() == 258 + (t >= 40 ? 28 : 0) + (t >= 86 ? 28 : 0), "one wing contact " + t);
+            check(damage() == 263 + (t >= 40 ? 28 : 0) + (t >= 86 ? 28 : 0), "one wing contact " + t);
         }
+        checkTypes(24 + 7 * 32, 10, 5); // The two wing strikes are physical.
         check((float) get(middle, "damage") == 0, "raised wing leaves center clear");
         player.setPosition(0, 40, 10);
         prepare(13);
@@ -469,8 +485,9 @@ public final class HiveCombatContracts {
             CombatGeometry needle = rows[beat * 5 + 2];
             player.setPosition(needle.x + (needle.tx - needle.x) * u, 40, needle.z + (needle.tz - needle.z) * u);
             advance(1);
-            check(damage() == 314 + (t < 40 ? 0 : 26 * (beat + 1)), "row contact " + t);
+            check(damage() == 319 + (t < 40 ? 0 : 26 * (beat + 1)), "row contact " + t);
         }
+        checkTypes(24 + 7 * 32 + 4 * 26, 10, 5);
         check((float) get(middle, "damage") == 52, "offset rows leave the center open at range");
     }
 
@@ -595,6 +612,7 @@ public final class HiveCombatContracts {
         check(damage() == 0, "prior marks never pursue");
         advance(16);
         check(damage() == 34, "one last dive");
+        checkTypes(34, 0, 0);
     }
 
     private void seekerBarrage() throws Exception {

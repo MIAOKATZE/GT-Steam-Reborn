@@ -130,7 +130,8 @@ class TechniqueBaselineTest {
                 assertTrue(warn >= 0 && warn <= at && at < cast && at <= end && end < timeline, key);
                 assertTrue(!label(e, "lock").isEmpty() && !label(e, "kind").isEmpty(), key);
                 if (e.has("support")) assertEquals(0, n(e, "dmg"), key);
-                groups.merge(label(e, "group"), n(e, "dmg"), Math::max);
+                int bonus = e.has("fireBonus") ? n(e, "fireBonus") : 0;
+                groups.merge(label(e, "group"), n(e, "dmg") + (e.has("fireEvery") ? 0 : bonus), Math::max);
                 if (e.has("hatch")) assertTrue(n(e, "hatch") >= at && n(e, "hatch") < timeline, key);
                 if (e.has("tickDamage")) {
                     int interval = n(e, "interval");
@@ -138,7 +139,8 @@ class TechniqueBaselineTest {
                     if ("C5".equals(key)) {
                         assertEquals(at + interval, n(m, "firstTick"));
                         assertEquals(end + 1, n(m, "lastTick"));
-                        extra += (end - at + 1) / interval * n(e, "tickDamage");
+                        int ticks = (end - at + 1) / interval;
+                        extra += ticks * n(e, "tickDamage") + ticks / n(e, "fireEvery") * bonus;
                     } else {
                         assertEquals("C10", key);
                         assertEquals(0, (end - at) % interval);
@@ -217,7 +219,7 @@ class TechniqueBaselineTest {
     private static void checkClock(String key, JsonObject m, JsonObject e, int id, int beat) {
         int tick, end, amount, through, warning = 0, phase = n(m, "p");
         String clip;
-        String kind = "物理";
+        String kind;
         switch (key.charAt(0)) {
             case 'F' -> {
                 clip = FoundryClock.clip(id);
@@ -234,6 +236,12 @@ class TechniqueBaselineTest {
                     assertEquals(n(fire, "hits"), FoundryClock.EMBER_TICKS);
                 } else if (id == 2) assertEquals(n(m, "missExposure"), FoundryClock.EXPOSED);
                 amount = EchoIndustrialCombat.amount(false, id, beat, n(m, "p"));
+                kind = switch (id) {
+                    case 1, FoundryClock.FALL, FoundryClock.SUNDER -> beat == 0 ? "物理" : "爆炸";
+                    case 5 -> "物理+魔法";
+                    case FoundryClock.VENT -> "爆炸";
+                    default -> "物理";
+                };
             }
             case 'H' -> {
                 clip = HiveClock.clip(id);
@@ -249,6 +257,11 @@ class TechniqueBaselineTest {
                 end = HiveClock.end(id);
                 warning = tick - HiveClock.span(id, beat, 0);
                 amount = EchoIndustrialCombat.amount(true, id, beat, n(m, "p"));
+                kind = switch (id) {
+                    case HiveClock.SPORE, 3 -> "魔法+爆炸";
+                    case 4, 13, 14 -> "魔法";
+                    default -> "物理";
+                };
             }
             case 'K' -> {
                 clip = RoyalTechniques.clip(id);
@@ -290,7 +303,7 @@ class TechniqueBaselineTest {
                 through = ObserverClock.through(id, beat);
                 warning = ObserverClock.lock(id, beat);
                 amount = ObserverClock.amount(id, beat);
-                kind = "间接魔法";
+                kind = id == ObserverClock.IMPLOSION ? "间接魔法+爆炸" : "间接魔法";
                 if (ObserverClock.causal(id)) {
                     assertEquals("actor", label(e, "lock"));
                     assertEquals(n(m, "visual"), tick + ObserverClock.AFTER, key);

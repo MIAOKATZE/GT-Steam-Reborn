@@ -18,6 +18,7 @@ import net.minecraft.potion.PotionEffect;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.DamageSource;
 
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossCombatEffects;
 import com.miaokatze.gtsr.mixin.WeaponDamageAccess;
 
 /** An accepting, fully absorbing target. The final ordinary hit can optionally be lethal. */
@@ -25,6 +26,7 @@ final class CourtLifeProbe extends EntityPlayerMP implements WeaponDamageAccess 
 
     boolean nativeWindow;
     float accepted;
+    private float acceptedFire;
 
     @Override
     public float gtsr$getLastDamage() {
@@ -45,16 +47,22 @@ final class CourtLifeProbe extends EntityPlayerMP implements WeaponDamageAccess 
         super(null, null, null, null);
     }
 
-    static CourtLifeProbe join(EntityOldEcho boss, UUID id, int slot, double x) throws Exception {
+    private static CourtLifeProbe create(EntityOldEcho boss, UUID id) {
         CourtLifeProbe p = allocate(CourtLifeProbe.class);
-        p.encounter = boss;
         p.worldObj = boss.worldObj;
         p.entityUniqueID = id;
-        p.setEntityId(slot);
+        p.maxHurtResistantTime = 20;
         p.dataWatcher = new DataWatcher(p);
         p.dataWatcher.addObject(0, (byte) 0);
         p.dataWatcher.addObject(6, 100F);
         p.capabilities = new PlayerCapabilities();
+        return p;
+    }
+
+    static CourtLifeProbe join(EntityOldEcho boss, UUID id, int slot, double x) throws Exception {
+        CourtLifeProbe p = create(boss, id);
+        p.encounter = boss;
+        p.setEntityId(slot);
         p.width = .6F;
         p.height = 1.8F;
         set(Entity.class, p, "boundingBox", AxisAlignedBB.getBoundingBox(0, 0, 0, 1, 1, 1));
@@ -64,12 +72,9 @@ final class CourtLifeProbe extends EntityPlayerMP implements WeaponDamageAccess 
     }
 
     static void verify(EntityOldEcho boss) {
+        mixedHit(boss);
         for (boolean lethal : new boolean[] { false, true }) {
-            CourtLifeProbe p = allocate(CourtLifeProbe.class);
-            p.worldObj = boss.worldObj;
-            p.entityUniqueID = UUID.randomUUID();
-            p.dataWatcher = new DataWatcher(p);
-            p.dataWatcher.addObject(6, 100F);
+            CourtLifeProbe p = create(boss, UUID.randomUUID());
             CourtJudgement marks = new CourtJudgement();
             p.cancel = true;
             marks.strike(boss, p);
@@ -83,6 +88,30 @@ final class CourtLifeProbe extends EntityPlayerMP implements WeaponDamageAccess 
             marks.strike(boss, p);
             check(p.deaths == 1 && marks.count(p) == 0, "only one death on mark ten");
         }
+    }
+
+    private static void mixedHit(EntityOldEcho boss) {
+        CourtLifeProbe p = create(boss, UUID.randomUUID());
+        p.nativeWindow = true;
+        p.hurtResistantTime = 16;
+        p.lastDamage = 25;
+        DamageSource magic = BossCombatEffects.indirectMagic(boss);
+        DamageSource blast = BossCombatEffects.physical(boss)
+            .setExplosion();
+        check(BossCombatEffects.hitFinal(boss, p, magic, 20, blast, 10, 0), "combined hit beats old damage");
+        check(
+            Math.abs(p.accepted - 5) < 1e-5 && p.lastDamage == 30 && p.hurtResistantTime == 16,
+            "only the excess gets through");
+        float previous = p.accepted;
+        check(!BossCombatEffects.hitFinal(boss, p, magic, 25, 8), "weaker follow-up rejected before fire");
+        check(!BossCombatEffects.hitFinal(boss, p, magic, 20, blast, 10, 8), "equal split rejected before fire");
+        check(p.accepted == previous && p.acceptedFire == 0 && p.lastDamage == 30, "rejection skips all extra damage");
+        p.hurtResistantTime = 0;
+        p.accepted = 0;
+        check(BossCombatEffects.hitFinal(boss, p, magic, 20, blast, 10, 8), "fresh mixed hit accepted");
+        check(
+            p.accepted == 38 && p.acceptedFire == 8 && p.lastDamage == 30 && p.hurtResistantTime == 20,
+            "extra fire leaves the combined protection window intact");
     }
 
     @Override
@@ -114,9 +143,12 @@ final class CourtLifeProbe extends EntityPlayerMP implements WeaponDamageAccess 
     @Override
     public boolean attackEntityFrom(DamageSource source, float amount) {
         if (nativeWindow) {
-            if (hurtResistantTime > 10 && amount <= lastDamage) return false;
-            accepted += hurtResistantTime > 10 ? amount - lastDamage : amount;
-            if (hurtResistantTime <= 10) hurtResistantTime = 20;
+            boolean protectedHit = hurtResistantTime > maxHurtResistantTime / 2;
+            if (protectedHit && amount <= lastDamage) return false;
+            float delta = protectedHit ? amount - lastDamage : amount;
+            accepted += delta;
+            if (source.isFireDamage()) acceptedFire += delta;
+            if (!protectedHit) hurtResistantTime = maxHurtResistantTime;
             lastDamage = amount;
             return true;
         }

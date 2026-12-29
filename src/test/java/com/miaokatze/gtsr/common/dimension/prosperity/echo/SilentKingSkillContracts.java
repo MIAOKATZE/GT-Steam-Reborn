@@ -32,6 +32,7 @@ import net.minecraft.network.play.server.S1BPacketEntityAttach;
 import net.minecraft.scoreboard.Scoreboard;
 import net.minecraft.server.dedicated.DedicatedServer;
 import net.minecraft.util.DamageSource;
+import net.minecraft.util.EntityDamageSourceIndirect;
 import net.minecraft.world.World;
 import net.minecraft.world.storage.MapStorage;
 
@@ -126,6 +127,7 @@ final class SilentKingSkillContracts {
         new SilentKingSkillContracts(2).staleGrip(false);
         new SilentKingSkillContracts(2).staleGrip(true);
         new SilentKingSkillContracts(2).closedSession();
+        new SilentKingSkillContracts(3).abandonedCourt();
         new SilentKingSkillContracts(2).gravityWire();
         new SilentKingSkillContracts(4).gravityForecasts();
         new SilentKingSkillContracts(4).verdictMarks();
@@ -207,7 +209,7 @@ final class SilentKingSkillContracts {
         };
         int damage = switch (slot) {
             case 1 -> 26;
-            case 3 -> 54;
+            case 3 -> 54 + 8;
             case 5 -> 28;
             case 6 -> 22;
             case 7 -> 34;
@@ -224,13 +226,19 @@ final class SilentKingSkillContracts {
             int nails = Math.min(7, Math.max(0, (t - 50) / 10));
             int expected = slot == 6 ? Math.max(0, nails - (mode == 2 ? 2 : 0)) * damage
                 : t >= touch && mode == 0 ? damage : 0;
-            check(damage() == expected, "one unscaled impact " + slot + "/" + t);
+            check(damage() == expected, "unscaled impact and bonus fire " + slot + "/" + t);
             check((int) get(player, "effects") == 0, "retired silence, slowness and marks must stay retired");
             check(king.isExposed() == (slot == 3 && mode != 0 && t >= 124 && t < 194), "only a star miss opens armour");
             if (mode == 0 && t < touch)
                 check(player.posX == startX && player.posZ == startZ, "force before contact " + slot);
             if (slot != 6) check((float) get(late, "damage") == 0, "a later connection did not see the warning");
         }
+        int fire = slot == 3 && mode == 0 ? 8 : 0;
+        check((float) get(player, "fireDamage") == fire, "only a landed meteor burns");
+        check((float) get(player, "magicDamage") == (slot == 7 ? 0 : damage() - fire), "royal magic " + slot);
+        check(
+            (float) get(player, "bypassDamage") == (slot == 6 || slot == 7 ? 0 : damage() - fire),
+            "nails and the wheel respect armour");
         if (mode == 0 && slot == 2) check(Math.abs(player.posZ - 4) < 1e-6, "wrist moves left exactly four blocks");
         if (mode == 0 && slot == 4) check(Math.abs(player.posX - 5.5) < 1e-6, "sleeve impulse ends beyond its disk");
         if (mode == 0 && slot == 12)
@@ -649,6 +657,10 @@ final class SilentKingSkillContracts {
                 if (dodge) check(disk.contains(player.posX, 40, 0) == (beat == 1), "evade lift, re-enter for press");
             }
             check(damage() == (dodge || t < 40 ? 0 : t < 88 ? 24 : 44), "one hit per gravity contact " + t);
+            if (t == 88) check(
+                (float) get(player, "magicDamage") == (dodge ? 0 : 24)
+                    && (float) get(player, "bypassDamage") == (dodge ? 0 : 24),
+                "only the initial catch bypasses armour as magic");
             check(grips() == (!dodge && t >= 40 && t < 88 ? 1 : 0), "grip lifetime at " + t);
             check(
                 (boolean) invoke(king, "protectedLanding", new Class<?>[] { EntityPlayer.class }, player)
@@ -1106,6 +1118,9 @@ final class SilentKingSkillContracts {
                 king.getGravityX() == 10 && king.getGravityZ() == 0 && king.getGravityY() == 40,
                 "fixed verdict centre " + t);
             check(damage() == (t < 104 ? 0 : 24) + (t < 216 ? 0 : 62), "centre takes one fall and one slam " + t);
+            if (t == 216) check(
+                (float) get(player, "magicDamage") == 62 && (float) get(player, "bypassDamage") == 0,
+                "verdict columns are physical and the final spell respects armour");
             check((float) get(left, "damage") == (t < 52 ? 0 : 24) + (t < 216 ? 0 : 62), "left column " + t);
             check((float) get(right, "damage") == (t < 78 ? 0 : 24) + (t < 216 ? 0 : 62), "right column " + t);
             check((float) get(edge, "damage") == (float) get(right, "damage"), "no double hit on captive " + t);
@@ -1260,6 +1275,51 @@ final class SilentKingSkillContracts {
         check(
             damage() == 24 && player.posY == (replaced ? 47.5 : 40),
             "lower a closed connection locally but never change a replaced body");
+    }
+
+    private void abandonedCourt() throws Exception {
+        world.spawnEntityInWorld(king);
+        EntityResidualOathguard summon = new EntityResidualOathguard(world);
+        summon.initialize("court", 0, 1, 40, 0);
+        world.spawnEntityInWorld(summon);
+        EntityPlayer other = join();
+        cast(EntitySilentKing.SKILL_SEAL);
+        tick();
+        float health = king.getHealth();
+        king.setTarget(player);
+        king.setAttackTarget(player);
+        king.setRevengeTarget(player);
+        king.setTarget(summon);
+        king.setAttackTarget(summon);
+        king.setRevengeTarget(summon);
+        check(
+            king.getEntityToAttack() == player && king.getAttackTarget() == player && king.getAITarget() == player,
+            "a forced creature target cannot replace a challenger");
+        check(
+            !king.attackEntityFrom(DamageSource.causeMobDamage(summon), 10)
+                && !king.attackEntityFrom(new EntityDamageSourceIndirect("summon", summon, player), 10),
+            "a creature cannot substitute for its owner");
+        player.setPosition(200, 40, 0);
+        BattleRounds.finish(world);
+        check(king.canBeCollidedWith() && king.getHealth() == health && king.getSkillId() == 6, "teammate remains");
+        other.setPosition(200, 40, 0);
+        king.setHealth(0);
+        check(
+            king.getHealth() == health && !king.canBeCollidedWith() && king.isEntityInvulnerable(),
+            "already protected between departure and world end");
+        BattleRounds.finish(world);
+        check(
+            king.awaitingChallenge() && !king.canBeCollidedWith()
+                && king.isEntityInvulnerable()
+                && king.getHealth() == EntitySilentKing.MAX_HEALTH
+                && king.getSkillId() == EntitySilentKing.SKILL_NONE
+                && king.getEntityToAttack() == null
+                && king.getAttackTarget() == null
+                && king.getAITarget() == null
+                && king.battleRound() == 1,
+            "a creature left behind cannot keep the wounded king in combat");
+        player.setPosition(10, 40, 0);
+        check(!king.attackEntityFrom(DamageSource.causePlayerDamage(player), 10), "no hit before reawakening");
     }
 
     private void closedSession() throws Exception {

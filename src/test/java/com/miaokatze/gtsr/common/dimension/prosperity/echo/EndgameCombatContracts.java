@@ -18,6 +18,7 @@ import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.boss.EntityDragon;
 import net.minecraft.entity.boss.EntityWither;
+import net.minecraft.entity.passive.EntityPig;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.entity.player.PlayerCapabilities;
@@ -91,6 +92,7 @@ public final class EndgameCombatContracts {
     public static void verify() throws Exception {
         check(BossVitality.LAYER == 1000 && BossVitality.SHIFT_TICKS == 60, "endgame constants");
         for (int maximum : HEALTH) {
+            new EndgameCombatContracts().idleTargets(maximum);
             new EndgameCombatContracts().chunkReload(maximum);
             new EndgameCombatContracts().fight(maximum, false);
             new EndgameCombatContracts().fight(maximum, true);
@@ -103,6 +105,7 @@ public final class EndgameCombatContracts {
         new EndgameCombatContracts().convulsionRecovery();
         new EndgameCombatContracts().firearms();
         new EndgameCombatContracts().externalFirearms();
+        new EndgameCombatContracts().courtFirearms();
         new EndgameCombatContracts().ruinDamage();
         new EndgameCombatContracts().containment();
         new EndgameCombatContracts().court();
@@ -164,6 +167,35 @@ public final class EndgameCombatContracts {
             "actual HP " + maximum + "/" + boss.getHealth());
         check(BossVitality.layers(boss.getHealth(), 1000) == maximum / 1000, "layer count");
         return boss;
+    }
+
+    private void idleTargets(int maximum) throws Exception {
+        EntityEncounterBase boss = boss(maximum);
+        if (boss instanceof EntityOldEcho echo) echo.setBattlefield(0, 40, 0, false);
+        world.loadedEntityList.add(boss);
+        EntityPig pet = new EntityPig(world);
+        world.loadedEntityList.add(pet);
+        EchoWorldEvents events = new EchoWorldEvents();
+        MinecraftForge.EVENT_BUS.register(events);
+        try {
+            check(boss.attackEntityFrom(melee(), 90), "start the encounter with a real challenger");
+            pet.setAttackTarget(boss);
+            pet.setRevengeTarget(boss);
+            pet.setTarget(boss);
+            check(pet.getAttackTarget() == boss && pet.getAITarget() == boss, "active boss remains targetable");
+            player.setPosition(100, 40, 0);
+            BattleRounds.finish(world);
+            check(
+                pet.getAttackTarget() == null && pet.getAITarget() == null && pet.getEntityToAttack() == null,
+                "abandoning the arena clears existing locks");
+            pet.setAttackTarget(player);
+            pet.setRevengeTarget(boss);
+            check(pet.getAttackTarget() == player && pet.getAITarget() == null, "reject only the idle revenge target");
+            pet.setAttackTarget(boss);
+            check(pet.getAttackTarget() == null && boss.isEntityAlive(), "idle boss cannot be reacquired");
+        } finally {
+            MinecraftForge.EVENT_BUS.unregister(events);
+        }
     }
 
     private void participation() throws Exception {
@@ -597,6 +629,22 @@ public final class EndgameCombatContracts {
                 && target.isConvulsing()
                 && !target.hasReactorScar(),
             "1225 accepted with no IC2 scar");
+    }
+
+    private void courtFirearms() throws Exception {
+        EntityOldEcho target = (EntityOldEcho) boss(BossVitality.COURT);
+        CourtCombat combat = target.courtCombat();
+        EntityWeaponProjectile shot = new EntityWeaponProjectile(world, player, WeaponKind.LM12, 6, 25, 0);
+        DamageSource foreign = new EntityDamageSourceIndirect("gttacz.bullet", shot, player);
+        check(target.attackEntityFrom(foreign, 6), "external bullets still deal damage");
+        check(!EntityWeaponProjectile.applyDamage(target, 0, 25, 0, shot, player), "rejected shot");
+        combat.begin(CourtClock.SPIKES, player);
+        check(!target.quickCourtCast(), "only damaging GTSR shots can enrage the Court");
+        check(EntityWeaponProjectile.applyDamage(target, 6, 25, 0, shot, player), "accepted GTSR shot");
+        check(!target.quickCourtCast(), "current attack keeps its timing");
+        for (int t = 0; t <= CourtClock.end(CourtClock.SPIKES); ++t) combat.tick();
+        check(target.quickCourtCast() && target.getSkillTicks() == 0, "the next ordinary attack starts at zero");
+        combat.cancel(true);
     }
 
     private void externalFirearms() throws Exception {
@@ -1133,11 +1181,12 @@ public final class EndgameCombatContracts {
     }
 
     private void legacyRounds() throws Exception {
-        player.setPosition(90, 40, 0);
         for (int health : HEALTH) {
+            player.setPosition(-8, 40, 0);
             EntityEncounterBase first = boss(health);
             first.setHealth(health - 90);
             NBTTagCompound old = save(first);
+            player.setPosition(90, 40, 0);
             old.removeTag("battlefield");
             old.removeTag("battleActive");
             old.removeTag("battleRound");
@@ -1358,12 +1407,40 @@ public final class EndgameCombatContracts {
             "bound the player's feet in all three axes");
         player.setPosition(-radius - .01, 40, 0);
         check(!echo.attackEntityFrom(melee(), 90) && echo.getHealth() == maximum, "reject outside attack");
+        EntityOldEcho pet = new EntityOldEcho(world);
+        pet.initializeEcho(EchoKind.DR01, "", 1, 40, 0, false);
+        world.loadedEntityList.add(pet);
+        DamageSource proxy = DamageSource.causeMobDamage(pet);
+        check(
+            !echo.canBeCollidedWith() && echo.isEntityInvulnerable() && !echo.attackEntityFrom(proxy, 90),
+            "a pet alone cannot wake the boss");
         if (echo.isFinalBattle()) {
             echo.setBattlefield(0, 40, 0, true);
             check(echo.battlefieldContains(36, 40, 0) && !echo.battlefieldContains(36.01, 40, 0), "expanded rim");
         }
         player.setPosition(-8, 40, 0);
+        check(
+            !echo.attackEntityFrom(proxy, 90)
+                && !echo.attackEntityFrom(new EntityDamageSourceIndirect("pet", pet, player), 90),
+            "neither a mob nor an owner-attributed pet can fight for a player");
         check(echo.attackEntityFrom(melee(), 90), "real challenge starts a round");
+        echo.setTarget(pet);
+        echo.setAttackTarget(pet);
+        echo.setRevengeTarget(pet);
+        check(
+            echo.getAttackTarget() == player && echo.getAITarget() != pet
+                && echo.getEntityToAttack() != pet
+                && echo.canBeCollidedWith(),
+            "even a forced mob target cannot displace the player");
+        player.setPosition(100, 40, 0);
+        float before = echo.getHealth();
+        echo.setHealth(0);
+        check(
+            echo.getHealth() == before && !echo.canBeCollidedWith()
+                && echo.isEntityInvulnerable()
+                && !echo.attackEntityFrom(new DamageSource("nuke").setExplosion(), maximum),
+            "last departure protects health before world END");
+        player.setPosition(-8, 40, 0);
         echo.setHealth(0);
         check(phase(echo) == 2 && lock(echo) > 0, "leave during a phase lock");
         Challenger other = allocate(Challenger.class);
@@ -1389,6 +1466,13 @@ public final class EndgameCombatContracts {
         check(
             !echo.isBurning() && !echo.isPotionActive(Potion.weakness) && echo.getAbsorptionAmount() == 0,
             "abandoned round left a timed combat effect");
+        check(
+            echo.getEncounterState() == EntityOldEcho.IDLE && echo.getAttackTarget() == null
+                && echo.getAITarget() == null
+                && echo.isEntityInvulnerable()
+                && !echo.canBeCollidedWith()
+                && !echo.attackEntityFrom(proxy, 90),
+            "a pet cannot target or restart an abandoned round");
         for (int i = 0; i < 208; i++) {
             echo.onLivingUpdate();
             BattleRounds.finish(world);

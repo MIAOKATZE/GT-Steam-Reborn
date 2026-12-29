@@ -15,6 +15,9 @@ import net.minecraft.client.settings.KeyBinding;
 import org.junit.jupiter.api.Test;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.CourtClock;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossVitality;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EncounterDamage;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EncounterDamage.Projectile;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.CourtSignal;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionNetwork;
 
@@ -23,6 +26,38 @@ import io.netty.buffer.Unpooled;
 
 /** Pure geometry, timeline and wire fixtures. No world, GL context or integrated client is required. */
 class CourtRulesTest {
+
+    @Test
+    void weakPointMatchesTheUncappedProjectileAtEveryBoundary() {
+        String[] key = { "court.any", "court.dart", "court.bow", "court.bolt" };
+        Projectile[] allowed = { Projectile.NONE, Projectile.DART, Projectile.BOW, Projectile.BOLT };
+        for (int hp = 100; hp > 0; --hp) {
+            int phase = BossVitality.phase(hp, 100);
+            int index = (100 - hp) / 25;
+            assertEquals(key[index], EchoBossOverlay.courtWeaknessKey(phase));
+            for (Projectile type : Projectile.values()) {
+                boolean restricted = type != Projectile.NONE && index != 0 && type != allowed[index];
+                assertEquals(restricted, EncounterDamage.courtRestricts(phase, type));
+            }
+        }
+    }
+
+    @Test
+    void weakPointFitsBesideTheFrameOrBetweenPhaseAndLayers() {
+        for (int width = 256; width <= 640; width++) {
+            int x = (width - 256) / 2;
+            for (int label : new int[] { 35, 48, 79, 110, 136 }) {
+                int center = EchoBossOverlay.weaknessCenter(x, label);
+                int half = (Math.min(110, label) + 1) / 2 + 4;
+                if (center == x + 128) {
+                    assertTrue(center - half >= x + 65 && center + half <= x + 190);
+                    assertTrue(x < half * 2 + 8);
+                } else {
+                    assertTrue(center - half >= x + 260 && center + half <= width - 4);
+                }
+            }
+        }
+    }
 
     @Test
     void reflectedLightRunsFromPointToHiltOnlyOnRelease() {

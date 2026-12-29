@@ -146,7 +146,7 @@ final class CourtScene extends BattlefieldScenes.Scene {
             if (!CourtMotion.socket(echo, partial, skill, 0, mouth)) mouth.set(echo.posX, echo.posY + 6, echo.posZ);
             local(mouth);
         }
-        light.draw(this, ox, oy, oz, tick + partial, mc.gameSettings.particleSetting > 0);
+        light.draw(this, ox, oy, oz, tick + tickStep * partial, mc.gameSettings.particleSetting > 0);
     }
 
     private void local(Vector3d point) {

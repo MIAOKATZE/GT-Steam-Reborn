@@ -10,6 +10,9 @@ import java.util.Map;
 import java.util.UUID;
 
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityCreature;
+import net.minecraft.entity.EntityLiving;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.world.World;
@@ -62,6 +65,30 @@ public final class BattleRounds extends WorldSavedData {
         super(key);
     }
 
+    /** Vanilla target AI tests life, not collision. Forge notifies after either target field has changed. */
+    public static void rejectIdleTarget(EntityLivingBase actor, EntityLivingBase target) {
+        if (!BossCombatEffects.isBoss(target) || target.worldObj.isRemote
+            || !target.isEntityAlive()
+            || target.canBeCollidedWith()) return;
+        forget(actor, target);
+    }
+
+    /** Existing targets fire no new event when the last challenger leaves. Never load a chunk to find them. */
+    private static void abandon(EntityEncounterBase boss) {
+        boss.abandonRound();
+        if (!boss.isEntityAlive() || !BossCombatEffects.isBoss(boss)) return;
+        for (Object actor : boss.worldObj.loadedEntityList.toArray()) {
+            if (actor instanceof EntityLivingBase living) forget(living, boss);
+        }
+    }
+
+    private static void forget(EntityLivingBase actor, EntityLivingBase target) {
+        if (actor instanceof EntityLiving mob && mob.getAttackTarget() == target) mob.setAttackTarget(null);
+        if (actor.getAITarget() == target) actor.setRevengeTarget(null);
+        if (actor instanceof EntityCreature creature && creature.getEntityToAttack() == target)
+            creature.setTarget(null);
+    }
+
     private static BattleRounds get(World world) {
         BattleRounds data = (BattleRounds) world.perWorldStorage.loadData(BattleRounds.class, KEY);
         if (data == null) {
@@ -77,7 +104,7 @@ public final class BattleRounds extends WorldSavedData {
         Round deferred = data.pending.remove(id);
         if (deferred != null && deferred.serial == owner.battleRound()) {
             data.markDirty();
-            owner.abandonRound();
+            abandon(owner);
             return false;
         }
         Round round = data.rounds.get(id);
@@ -118,7 +145,7 @@ public final class BattleRounds extends WorldSavedData {
                 it.remove();
             } else {
                 it.remove();
-                boss.abandonRound();
+                abandon(boss);
             }
             data.markDirty();
         }

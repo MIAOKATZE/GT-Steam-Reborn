@@ -5,6 +5,7 @@ package com.miaokatze.gtsr.common.dimension.prosperity.encounter;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityCreature;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.DamageSource;
@@ -75,6 +76,10 @@ public abstract class EntityEncounterBase extends EntityCreature
         return battlefield != null;
     }
 
+    protected final boolean battlefieldOccupied() {
+        return battlefield != null && battlefield.occupied(worldObj, this);
+    }
+
     public final double battlefieldX() {
         return battlefield == null ? anchorX : battlefield.x;
     }
@@ -108,6 +113,26 @@ public abstract class EntityEncounterBase extends EntityCreature
 
     public boolean inBattlefield(EntityPlayer player) {
         return Battlefield.eligible(worldObj, player) && battlefieldContains(player.posX, player.posY, player.posZ);
+    }
+
+    private boolean acceptsTarget(Entity target) {
+        return target == null || !BossCombatEffects.isBoss(this)
+            || target instanceof EntityPlayer player && inBattlefield(player);
+    }
+
+    @Override
+    public void setTarget(Entity target) {
+        if (acceptsTarget(target)) super.setTarget(target);
+    }
+
+    @Override
+    public void setAttackTarget(EntityLivingBase target) {
+        if (acceptsTarget(target)) super.setAttackTarget(target);
+    }
+
+    @Override
+    public void setRevengeTarget(EntityLivingBase target) {
+        if (acceptsTarget(target)) super.setRevengeTarget(target);
     }
 
     public final int battleRound() {

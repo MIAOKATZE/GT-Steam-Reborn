@@ -134,6 +134,11 @@ public final class CourtClock {
         return beat >= 0 && beat < count(skill) ? BOOKLET[skill].beats[beat].at : -1;
     }
 
+    /** Real ticks spent at double speed. Stasis keeps its full warning and freeze. */
+    static int quickWindup(int skill) {
+        return skill == STASIS ? 0 : contact(skill, 0) / 2;
+    }
+
     public static int through(int skill, int beat) {
         return beat >= 0 && beat < count(skill) ? BOOKLET[skill].beats[beat].last : -1;
     }

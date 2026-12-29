@@ -28,16 +28,20 @@ public final class CourtSkillContracts {
     private final CourtCombat combat;
 
     private CourtSkillContracts() throws Exception {
+        this(4);
+    }
+
+    private CourtSkillContracts(int targetPhase) throws Exception {
         boss.initializeEcho(EchoKind.DO01, CourtCombat.PREFIX + "arena", 0, 40, 0, false);
         world.spawnEntityInWorld(boss);
         boss.setAttackTarget(player);
         boss.getDataWatcher()
             .updateObject(28, EntityOldEcho.DEMONSTRATION_BIRTH_TICKS);
-        for (int phase = 1; phase < 4; phase++) {
+        for (int phase = 1; phase < targetPhase; phase++) {
             boss.setHealth(0);
             while (boss.getPhaseLockTicks() > 0) boss.tickPhaseTransition();
         }
-        check(boss.getCombatPhase() == 4, "court setup");
+        check(boss.getCombatPhase() == targetPhase, "court setup");
         combat = (CourtCombat) get(boss, "court");
         player.setPosition(10, 40, 0);
     }
@@ -54,7 +58,7 @@ public final class CourtSkillContracts {
         }
         new CourtSkillContracts().run(1, 0, 14, 64, 108);
         new CourtSkillContracts().run(2, 0, 14, 62, 112);
-        new CourtSkillContracts().run(3, 0, 14, 60, 116, 96, 128, 120, 92);
+        new CourtSkillContracts().run(3, 0, 14, 60, 116, 96, 128, 120, 92 + 10);
         new CourtSkillContracts().run(6, 12, 13, 90, 164);
         new CourtSkillContracts().run(6, 0, 13);
         new CourtSkillContracts().run(7, 0, 14, 80, 176);
@@ -96,7 +100,65 @@ public final class CourtSkillContracts {
         new CourtSkillContracts().crease();
         new CourtSkillContracts().judgment();
         new CourtSkillContracts().stasisPriority();
+        new CourtSkillContracts(2).quickCast();
+        new CourtSkillContracts().gunStasis();
         CourtPairProbe.verify(new CourtSkillContracts().boss);
+    }
+
+    private void quickCast() throws Exception {
+        EntityPlayer other = partner();
+        combat.begin(CourtClock.GATE, player);
+        String key = "gtsr.court.gun_quick";
+        for (int t = 1; t <= CourtClock.end(CourtClock.GATE); ++t) {
+            combat.gunHit();
+            combat.tick();
+            check(!boss.quickCourtCast(), "a shot cannot accelerate the current cast");
+        }
+        NBTTagCompound saved = new NBTTagCompound();
+        combat.write(saved);
+        CourtCombat resumed = new CourtCombat(boss);
+        resumed.read(saved);
+        resumed.begin(CourtClock.FOLD, player);
+        float prior = damage();
+        for (int t = 0; t < 112; ++t) {
+            check(boss.getSkillId() == CourtClock.FOLD && boss.quickCourtCast(), "one queued cast survives a reload");
+            check(boss.getSkillTicks() == t + Math.min(29, t), "only the first 29 real ticks are doubled");
+            check(boss.courtPartial(.5f) == (t < 29 ? 1 : .5f), "fast interpolation ends on contact");
+            resumed.gunHit();
+            player.setPosition(CourtClock.crease(58), 40, 0);
+            resumed.tick();
+            check(damage() == prior + (t < 28 ? 0 : 144), "first hit at tick 29, no double contact");
+        }
+        check(boss.getSkillId() == 0 && !boss.quickCourtCast(), "unchanged sweep and recovery");
+        check(key.equals(get(player, "feedback")) && key.equals(get(other, "feedback")), "one warning per player");
+        resumed.begin(CourtClock.SPIKES, player);
+        check(!boss.quickCourtCast(), "continuous fire cannot queue another cast during recovery");
+        resumed.gunHit();
+        check((key + " " + key).equals(get(player, "feedback")), "new shot after the cast can trigger again");
+        resumed.cancel(true);
+    }
+
+    private void gunStasis() throws Exception {
+        prepareCourt(CourtClock.CROSS);
+        String key = "gtsr.court.gun_stasis";
+        for (int t = 0; t < CourtClock.end(CourtClock.CROSS); ++t) {
+            combat.gunHit();
+            check(boss.getSkillId() == CourtClock.CROSS && boss.getSkillTicks() == t, "finish the active cast");
+            combat.tick();
+        }
+        for (int t = 0; t < CourtClock.end(CourtClock.STASIS); ++t) {
+            combat.gunHit();
+            check(boss.getSkillId() == CourtClock.STASIS && boss.getSkillTicks() == t, "full stasis duration");
+            check(boss.courtPartial(.5f) == .5f && CourtStasis.held(player) == CourtClock.stopped(t), "full freeze");
+            combat.tick();
+        }
+        check(boss.getSkillId() == 0 && key.equals(get(player, "feedback")), "no retrigger during the whole cast");
+        combat.gunHit();
+        combat.tick();
+        check(
+            boss.getSkillId() == CourtClock.STASIS && (key + " " + key).equals(get(player, "feedback")),
+            "another shot can immediately ready the next stasis after recovery");
+        combat.cancel(true);
     }
 
     private static void phases() throws Exception {
@@ -158,6 +220,10 @@ public final class CourtSkillContracts {
             check(
                 damage() == amount && boss.courtSentences(player) == 0,
                 "C" + slot + "@" + t + " expected " + amount + " HP and no marks");
+            int fire = slot == CourtClock.BOLT && t >= 120 ? 10 : 0;
+            check(
+                (float) get(player, "fireDamage") == fire && (float) get(player, "magicDamage") == amount - fire,
+                "only the third bolt adds fire at " + t);
             check(boss.rotationYawHead == yaw, "moving players never move a published axis");
             check(boss.getSkillId() == (t < CourtClock.end(slot) ? slot : 0), "end of C" + slot);
         }
@@ -225,6 +291,14 @@ public final class CourtSkillContracts {
         combat.cancel(true);
     }
 
+    private static int boilMagic(int tick) {
+        return Math.min(8, Math.max(0, (tick - 48) / 20)) * 10;
+    }
+
+    private static int boilFire(int tick) {
+        return (tick >= 128 ? 2 : 0) + (tick >= 208 ? 2 : 0);
+    }
+
     private void boil() throws Exception {
         EntityPlayer gone = partner(), late = partner();
         late.setPosition(140, 40, 0);
@@ -240,8 +314,11 @@ public final class CourtSkillContracts {
                 player.setPosition(0, 40, 12);
             }
             if (t > 86) combat.tick();
-            int damage = Math.min(8, Math.max(0, (t - 48) / 20)) * 10;
-            check(damage() == damage && combat.count(player) == 0, "boil pulse " + t);
+            check(
+                (float) get(player, "magicDamage") == boilMagic(t) && (float) get(player, "fireDamage") == boilFire(t)
+                    && damage() == boilMagic(t) + boilFire(t)
+                    && combat.count(player) == 0,
+                "boil pulse " + t);
         }
         check((float) get(late, "damage") == 0 && (float) get(gone, "damage") == 10, "status binds this visit");
         combat.cancel(true);
@@ -259,8 +336,7 @@ public final class CourtSkillContracts {
             combat.tickStatus();
             if (t == 86) combat.begin(CourtClock.FALL, actor);
             else combat.tick();
-            int pulse = Math.max(0, (t - 48) / 20) * 10;
-            check(actor.accepted == pulse + (t >= 166 ? 176 : 0), "independent heat pulse " + t);
+            check(actor.accepted == boilMagic(t) + boilFire(t) + (t >= 166 ? 176 : 0), "independent heat pulse " + t);
             if (t == 168) check(
                 actor.hurtResistantTime == 18 && actor.gtsr$getLastDamage() == 176,
                 "heat preserves protection against unrelated hits");

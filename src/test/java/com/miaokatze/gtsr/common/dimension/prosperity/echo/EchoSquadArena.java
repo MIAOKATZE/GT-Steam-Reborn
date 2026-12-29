@@ -142,8 +142,10 @@ final class EchoSquadArena extends WorldServer {
         create().parry();
         create().rally();
         create().positioning();
-        create().oathguard(false);
-        create().oathguard(true);
+        for (boolean thrust : new boolean[] { false, true }) {
+            create().oathguard(false, thrust);
+            create().oathguard(true, thrust);
+        }
         create().guard();
         create().unloaded();
         create().loseSight();
@@ -491,6 +493,9 @@ final class EchoSquadArena extends WorldServer {
                     "the court restores restrictions");
                 EntityOldEcho court = (EntityOldEcho) loadedEntityList.get(1);
                 check(court.isCourtBattle() && court.posY == 46, "court floats above the starter");
+                // The invitation pedestal is outside the fight. Enter the plaza before simulating a victory.
+                victim.setPosition(core.xCoord + 2, core.yCoord, core.zCoord);
+                check(court.inBattlefield(victim), "the challenger reached the summoned court");
                 finish(court);
                 check(!FictionTimeline.confined(this), "defeat releases the invited court");
                 check(
@@ -832,8 +837,19 @@ final class EchoSquadArena extends WorldServer {
         check(owner.getSkillId() == 0 && cooldown == abilities.cooldown(skill), "recovery " + kind);
         check((victim.damage > 0) == (mode == 0), "hit or evade " + kind + "/" + skill + "/" + mode);
         if (mode != 0) check(victim.effects == 0 && !victim.velocityChanged, "no stray crowd control " + kind);
-        if (mode == 0 && kind == EchoKind.DI07)
+        if (mode == 0 && kind == EchoKind.DI07) {
             check(owner.summonsRemaining() == 5 && loadedEntityList.size() == 4, "three new brood members");
+            check(
+                victim.explosionDamage == 8 && victim.fireDamage == 1 && victim.magicDamage == 7 && victim.damage == 16,
+                "summoning does not displace the opening blast");
+        }
+        if (mode == 0 && kind == EchoKind.DI11) check(
+            skill == 1 ? victim.damage == 10 && victim.magicDamage == 0 && victim.fireDamage == 0
+                : victim.damage == 18 && victim.magicDamage == 17 && victim.fireDamage == 1,
+            "physical lash or two magic discharges with a fiery finish");
+        if (mode == 0 && kind == EchoKind.DR12) check(
+            victim.damage == 5 && victim.magicDamage == 5 && victim.fireDamage == 0 && victim.effects == 1,
+            "standing inside the ring takes the first hit and ignition only");
         if (mode == 0 && kind == EchoKind.DR14) check(loadedEntityList.size() == 4, "three physical bolts");
     }
 
@@ -848,7 +864,9 @@ final class EchoSquadArena extends WorldServer {
             if (i == 22) check(tower.rotationYaw == -90 && victim.damage == 9, "first sector");
             if (i == 34) check(tower.rotationYaw == 0 && victim.damage == 17, "quarter turn");
         }
-        check(tower.rotationYaw == 90 && victim.damage == 25, "third sector and positive spin");
+        check(
+            tower.rotationYaw == 90 && victim.damage == 26 && victim.fireDamage == 1,
+            "third sector and positive spin");
     }
 
     private void arrow(EntityOldEcho guard) {
@@ -1102,14 +1120,15 @@ final class EchoSquadArena extends WorldServer {
             loadedEntityList.clear();
             loadedEntityList.add(restored);
             restored.setAttackTarget(victim);
-            victim.damage = 0;
+            victim.damage = victim.fireDamage = victim.magicDamage = victim.explosionDamage = 0;
             victim.setPosition(kind == EchoKind.DR04 ? 1.5 : kind == EchoKind.DR14 ? 12 : 3, 40, 0);
             for (int i = 0; i < 65; i++) {
                 if (i == 0 || restored.getSkillId() != 0) restored.squad.tick(victim, 0);
                 for (Entity e : loadedEntityList) if (!e.isDead && e instanceof EchoCombatProjectile) e.onUpdate();
             }
             check(
-                Math.abs(victim.damage - (kind == EchoKind.DR18 ? 6.5 : 5.2)) < .01,
+                Math.abs(victim.damage - victim.fireDamage - (kind == EchoKind.DR18 ? 6.5 : 5.2)) < .01
+                    && victim.fireDamage == (kind == EchoKind.DR18 ? 1 : 0),
                 "strength " + kind + " received " + victim.damage);
         }
     }
@@ -1161,9 +1180,19 @@ final class EchoSquadArena extends WorldServer {
         victim.setPosition(15, 40, 8);
         for (int tick = 1; tick <= 65; tick++) {
             if (tick <= 40) echo.squad.tick(victim, 0);
+            // Stand in both bursts without intercepting either projectile before it lands.
+            if (tick == 33) victim.setPosition(15, 40, Math.copySign(1.95, loadedEntityList.get(2).motionZ));
             for (Entity e : loadedEntityList) if (!e.isDead && e instanceof EchoCombatProjectile) e.onUpdate();
+            if (tick == 46) check(
+                victim.magicDamage == 2 && victim.explosionDamage == 4
+                    && victim.damage == 6
+                    && victim.bypassDamage == 2,
+                "first crystal splits its six points without fire");
         }
         check(loadedEntityList.size() == 3, "two actual lob projectiles");
+        check(
+            victim.magicDamage == 3 && victim.explosionDamage == 7 && victim.fireDamage == 1 && victim.damage == 11,
+            "second crystal splits four and adds one fire");
         for (int i = 1; i <= 2; i++) {
             EchoCombatProjectile bolt = (EchoCombatProjectile) loadedEntityList.get(i);
             check(
@@ -1315,8 +1344,9 @@ final class EchoSquadArena extends WorldServer {
         echo.squad.tick(victim, 10);
     }
 
-    private void oathguard(boolean covered) throws Exception {
+    private void oathguard(boolean covered, boolean thrust) throws Exception {
         EntityResidualOathguard guard = new EntityResidualOathguard(this);
+        guard.setOrdinal(thrust ? 1 : 0);
         guard.initialize("lake", 1, -.5, 40, 0);
         guard.activateKingSummon(victim);
         Class<?>[] signature = { net.minecraft.entity.player.EntityPlayer.class };
@@ -1327,7 +1357,11 @@ final class EchoSquadArena extends WorldServer {
             invoke(guard, "engage", signature, victim);
             if (tick < EntityResidualOathguard.WINDUP) check(victim.damage == 0, "oathguard windup");
         }
-        check(victim.damage == (covered ? 0 : 7), "oathguard strike respects cover");
+        check(victim.damage == (covered ? 0 : thrust ? 9 : 7), "oathguard strike respects cover");
+        check(
+            victim.magicDamage == (thrust && !covered ? 9 : 0) && victim.bypassDamage == 0,
+            "only the thrust deals magic damage, and both respect armour");
+        check(victim.velocityChanged == (!thrust && !covered), "only the slash pushes its target");
     }
 
     private void guard() {
@@ -1607,7 +1641,7 @@ final class EchoSquadArena extends WorldServer {
 
     private static final class Target extends EntityPlayerMP {
 
-        private float damage;
+        private float damage, fireDamage, magicDamage, explosionDamage, bypassDamage;
         private boolean reflect, reflectToPhase;
         private String feedback;
 
@@ -1645,6 +1679,10 @@ final class EchoSquadArena extends WorldServer {
         @Override
         public boolean attackEntityFrom(DamageSource s, float value) {
             damage += value;
+            if (s.isFireDamage()) fireDamage += value;
+            if (s.isMagicDamage()) magicDamage += value;
+            if (s.isExplosion()) explosionDamage += value;
+            if (s.isUnblockable()) bypassDamage += value;
             if (reflectToPhase) ((EntityOldEcho) s.getEntity()).setHealth(0);
             if (reflect) s.getEntity()
                 .setDead();

@@ -21,6 +21,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.echo.HiveClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.ObserverClock;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossReadout;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossVitality;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EncounterDamage;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalGravity;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.RoyalTechniques;
@@ -100,6 +101,21 @@ public final class EchoBossOverlay extends Gui {
 
     private static String local(String key) {
         return StatCollector.translateToLocal("echo.bar." + key);
+    }
+
+    static String courtWeaknessKey(int phase) {
+        return switch (EncounterDamage.courtWeakness(phase)) {
+            case NONE -> "court.any";
+            case DART -> "court.dart";
+            case BOW -> "court.bow";
+            case BOLT -> "court.bolt";
+        };
+    }
+
+    /** Reserve four pixels of padding on each side of the label, plus a gap from the frame and screen edge. */
+    static int weaknessCenter(int barX, int labelWidth) {
+        int half = (Math.min(110, labelWidth) + 1) / 2;
+        return barX >= 2 * half + 16 ? barX + 264 + half : barX + 128;
     }
 
     /** Only urgency goes below the bar. Both the skill title and state remain visible during a cast. */
@@ -309,6 +325,11 @@ public final class EchoBossOverlay extends Gui {
                 String target = "X " + scene.targetX + "   Y " + scene.targetY + "   Z " + scene.targetZ;
                 centered(mc, target, x + 128, y + 49, Math.min(width - 14, 256), accent, true);
             } else if (!status.isEmpty()) centered(mc, status, x + 128, y + 14, 110, 0xFFFFFF, false);
+            else if (court && health > 0) {
+                String weakness = local(courtWeaknessKey(phase));
+                int center = weaknessCenter(x, mc.fontRenderer.getStringWidth(weakness));
+                centered(mc, weakness, center, y + 14, 110, 0xFFE9A9, center != x + 128);
+            }
             if (phase > 0) mc.fontRenderer.drawStringWithShadow(PHASE[phase], x + 39, y + 14, 0xFFFBED);
             if (!seal && layers > 0) {
                 String count = "×" + layers;

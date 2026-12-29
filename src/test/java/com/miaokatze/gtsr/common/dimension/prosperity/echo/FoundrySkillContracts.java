@@ -51,15 +51,15 @@ final class FoundrySkillContracts {
             new FoundrySkillContracts(phase).reload(id, FoundryClock.contact(id, 0) - 1, 0);
         }
         new FoundrySkillContracts(3).reload(5, 77, 46);
-        new FoundrySkillContracts(3).reload(6, 48, 22);
+        new FoundrySkillContracts(3).reload(6, 48, 25);
         new FoundrySkillContracts(3).reload(7, 90, 48);
         new FoundrySkillContracts(4).reload(8, 78, 54);
         new FoundrySkillContracts(4).reload(9, 55, 0);
         new FoundrySkillContracts(4).reload(9, 80, 38);
-        new FoundrySkillContracts(3).reload(6, 60, 48);
-        new FoundrySkillContracts(4).reload(10, 101, 94);
+        new FoundrySkillContracts(3).reload(6, 60, 55);
+        new FoundrySkillContracts(4).reload(10, 101, 98);
         new FoundrySkillContracts(4).reload(11, 109, 82);
-        new FoundrySkillContracts(4).reload(11, 130, 114);
+        new FoundrySkillContracts(4).reload(11, 130, 119);
         new FoundrySkillContracts(2).reload(1, 59, 39);
         new FoundrySkillContracts(2).reload(2, 52, 48);
         new FoundrySkillContracts(2).reflected(false);
@@ -159,7 +159,7 @@ final class FoundrySkillContracts {
         int[] first = { 0, 40, 40, 32, 42, 46, 32, 42, 46, 72, 62, 108 };
         int[] last = { 0, 58, 70, 1031, 63, 102, 68, 115, 100, 118, 84, 130 };
         int[] end = { 0, 87, 126, 116, 114, 151, 123, 154, 155, 148, 143, 193 };
-        int[] totals = { 0, 51, 48, 0, 46, 58, 48, 72, 54, 38, 102, 114 };
+        int[] totals = { 0, 51, 48, 0, 46, 58, 55, 72, 54, 38, 106, 119 };
         check(
             first[slot] == FoundryClock.contact(slot, 0) && last[slot] == FoundryClock.through(slot)
                 && end[slot] == FoundryClock.end(slot)
@@ -179,6 +179,11 @@ final class FoundrySkillContracts {
         }
         for (int age = 0; age < (slot == 3 ? 1000 : 60); age++) combat.tickTimers();
         check(damage() == (mode == 0 ? totals[slot] : 0), "total " + slot + "/" + mode + " got " + damage());
+        int[] explosions = { 0, 0, 0, 0, 0, 0, 48, 0, 0, 0, 26, 32 };
+        int[] fire = { 0, 12, 0, 0, 0, 12, 7, 12, 0, 0, 16, 5 };
+        check((float) get(player, "explosionDamage") == (mode == 0 ? explosions[slot] : 0), "blast " + slot);
+        check((float) get(player, "fireDamage") == (mode == 0 ? fire[slot] : 0), "fire including embers " + slot);
+        check((float) get(player, "magicDamage") == (mode == 0 && slot == 5 ? 14 : 0), "molten sweep " + slot);
         check(!boss.isExposed() && !combat.brace(), "no stale state " + slot);
     }
 
@@ -388,9 +393,10 @@ final class FoundrySkillContracts {
         check(damage() == 39 && (float) get(edge, "damage") == 0, "wave has its own warning");
         player.setPosition(9, 40, 5.5);
         advance(1);
-        check(damage() == 59 && (float) get(edge, "damage") == 20, "both annular edges");
+        check(damage() == 62 && (float) get(edge, "damage") == 23, "both annular edges");
+        check((float) get(edge, "explosionDamage") == 20 && (float) get(edge, "fireDamage") == 3, "hot wave");
         for (int i = 0; i < 61; i++) combat.tickTimers();
-        check(damage() == 71 && (float) get(edge, "damage") == 20, "no new fire on the wave");
+        check(damage() == 74 && (float) get(edge, "damage") == 23, "wave does not reapply embers");
         check((float) get(outside, "damage") == 0 && (float) get(bore, "damage") == 51, "safe bore and exterior");
     }
 
@@ -457,9 +463,11 @@ final class FoundrySkillContracts {
         check(damage() == 82 && (float) get(other, "damage") == 0, "second fracture warning");
         check(combat.footprints()[0].radius == 12, "wider second fracture");
         advance(1);
-        check(damage() == 114 && (float) get(other, "damage") == 32 && (float) get(safe, "damage") == 0, "fault");
+        check(damage() == 119 && (float) get(other, "damage") == 37 && (float) get(safe, "damage") == 0, "fault");
         advance(63);
-        check(boss.getSkillId() == 0 && damage() == 114 && (float) get(other, "damage") == 32, "cold fault");
+        check(
+            boss.getSkillId() == 0 && damage() == 119 && (float) get(other, "damage") == 37,
+            "no embers after the fault");
     }
 
     private void reload(int id, int tick, float taken) throws Exception {
@@ -778,16 +786,17 @@ final class FoundrySkillContracts {
         advance(31);
         check(damage() == 0 && !boss.isExposed(), "full vent warning");
         advance(1);
-        check(damage() == 22 && (float) get(close, "damage") == 22, "first pressure disk");
+        check(damage() == 25 && (float) get(close, "damage") == 25, "first pressure disk");
         player.setPosition(0, 40, 21);
         advance(17);
-        check(damage() == 22, "no damage between beats");
+        check(damage() == 25, "no damage between beats");
         advance(1);
-        check(damage() == 48 && (float) get(close, "damage") == 22, "hollow second wave");
+        check(damage() == 55 && (float) get(close, "damage") == 25, "hollow second wave");
         player.setPosition(-30, 40, 0);
         advance(18);
-        check(damage() == 78 && (float) get(outer, "damage") == 0, "outer edge in all directions");
-        check((float) get(close, "damage") == 22 && boss.isExposed(), "inner counter window remains");
+        check(damage() == 90 && (float) get(outer, "damage") == 0, "outer edge in all directions");
+        check((float) get(player, "explosionDamage") == 78 && (float) get(player, "fireDamage") == 12, "three vents");
+        check((float) get(close, "damage") == 25 && boss.isExposed(), "inner counter window remains");
     }
 
     private void collapse() throws Exception {
@@ -804,9 +813,9 @@ final class FoundrySkillContracts {
         advance(21);
         check(damage() == 68 && (float) get(after, "damage") == 0, "full rebound warning");
         advance(1);
-        check(damage() == 94 && (float) get(after, "damage") == 26, "rebound has a wider footprint");
+        check(damage() == 98 && (float) get(after, "damage") == 30, "rebound has a wider footprint");
         advance(58);
-        check(damage() == 102 && (float) get(after, "damage") == 26 && boss.getSkillId() == 10, "safe recovery");
+        check(damage() == 106 && (float) get(after, "damage") == 30 && boss.getSkillId() == 10, "safe recovery");
         check((float) get(rim, "damage") == 76, "step across the new rim");
     }
 

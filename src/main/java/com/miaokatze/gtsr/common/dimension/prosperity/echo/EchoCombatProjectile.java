@@ -7,6 +7,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.DamageSource;
+import net.minecraft.util.EntityDamageSourceIndirect;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
@@ -19,6 +20,7 @@ public final class EchoCombatProjectile extends Entity
 
     private EntityOldEcho owner;
     private int round;
+    private boolean secondCrystal;
     private float damage;
     private double blastRadius, gravity;
     private double lineTicks = Double.POSITIVE_INFINITY;
@@ -36,11 +38,17 @@ public final class EchoCombatProjectile extends Entity
 
     static boolean fireTracked(EntityOldEcho owner, double x, double y, double z, double tx, double ty, double tz,
         double speed, float damage, double radius, double gravity, int palette) {
+        return fireTracked(owner, x, y, z, tx, ty, tz, speed, damage, radius, gravity, palette, 1);
+    }
+
+    static boolean fireTracked(EntityOldEcho owner, double x, double y, double z, double tx, double ty, double tz,
+        double speed, float damage, double radius, double gravity, int palette, int strike) {
         if (owner.worldObj.isRemote) return false;
         EchoCombatProjectile bolt = new EchoCombatProjectile(owner.worldObj);
         bolt.owner = owner;
         bolt.round = owner.battleRound();
         bolt.damage = damage;
+        bolt.secondCrystal = owner.getKind() == EchoKind.DR03 && strike == 2;
         bolt.blastRadius = Math.max(.5, Math.min(6, radius));
         bolt.gravity = Math.max(0, Math.min(.1, gravity));
         bolt.dataWatcher.updateObject(20, palette);
@@ -203,8 +211,7 @@ public final class EchoCombatProjectile extends Entity
             Vec3 origin = Vec3.createVectorHelper(posX - motionX * .1, posY - motionY * .1, posZ - motionZ * .1);
             if (!loaded(worldObj, origin.xCoord, origin.zCoord, p.posX, p.posZ)
                 || worldObj.rayTraceBlocks(origin, head) != null) continue;
-            boolean accepted = BossCombatEffects
-                .hit(owner, p, DamageSource.causeIndirectMagicDamage(this, owner), damage);
+            boolean accepted = hit(p);
             if (!owner.isEntityAlive() || owner.getPhaseLockTicks() > 0) break;
             if (accepted) {
                 double len = Math.max(.1, Math.sqrt(dx * dx + dz * dz));
@@ -215,6 +222,15 @@ public final class EchoCombatProjectile extends Entity
         dataWatcher.updateObject(21, 1);
         motionX = motionY = motionZ = 0;
         life = 16;
+    }
+
+    private boolean hit(EntityPlayer target) {
+        DamageSource magic = DamageSource.causeIndirectMagicDamage(this, owner);
+        if (owner.getKind() != EchoKind.DR03) return BossCombatEffects.hit(owner, target, magic, damage);
+        // Split the strength-adjusted 6 into 2+4, then 4 into 1+3. Only the magic portion bypasses armour.
+        float first = damage / (secondCrystal ? 4 : 3);
+        DamageSource blast = new EntityDamageSourceIndirect("explosion.player", this, owner).setExplosion();
+        return BossCombatEffects.hitFinal(owner, target, magic, first, blast, damage - first, secondCrystal ? 1 : 0);
     }
 
     protected void writeEntityToNBT(NBTTagCompound n) {

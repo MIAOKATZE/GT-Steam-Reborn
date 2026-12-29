@@ -148,10 +148,8 @@ final class BossPose {
                 }
             }
         } else if (code.equals("do-01") && entity instanceof EntityOldEcho echo && echo.isCourtBattle()) {
-            pose.sampleCourt(
-                skill,
-                skill > 0 ? echo.getSkillTicks() + (double) partial : tick,
-                BossRigMotion.formTick(echo.getCombatPhase(), echo.getPhaseLockTicks(), partial));
+            double form = BossRigMotion.formTick(echo.getCombatPhase(), echo.getPhaseLockTicks(), partial);
+            pose.sampleCourt(skill, tick, form);
         }
         return pose;
     }

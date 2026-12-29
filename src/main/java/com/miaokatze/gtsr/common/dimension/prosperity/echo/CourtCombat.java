@@ -10,6 +10,7 @@ import java.util.UUID;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.MathHelper;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BossCombatEffects;
@@ -32,6 +33,7 @@ final class CourtCombat {
     private CombatGeometry basis;
     private double fx, fz;
     private int cursor, serial, delay = 12, lastPhase;
+    private int queuedPhase;
     private long stasisReady = -1;
     private CourtStasis stasis;
     private float yaw, pitch;
@@ -61,6 +63,21 @@ final class CourtCombat {
 
     void tickStatus() {
         status.advance(owner);
+    }
+
+    /** One shared reaction per queued cast, including its entire recovery. */
+    void gunHit() {
+        if (queuedPhase != 0 || owner.quickCourtCast() || owner.getSkillId() == CourtClock.STASIS) return;
+        int phase = owner.getCombatPhase();
+        if (phase == 4) {
+            long now = owner.worldObj.getTotalWorldTime();
+            if (stasisReady >= 0 && stasisReady <= now) return;
+            stasisReady = now;
+        } else queuedPhase = phase;
+        String key = phase == 4 ? "gtsr.court.gun_stasis" : "gtsr.court.gun_quick";
+        for (Object member : owner.worldObj.playerEntities)
+            if (member instanceof EntityPlayerMP p && targetable(owner, p))
+                p.addChatMessage(new ChatComponentTranslation(key));
     }
 
     static boolean targetable(EntityOldEcho owner, EntityPlayer player) {
@@ -145,7 +162,8 @@ final class CourtCombat {
     void begin(int slot, EntityPlayer focus) {
         if (!unlocked(owner.getCombatPhase(), slot) || owner.getSkillId() != 0 || !targetable(owner, focus)) return;
         if (slot == CourtClock.STASIS) stasisReady = owner.worldObj.getTotalWorldTime() + CourtClock.COOLDOWN;
-        owner.skill(slot, CourtClock.WARNING);
+        owner.beginCourtSkill(slot, queuedPhase == owner.getCombatPhase() && slot != CourtClock.STASIS);
+        queuedPhase = 0;
         owner.announceSkill(slot);
         serial = (serial + 1) % 1000000;
         basis = lock(slot, focus);
@@ -195,7 +213,8 @@ final class CourtCombat {
                         owner,
                         player,
                         BossCombatEffects.indirectMagic(owner),
-                        CourtClock.damage(skill, beat));
+                        CourtClock.damage(skill, beat),
+                        skill == CourtClock.BOLT && beat == 2 ? 10 : 0);
                     if (owner.getSkillId() != skill || !owner.isEntityAlive()) return;
                     break;
                 }
@@ -233,8 +252,7 @@ final class CourtCombat {
             else begin(target, ready);
             return;
         }
-        int age = owner.getSkillTicks() + 1;
-        owner.skill(skill, age);
+        int age = owner.advanceCourtSkill();
         hold();
         if (skill == CourtClock.STASIS) stasis(age);
         else pulse(age, skill);
@@ -266,6 +284,7 @@ final class CourtCombat {
         }
         swept.clear();
         basis = null;
+        if (retiring || queuedPhase != owner.getCombatPhase()) queuedPhase = 0;
         if (retiring) {
             status.clear();
             judgment.clear(owner);
@@ -279,6 +298,7 @@ final class CourtCombat {
         tag.setInteger("courtCursor", cursor);
         tag.setInteger("courtPhase", lastPhase);
         tag.setLong("courtStasisReady", stasisReady);
+        tag.setInteger("courtQueuedPhase", queuedPhase);
         judgment.write(tag);
     }
 
@@ -286,6 +306,8 @@ final class CourtCombat {
         lastPhase = tag.getInteger("courtPhase");
         cursor = Math.max(0, tag.getInteger("courtCursor"));
         stasisReady = tag.hasKey("courtStasisReady", 4) ? tag.getLong("courtStasisReady") : -1;
+        int queued = tag.getInteger("courtQueuedPhase");
+        queuedPhase = queued > 0 && queued < 4 && queued == owner.getCombatPhase() ? queued : 0;
         judgment.read(tag);
     }
 }

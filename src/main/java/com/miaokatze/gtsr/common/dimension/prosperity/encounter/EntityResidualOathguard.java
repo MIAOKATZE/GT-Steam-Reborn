@@ -495,7 +495,9 @@ public class EntityResidualOathguard extends EntityEncounterBase {
                 || Math.abs(p.posY - swing.y) > 1.75
                 || !swing.contains(p.posX, p.posY, p.posZ)
                 || !canEntityBeSeen(p)) continue;
-            boolean hit = p.attackEntityFrom(DamageSource.causeMobDamage(this), (kingElite ? 9 : 7) + (thrust ? 2 : 0));
+            DamageSource source = DamageSource.causeMobDamage(this);
+            if (thrust) source.setMagicDamage();
+            boolean hit = p.attackEntityFrom(source, (kingElite ? 9 : 7) + (thrust ? 2 : 0));
             // Reflected damage can synchronously kill the guard and cancel this swing.
             if (swing == null || !isEntityAlive()) return;
             if (hit && !thrust) {

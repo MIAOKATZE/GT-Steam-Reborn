@@ -14,6 +14,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -265,8 +266,13 @@ public class EntitySilentKing extends EntityEncounterBase implements IMobInfoPro
         getEntityAttribute(SharedMonsterAttributes.movementSpeed).setBaseValue(0);
     }
 
+    // The final player can leave between the king's last tick and the end-of-world reset.
+    private boolean activeCourt() {
+        return getEncounterState() == ACTIVE && (worldObj.isRemote || !hasBattlefield() || battlefieldOccupied());
+    }
+
     public boolean isEntityInvulnerable() {
-        return getEncounterState() != ACTIVE || lockTicks > 0
+        return !activeCourt() || lockTicks > 0
             || getGuardCount() > 0
             || !worldObj.isRemote && getCombatPhase() == 4 && !court.called()
             || super.isEntityInvulnerable();
@@ -301,8 +307,7 @@ public class EntitySilentKing extends EntityEncounterBase implements IMobInfoPro
 
     @Override
     public boolean canBeCollidedWith() {
-        // The vault is already open while the last animation is still playing.
-        return getEncounterState() != DEFEATED && super.canBeCollidedWith();
+        return activeCourt() && super.canBeCollidedWith();
     }
 
     private boolean valid(EntityPlayer p) {
@@ -322,21 +327,16 @@ public class EntitySilentKing extends EntityEncounterBase implements IMobInfoPro
     }
 
     public boolean attackEntityFrom(DamageSource source, float amount) {
-        if (source == null) return false;
-        Entity attacker = source.getEntity();
-        if (worldObj.isRemote || isEntityInvulnerable()
-            || !(attacker instanceof EntityPlayer)
-            || !inBattlefield((EntityPlayer) attacker)
-            || !canEntityBeSeen(attacker)
+        if (source == null || !(amount > 0)
+            || worldObj.isRemote
+            || isEntityInvulnerable()
+            || !(source.getEntity() instanceof EntityPlayer player)
+            || source.getSourceOfDamage() instanceof EntityLivingBase direct && direct != player
+            || !inBattlefield(player)
+            || !canEntityBeSeen(player)
             || !prepareRound()) return false;
-        EntityPlayer player = (EntityPlayer) attacker;
-        boolean wasParticipant = participants.contains(player.getUniqueID());
-        participants.add(player.getUniqueID());
+        boolean joined = participants.add(player.getUniqueID());
         engaged = true;
-        if (Float.isNaN(amount) || amount <= 0) {
-            if (!wasParticipant) participants.remove(player.getUniqueID());
-            return false;
-        }
         boolean counter = isExposed() && !EncounterDamage.infinity(source)
             && !isRangedDamage(source)
             && source.getSourceOfDamage() == player
@@ -349,7 +349,7 @@ public class EntitySilentKing extends EntityEncounterBase implements IMobInfoPro
             exposed = 0;
             dataWatcher.updateObject(16, 0);
         }
-        if (!accepted && !wasParticipant) participants.remove(player.getUniqueID());
+        if (!accepted && joined) participants.remove(player.getUniqueID());
         return accepted;
     }
 
@@ -694,6 +694,7 @@ public class EntitySilentKing extends EntityEncounterBase implements IMobInfoPro
         close = false;
         combatTicks = hurtTime = hurtResistantTime = 0;
         motionX = motionY = motionZ = 0;
+        setTarget(null);
         setAttackTarget(null);
         setRevengeTarget(null);
         getNavigator().clearPathEntity();
@@ -886,12 +887,16 @@ public class EntitySilentKing extends EntityEncounterBase implements IMobInfoPro
         return landing.getOrDefault(player, 0) > combatTicks;
     }
 
-    private boolean damage(EntityPlayer p, DamageSource type, float amount) {
+    private boolean damage(EntityPlayer p, int index) {
         if (!isEntityAlive() || !valid(p) || protectedLanding(p)) return false;
         int cast = getSkillId();
+        DamageSource type = RoyalTechniques.physical(cast, index) ? BossCombatEffects.physical(this)
+            : cast == SKILL_SEAL || cast == SKILL_VERDICT ? BossCombatEffects.physical(this)
+                .setMagicDamage() : DamageSource.magic;
         p.hurtResistantTime = 0;
         int phase = getCombatPhase();
-        boolean accepted = BossCombatEffects.hitFinal(this, p, type, amount);
+        int amount = RoyalTechniques.amount(cast, index);
+        boolean accepted = BossCombatEffects.hitFinal(this, p, type, amount, cast == SKILL_CROWN ? 8 : 0);
         if (!accepted || !isEntityAlive() || phase != getCombatPhase() || cast != getSkillId()) return false;
         participants.add(p.getUniqueID());
         return true;
@@ -931,7 +936,7 @@ public class EntitySilentKing extends EntityEncounterBase implements IMobInfoPro
         ThroneGrip grip = new ThroneGrip(p, serial * 32 + beat * 4);
         // damage checks life, phase and skill again after the hit. Also reject a replacement cast of the same skill.
         if (getSkillId() == SKILL_VERDICT) grip.gatherAt(verdictFields[3]);
-        else if (!damage(p, DamageSource.magic, RoyalGravity.amount(SKILL_THRONE, beat))) return;
+        else if (!damage(p, beat)) return;
         if (attackSerial != serial || !retainGrip(p, grip)) return;
         grips.put(p, grip);
         CAPTORS.put(p, getEntityId());
@@ -1047,7 +1052,7 @@ public class EntitySilentKing extends EntityEncounterBase implements IMobInfoPro
             CAPTORS.remove(p, getEntityId());
             CombatEffects.gravity(this, p, grip.sequence, bound ? edge : GravitySignal.CANCEL);
             if (bound && edge == GravitySignal.LANDED && getSkillId() == SKILL_THRONE) {
-                damage(p, DamageSource.magic, RoyalGravity.amount(SKILL_THRONE, beat));
+                damage(p, beat);
                 if (getSkillId() != SKILL_THRONE || !isEntityAlive()) return;
                 if (valid(p)) {
                     landing.put(p, combatTicks + RoyalGravity.PROTECTION);
@@ -1104,9 +1109,7 @@ public class EntitySilentKing extends EntityEncounterBase implements IMobInfoPro
                 } else {
                     if (id == SKILL_ORBIT && !swept.add(p.getUniqueID())) continue;
                     landed = true;
-                    DamageSource source = RoyalTechniques.physical(id, i) ? BossCombatEffects.physical(this)
-                        : DamageSource.magic;
-                    damage(p, source, RoyalTechniques.amount(id, i));
+                    damage(p, i);
                 }
                 if (getSkillId() != id || attackSerial != serial || !isEntityAlive()) return;
             }
@@ -1182,7 +1185,7 @@ public class EntitySilentKing extends EntityEncounterBase implements IMobInfoPro
                 if (tick == RoyalGravity.GATHER) catchPlayer(p);
                 else {
                     landed = true;
-                    damage(p, BossCombatEffects.physical(this), RoyalGravity.amount(SKILL_VERDICT, beat));
+                    damage(p, beat);
                 }
                 if (getSkillId() != SKILL_VERDICT || attackSerial != serial || !isEntityAlive()) return;
             }

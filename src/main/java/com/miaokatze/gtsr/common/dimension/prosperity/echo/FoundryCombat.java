@@ -492,6 +492,29 @@ final class FoundryCombat extends EchoIndustrialCombat {
             && FoundryClock.covers(slot, tick, x * forwardZ - z * forwardX, x * forwardX + z * forwardZ);
     }
 
+    private boolean strike(EntityPlayer player, int slot, int beat) {
+        int total = amount(slot, beat, owner.getCombatPhase());
+        if (slot == FoundryClock.VENT) return blast(player, total, 3 + beat);
+        if (beat == 1) {
+            if (slot == 1) return blast(player, total, 3);
+            if (slot == FoundryClock.FALL) return blast(player, total, 4);
+            if (slot == FoundryClock.SUNDER) return blast(player, total, 5);
+        }
+        DamageSource source = BossCombatEffects.physical(owner);
+        if (slot == 5) {
+            DamageSource magic = BossCombatEffects.physical(owner)
+                .setMagicDamage();
+            return BossCombatEffects.hitFinal(owner, player, source, total - 14, magic, 14, 0);
+        }
+        return BossCombatEffects.hitFinal(owner, player, source, total);
+    }
+
+    private boolean blast(EntityPlayer player, int total, int fire) {
+        DamageSource explosion = BossCombatEffects.physical(owner)
+            .setExplosion();
+        return BossCombatEffects.hitFinal(owner, player, explosion, total, fire);
+    }
+
     private void hit(CombatGeometry zone, int slot, int tick, int beat) {
         for (Object raw : owner.worldObj.playerEntities) {
             EntityPlayer p = (EntityPlayer) raw;
@@ -500,8 +523,7 @@ final class FoundryCombat extends EchoIndustrialCombat {
                 || !canSee(p)
                 || !zone.sharesFloor(owner.worldObj, p.posX, p.posY, p.posZ)) continue;
             groupContacts.add(p.getUniqueID());
-            boolean accepted = BossCombatEffects
-                .hitFinal(owner, p, BossCombatEffects.physical(owner), amount(slot, beat, owner.getCombatPhase()));
+            boolean accepted = strike(p, slot, beat);
             if (owner.getSkillId() != slot || !owner.isEntityAlive()) return;
             if (!accepted || !p.isEntityAlive() || p.worldObj != owner.worldObj) continue;
             // Slag has three independent contacts, but only the first successful one can leave embers.

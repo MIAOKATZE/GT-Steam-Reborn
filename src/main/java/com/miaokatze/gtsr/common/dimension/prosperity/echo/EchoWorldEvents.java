@@ -15,8 +15,10 @@ import net.minecraft.util.MathHelper;
 import net.minecraft.world.EnumDifficulty;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
+import net.minecraftforge.event.entity.living.LivingSetAttackTargetEvent;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRuins;
+import com.miaokatze.gtsr.common.dimension.prosperity.encounter.BattleRounds;
 import com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterData;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterSpawn;
 
@@ -24,7 +26,7 @@ import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 
 /**
- * Register this owner on both the FML bus (ticks) and Forge bus (confirmed echo death).
+ * Register this owner on both the FML bus (ticks) and Forge bus (combat).
  * Only loaded chunks participate. This handler never generates terrain or performs retrogen.
  */
 public final class EchoWorldEvents {
@@ -98,6 +100,11 @@ public final class EchoWorldEvents {
         }
         if (nightMobs.size() >= WORLD_CAP) return;
         spawnNight(world, players, nightMobs);
+    }
+
+    @SubscribeEvent(priority = cpw.mods.fml.common.eventhandler.EventPriority.LOWEST)
+    public void rejectIdleTarget(LivingSetAttackTargetEvent event) {
+        BattleRounds.rejectIdleTarget(event.entityLiving, event.target);
     }
 
     @SubscribeEvent(priority = cpw.mods.fml.common.eventhandler.EventPriority.LOWEST)

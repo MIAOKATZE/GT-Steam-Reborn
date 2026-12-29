@@ -112,7 +112,7 @@ final class BattlefieldScenes {
             for (Scene scene : casts.values()) {
                 if (scene.tick < 0) continue;
                 batch.frame(scene);
-                if (!batch.full()) scene.draw(batch, scene.tick + partial);
+                if (!batch.full()) scene.draw(batch, scene.tick + scene.tickStep * partial);
             }
         } finally {
             batch.finish();
@@ -136,6 +136,7 @@ final class BattlefieldScenes {
         final CombatEffects.Signal signal;
         private int waiting;
         int tick = -1;
+        float tickStep = 1;
         double x, y, z, ux, uz, fx, fz;
 
         Scene(CombatEffects.Signal s) {
@@ -155,6 +156,7 @@ final class BattlefieldScenes {
             } else if (e instanceof EntityOldEcho echo) {
                 current = echo.getSkillId();
                 age = echo.getSkillTicks();
+                if (this instanceof CourtScene || this instanceof CreaseScene) tickStep = echo.courtPartial(1);
             } else return false;
             // A custom packet can precede the entity watcher update. Do not snapshot a previous anchor.
             if (current != skill) return tick < 0 && ++waiting < 12;

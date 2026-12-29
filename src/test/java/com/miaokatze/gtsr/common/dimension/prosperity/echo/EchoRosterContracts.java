@@ -280,6 +280,9 @@ public final class EchoRosterContracts {
                 if (TechniqueSlots.playable(group, i)) keys.add("echo.skill." + code + "." + i);
             }
         }
+        for (String cue : Arrays.asList("any", "dart", "bow", "bolt")) keys.add("echo.bar.court." + cue);
+        keys.add("gtsr.court.gun_quick");
+        keys.add("gtsr.court.gun_stasis");
         keys.add("gtsr.fiction.apparition");
         for (EchoKind kind : EchoKind.values()) {
             if (kind.isRetired() || !kind.code.startsWith("di-")) continue;

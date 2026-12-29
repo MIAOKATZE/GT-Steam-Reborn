@@ -94,8 +94,15 @@ final class CourtStatus {
                     slowed = previous = null;
                 }
             }
-            if (heat > 0 && --heat % CourtClock.INTERVAL == 0)
-                BossCombatEffects.pulse(owner, player, BossCombatEffects.indirectMagic(owner), CourtClock.TICK_DAMAGE);
+            if (heat > 0 && --heat % CourtClock.INTERVAL == 0) {
+                int pulse = CourtClock.PULSES - heat / CourtClock.INTERVAL;
+                BossCombatEffects.pulse(
+                    owner,
+                    player,
+                    BossCombatEffects.indirectMagic(owner),
+                    CourtClock.TICK_DAMAGE,
+                    pulse == 4 || pulse == 8 ? 2 : 0);
+            }
         }
     }
 

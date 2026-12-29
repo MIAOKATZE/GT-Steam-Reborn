@@ -43,6 +43,8 @@ public class EntityOldEcho extends EntityEncounterBase
     implements cpw.mods.fml.common.registry.IEntityAdditionalSpawnData, IMobInfoProvider {
 
     public static final int COURT_SENTENCE = CourtCombat.SENTENCE;
+    // Watcher 26 carries the cast flag. Watcher 27 still counts real ticks between native checkpoints.
+    private static final int QUICK_COURT = 1 << 16;
     public static final int IDLE = 0, COMBAT = 1, RETURNING = 2, DYING = 4;
     public static final int DEMONSTRATION_BIRTH_TICKS = 120, DEMONSTRATION_DEATH_START = 200,
         DEMONSTRATION_END_TICKS = 440;
@@ -65,6 +67,12 @@ public class EntityOldEcho extends EntityEncounterBase
 
     private boolean industrialBoss() {
         return getEncounterId().startsWith("echo:r7:") && (getKind() == EchoKind.DC02 || getKind() == EchoKind.DC08);
+    }
+
+    /** Older ruins also own a fixed arena, but do not use the remastered revival sequence. */
+    private void bindRuinBattlefield() {
+        if (!hasBattlefield() && getKind().isHeavy() && getEncounterId().startsWith("echo:"))
+            setBattlefield(anchorX, anchorY, anchorZ, false);
     }
 
     /** The final duel uses the starter, not the offset body or its relocated recovery position. */
@@ -634,7 +642,11 @@ public class EntityOldEcho extends EntityEncounterBase
     }
 
     public int getSkillId() {
-        return dataWatcher.getWatchableObjectInt(26);
+        return dataWatcher.getWatchableObjectInt(26) & ~QUICK_COURT;
+    }
+
+    boolean quickCourtCast() {
+        return (dataWatcher.getWatchableObjectInt(26) & QUICK_COURT) != 0;
     }
 
     public int foundryExposureTicks() {
@@ -667,7 +679,21 @@ public class EntityOldEcho extends EntityEncounterBase
     }
 
     public int getSkillTicks() {
-        return castAge(27);
+        int elapsed = castAge(27);
+        return quickCourtCast() ? elapsed + Math.min(elapsed, CourtClock.quickWindup(getSkillId())) : elapsed;
+    }
+
+    public float courtPartial(float partial) {
+        return quickCourtCast() && castAge(27) < CourtClock.quickWindup(getSkillId()) ? 2 * partial : partial;
+    }
+
+    void beginCourtSkill(int slot, boolean quick) {
+        skill(quick ? slot | QUICK_COURT : slot, CourtClock.WARNING);
+    }
+
+    int advanceCourtSkill() {
+        castClock(27, castAge(27) + 1, true);
+        return getSkillTicks();
     }
 
     public void setNodeIndex(int node) {
@@ -679,7 +705,7 @@ public class EntityOldEcho extends EntityEncounterBase
         initialize(structureId == null ? "" : structureId, -1, x, y, z);
         configure(kind, true);
         setPosition(x, y, z);
-        if (industrialBoss()) setBattlefield(x, y, z, false);
+        bindRuinBattlefield();
         nameEcho(kind);
         if (isObserverBattle()) observer = new ObserverCombat(this);
         if (isCourtBattle()) court = new CourtCombat(this);
@@ -791,7 +817,7 @@ public class EntityOldEcho extends EntityEncounterBase
     public double getVisualTicks(float partial) {
         if (getKind() == EchoKind.DO02 || isCourtBattle()) return getHealth() <= 0 ? getDeathAnimationTicks() + partial
             : dataWatcher.getWatchableObjectInt(28) < 120 ? dataWatcher.getWatchableObjectInt(28) + partial
-                : getSkillId() > 0 ? getSkillTicks() + partial : ticksExisted + partial;
+                : getSkillId() > 0 ? getSkillTicks() + courtPartial(partial) : ticksExisted + partial;
         if (getHealth() <= 0) return deathTime + partial;
         if (authoredKind() && dataWatcher.getWatchableObjectInt(28) < authored.spawnDuration())
             return dataWatcher.getWatchableObjectInt(28) + partial;
@@ -832,14 +858,14 @@ public class EntityOldEcho extends EntityEncounterBase
     private EntityPlayer acquire(boolean committed) {
         EntityPlayer best = null, covered = null;
         EchoKind kind = getKind();
-        double radius = hasBattlefield() && kind.isHeavy() ? Double.POSITIVE_INFINITY
-            : kind.hasBossBar() ? 32 : nightSpawn ? 14 : 18;
+        boolean arenaBoss = hasBattlefield() && isMajorBoss();
+        double radius = arenaBoss ? Double.POSITIVE_INFINITY : kind.hasBossBar() ? 32 : nightSpawn ? 14 : 18;
         double distance = radius * radius;
         for (Object object : worldObj.playerEntities) {
             EntityPlayer player = (EntityPlayer) object;
             double d = getDistanceSqToEntity(player);
             if (!valid(player) || d >= distance
-                || player.getDistanceSq(anchorX, anchorY, anchorZ) >= leash() * leash()
+                || !arenaBoss && player.getDistanceSq(anchorX, anchorY, anchorZ) >= leash() * leash()
                 || !canReachFromRoot(player)) continue;
             if (canEntityBeSeen(player)) {
                 best = player;
@@ -859,7 +885,18 @@ public class EntityOldEcho extends EntityEncounterBase
 
     @Override
     public boolean canBeCollidedWith() {
+        if (isMajorBoss() && (awakening() || emptyArena())) return false;
         return (!getKind().isRitual() || isCourtBattle()) && !isApparition() && super.canBeCollidedWith();
+    }
+
+    // Only the server knows the field. First and last hits may precede the next state watcher update.
+    private boolean emptyArena() {
+        return worldObj.isRemote ? getEncounterState() != COMBAT : hasBattlefield() && !battlefieldOccupied();
+    }
+
+    @Override
+    public boolean isEntityInvulnerable() {
+        return super.isEntityInvulnerable() || isMajorBoss() && (awakening() || emptyArena());
     }
 
     @Override
@@ -899,8 +936,9 @@ public class EntityOldEcho extends EntityEncounterBase
         if (Float.isNaN(health) || health == Float.POSITIVE_INFINITY) health = Float.isFinite(before) ? before : 1;
         health = limitHealthLoss(health);
         if (!restoringHealth && worldObj != null && !worldObj.isRemote && boss && before > 0) {
-            if (awakening() || getPhaseLockTicks() > 0 || industrialCombat != null && industrialCombat.invulnerable())
-                health = before;
+            if (awakening() || getPhaseLockTicks() > 0
+                || industrialCombat != null && industrialCombat.invulnerable()
+                || health < before && emptyArena()) health = before;
             else {
                 if (observer != null && health < before) health = observer.resolve(incoming, before, health);
                 int current = BossVitality.phase(before, getMaxHealth());
@@ -957,6 +995,12 @@ public class EntityOldEcho extends EntityEncounterBase
             return false;
         if (getKind().isRitual() && !isCourtBattle() || awakening() || (!worldObj.isRemote && dormant())) return false;
         boolean radiation = isObserverBattle() && EncounterDamage.radiation(source);
+        if (isMajorBoss()) {
+            Entity attacker = source.getEntity();
+            if (attacker != null && (!(attacker instanceof EntityPlayer player) || !valid(player))) return false;
+            if (source.getSourceOfDamage() instanceof EntityLivingBase direct && direct != attacker) return false;
+            if (attacker == null && emptyArena()) return false;
+        }
         if (hasBattlefield() && !worldObj.isRemote) {
             if (source.getEntity() instanceof EntityPlayer player && !inBattlefield(player)) return false;
             if (hiveSummon && !ownerPresent()) return false;
@@ -995,6 +1039,13 @@ public class EntityOldEcho extends EntityEncounterBase
         if (counter) amount += getMaxHealth() * (isObserverBattle() ? ObserverCombat.COUNTER_FRACTION : .025F);
         float before = getHealth();
         boolean accepted = super.attackEntityFrom(source, Math.min(amount, 1.0E30F));
+        if (accepted && before > getHealth()
+            && court != null
+            && !worldObj.isRemote
+            && isCourtBattle()
+            && isEntityAlive()
+            && getPhaseLockTicks() == 0
+            && EncounterDamage.gun(source)) court.gunHit();
         if (accepted && before > getHealth() && isObserverBattle() && EncounterDamage.nuclear(source)) {
             restoreReactorScar();
             com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionTimeline.recordStrike(this);
@@ -1255,7 +1306,15 @@ public class EntityOldEcho extends EntityEncounterBase
         // Birth and revival keep their own timeline. A reset boss waits for the next challenger at tick zero.
         if (tickIndustrialRevival()) return;
         if (isMajorBoss() && (!hasBattlefield() || !awakening())) {
-            if (!prepareRound()) return;
+            if (!prepareRound()) {
+                if (getEncounterState() != IDLE) state(IDLE);
+                return;
+            }
+            if (isFinalBattle()) {
+                if (getEncounterState() != COMBAT) state(COMBAT);
+                if (!(getAttackTarget() instanceof EntityPlayer player) || !valid(player))
+                    setAttackTarget(acquire(true));
+            }
             if (getKind().isHeavy()) industrialCombat.tickTimers();
             else if (isObserverBattle()) tickResistance();
             else if (court != null) court.tickStatus();
@@ -1468,6 +1527,7 @@ public class EntityOldEcho extends EntityEncounterBase
         dataWatcher.updateObject(14, 0);
         dataWatcher.updateObject(16, 0);
         dataWatcher.updateObject(17, 0);
+        setTarget(null);
         setAttackTarget(null);
         setRevengeTarget(null);
         getNavigator().clearPathEntity();
@@ -1479,7 +1539,7 @@ public class EntityOldEcho extends EntityEncounterBase
         cooldown = 40;
         summonBudget = 8;
         restoreHealth(getMaxHealth());
-        state(isFinalBattle() ? COMBAT : IDLE);
+        state(IDLE);
         HistoryEvents.clearParticipation(this);
         if (isFinalBattle()) {
             if (isCourtBattle()) court = new CourtCombat(this);
@@ -1776,8 +1836,8 @@ public class EntityOldEcho extends EntityEncounterBase
         if (industrialBoss()) {
             objectiveLayout = 2;
             objectiveBoss = true;
-            if (!hasBattlefield()) setBattlefield(anchorX, anchorY, anchorZ, false);
         }
+        bindRuinBattlefield();
         if (industrialBoss()) dataWatcher.updateObject(28, 120);
         dataWatcher.updateObject(
             29,
@@ -1817,7 +1877,9 @@ public class EntityOldEcho extends EntityEncounterBase
             controlledFinished = controlledPrepared = false;
             initialized = true;
             skill(0, 0);
-            state(deathRecorded || getHealth() <= 0 ? DYING : COMBAT);
+            state(
+                deathRecorded || getHealth() <= 0 ? DYING
+                    : hasBattlefield() && !n.getBoolean("battleActive") ? IDLE : COMBAT);
         } else if (kind == EchoKind.DO02) {
             initialized = true;
             summoner = null;

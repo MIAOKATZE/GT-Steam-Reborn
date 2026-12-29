@@ -244,6 +244,14 @@ public final class ObserverContracts {
         check(seen == unlocked, "natural rotation covers every unlocked ability in phase " + phase);
     }
 
+    private static int woundFire(int slot) {
+        return switch (slot) {
+            case ObserverClock.CINDER -> 14;
+            case ObserverClock.LANCE -> 12;
+            default -> 0;
+        };
+    }
+
     private void locked(int slot, int shock) throws Exception {
         int at = ObserverClock.contact(slot, 0);
         EntityPlayer viewer = other();
@@ -256,7 +264,7 @@ public final class ObserverContracts {
             if (shock == t - 1 && shock > 0) check(shot(player, 10, true), "in-cast radiation");
             tick();
             check(
-                loss(player) == (t >= at && !empty ? ObserverClock.amount(slot, 0) : 0),
+                loss(player) == (t >= at && !empty ? ObserverClock.amount(slot, 0) + woundFire(slot) : 0),
                 "one wound " + slot
                     + "/"
                     + eye.getCombatPhase()
@@ -273,6 +281,12 @@ public final class ObserverContracts {
                 if (!empty) check(cut.x == -5 + at * .15 && cut.z == 14 + at * .05, "late cause at frozen wound");
             }
         }
+        int blast = slot == ObserverClock.IMPLOSION ? 40 : 0;
+        check(
+            (float) get(player, "magicDamage") == (empty ? 0 : ObserverClock.amount(slot, 0) - blast)
+                && (float) get(player, "explosionDamage") == (empty ? 0 : blast)
+                && (float) get(player, "fireDamage") == (empty ? 0 : woundFire(slot)),
+            "causal damage split " + slot);
         check(eye.getSkillId() == 0, "cast retires");
     }
 
@@ -370,7 +384,9 @@ public final class ObserverContracts {
         check(shot(ally, 18, false) && loss(ally) == 18, "second exposure returns during follow-up");
         check(!has(flag) && eye.getSkillId() == next && eye.getSkillTicks() == 15, "return keeps attack clock");
         advance(wound - 15);
-        check(loss(player) == ObserverClock.amount(next, 0) && loss(ally) == 18, "wound keeps original target");
+        check(
+            loss(player) == ObserverClock.amount(next, 0) + woundFire(next) && loss(ally) == 18,
+            "wound keeps original target");
     }
 
     private void skip() throws Exception {
