@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Use an §3Enchanting Table§r or apply a book on an §3anvil§r. All five weapons take Looting.\n\nThe LM12, T20 and QLZ04 take Ammo Conservation and one of §6Armor Piercing, Incendiary or Hollow Point§r.\n\nThe 1017 and 1225 share Diffusion, Duration and Tearing. Only the 1017 takes Quenching and Destruction. §cWith Destruction, the singularity pulls in blocks outside Prosperity!§r",
+      "desc:8": "Use an §3Enchanting Table§r or apply a book on an §3anvil§r. All five weapons take Looting.\n\nThe LM12, T20 and QLZ04 can take §3Ammunition Conservation§r and one of §6Armor Piercing, Incendiary or Hollow Point§r.\n\nThe 1017 and 1225 share Diffusion, Duration and Tearing. Only the 1017 takes Quenching and Destruction. §cWith Destruction, the singularity pulls in blocks outside Prosperity!§r",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

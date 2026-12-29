@@ -5,6 +5,7 @@ package com.miaokatze.gtsr.common.critical;
 
 import net.minecraft.item.ItemStack;
 
+import com.miaokatze.gtsr.common.machine.orecenter.CenterClaims;
 import com.miaokatze.gtsr.common.structure.MachineUpdates;
 
 public final class CriticalRuntime {
@@ -97,14 +98,10 @@ public final class CriticalRuntime {
         @cpw.mods.fml.common.eventhandler.SubscribeEvent
         public void onControllerBreak(net.minecraftforge.event.world.BlockEvent.BreakEvent event) {
             if (event.world.isRemote) return;
-            if (com.miaokatze.gtsr.common.machine.orecenter.CenterClaims
-                .blocksControllerRemoval(event.world, event.x, event.y, event.z)) {
+            if (CenterClaims.blocksControllerRemoval(event.world, event.x, event.y, event.z)) {
                 event.setCanceled(true);
                 event.getPlayer()
-                    .addChatMessage(
-                        new net.minecraft.util.ChatComponentText(
-                            "矿处旧模块结构迁移尚未完成：" + com.miaokatze.gtsr.common.machine.orecenter.CenterClaims
-                                .migrationProblem(event.world, event.x, event.y, event.z)));
+                    .addChatMessage(CenterClaims.migrationNotice(event.world, event.x, event.y, event.z));
                 return;
             }
             if (CriticalBlockProtection.protects(event.world, event.x, event.y, event.z)) {
@@ -130,18 +127,15 @@ public final class CriticalRuntime {
             if (event.world.isRemote
                 || event.action == net.minecraftforge.event.entity.player.PlayerInteractEvent.Action.RIGHT_CLICK_AIR)
                 return;
-            if (com.miaokatze.gtsr.common.machine.orecenter.CenterClaims
-                .blocksControllerRemoval(event.world, event.x, event.y, event.z)) {
+            if (CenterClaims.blocksControllerRemoval(event.world, event.x, event.y, event.z)) {
                 boolean destructive = event.action
                     == net.minecraftforge.event.entity.player.PlayerInteractEvent.Action.LEFT_CLICK_BLOCK
                     || event.entityPlayer != null && gregtech.api.util.GTUtility
                         .isStackInList(event.entityPlayer.getHeldItem(), gregtech.api.GregTechAPI.sWrenchList);
                 if (destructive) {
                     event.setCanceled(true);
-                    if (event.entityPlayer != null) event.entityPlayer.addChatMessage(
-                        new net.minecraft.util.ChatComponentText(
-                            "矿处旧模块结构迁移尚未完成：" + com.miaokatze.gtsr.common.machine.orecenter.CenterClaims
-                                .migrationProblem(event.world, event.x, event.y, event.z)));
+                    if (event.entityPlayer != null) event.entityPlayer
+                        .addChatMessage(CenterClaims.migrationNotice(event.world, event.x, event.y, event.z));
                     return;
                 }
             }

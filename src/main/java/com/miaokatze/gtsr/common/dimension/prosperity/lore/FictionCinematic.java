@@ -26,6 +26,7 @@ import com.miaokatze.gtsr.common.dimension.prosperity.encounter.TileEntitySealed
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterData;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterRuntime;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterSite;
+import com.miaokatze.gtsr.common.dimension.prosperity.travel.SpacetimeTravel;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent;
@@ -424,6 +425,11 @@ public final class FictionCinematic {
 
     @SubscribeEvent
     public void loggedIn(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.player instanceof EntityPlayerMP player && !(player instanceof FakePlayer)
+            && SpacetimeTravel.updateArrival(player)) {
+            FictionBattle.binding(player)
+                .removeTag(FictionBattle.BINDING);
+        }
         queue(event.player);
     }
 

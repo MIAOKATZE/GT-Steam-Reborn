@@ -18,7 +18,7 @@ English · [简体中文](./README.zh-CN.md)
 <p align="center">
   <a href="https://github.com/MIAOKATZE/GT-Steam-Reborn/releases/latest">Latest Release</a> ·
   <a href="https://miaokatze.com/en/guide/gtsr">Wiki</a> ·
-  <a href="README/FEATURES.md">Reference (Chinese)</a> ·
+  <a href="README/FEATURES.en.md">Player guide</a> ·
   <a href="#power">Steam Power</a> ·
   <a href="#network">Hubs</a> ·
   <a href="#process">Joint Processing</a> ·
@@ -49,11 +49,11 @@ English · [简体中文](./README.zh-CN.md)
 
 | Item | Details |
 | --- | --- |
-| **Source version** | [`v2.3.3`](https://github.com/MIAOKATZE/GT-Steam-Reborn/tree/v2.3.3) |
+| **Source version** | [`v2.3.4`](https://github.com/MIAOKATZE/GT-Steam-Reborn/tree/v2.3.4) |
 | **Target Modpack** | GTNH **2.9.0–2.9.3** (tested on **2.9.3**) |
 | **Minecraft / Forge** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **Environment** | Client and server |
-| **Required Dependency** | **[MIAOKATZE Core 1.0.35+](https://github.com/MIAOKATZE/MIAOKATZE-Core)** Install the matching Core JAR from the GTSR release on the client and server. |
+| **Required Dependency** | **[MIAOKATZE Core 1.0.36+](https://github.com/MIAOKATZE/MIAOKATZE-Core)** Install the matching Core JAR from the GTSR release on the client and server. |
 | **Optional Integrations** | **BetterQuesting** (471 bilingual quests across four chapters), **GTNL** (superheated steam boost &amp; pipeless steam supply) |
 
 ---
@@ -362,7 +362,7 @@ Superheated-steam cross-dimensional resource harvesting center pairing **Singula
   <em>Visual Process Graphs · Multi-Step Chaining, Live Performance &amp; Throughput Stats</em>
 </p>
 
-Modular ring megastructure spanning Bronze, Steel, Titanium, and Tungstensteel towers with up to six sectors. Combine **12 processing modules, 4 booster modules (parallel/speed/yield/steam-saving), and 1 logistics module** in a visual graph editor for ore processing, petrochemistry, metallurgy, and chemistry.
+Choose from **six tower tiers** from Bronze to Tungstensteel and expand the ring to six sectors. Build production lines for ore processing, petrochemistry, metallurgy and chemistry with **12 processing modules, four boosters** (parallelism, speed, primary yield and byproduct yield) **and a logistics module**.
 
 ---
 
@@ -403,7 +403,7 @@ Modular ring megastructure spanning Bronze, Steel, Titanium, and Tungstensteel t
   <em>Critical Entangled Singularity Stabilizer · Four-Axis Telemetry Including Dimensional Tearing</em>
 </p>
 
-**Steam Singularity Entangler** condenses non-dense steam into **Steam Entangled Singularities** with up to 500% overlimit tuning; **Critical Entangled Singularity Stabilizer** condenses dense steam variants into **Critical Steam Entangled Singularities** while balancing instability and dimensional tearing.
+The **Steam Singularity Entangler** takes all six steam types. The **Critical Entangled Singularity Stabilizer** takes supercritical steam at either density. Dense steam yields **Critical Steam Entangled Singularities** in both machines. Watch the instability gauge and, on the stabilizer, dimensional tearing.
 
 ### Nuclear Industry and Isotopes
 
@@ -539,7 +539,7 @@ NEI lists drops for **24 echoes**. Soul Vials can capture **11 ordinary species*
   <em>Project 1017 · Singularity Controller &nbsp; | &nbsp; Project 1225 · Nuclear Containment Device</em>
 </p>
 
-All five weapons accept **Looting**. The first three support Ammo Conservation and projectile enchantments. Projects 1017 and 1225 have their own enchantments. [Controls, ammunition and enchantments](README/FEATURES.md#便携武器操作) (Chinese).
+All five weapons accept **Looting**. The first three support Ammunition Conservation and projectile enchantments. Projects 1017 and 1225 have their own enchantments. [Controls, ammunition and enchantments](README/FEATURES.en.md#portable-weapons).
 
 ---
 

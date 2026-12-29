@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Set an §3IV Assembler§r to §6circuit 24§r and supply one Critical Steam Entangled Singularity per batch.\n\nFour Copper-63 Dust yield one round. One Molybdenum-100 Dust yields two. One §3Critical Silver-110m Dust§r yields §2four rounds§r.",
+      "desc:8": "To make a §3Nuclear Containment Cell§r, set an IV Assembler to §6circuit 24§r and supply one Critical Steam Entangled Singularity per batch.\n\nFour Copper-63 Dust yield one cell. One Molybdenum-100 Dust yields two. One §3Critical Silver-110m Dust§r yields §2four cells§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

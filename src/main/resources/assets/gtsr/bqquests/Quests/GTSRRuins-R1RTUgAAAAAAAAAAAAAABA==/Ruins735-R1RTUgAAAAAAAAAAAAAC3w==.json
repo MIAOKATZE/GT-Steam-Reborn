@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "After your first win, loot the §5ten LuV chests§r around the ring.\n\n§cKeep your fragment away from empty pedestals§r until you are ready for the next fight.",
+      "desc:8": "Clear a few rows of inventory space. After your first win, circle the Observation Ring and loot its §5ten sealed LuV chests§r.\n\n§cKeep the Causal Fragment in your pack.§r Right-clicking an empty pedestal with it summons the Celestial Court.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

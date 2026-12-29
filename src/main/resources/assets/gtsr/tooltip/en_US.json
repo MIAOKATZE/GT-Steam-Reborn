@@ -10443,7 +10443,7 @@
           },
           {
             "type": "line",
-            "text": "§bChains§f Linear multi-chains route items & fluids with cross-chain handoff.§r"
+            "text": "§bChains§f Route items and fluids by priority. Chains can pass outputs to each other.§r"
           },
           {
             "type": "line",
@@ -10486,11 +10486,11 @@
           },
           {
             "type": "line",
-            "text": "§7One fuel per batch. Size power for peak draw.§r"
+            "text": "§7One steam type per batch. Size power for peak draw after speed boosts.§r"
           },
           {
             "type": "line",
-            "text": "§7The terminal shows recipe costs and upkeep.§r"
+            "text": "§7Preview processing and upkeep costs separately. Check actual use in the terminal.§r"
           },
           {
             "type": "line",

@@ -13,6 +13,7 @@ import net.minecraft.command.WrongUsageException;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.WorldServer;
@@ -165,7 +166,7 @@ public class GTSRCommand extends CommandBase {
                 getCommandUsage(sender) + "  unknown structure: " + name + " (use Tab completion to list valid names)");
         }
         if (entry.dimension == StructureRegistry.Dimension.PROSPERITY) {
-            sender.addChatMessage(new ChatComponentText("旧繁荣结构手动放置已暂停；当前仅开放三类 Boss 标准场景，请使用 locate / tplocate。"));
+            sender.addChatMessage(new ChatComponentTranslation("gtsr.command.placement_disabled"));
             return;
         }
         final EntityPlayerMP player = getCommandSenderAsPlayer(sender);
@@ -210,9 +211,7 @@ public class GTSRCommand extends CommandBase {
         final int dimId = Config.prosperityDimId;
         // 禁用/未注册（id<0，或 DimensionRegistrar 冲突/总开关场景记 -1 不注册）→ 报错回执且玩家原地不动
         if (dimId < 0 || DimensionRegistrar.defForDimension(dimId) == null) {
-            sender.addChatMessage(
-                new ChatComponentText(
-                    "tpdim failed: dimension " + which + " (id " + dimId + ") is disabled or not registered"));
+            sender.addChatMessage(new ChatComponentTranslation("gtsr.command.tpdim.disabled", which, dimId));
             return;
         }
         final EntityPlayerMP player = getCommandSenderAsPlayer(sender);
@@ -226,15 +225,14 @@ public class GTSRCommand extends CommandBase {
             target = DimensionManager.getWorld(dimId);
         }
         if (target == null) {
-            sender.addChatMessage(new ChatComponentText("tpdim failed: dimension " + dimId + " world init failed"));
+            sender.addChatMessage(new ChatComponentTranslation("gtsr.command.tpdim.init_failed", dimId));
             return;
         }
         if (args.length == 1) {
             // —— 基线（9735cef）逐字路径：落点 (0.5, (0,0) 地表 y+1, 0.5) 由 GTSRDimTeleporter.placeInPortal 负责 ——
             player.mcServer.getConfigurationManager()
                 .transferPlayerToDimension(player, dimId, new GTSRDimTeleporter(target));
-            sender
-                .addChatMessage(new ChatComponentText("tpdim: sent player to dimension " + dimId + " (" + which + ")"));
+            sender.addChatMessage(new ChatComponentTranslation("gtsr.command.tpdim.arrived", dimId, which));
             return;
         }
         processTpdimBiome(sender, args, player, dimId, which, target);
@@ -248,20 +246,15 @@ public class GTSRCommand extends CommandBase {
         final GTSRBiomeAuthority.BiomeId target = authority.findRosterByName(rawName);
         if (target == null) {
             throw new WrongUsageException(
-                getCommandUsage(sender) + "  unknown biome '"
-                    + rawName
-                    + "' for dimension "
-                    + which
-                    + " (degraded="
-                    + authority.degraded()
-                    + "; available: "
-                    + completionNamesFor(which)
-                    + " — use Tab)");
+                "gtsr.command.tpdim.unknown",
+                rawName,
+                which,
+                authority.degraded(),
+                completionNamesFor(which));
         }
         if (!authority.isBound()) {
             // 维度世界刚 initDimension 成功却仍未绑定（理论不可达；L1 未就位时宁报不猜，不指野点）
-            sender.addChatMessage(
-                new ChatComponentText("tpdim failed: biome authority for dimension " + dimId + " is not bound yet"));
+            sender.addChatMessage(new ChatComponentTranslation("gtsr.command.tpdim.unbound", dimId));
             return;
         }
         // S5：搜索原点 = 玩家当前 chunk（原硬编码 0,0 命中的是"离世界原点最近"的带，玩家深处
@@ -285,17 +278,20 @@ public class GTSRCommand extends CommandBase {
         final long ms = (System.nanoTime() - t0) / 1_000_000L;
         if (hit.biome == null) {
             sender.addChatMessage(
-                new ChatComponentText(
-                    "tpdim failed: 该维度内未找到该群系 '" + rawName
-                        + "'（已搜半径 "
-                        + Config.tpdimBiomeSearchMaxRadiusChunks
-                        + " chunk"
-                        + (hit.status == GTSRBiomeAuthority.NearestStatus.STEP_LIMIT
-                            ? "，步数上限 " + Config.tpdimBiomeSearchMaxSteps + " 先到，评估 " + hit.steps + " chunk"
-                            : "，评估 " + hit.steps + " chunk")
-                        + "，耗时 "
-                        + ms
-                        + "ms）"));
+                hit.status == GTSRBiomeAuthority.NearestStatus.STEP_LIMIT
+                    ? new ChatComponentTranslation(
+                        "gtsr.command.tpdim.limited",
+                        rawName,
+                        Config.tpdimBiomeSearchMaxRadiusChunks,
+                        hit.steps,
+                        ms,
+                        Config.tpdimBiomeSearchMaxSteps)
+                    : new ChatComponentTranslation(
+                        "gtsr.command.tpdim.missing",
+                        rawName,
+                        Config.tpdimBiomeSearchMaxRadiusChunks,
+                        hit.steps,
+                        ms));
             return;
         }
         // 落点：命中 chunk 中心列 + 确定性列顶（heightAt 实心填充含顶块 ⇒ 站立位 = heightAt+1，
@@ -315,34 +311,23 @@ public class GTSRCommand extends CommandBase {
                     entity.motionX = entity.motionY = entity.motionZ = 0.0D;
                 }
             });
-        sender.addChatMessage(
-            new ChatComponentText(
-                "tpdim: sent player to dimension " + dimId
-                    + " ("
-                    + which
-                    + ") biome '"
-                    + rawName
-                    + "'"
-                    + " chunk=("
-                    + hit.chunkX
-                    + ","
-                    + hit.chunkZ
-                    + ") block=("
-                    + bx
-                    + ","
-                    + ly
-                    + ","
-                    + bz
-                    + ")"
-                    + " rings="
-                    + hit.ringsScanned
-                    + " steps="
-                    + hit.steps
-                    + " ms="
-                    + ms
-                    + (hit.status == GTSRBiomeAuthority.NearestStatus.STEP_LIMIT ? " [步数上限截断，落点未证全局最近]" : "")
-                    + " verify="
-                    + (verified ? target.name() : "MISMATCH")));
+        ChatComponentTranslation result = new ChatComponentTranslation(
+            "gtsr.command.tpdim.found",
+            dimId,
+            which,
+            rawName,
+            hit.chunkX,
+            hit.chunkZ,
+            bx,
+            ly,
+            bz,
+            hit.ringsScanned,
+            hit.steps,
+            ms,
+            verified ? target.name() : "MISMATCH");
+        if (hit.status == GTSRBiomeAuthority.NearestStatus.STEP_LIMIT) result.appendText(" ")
+            .appendSibling(new ChatComponentTranslation("gtsr.command.tpdim.truncated"));
+        sender.addChatMessage(result);
     }
 
     /**
@@ -370,13 +355,11 @@ public class GTSRCommand extends CommandBase {
         final long ms = (System.nanoTime() - t0) / 1_000_000L;
         if (!lakeHit) {
             sender.addChatMessage(
-                new ChatComponentText(
-                    "tpdim failed: 该维度内未找到该群系 '" + rawName
-                        + "'（已搜半径 49 湖站格（7×7 站 × LAKE_INTERVAL "
-                        + (int) GTSRVoronoiRiverField.LAKE_INTERVAL
-                        + "），耗时 "
-                        + ms
-                        + "ms）"));
+                new ChatComponentTranslation(
+                    "gtsr.command.tpdim.no_lake",
+                    rawName,
+                    (int) GTSRVoronoiRiverField.LAKE_INTERVAL,
+                    ms));
             return;
         }
         // 落点 = 滩带列；y 走 columnTopSafeY 的水柱感知（滩带含水缘列时螺旋避让/站水面）
@@ -395,28 +378,18 @@ public class GTSRCommand extends CommandBase {
                 }
             });
         sender.addChatMessage(
-            new ChatComponentText(
-                "tpdim: sent player to dimension " + dimId
-                    + " ("
-                    + which
-                    + ") biome '"
-                    + rawName
-                    + "'"
-                    + " lakeCenter=("
-                    + center[0]
-                    + ","
-                    + center[1]
-                    + ") block=("
-                    + bx
-                    + ","
-                    + ly
-                    + ","
-                    + bz
-                    + ") ms="
-                    + ms
-                    + " verify=SANZU_RIVER:"
-                    + verify
-                    + "（populate 谓词；滩带落点，湖心树干/岛底柱避让）"));
+            new ChatComponentTranslation(
+                "gtsr.command.tpdim.lake",
+                dimId,
+                which,
+                rawName,
+                center[0],
+                center[1],
+                bx,
+                ly,
+                bz,
+                ms,
+                verify));
     }
 
     /** Prosperity terrain height with the existing water-column avoidance; no retired dimension fallback. */

@@ -834,10 +834,11 @@ public final class RemasterRuntime {
         TileEntitySealedChest.refresh(w, id);
     }
 
-    /** Match persisted generated ownership, never a predicted or merely nearby scene. */
+    /** Resolve generated ownership and return the result key for translation by the calling player. */
     public static String completeBossMission(EntityPlayerMP player) {
         World world = player.worldObj;
-        if (world.isRemote || !(world.provider instanceof WorldProviderProsperityRuins)) return "此指令只能在繁荣遗迹维度使用。";
+        if (world.isRemote || !(world.provider instanceof WorldProviderProsperityRuins))
+            return "gtsr.command.mission.dimension";
         RemasterData data = RemasterData.get(world);
         int cx = net.minecraft.util.MathHelper.floor_double(player.posX) >> 4;
         int cz = net.minecraft.util.MathHelper.floor_double(player.posZ) >> 4;
@@ -855,10 +856,10 @@ public final class RemasterRuntime {
                 if (!com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterData.get(world)
                     .contains(encounter, player.posX, player.posY, player.posZ)) continue;
             } else if (player.posY < site.minY() || player.posY >= site.maxY() + 2) continue;
-            if (selected != null) return "当前位置同时属于多个结构，无法安全确定首领。";
+            if (selected != null) return "gtsr.command.mission.overlap";
             selected = site;
         }
-        if (selected == null) return "当前位置不在已生成的结构范围内。";
+        if (selected == null) return "gtsr.command.mission.outside";
         if ("tree-overlay".equals(selected.layout)) return completeKingMission(world, data, selected);
         List<Integer> bosses = new ArrayList<>();
         JsonArray spawns = array(selected.plan().metadata, "spawns");
@@ -869,13 +870,13 @@ public final class RemasterRuntime {
                 .getAsBoolean())) continue;
             if (data.flag(selected.id(), "boss-dead")
                 || data.flag(selected.id(), "dead:" + string(spawn, "id", Integer.toString(i))))
-                return "此结构的首领已被击败；mission 不会复活首领。";
+                return "gtsr.command.mission.defeated";
             int bx = (selected.x + integer(spawn, "x", 0)) >> 4;
             int bz = (selected.z + integer(spawn, "z", 0)) >> 4;
-            if (!data.flag(selected.id(), "geom:" + bx + ":" + bz)) return "首领所在区块尚未生成，请先探索该结构。";
+            if (!data.flag(selected.id(), "geom:" + bx + ":" + bz)) return "gtsr.command.mission.ungenerated";
             bosses.add(i);
         }
-        if (bosses.isEmpty()) return "此结构没有可召唤的首领。";
+        if (bosses.isEmpty()) return "gtsr.command.mission.no_boss";
         data.flag(selected.id(), "mission-boss-ready", true);
         TileEntitySealedChest.refresh(player.worldObj, selected.id());
         for (int i : bosses) {
@@ -895,9 +896,9 @@ public final class RemasterRuntime {
                     break;
                 }
             }
-            if (!present) return "召唤条件已满足，但首领未能安全出现；请检查首领位置的支撑、空间及区块，再重试。";
+            if (!present) return "gtsr.command.mission.blocked";
         }
-        return "已满足当前结构的首领召唤条件；首领已就绪（休眠首领将开始正常觉醒）。";
+        return "gtsr.command.mission.ready";
     }
 
     private static void loadGeneratedBossChunks(World world, RemasterData data, RemasterSite site, int cx, int cz) {
@@ -912,19 +913,19 @@ public final class RemasterRuntime {
             .encounterId(world, ax, az);
         com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterData encounter = com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterData
             .get(world);
-        if (!encounter.known(id)) return "王庭尚未登记首领遭遇，请先探索王座。";
-        if (encounter.kingDead(id)) return "缄王已被击败；mission 不会复活首领。";
+        if (!encounter.known(id)) return "gtsr.command.mission.court_unknown";
+        if (encounter.kingDead(id)) return "gtsr.command.mission.king_dead";
         int cx = ax >> 4, cz = az >> 4;
-        if (!data.flag(site.id(), "geom:" + cx + ":" + cz)) return "王座所在区块尚未生成，请先探索王庭。";
+        if (!data.flag(site.id(), "geom:" + cx + ":" + cz)) return "gtsr.command.mission.throne_pending";
         loadGeneratedBossChunks(world, data, site, cx, cz);
         for (Object raw : new ArrayList<>(world.loadedEntityList))
             if (raw instanceof com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing) {
                 com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing king = (com.miaokatze.gtsr.common.dimension.prosperity.encounter.EntitySilentKing) raw;
                 if (!id.equals(king.getEncounterId()) || !king.isEntityAlive()) continue;
                 encounter.completeKingMission(id);
-                if (king.awakenForMission()) return "已满足王庭首领召唤条件；缄王已开始正常觉醒。";
+                if (king.awakenForMission()) return "gtsr.command.mission.king_ready";
             }
-        return "王座区块中未找到存活的缄王，无法完成唤醒；请先检查王庭生成情况。";
+        return "gtsr.command.mission.king_missing";
     }
 
     public static boolean bossReady(World w, String id) {

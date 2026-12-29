@@ -3,7 +3,7 @@
     "betterquesting:10": {
       "bg_image:8": "",
       "bg_size:3": 256,
-      "desc:8": "Keep your §3Survey Compass§r handy. For a boss fight, search for the §6Foundry§r. To catch a bee, take a Soul Vial to the §6Royal Tree§r.\n\nCollect ten witnesses from outpost chests and three from bosses. Take them and your compass to the §3Fiction Expansion Project§r. The last witness is in its west hall.",
+      "desc:8": "Put the §3Prosperity Survey Compass§r on your hotbar. For a boss fight, search for §6Fallen Foundry§r. To catch a mining drone, search for §6Forgotten Lake Great Tree Court§r and bring a Soul Vial.\n\nEach of the ten outpost chests holds a witness. Three bosses drop one each. Take all thirteen and your compass to the §3Fiction Expansion Project§r. The last witness is in the west hall.",
       "icon:10": {
         "Count:3": 1,
         "Damage:2": 0,

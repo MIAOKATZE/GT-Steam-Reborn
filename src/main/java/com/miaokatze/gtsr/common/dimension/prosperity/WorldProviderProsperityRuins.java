@@ -7,6 +7,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.util.Vec3;
+import net.minecraft.world.chunk.storage.AnvilSaveHandler;
 
 import com.miaokatze.gtsr.common.dimension.framework.GTSRWorldProviderBase;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionTimeline;
@@ -16,6 +17,14 @@ import cpw.mods.fml.relauncher.SideOnly;
 
 /** The sun rests just above the western horizon. Machines and encounters keep normal world time. */
 public class WorldProviderProsperityRuins extends GTSRWorldProviderBase {
+
+    /** Change only for an intentional world reset. Never derive this from the mod version. */
+    public static final int SAVE_GENERATION = 2;
+
+    @Override
+    protected void prepareDimensionSave(AnvilSaveHandler save) {
+        ProsperitySave.prepare(save, dimensionId);
+    }
 
     private static final Float DUSK = .235F;
 

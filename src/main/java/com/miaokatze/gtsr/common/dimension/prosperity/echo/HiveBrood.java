@@ -21,6 +21,7 @@ public final class HiveBrood {
 
     private static final int MEMBER = 1, EGG = 2, MOVING = 4, CHOIR = 8, GIFT = 16;
     private static final int CLOCK = 0xffffff;
+    static final String EGG_NAME = "(旧日虚影)硬卵", GUARD_NAME = "(旧日虚影)覆甲巢卫";
     // Shared watcher 12 carries press state on DC02. Only queens' minor children put a runtime owner id here.
     private static final int SOURCE = 12;
     private static final AttributeModifier SONG = new AttributeModifier(
@@ -122,9 +123,10 @@ public final class HiveBrood {
     }
 
     private void name() {
-        if (egg(body)) body.setCustomNameTag("(旧日虚影)硬卵");
-        else if (body.getKind() == EchoKind.DR09) body.setCustomNameTag("(旧日虚影)覆甲巢卫");
-        else body.setCustomNameTag("(旧日虚影)" + body.getKind().displayName);
+        EchoKind kind = body.getKind();
+        String previous = body.getCustomNameTag();
+        if (!previous.equals(kind.taggedName) && !previous.equals(EGG_NAME) && !previous.equals(GUARD_NAME)) return;
+        body.setCustomNameTag(egg(body) ? EGG_NAME : kind == EchoKind.DR09 ? GUARD_NAME : kind.taggedName);
     }
 
     static boolean spawn(EntityOldEcho hive, EntityPlayer player, int skill, CombatGeometry site, int index,

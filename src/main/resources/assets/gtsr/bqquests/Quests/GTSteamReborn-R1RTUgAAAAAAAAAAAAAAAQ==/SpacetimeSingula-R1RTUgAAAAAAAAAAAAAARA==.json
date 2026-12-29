@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Take a §3Home Beacon§r with a return point set. You have two ways into the ruins.\n\n§6For a first visit§r, follow the beacon to an Overworld altar and activate the core with a wand charged with primal vis.\n§6For regular trips§r, build the Spacetime Singularity Calibration Engineering multiblock. Keep it powered and enter once the core lights up.",
+      "desc:8": "Take a §3Spacetime Anchor Beacon§r with a return point set. You have two ways into the ruins.\n\n§6For a first visit§r, follow the beacon to an Overworld altar and activate the core with a wand charged with primal vis.\n§6For regular trips§r, build the Spacetime Singularity Calibration Engineering multiblock. Keep it powered and enter once the core lights up.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

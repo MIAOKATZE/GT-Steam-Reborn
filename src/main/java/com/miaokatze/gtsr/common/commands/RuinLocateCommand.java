@@ -13,7 +13,7 @@ import net.minecraft.command.WrongUsageException;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.WorldServer;
@@ -83,17 +83,17 @@ public final class RuinLocateCommand {
                 .replace(' ', '_')
                 .toLowerCase(Locale.ROOT);
         if (kind < 0 && !RemasterCatalog.ids()
-            .contains(requestedId)) throw new WrongUsageException("未知遗址：" + requested + "；请使用 Tab 选择名称");
+            .contains(requestedId)) throw new WrongUsageException("gtsr.command.locate.unknown", requested.toString());
         if (kind == 27) requestedId = "forgotten_lake_court";
         if (!RemasterRollout.isActive(requestedId)) {
-            say(sender, "该结构已暂停开放；目前仅开放铸造战场、沉降工厂与垂天巨树三个标准场景。");
+            say(sender, "inactive");
             return;
         }
         if ("forgotten_lake_court".equals(requestedId)) kind = 27;
         int dimension = Config.prosperityDimId;
         if (dimension < 0 || !Config.planDimension.prosperityDimension
             || DimensionRegistrar.defForDimension(dimension) == null) {
-            say(sender, "繁荣蒸汽失落维度未启用，无法定位。");
+            say(sender, "disabled");
             return;
         }
         EntityPlayerMP player = CommandBase.getCommandSenderAsPlayer(sender);
@@ -109,38 +109,30 @@ public final class RuinLocateCommand {
         final boolean teleport = "tplocate".equalsIgnoreCase(args[0]);
         if (!NavigatorNetwork.submitLocate(player, beginNearest(seed, id, ox, oz, queryWorld), location -> {
             if (queryWorld != null && DimensionManager.getWorld(dimension) != queryWorld) {
-                say(sender, "定位目标维度已卸载，请重新查询。");
+                say(sender, "unloaded");
                 return;
             }
             finish(sender, player, id, teleport, dimension, queryWorld, ox, oz, location);
-        })) say(sender, "定位查询繁忙，请稍后重试。");
+        })) say(sender, "busy");
     }
 
     private static void finish(ICommandSender sender, EntityPlayerMP player, String requestedId, boolean teleport,
         int dimension, WorldServer destinationWorld, int ox, int oz, Location location) {
         if (location == null) {
-            say(sender, "搜索范围内未找到该结构，请换一个探索位置后重试。");
+            say(sender, "missing");
             return;
         }
         int x = location.x, z = location.z;
-        String display = displayName(requestedId);
-        say(
-            sender,
-            "搜索范围内最近的" + display
-                + "：入口 X="
-                + x
-                + "，Z="
-                + z
-                + "，距离约 "
-                + Math.round(Math.hypot(x - (double) ox, z - (double) oz))
-                + " 格。");
+        ChatComponentTranslation display = new ChatComponentTranslation(
+            "lore.entry.structures." + requestedId + ".title");
+        say(sender, "found", display, x, z, Math.round(Math.hypot(x - (double) ox, z - (double) oz)));
         if (!teleport) return;
         if (destinationWorld == null) {
             DimensionManager.initDimension(dimension);
             destinationWorld = DimensionManager.getWorld(dimension);
         }
         if (destinationWorld == null) {
-            say(sender, "维度初始化失败，未移动玩家。");
+            say(sender, "init_failed");
             return;
         }
         final int tx = x, ty = TELEPORT_Y, tz = z;
@@ -159,7 +151,7 @@ public final class RuinLocateCommand {
         player.playerNetServerHandler.setPlayerLocation(tx + .5, ty, tz + .5, player.rotationYaw, 0F);
         player.motionX = player.motionY = player.motionZ = 0;
         player.fallDistance = 0;
-        say(sender, "已传送至" + display + "定位坐标上空（" + tx + "，" + ty + "，" + tz + "）。");
+        say(sender, "teleported", display, tx, ty, tz);
     }
 
     /** Shared read-only bounded lookup. Never loads or generates a dimension. */
@@ -279,7 +271,7 @@ public final class RuinLocateCommand {
         }
     }
 
-    private static void say(ICommandSender sender, String message) {
-        sender.addChatMessage(new ChatComponentText(message));
+    private static void say(ICommandSender sender, String result, Object... args) {
+        sender.addChatMessage(new ChatComponentTranslation("gtsr.command.locate." + result, args));
     }
 }

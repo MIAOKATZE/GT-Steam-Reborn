@@ -6,7 +6,9 @@ package com.miaokatze.gtsr.common.dimension.framework;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.WorldProvider;
+import net.minecraft.world.WorldServer;
 import net.minecraft.world.chunk.IChunkProvider;
+import net.minecraft.world.chunk.storage.AnvilSaveHandler;
 
 /**
  * 新维度 WorldProvider 模板（dim1 S1，蓝本 GT5U WorldProviderMod.java:16-32）。
@@ -30,11 +32,21 @@ public abstract class GTSRWorldProviderBase extends WorldProvider {
     @Override
     protected final void registerWorldChunkManager() {
         this.def = DimensionRegistrar.defForDimension(this.dimensionId);
+        if (this.def != null && worldObj instanceof WorldServer
+            && worldObj.provider == this
+            && def.getProviderClass() == getClass()
+            && def.getResolvedDimId() == dimensionId
+            && worldObj.getSaveHandler() instanceof AnvilSaveHandler save) {
+            prepareDimensionSave(save);
+        }
         // Each logical world owns its source. Client seed zero never rebinds a server manager.
         this.worldChunkMgr = new GTSRWorldChunkManager(this.worldObj.getSeed(), this.def);
         this.isHellWorld = false;
         this.hasNoSky = false;
     }
+
+    /** Called before World opens the Anvil loader and dimension-specific map storage. */
+    protected void prepareDimensionSave(AnvilSaveHandler save) {}
 
     @Override
     public final IChunkProvider createChunkGenerator() {

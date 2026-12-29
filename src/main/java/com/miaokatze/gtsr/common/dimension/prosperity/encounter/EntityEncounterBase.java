@@ -8,6 +8,7 @@ import net.minecraft.entity.EntityCreature;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.DamageSource;
+import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 
 import com.miaokatze.gtsr.common.dimension.prosperity.echo.EntityOldEcho;
@@ -31,6 +32,24 @@ public abstract class EntityEncounterBase extends EntityCreature
     public EntityEncounterBase(World w) {
         super(w);
         func_110163_bv();
+    }
+
+    // Vanilla persists the watched name verbatim. Translate only our own generated tags on the viewing client.
+    @Override
+    public String getCustomNameTag() {
+        String raw = super.getCustomNameTag();
+        if (worldObj == null || !worldObj.isRemote || raw.isEmpty()) return raw;
+        String code = defaultNameCode(raw);
+        if (code == null) return raw;
+        String name = StatCollector.translateToLocal("echo.name." + code);
+        return raw.startsWith("(旧日虚影)")
+            ? StatCollector
+                .translateToLocalFormatted("echo.name.tagged", StatCollector.translateToLocal("echo.name.prefix"), name)
+            : name;
+    }
+
+    protected String defaultNameCode(String raw) {
+        return null;
     }
 
     /** A routine sideways shove between allies can wait for their normal tracker tick. Keep both impulses. */
@@ -421,6 +440,7 @@ public abstract class EntityEncounterBase extends EntityCreature
 
     public void writeEntityToNBT(NBTTagCompound n) {
         super.writeEntityToNBT(n);
+        if (worldObj != null && worldObj.isRemote) n.setString("CustomName", super.getCustomNameTag());
         n.setString("encounter", getEncounterId());
         n.setInteger("platform", getPlatformId());
         n.setInteger("state", getEncounterState());

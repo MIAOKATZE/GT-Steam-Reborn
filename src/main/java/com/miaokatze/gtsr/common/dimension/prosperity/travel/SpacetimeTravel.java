@@ -10,6 +10,7 @@ import java.util.UUID;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
@@ -23,6 +24,7 @@ import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.DimensionManager;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRuins;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionTimeline;
 import com.miaokatze.gtsr.common.dimension.prosperity.portal.SpacetimeAttraction;
 import com.miaokatze.gtsr.config.Config;
@@ -33,6 +35,7 @@ import ic2.api.item.ElectricItem;
 public final class SpacetimeTravel {
 
     public static final double COST = 320000;
+    private static final String GENERATION = "gtsr.prosperityGeneration";
     private static final Map<UUID, Long> COOLDOWN = new HashMap<>();
     private static final java.util.Set<UUID> TRANSFERRING = new java.util.HashSet<>();
 
@@ -90,6 +93,42 @@ public final class SpacetimeTravel {
         p.addChatMessage(new ChatComponentTranslation("gtsr.anchor." + suffix));
     }
 
+    /** A player saved in the old dimension has no valid Y coordinate in the regenerated terrain. */
+    public static boolean updateArrival(EntityPlayerMP player) {
+        NBTTagCompound data = player.getEntityData();
+        if (currentGeneration(data.getCompoundTag(EntityPlayer.PERSISTED_NBT_TAG))) return false;
+        if (player.worldObj instanceof WorldServer world && world.provider instanceof WorldProviderProsperityRuins) {
+            // An active battle owns the player's landing and must retain its current binding.
+            if (FictionTimeline.confined(world)) {
+                updateGeneration(data);
+                return false;
+            }
+            double[] point = findProsperityLanding(world, player);
+            if (point == null) {
+                message(player, "unsafe");
+                return false;
+            }
+            player.playerNetServerHandler
+                .setPlayerLocation(point[0], point[1], point[2], player.rotationYaw, player.rotationPitch);
+            player.fallDistance = 0;
+            player.motionX = player.motionY = player.motionZ = 0;
+        }
+        return updateGeneration(data);
+    }
+
+    static boolean currentGeneration(NBTTagCompound tag) {
+        return tag.getInteger(GENERATION) == WorldProviderProsperityRuins.SAVE_GENERATION;
+    }
+
+    static boolean updateGeneration(NBTTagCompound data) {
+        NBTTagCompound saved = data.getCompoundTag(EntityPlayer.PERSISTED_NBT_TAG);
+        if (currentGeneration(saved)) return false;
+        SurveyTarget.clear(data);
+        saved.setInteger(GENERATION, WorldProviderProsperityRuins.SAVE_GENERATION);
+        data.setTag(EntityPlayer.PERSISTED_NBT_TAG, saved);
+        return true;
+    }
+
     public static void mark(EntityPlayerMP p, ItemStack stack) {
         if (!eligible(p)) return;
         NBTTagCompound root = stack.getTagCompound();
@@ -99,6 +138,8 @@ public final class SpacetimeTravel {
         }
         NBTTagCompound mark = new NBTTagCompound();
         mark.setInteger("dimension", p.dimension);
+        if (p.worldObj.provider instanceof WorldProviderProsperityRuins)
+            mark.setInteger(GENERATION, WorldProviderProsperityRuins.SAVE_GENERATION);
         mark.setDouble("x", p.posX);
         mark.setDouble("y", p.posY);
         mark.setDouble("z", p.posZ);
@@ -155,6 +196,11 @@ public final class SpacetimeTravel {
         double[] point;
         try {
             destination = destination(m.getInteger("dimension"));
+            if (destination != null && destination.provider instanceof WorldProviderProsperityRuins
+                && !currentGeneration(m)) {
+                message(p, "old_mark");
+                return false;
+            }
             point = destination == null ? null : safeLanding(destination, p, x, y, z);
         } catch (RuntimeException failure) {
             // Cold chunk generation and mod collision callbacks can fail before any debit or movement.

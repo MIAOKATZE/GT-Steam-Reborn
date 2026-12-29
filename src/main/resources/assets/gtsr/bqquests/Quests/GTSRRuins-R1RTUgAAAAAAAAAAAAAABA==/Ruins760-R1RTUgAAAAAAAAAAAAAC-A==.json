@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Put the bound §3Powered Spawner§r in the §6controller slot§r. Collect the drops in an output bus and §2liquid XP§r in an output hatch. Stop the machine to switch cages.\n\nThe crusher rolls each item independently. A cycle may produce several drops or none.",
+      "desc:8": "Put the bound §3Powered Spawner§r in the §6controller slot§r of the Extreme Entity Crusher. You don’t need to place the spawner in the world or power it separately with RF.\n\nCollect drops in an output bus and §2liquid XP§r in an output hatch. Stop the machine before swapping spawners.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

@@ -40,6 +40,11 @@ public class EntityResidualOathguard extends EntityEncounterBase {
     }
 
     @Override
+    protected String defaultNameCode(String raw) {
+        return "(旧日虚影)残誓兵".equals(raw) ? "dr-09" : null;
+    }
+
+    @Override
     protected void entityInit() {
         super.entityInit();
         dataWatcher.addObject(25, 0);

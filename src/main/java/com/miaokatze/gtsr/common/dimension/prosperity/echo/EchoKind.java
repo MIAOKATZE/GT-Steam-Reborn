@@ -72,12 +72,14 @@ public enum EchoKind {
 
     private static final EchoKind[] WIRE = values();
     public final String code, displayName, skillClip;
+    final String taggedName;
     public final float maxHealth, width, height;
     public final BattleStyle style;
 
     EchoKind(String code, String name, float hp, float width, float height, BattleStyle style, String clip) {
         this.code = code;
         this.displayName = name;
+        this.taggedName = "(旧日虚影)" + name;
         this.maxHealth = hp;
         this.width = width;
         this.height = height;

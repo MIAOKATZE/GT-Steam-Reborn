@@ -132,8 +132,7 @@ final class CriticalBusinessSnapshot {
             text[2] = running ? "runtime.working" : state.getRuntimeStatusKey();
             if (state.getStatusCode() == 2 && !"runtime.ready".equals(text[2]) && !"runtime.working".equals(text[2]))
                 text[3] = text[2];
-            // Do not send the changing progress message as part of every otherwise identical snapshot.
-            if ("runtime.blocked".equals(text[3])) text[4] = state.getStatus();
+            // Slot 4 was the server's untranslated journal line. Keep it empty in the v4 wire format.
             if (state.getKind() == CriticalMachineKind.SUN) text[9] = Long.toString(state.getBatchEuPerTick());
         }
         // Production consoles do not poll inventories or ME grids. Only construction uses a material list.
@@ -307,7 +306,7 @@ final class CriticalBusinessSnapshot {
     }
 
     String runtimeBlockerDetail() {
-        return "runtime.blocked".equals(text[3]) ? text[4] : StatCollector.translateToLocal("gtsr.critical." + text[3]);
+        return StatCollector.translateToLocal("gtsr.critical." + text[3]);
     }
 
     String nextItems() {

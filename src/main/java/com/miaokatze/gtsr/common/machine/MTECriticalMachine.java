@@ -267,15 +267,44 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
             : Math.min(100D, 100D * current.getBatchProgress() / current.getBatchDuration());
     }
 
+    /** Keep the saved journal in its original form. Only the scanner needs the extra construction detail. */
+    private static String scannerDetail(CriticalMachineState current) {
+        if (current.getState() == 2)
+            return StatCollector.translateToLocal("gtsr.critical." + current.getRuntimeStatusKey());
+        String message = current.getStatus();
+        int world = message.lastIndexOf("，世界(");
+        if (world >= 0) {
+            String key = message.startsWith("玩家占用") ? "player" : message.startsWith("通道净空") ? "path" : "occupied";
+            return StatCollector.translateToLocalFormatted("gtsr.critical.scan." + key, message.substring(world + 3));
+        }
+        if (message.startsWith("首次施工占位检查 ") || message.startsWith("等待检查区块 ")) return StatCollector
+            .translateToLocalFormatted("gtsr.critical.scan.clearance", message.substring(message.lastIndexOf(' ') + 1));
+        String key = switch (message) {
+            case "待配置" -> "scan.configure";
+            case "地基灌注中" -> "view.phase.pouring";
+            case "地基热养护中" -> "view.phase.heating";
+            case "地基静态养护中" -> "view.phase.curing";
+            case "修复核验中" -> "ui.repair.scanning";
+            case "新工程需要当前版拟态织机；旧工程仍可按原账完成或拆除" -> "scan.legacy";
+            case "没有施工权限", "没有修复权限", "目标位置无施工权限，拆除暂停" -> "action.permission";
+            case "施工区与已登记区域重叠" -> "scan.overlap";
+            case "施工高度超出世界" -> "scan.height";
+            case "修复冲突，位置被占据，请先清空对应占位，再由织机修复" -> "ui.highlight.clear_occupancy";
+            case "上一工程仍有已付资源待结清", "拆除完成，请取出控制器内回收物品与流体" -> "scan.collect";
+            case "拆除回收等待输出空间", "拆除等待恒星未用电量退回，请为退款提供输出空间", "拆除等待遗留发电交付，请腾出GT储能或输出空间" -> "ui.recover.dismantle_output";
+            case "ME扣料结果待人工核验，任务已锁定", "施工已付边界异常，任务待人工核验" -> "runtime.uncertain";
+            default -> "";
+        };
+        return key.isEmpty() ? "" : StatCollector.translateToLocal("gtsr.critical." + key);
+    }
+
     @Override
     public String[] getInfoData() {
         java.util.List<String> info = new java.util.ArrayList<>(java.util.Arrays.asList(super.getInfoData()));
         CriticalMachineState current = getCriticalState();
         if (current.getGeometryVersion() == 2) info.add(StatCollector.translateToLocal("gtsr.critical.v2.shared"));
-        info.add(
-            current.getState() == 2 && current.isWorking()
-                ? StatCollector.translateToLocal("gtsr.critical.runtime.working")
-                : current.getStatus());
+        String detail = scannerDetail(current);
+        if (!detail.isEmpty()) info.add(detail);
         info.add(
             StatCollector.translateToLocal("gtsr.critical.status." + current.getState()) + " / "
                 + StatCollector.translateToLocal("gtsr.critical.reason." + current.getReasonCode()));

@@ -696,7 +696,15 @@ public class EntityOldEcho extends EntityEncounterBase
     }
 
     private void nameEcho(EchoKind kind) {
-        setCustomNameTag(isMajorBoss() ? kind.displayName : "(旧日虚影)" + kind.displayName);
+        setCustomNameTag(isMajorBoss() ? kind.displayName : kind.taggedName);
+    }
+
+    @Override
+    protected String defaultNameCode(String raw) {
+        EchoKind kind = getKind();
+        if (HiveBrood.egg(this) && raw.equals(HiveBrood.EGG_NAME)) return "egg";
+        if (kind == EchoKind.DR09 && HiveBrood.member(this) && raw.equals(HiveBrood.GUARD_NAME)) return "hive_guard";
+        return raw.equals(isMajorBoss() ? kind.displayName : kind.taggedName) ? kind.code : null;
     }
 
     private void configure(EchoKind kind, boolean fill) {
@@ -1707,7 +1715,17 @@ public class EntityOldEcho extends EntityEncounterBase
         }
         float loadedMax = getMaxHealth(), loadedHealth = getHealth();
         configure(kind, false);
-        nameEcho(kind);
+        String savedName = n.getString("CustomName");
+        if (savedName.isEmpty() || savedName.equals(kind.taggedName)) {
+            nameEcho(kind);
+        } else if (retiredAlias) {
+            for (EchoKind old : EchoKind.values()) {
+                if (old.canonical() == kind && savedName.equals(old.taggedName)) {
+                    nameEcho(kind);
+                    break;
+                }
+            }
+        }
         if (retiredAlias || (kind.isMinor() || isApparition()) && loadedMax != getMaxHealth()) {
             // Preserve injury and death across both retired identities and changes to the active roster.
             float fraction = Float.isFinite(loadedMax) && loadedMax > 0 && Float.isFinite(loadedHealth)

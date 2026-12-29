@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Defeat the Observer here without letting a nuclear blast wound it. Once the curse lifts, find one of the empty white pedestals.\n\nWarn everyone first. Everyone in the ruins gets §cpulled back to the ring§r. Hold the §3Causal Fragment§r and §6right-click the empty pedestal§r to call down the Celestial Court. You keep the fragment. Defeat the Court to break the seal.",
+      "desc:8": "If the Observer took no nuclear damage, wait for the curse to lift. Hold the §3Causal Fragment§r and §6right-click an empty pedestal§r at this project to summon the Celestial Court. You can reuse the fragment.\n\nWarn everyone first. §cProsperity locks down again§r and everyone still in the dimension gets pulled back to the ring.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

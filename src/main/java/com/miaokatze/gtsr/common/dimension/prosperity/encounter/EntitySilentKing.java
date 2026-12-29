@@ -88,6 +88,12 @@ public class EntitySilentKing extends EntityEncounterBase implements IMobInfoPro
         setCustomNameTag("旧日王座");
     }
 
+    @Override
+    protected String defaultNameCode(String raw) {
+        if ("旧日王座".equals(raw)) return "throne";
+        return "缄王".equals(raw) ? "dc-10" : null;
+    }
+
     protected void entityInit() {
         super.entityInit();
         dataWatcher.addObject(12, 0);
@@ -543,7 +549,7 @@ public class EntitySilentKing extends EntityEncounterBase implements IMobInfoPro
         prepareRound();
         state(AWAKENING);
         restoreHealth(1);
-        setCustomNameTag("缄王");
+        if (!hasCustomNameTag() || "旧日王座".equals(getCustomNameTag())) setCustomNameTag("缄王");
         court.maintain(this, null);
         return true;
     }

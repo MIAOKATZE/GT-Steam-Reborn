@@ -416,9 +416,13 @@ final class CenterVirtualModuleFixture {
             old.moduleBroken(0, CenterModule.SPEED, 1) && !old.moduleIntact(tile, 0, CenterModule.SPEED, 1),
             "missing/foreign legacy voxels cannot become a refundable intact package");
         check(claims.migrationPending(frame), "foreign obstacles preserve an explicit migration obligation");
+        var notice = CenterClaims.migrationNotice(world, frame.x, frame.y, frame.z);
+        Object[] args = notice.getFormatArgs();
         check(
-            CenterClaims.migrationProblem(world, frame.x, frame.y, frame.z)
-                .contains("槽位 1"),
+            "gtsr.ore_center.migration.blocked".equals(notice.getKey()) && args.length == 2
+                && Integer.valueOf(1)
+                    .equals(args[0])
+                && ("(" + foreign[0] + ", " + foreign[1] + ", " + foreign[2] + ")").equals(args[1]),
             "interaction feedback exposes the persisted blocked slot and exact world coordinate");
         NBTTagCompound state = new NBTTagCompound();
         claims.writeToNBT(state);

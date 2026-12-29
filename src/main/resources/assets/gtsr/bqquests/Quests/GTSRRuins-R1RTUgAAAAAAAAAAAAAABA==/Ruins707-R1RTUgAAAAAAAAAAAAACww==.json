@@ -13,7 +13,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Read the gauge in the §3Water Meter House§r, consult the §3school register§r or inspect the tram switchboard. Bring back §6one§r of the three items below.",
+      "desc:8": "Read the gauge at §3Ruin Water Meter§r, check the class list at §3Ruin School Register§r or inspect the shift board at §3Ruin Tram Turnout§r.\n\nBring back §6any one§r of the three finds below. Look for a Mire Sounding Weight, a Sealed Archive Tube or a Rail Repair Token.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

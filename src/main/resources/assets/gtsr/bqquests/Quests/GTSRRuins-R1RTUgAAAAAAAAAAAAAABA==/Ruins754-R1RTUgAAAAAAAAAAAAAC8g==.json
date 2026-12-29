@@ -13,7 +13,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Kill one §3Rift Root§r at the weaving hall and one §3Rust Acolyte§r at the registry.\n\nThe former drops resin, cotton and Livingwood. The latter drops Order Shards and Quicksilver, and occasionally §5Platinum or Palladium Metallic Powder§r.",
+      "desc:8": "Kill a §3Fissure Root§r at Weft Memory Hall and a §3Rust Cantor§r at the Pressure Registry.\n\nFarm Fissure Roots for resin, cotton and Livingwood. Rust Cantors drop Order Shards and Quicksilver, with a small chance of §5Platinum or Palladium Metallic Powder§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

@@ -17,6 +17,7 @@ import net.minecraft.block.Block;
 import net.minecraft.init.Blocks;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
+import net.minecraft.util.ChatComponentTranslation;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldSavedData;
 import net.minecraftforge.common.util.ForgeDirection;
@@ -463,14 +464,20 @@ public final class CenterClaims extends WorldSavedData {
     /** Read saved blocker bits only when an existing GUI/break interaction requests feedback. */
     public static String migrationProblem(World world, int x, int y, int z) {
         if (world == null || world.isRemote) return "";
+        return migrationNotice(world, x, y, z).getUnformattedText();
+    }
+
+    public static ChatComponentTranslation migrationNotice(World world, int x, int y, int z) {
         CenterClaims data = WORLDS.get(world);
-        if (data == null) return "旧模块迁移等待控制器加载。";
+        if (data == null) return new ChatComponentTranslation("gtsr.ore_center.migration.controller");
         List<Claim> claims = data.legacyControllers.get(controllerKey(x, y, z));
-        if (claims == null) return "旧模块安装记录等待转换。";
+        if (claims == null) return new ChatComponentTranslation("gtsr.ore_center.migration.pending");
         for (Claim claim : claims) {
             int index = claim.blocked.nextSetBit(0);
-            if (index >= 0 && index < claim.shape.count())
-                return "槽位 " + (claim.owner.slot + 1) + " 存在外来方块或容器：" + claim.position(index);
+            if (index >= 0 && index < claim.shape.count()) return new ChatComponentTranslation(
+                "gtsr.ore_center.migration.blocked",
+                claim.owner.slot + 1,
+                claim.position(index));
         }
         for (Claim claim : claims) {
             int index = claim.cleaned.nextClearBit(0);
@@ -478,9 +485,13 @@ public final class CenterClaims extends WorldSavedData {
             int[] at = claim.positionArray(index);
             if (!world.getChunkProvider()
                 .chunkExists(at[0] >> 4, at[2] >> 4))
-                return "槽位 " + (claim.owner.slot + 1) + " 等待区块加载：" + (at[0] >> 4) + ", " + (at[2] >> 4);
+                return new ChatComponentTranslation(
+                    "gtsr.ore_center.migration.chunk",
+                    claim.owner.slot + 1,
+                    at[0] >> 4,
+                    at[2] >> 4);
         }
-        return "旧模块迁移正在分片处理，请稍后重试。";
+        return new ChatComponentTranslation("gtsr.ore_center.migration.running");
     }
 
     public static boolean protects(World world, int x, int y, int z) {

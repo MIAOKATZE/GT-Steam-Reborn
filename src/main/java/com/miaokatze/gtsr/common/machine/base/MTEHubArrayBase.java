@@ -977,10 +977,8 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
                 if (isModeLockedType(type)) {
                     held.getTagCompound()
                         .removeTag("gtsr.hubPos");
-                    GTUtility.sendChatToPlayer(
-                        aPlayer,
-                        StatCollector.translateToLocal("gtsr.binding.cleared") + held.getDisplayName()
-                            + StatCollector.translateToLocal("gtsr.binding.binding"));
+                    aPlayer.addChatMessage(
+                        new net.minecraft.util.ChatComponentTranslation("gtsr.binding.cleared", held.getDisplayName()));
                     return true;
                 }
                 boolean isOutput = existing.hasKey("output") && existing.getBoolean("output");
@@ -994,10 +992,8 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
                 } else {
                     held.getTagCompound()
                         .removeTag("gtsr.hubPos");
-                    GTUtility.sendChatToPlayer(
-                        aPlayer,
-                        StatCollector.translateToLocal("gtsr.binding.cleared") + held.getDisplayName()
-                            + StatCollector.translateToLocal("gtsr.binding.binding"));
+                    aPlayer.addChatMessage(
+                        new net.minecraft.util.ChatComponentTranslation("gtsr.binding.cleared", held.getDisplayName()));
                 }
                 return true;
             }

@@ -113,10 +113,6 @@ public final class MTECriticalMachineGui extends MTEMultiBlockBaseGui<MTECritica
             manager.syncValue("critical.native.loom", new BooleanSyncValue(state::isLoomStructureValid));
         } else {
             manager.syncValue("critical.native.runtime", new StringSyncValue(state::getRuntimeStatusKey));
-            manager.syncValue(
-                "critical.native.blocker_detail",
-                new StringSyncValue(
-                    () -> "runtime.blocked".equals(state.getRuntimeBlockerKey()) ? state.getStatus() : ""));
         }
         manager.syncValue("critical.native.status", new IntSyncValue(state::getStatusCode));
         manager.syncValue("critical.native.dismantleQueued", new BooleanSyncValue(state::isDismantleRequested));
@@ -175,10 +171,8 @@ public final class MTECriticalMachineGui extends MTEMultiBlockBaseGui<MTECritica
             line(list, () -> EnumChatFormatting.GRAY + tr("ui.native.loom_hint"));
         } else {
             StringSyncValue runtime = manager.findSyncHandler("critical.native.runtime", StringSyncValue.class);
-            StringSyncValue detail = manager.findSyncHandler("critical.native.blocker_detail", StringSyncValue.class);
             line(list, () -> {
                 String key = runtime.getValue();
-                if ("runtime.blocked".equals(key)) return EnumChatFormatting.RED + detail.getValue();
                 boolean blocked = status.getValue() == 2 && !"runtime.working".equals(key)
                     && !"runtime.ready".equals(key);
                 return (blocked ? EnumChatFormatting.RED : EnumChatFormatting.YELLOW) + tr(key);

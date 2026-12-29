@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Once all fifteen pedestals are full, check with everyone in the Prosperity Ruins. Starting the fight §crecalls everyone in the dimension§r to the ring and locks you in until victory. Make your supply run now.\n\nIf even one nuclear blast hurts the Causal Observer, §4§lthe Celestial Court attacks right after it falls§r. Stock up on ammo and potions, then right-click the central starter in Survival or Adventure mode.",
+      "desc:8": "§4§lThe entire dimension will lock down!§r\n\nCheck that everyone is ready. In Survival or Adventure mode, §6right-click the central starter§r to recall every player in Prosperity to the ring. Even your Spacetime Anchor Beacon stops working until you win.\n\nIf a nuclear blast wounds the Causal Observer, §cthe Celestial Court attacks as soon as the Observer falls.§r",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

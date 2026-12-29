@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Use four §3Critical§r Steam Entangled Singularities at LuV to build the 1225. It can project a field or fire a §6continuous beam§r.\n\nKeep §3containment rounds§r in your inventory. No reload is needed.",
+      "desc:8": "Use four Critical Steam Entangled Singularities in a §3LuV Assembler§r to build the 1225. It can project a containment field or fire a §6continuous beam§r.\n\nCraft some §3Nuclear Containment Cells§r and keep them in your inventory. The gun draws ammo directly from there, so you never need to reload.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

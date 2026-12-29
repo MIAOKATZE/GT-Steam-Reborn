@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Locate the §3Foundry, Hive and Royal Tree§r with the survey compass. Collect the heart fragment, memory knot and old crown. §6Pick them up where the bosses fell.§r You can split up.",
+      "desc:8": "Search for these arenas with the Prosperity Survey Compass. §6Pick up the drops from each boss.§r\n\nAt §3Fallen Foundry§r, collect the Foundry Heart Fragment.\nAt §3Subsided Factory§r, collect the Hive Memory Knot.\nAt §3Forgotten Lake Great Tree Court§r, collect the Old Crown.\n\nYour party can split up.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

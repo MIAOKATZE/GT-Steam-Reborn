@@ -19,6 +19,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.stats.Achievement;
 import net.minecraft.util.DamageSource;
+import net.minecraft.util.StatCollector;
 import net.minecraftforge.common.AchievementPage;
 import net.minecraftforge.common.util.FakePlayer;
 
@@ -75,7 +76,14 @@ public final class LoreRegistry {
             .setSpecial()
             .registerStat();
         HistoryProgress.register();
-        AchievementPage.registerAchievementPage(new AchievementPage("GTSR · 失落纪年", HistoryProgress.achievements()));
+        AchievementPage
+            .registerAchievementPage(new AchievementPage("gtsr.history.page", HistoryProgress.achievements()) {
+
+                @Override
+                public String getName() {
+                    return StatCollector.translateToLocal(super.getName());
+                }
+            });
         FMLCommonHandler.instance()
             .bus()
             .register(new LoreRegistry());

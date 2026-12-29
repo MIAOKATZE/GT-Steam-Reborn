@@ -1641,7 +1641,20 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
             if (status.equals("没有完整可执行批次")) return "runtime.sun.waiting_recipe";
         }
         if (isWorking() || status.equals("建造完成") || status.equals("批次交付完成")) return "";
-        return "runtime.blocked";
+        // Old saves retain the original journal message. Resolve only its display key, never the stored reason.
+        return switch (status) {
+            case "没有真实工作仓口" -> "runtime.no_ports";
+            case "没有完整可执行批次" -> "runtime.no_batch";
+            case "输入仓库存已变化，等待下一批快照", "燃料库存已变化，等待重新收款" -> "runtime.inputs_changed";
+            case "不支持的工作流体输入实现；当前仅支持GT205原生样板仓与Slave", "不支持的化学流体输入实现，原料保留" -> "runtime.unsupported_hatch";
+            case "全仓批次实收未齐；已付流体托管，等待剩余原料" -> "runtime.chemical.partial";
+            case "化学已付燃料收款人变化，需先核验托管" -> "runtime.chemical.owner";
+            case "化学燃料账本版本未知，已冻结等待核验", "化学燃料账本版本未知，不能结清托管", "恒星批次计费版本未知，保留原料等待核验" -> "runtime.billing_version";
+            case "化学燃料实扣结果不确定，已付明细与扣款意图保留待核验", "恒星支付结果待核验", "恒星支付结果不确定，请先核验", "批次提交结果不确定，请先核验当前批次" -> "runtime.uncertain";
+            case "工作仓口被外来方块占用，请手动维护仓室" -> "runtime.port_occupied";
+            case "已预约拆除，等待当前批次交付", "拆除已预约：先从工作仓发电口退回未用电量，请接收电能" -> "ui.dismantle.queued_detail";
+            default -> "runtime.blocked";
+        };
     }
 
     public String getRuntimeStatusKey() {

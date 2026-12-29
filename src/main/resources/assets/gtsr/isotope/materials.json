@@ -196,7 +196,7 @@
     {"key":"msr_uranium_isotope_extract","name":"gtsr_industrial_msr_uranium_isotope_extract","en":"Uranium Isotope Extract","rgb":10466624,"temperature":295,"gas":false,"radiation":1},
     {"key":"msr_uranium_isotope_offgas","name":"gtsr_industrial_msr_uranium_isotope_offgas","en":"Uranium Isotope Offgas","rgb":11782524,"temperature":295,"gas":true,"radiation":0},
     {"key":"msr_uranium_isotope_suspension","name":"gtsr_industrial_msr_uranium_isotope_suspension","en":"Uranium Isotope Suspension","rgb":11983695,"temperature":295,"gas":false,"radiation":1,"texture":"suspension"},
-    {"key":"msr_uranium_mother_salt","name":"gtsr_industrial_msr_uranium_mother_salt","en":"Uranium Mother Salt","rgb":9676886,"temperature":295,"gas":false,"radiation":0},
+    {"key":"msr_uranium_mother_salt","name":"gtsr_industrial_msr_uranium_mother_salt","en":"Uranium-238 Mother Salt","rgb":9676886,"temperature":295,"gas":false,"radiation":0},
     {"key":"msr_uranium_off2","name":"gtsr_industrial_msr_uranium_off2","en":"Uranium Off2","rgb":9160910,"temperature":360,"gas":true,"radiation":0},
     {"key":"msr_uranium_off3","name":"gtsr_industrial_msr_uranium_off3","en":"Uranium Off3","rgb":9542869,"temperature":360,"gas":true,"radiation":0},
     {"key":"msr_uranium_spent_isotope_suspension","name":"gtsr_industrial_msr_uranium_spent_isotope_suspension","en":"Uranium Spent Isotope Suspension","rgb":5796917,"temperature":390,"gas":false,"radiation":1,"texture":"suspension"},

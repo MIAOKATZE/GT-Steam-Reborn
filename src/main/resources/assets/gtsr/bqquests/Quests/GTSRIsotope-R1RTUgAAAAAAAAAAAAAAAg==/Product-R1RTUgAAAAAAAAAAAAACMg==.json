@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Recovering §3plutonium-241§r from spent salt frees the neutron source for other targets.",
+      "desc:8": "Recover §3plutonium-241§r from spent plutonium salt to save the time you would spend irradiating §3plutonium-239§r in the neutron source.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Right-click a §3sealed chest§r for its requirements. Break nearby rune-marked spawners before killing the remaining guards. If the chest asks for a record, look for the matching title nearby.\n\nLoot §6any one§r of the ten witnesses from an outpost §6reserve chest§r. Split up to cover more ground.",
+      "desc:8": "Right-click a §3sealed chest§r to see how to open it. If it mentions reinforcements, break the nearby rune-marked spawners and clear the remaining guards. If it asks for a record, look for a book with the same title nearby.\n\nFor this quest, take §6any one§r of the ten witnesses from an outpost §6reserve chest§r. You’ll need all ten eventually, so split up if you can.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

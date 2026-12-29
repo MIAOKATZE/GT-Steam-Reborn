@@ -683,10 +683,8 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
             if (boundX == myX && boundY == myY && boundZ == myZ && boundDim == myDim) {
                 held.getTagCompound()
                     .removeTag("gtsr.hubPos");
-                GTUtility.sendChatToPlayer(
-                    aPlayer,
-                    StatCollector.translateToLocal("gtsr.binding.cleared") + held.getDisplayName()
-                        + StatCollector.translateToLocal("gtsr.binding.binding"));
+                aPlayer.addChatMessage(
+                    new net.minecraft.util.ChatComponentTranslation("gtsr.binding.cleared", held.getDisplayName()));
                 return true;
             }
         }
