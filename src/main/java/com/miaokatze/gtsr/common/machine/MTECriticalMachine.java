@@ -1047,19 +1047,24 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
 
             @Override
             public long emitHeliumPlasma(long requested) {
-                // Deliver the largest bounded prefix that current real hatches can accept.
-                long low = 0, high = requested;
+                if (requested <= 0) return 0;
+                com.miaokatze.gtsr.common.critical.CriticalEnergyPorts.OutputPlan plan = stellarPlasmaOutput(requested);
+                if (plan != null) {
+                    plan.commit();
+                    return requested;
+                }
+                if (requested == 1 || stellarPlasmaOutput(1) == null) return 0;
+                // A native ME hatch can free space during a recipe check, so keep the original upper bound.
+                long low = 1, high = requested;
                 while (low < high) {
                     long distance = high - low;
                     long middle = low + distance / 2 + distance % 2;
                     if (stellarPlasmaOutput(middle) != null) low = middle;
                     else high = middle - 1;
                 }
-                if (low > 0) {
-                    com.miaokatze.gtsr.common.critical.CriticalEnergyPorts.OutputPlan output = stellarPlasmaOutput(low);
-                    if (output == null) return 0;
-                    output.commit();
-                }
+                plan = stellarPlasmaOutput(low);
+                if (plan == null) return 0;
+                plan.commit();
                 return low;
             }
 

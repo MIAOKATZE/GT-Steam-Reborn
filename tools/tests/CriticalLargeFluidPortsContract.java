@@ -200,9 +200,28 @@ class CriticalLargeFluidPortsRuntime {
             FiniteMonitor sink=new FiniteMonitor(0,500_000_000_000L);
             Output hatch=output(network(sink));
             set(host,"mOutputHatches",new ArrayList<>(List.of(hatch)));
-            long emitted=host.criticalStellarPowerPort().emitHeliumPlasma(500_000_000_000L);
-            check(emitted==500_000_000_000L&&hatch.provider.getCachedAmount()==emitted&&sink.stock==0,
-                "stellar long pending-plasma output no longer stops at Integer.MAX_VALUE");
+            var port=host.criticalStellarPowerPort();
+            check(port.emitHeliumPlasma(0)==0&&hatch.plans==0,"no stellar output plan without pending plasma");
+            for(long amount:new long[]{50,62_500,500_000_000_000L}) {
+                long before=hatch.provider.getCachedAmount();
+                hatch.plans=0;
+                check(port.emitHeliumPlasma(amount)==amount&&hatch.provider.getCachedAmount()==before+amount&&sink.stock==0,
+                    "stellar plasma enters the hatch cache exactly once "+amount);
+                check(hatch.plans==1,"full stellar delivery needs one output plan "+amount+", got "+hatch.plans);
+            }
+            outputs(host,b(Long.MAX_VALUE-hatch.provider.getCachedAmount()-23)).commit();
+            check(port.emitHeliumPlasma(50)==23&&hatch.provider.getCachedAmount()==Long.MAX_VALUE,
+                "stellar delivery fills only the remaining space");
+            hatch.plans=0;
+            check(port.emitHeliumPlasma(50)==0&&hatch.plans<=2&&hatch.provider.getCachedAmount()==Long.MAX_VALUE,
+                "blocked stellar delivery stops without searching or writing");
+            Output recovering=output(network(sink));
+            set(host,"mOutputHatches",new ArrayList<>(List.of(recovering)));
+            outputs(host,b(Long.MAX_VALUE-25)).commit();
+            recovering.plans=0;
+            recovering.clearOnSecondPlan=true;
+            check(port.emitHeliumPlasma(50)==50&&recovering.provider.getCachedAmount()==50,
+                "stellar delivery can still reach the request if a hatch frees space after the first check");
         } finally { steam=previous; }
     }
     static void longOutputBoundary() throws Exception {
@@ -365,7 +384,13 @@ class CriticalLargeFluidPortsRuntime {
     }
     static final class Output extends MTEHatchCriticalOutputME {
         NetworkProxy proxy; CriticalMEOutputProvider<IAEFluidStack> provider;
+        int plans;
+        boolean clearOnSecondPlan;
         private Output(){super("detached",9,new String[0],new ITexture[0][][]);}
+        @Override public Batch beginLongOutput(){
+            if(++plans==2&&clearOnSecondPlan) provider=new CriticalMEOutputProvider<>(this);
+            return super.beginLongOutput();
+        }
         @Override public boolean isValid(){return true;}
         @Override public AENetworkProxy getProxy(){return proxy;}
         @Override public CriticalMEOutputProvider<IAEFluidStack> getProvider(){return provider;}
