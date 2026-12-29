@@ -30,7 +30,7 @@ def prepare():
             shutil.copytree(PACK / name, fixture / name)
     (fixture / 'mods').mkdir()
     for source in (PACK / 'mods').rglob('*'):
-        if not source.is_file() or source.name.lower().startswith(('gtsr-', 'production-gtsr', 'critical-gui', 'actual-nei')):
+        if not source.is_file() or source.name.lower().startswith(('gtsr-', 'production-gtsr', 'critical-gui', 'actual-nei', 'gtudk')):
             continue
         dest = fixture / 'mods' / source.relative_to(PACK / 'mods')
         dest.parent.mkdir(parents=True, exist_ok=True)
