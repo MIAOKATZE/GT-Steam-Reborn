@@ -3,11 +3,9 @@
 
 package com.miaokatze.gtsr.common.machine;
 
-import static com.gtnewhorizon.structurelib.structure.StructureUtility.isAir;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlocksTiered;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
-import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.withChannel;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.SteamInputBus;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.SteamOutputBus;
@@ -72,7 +70,6 @@ import com.miaokatze.gtsr.common.steam.SteamFuel;
 import com.miaokatze.gtsr.common.steam.SteamFuelAccount;
 import com.miaokatze.gtsr.common.steam.SteamWorkBudget;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
-import com.miaokatze.gtsr.common.structure.GTSRStructureChannels;
 import com.miaokatze.gtsr.common.structure.MachineShape;
 import com.miaokatze.gtsr.common.structure.MachineShape.Offsets;
 import com.miaokatze.gtsr.common.structure.RebuiltMachineGlass;
@@ -118,7 +115,6 @@ import gregtech.api.util.ParallelHelper;
 import gregtech.api.util.VoidProtectionHelper;
 import gregtech.common.blocks.ItemMachines;
 import gregtech.common.gui.modularui.multiblock.base.MTEMultiBlockBaseGui;
-import gregtech.common.misc.GTStructureChannels;
 import gregtech.common.tileentities.machines.IDualInputHatch;
 import gregtech.common.tileentities.machines.basic.MTEBoxinator;
 import gregtech.common.tileentities.machines.basic.MTEPotionBrewer;
@@ -134,15 +130,10 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
     public int mGlassTier = -1;
 
     private static final String STRUCTURE_PIECE_MAIN = "main";
-    private static final int HORIZONTAL_OFF_SET = 6;
-    private static final int VERTICAL_OFF_SET = 6;
-    private static final int DEPTH_OFF_SET = 4;
     private static final long BOOST_DURATION_TICKS = 1200L * 20L;
     private static final int SOLID_STEEL_CASING_INDEX = GTUtility.getCasingTextureIndex(GregTechAPI.sBlockCasings2, 0);
     private static final List<Pair<Block, Integer>> SHELL_CHOICES = RebuiltMachineMaterials.shellChoices();
-    private static IStructureDefinition<MTEKineticProcessingArray> legacyDefinition;
     private static IStructureDefinition<MTEKineticProcessingArray> currentDefinition;
-    private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
 
     private int mCasingAmount = 0;
     public int mCasingTier = -1;
@@ -375,17 +366,12 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
     }
 
     private MachineShape machineShape() {
-        return ControllerRevision.isNew(mName) ? MachineShape.of(ControllerRevision.KINETIC_PROCESSING_ARRAY) : null;
+        return MachineShape.of(ControllerRevision.KINETIC_PROCESSING_ARRAY);
     }
 
     @Override
     public IStructureDefinition<MTEKineticProcessingArray> getStructureDefinition() {
-        MachineShape shape = machineShape();
-        if (shape == null) {
-            if (legacyDefinition == null) legacyDefinition = createStructureDefinition(null);
-            return legacyDefinition;
-        }
-        if (currentDefinition == null) currentDefinition = createStructureDefinition(shape);
+        if (currentDefinition == null) currentDefinition = createStructureDefinition(machineShape());
         return currentDefinition;
     }
 
@@ -421,34 +407,9 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
                     .size())
             .addChannel("material", 1, SHELL_CHOICES.size())
             .addChannel(RebuiltMachineGlass.CHANNEL);
-        if (shape != null) {
-            shape.addTo(builder);
-        } else {
-            builder.addShape(STRUCTURE_PIECE_MAIN, transpose(visualDefinition().shapeLayers()));
-        }
+        shape.addTo(builder);
         return builder.addElement('B', withRedstoneHatch(casing))
             .addElement('H', withRedstoneHatch(casing))
-            .addElement(
-                'R',
-                withChannel(
-                    "material",
-                    ofBlocksTiered(
-                        RebuiltMachineMaterials::shellTier,
-                        SHELL_CHOICES,
-                        -1,
-                        (t, tier) -> t.setMaterialTier(tier),
-                        t -> t.mMaterialTier)))
-            .addElement(
-                'S',
-                withChannel(
-                    "material",
-                    ofBlocksTiered(
-                        RebuiltMachineMaterials::pipeTier,
-                        RebuiltMachineMaterials.pipeChoices(),
-                        -1,
-                        (t, tier) -> t.setMaterialTier(tier),
-                        t -> t.mMaterialTier)))
-            .addElement('A', isAir())
             .addElement(
                 'U',
                 withChannel(
@@ -494,7 +455,7 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
     }
 
     private Offsets mainOffsets() {
-        return machineShape() != null ? machineShape().offsets(STRUCTURE_PIECE_MAIN) : LEGACY_OFFSETS;
+        return machineShape().offsets(STRUCTURE_PIECE_MAIN);
     }
 
     private static Block TIER6_FRAME_BLOCK;
@@ -1778,23 +1739,7 @@ public class MTEKineticProcessingArray extends MTEGTSRMultiBlockBase<MTEKineticP
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
         MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder();
-        if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.KINETIC_PROCESSING_ARRAY)) {
-            tt.beginStructureBlock(8, 9, 9, true)
-                .addController(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.ctrl"))
-                .addEnergyHatch(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.energy"), 1)
-                .addInputHatch(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.steam_input"), 1)
-                .addInputBus(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.input"), 1)
-                .addOutputBus(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.output"), 1)
-                .addOutputHatch(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.output_hatch"), 1)
-                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.structure_casings"))
-                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.structure_glass"))
-                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.structure_material"))
-                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.kinetic_array.structure_required"))
-                .addSubChannelUsage(GTStructureChannels.TIER_CASING)
-                .addSubChannelUsage(GTSRStructureChannels.MATERIAL)
-                .addSubChannelUsage(GTSRStructureChannels.GLASS)
-                .addStructureHint("gtsr.structurelib.channel.material.usage");
-        }
+        ControllerTooltips.addReviewedStructure(tt, ControllerRevision.KINETIC_PROCESSING_ARRAY);
         return tt.toolTipFinisher();
     }
 

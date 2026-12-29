@@ -7,9 +7,7 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.isAir;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlock;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
-import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
-import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.singularityLocator;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.withRedstoneHatch;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
@@ -17,10 +15,8 @@ import java.util.List;
 
 import javax.annotation.Nullable;
 
-import net.minecraft.block.Block;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.EnumChatFormatting;
-import net.minecraft.util.StatCollector;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
@@ -29,7 +25,6 @@ import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
 import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
 import com.gtnewhorizon.structurelib.structure.StructureDefinition;
 import com.gtnewhorizon.structurelib.util.Vec3Impl;
-import com.miaokatze.gtsr.api.compat.GTVersionCompat;
 import com.miaokatze.gtsr.api.recipe.GTSRRecipeMaps;
 import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.progress.GTSRProgressEntry;
@@ -48,18 +43,13 @@ import com.miaokatze.gtsr.common.structure.MachineShape;
 import com.miaokatze.gtsr.common.structure.MachineShape.Offsets;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 
-import bartworks.system.material.Werkstoff;
-import bartworks.system.material.WerkstoffLoader;
-import cpw.mods.fml.common.registry.GameRegistry;
 import gregtech.api.GregTechAPI;
-import gregtech.api.casing.Casings;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.check.CheckRecipeResult;
 import gregtech.api.structure.error.StructureError;
 import gregtech.api.structure.error.StructureErrorRegistry;
-import gregtech.api.util.GTSplit;
 import gregtech.api.util.GTUtility;
 import gregtech.api.util.MultiblockTooltipBuilder;
 
@@ -85,21 +75,15 @@ public class MTECriticalSingularityCompressor extends MTESingularityMachineBase
     @Override
     public void onPostTick(IGregTechTileEntity tile, long tick) {
         super.onPostTick(tile, tick);
-        boolean newLayout = ControllerRevision.isNew(mName);
-        if (tile.isServerSide() && newLayout && mMachine) {
+        if (tile.isServerSide() && mMachine) {
             workVisualState.advanced(tick);
         }
-        workVisualState.observe(this, tick, newLayout && mMachine, 0, 1, newLayout);
+        workVisualState.observe(this, tick, mMachine, 0, 1, true);
     }
 
-    // Only the 1325 replaceable mechanical-casing positions count toward this minimum.
-    private static final int MIN_CASINGS = minimumCasings(1325);
     private int mCasingCount;
 
     private static final String STRUCTURE_PIECE_MAIN = "main";
-    private static final int HORIZONTAL_OFF_SET = 13;
-    private static final int VERTICAL_OFF_SET = 10;
-    private static final int DEPTH_OFF_SET = 2;
 
     /** T6 超限上限（%）：>=1000 触发装置超限爆炸链（v1.1 §2.4） */
     private static final double OVERLIMIT_CAP = 1000.0d;
@@ -114,12 +98,7 @@ public class MTECriticalSingularityCompressor extends MTESingularityMachineBase
     private static final String UU_MATTER_FLUID_NAME = "ic2uumatter";
     private static final String UU_MATTER_FLUID_NAME_LEGACY = "uumatter";
 
-    private static IStructureDefinition<MTECriticalSingularityCompressor> legacyDefinition;
     private static IStructureDefinition<MTECriticalSingularityCompressor> definition;
-    private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
-    private static Block TIER2_FRAME_BLOCK;
-    private static Integer TIER2_FRAME_META;
-    private static Block TIER2_GLASS_BLOCK;
 
     public MTECriticalSingularityCompressor(int aID, String aName, String aNameRegional) {
         super(aID, aName, aNameRegional);
@@ -335,236 +314,12 @@ public class MTECriticalSingularityCompressor extends MTESingularityMachineBase
         return false;
     }
 
-    private static Block getTier2FrameBlock() {
-        if (TIER2_FRAME_BLOCK == null) {
-            TIER2_FRAME_BLOCK = GregTechAPI.sBlockFramesBW;
-            if (TIER2_FRAME_BLOCK == null) TIER2_FRAME_BLOCK = GameRegistry.findBlock("gregtech", "bw.frames");
-        }
-        return TIER2_FRAME_BLOCK;
-    }
-
-    private static int getTier2FrameMeta() {
-        if (TIER2_FRAME_META == null) {
-            Werkstoff werkstoff = WerkstoffLoader.RhodiumPlatedPalladium;
-            TIER2_FRAME_META = werkstoff != null ? (int) werkstoff.getmID() : 88;
-        }
-        return TIER2_FRAME_META;
-    }
-
-    private static Block getTier2GlassBlock() {
-        if (TIER2_GLASS_BLOCK == null) {
-            TIER2_GLASS_BLOCK = GTVersionCompat.getTieredBorosilicateGlassBlock();
-        }
-        return TIER2_GLASS_BLOCK;
-    }
-
-    // Shape: canonical — Y slices (top -> bottom); each row = depth line (front face first);
-    // each char = horizontal axis (left -> right, seen from the machine front)
-    // 注册：.addShape(STRUCTURE_PIECE_MAIN, transpose(SHAPE_MAIN))，旋转由 StructureLib ExtendedFacing 自动处理
-    private static final String[][] SHAPE_MAIN = {
-        { "                           ", "                           ", "                           ",
-            "                           ", "                           ", "                           ",
-            "                           ", "                           ", "                           ",
-            "           GGGGG           ", "          GGGGGGG          ", "         GGGAAAGGG         ",
-            "         GGAAAAAGG         ", "         GGAAAAAGG         ", "         GGAAAAAGG         ",
-            "         GGGAAAGGG         ", "          GGGGGGG          ", "           GGGGG           ",
-            "                           ", "                           ", "                           ",
-            "                           ", "                           ", "                           ",
-            "                           ", "                           ", "                           " },
-        { "                           ", "                           ", "                           ",
-            "                           ", "                           ", "                           ",
-            "                           ", "           GGGGG           ", "         GGGGGGGGG         ",
-            "        GGGFFFFFGGG        ", "        GGF-----FGG        ", "       GGF-------FGG       ",
-            "       GGF-------FGG       ", "       GGF-------FGG       ", "       GGF-------FGG       ",
-            "       GGF-------FGG       ", "        GGF-----FGG        ", "        GGGFFFFFGGG        ",
-            "         GGGGGGGGG         ", "           GGGGG           ", "                           ",
-            "                           ", "                           ", "                           ",
-            "                           ", "                           ", "                           " },
-        { "                           ", "                           ", "                           ",
-            "                           ", "                           ", "           GGGGG           ",
-            "         GGGGGGGGG         ", "       GGGGFFFFFGGGG       ", "       GGFF-----FFGG       ",
-            "      GGF---------FGG      ", "      GGF---------FGG      ", "     GGF-----------FGG     ",
-            "     GGF-----------FGG     ", "     GGF-----------FGG     ", "     GGF-----------FGG     ",
-            "     GGF-----------FGG     ", "      GGF---------FGG      ", "      GGF---------FGG      ",
-            "       GGFF-----FFGG       ", "       GGGGFFFFFGGGG       ", "         GGGGGGGGG         ",
-            "           GGGGG           ", "                           ", "                           ",
-            "                           ", "                           ", "                           " },
-        { "                           ", "                           ", "                           ",
-            "                           ", "           EEEEE           ", "         EEGGGGGEE         ",
-            "       EEGGGGGGGGGEE       ", "      EGGGG-----GGGGE      ", "      EGG---------GGE      ",
-            "     EGG-----------GGE     ", "     EGG-----------GGE     ", "    EGG-------------GGE    ",
-            "    EGG-------------GGE    ", "    EGG-------------GGE    ", "    EGG-------------GGE    ",
-            "    EGG-------------GGE    ", "     EGG-----------GGE     ", "     EGG-----------GGE     ",
-            "      EGG---------GGE      ", "      EGGGG-----GGGGE      ", "       EEGGGGGGGGGEE       ",
-            "         EEGGGGGEE         ", "           EEEEE           ", "                           ",
-            "                           ", "                           ", "                           " },
-        { "                           ", "                           ", "                           ",
-            "                           ", "           GGGGG           ", "         GGFFFFFGG         ",
-            "       GGFF-----FFGG       ", "      GFF---------FFG      ", "      GF-----------FG      ",
-            "     GF-------------FG     ", "     GF-------------FG     ", "    GF---------------FG    ",
-            "    GF---------------FG    ", "    GF---------------FG    ", "    GF---------------FG    ",
-            "    GF---------------FG    ", "     GF-------------FG     ", "     GFF------------FG     ",
-            "      GF-----------FG      ", "      GFFF--------FFG      ", "       GGFF-----FFGG       ",
-            "         GGFFFFFGG         ", "           GGGGG           ", "                           ",
-            "                           ", "                           ", "                           " },
-        { "                           ", "            CCC            ", "            CCC            ",
-            "           EEEEE           ", "         EEGGGGGEE         ", "       EEGG-----GGEE       ",
-            "      EGG---------GGE      ", "     EG-------------GE     ", "     EG-------------GE     ",
-            "    EG---------------GE    ", "    EG---------------GE    ", "   EG-----------------GE   ",
-            " CCEG-----------------GECC ", " CCEG-----------------GECC ", " CCEG-----------------GECC ",
-            "   EG-----------------GE   ", "    EG---------------GE    ", "    EG---------------GE    ",
-            "     EG-------------GE     ", "     EG-------------GE     ", "      EGG---------GGE      ",
-            "       EEGG-----GGEE       ", "         EEGGGGGEE         ", "           EEEEE           ",
-            "            CCC            ", "            CCC            ", "                           " },
-        { "            CCC            ", "            EEE            ", "            EEE            ",
-            "           GGGGG           ", "         GGFFFFFGG         ", "       GGFF-----FFGG       ",
-            "      GFF---------FFG      ", "     GF-------------FG     ", "     GF-------------FG     ",
-            "    GF---------------FG    ", "    GF---------------FG    ", "   GF-----------------FG   ",
-            "CEEGF-----------------FGEEC", "CEEGF-----------------FGEEC", "CEEGF-----------------FGEEC",
-            "   GF-----------------FG   ", "    GF---------------FG    ", "    GF---------------FG    ",
-            "     GF-------------FG     ", "     GF-------------FG     ", "      GFF---------FFG      ",
-            "       GGFF-----FFGG       ", "         GGFFFFFGG         ", "           GGGGG           ",
-            "            EEE            ", "            EEE            ", "            CCC            " },
-        { "           HHHHH           ", "                           ", "           EGGGE           ",
-            "         EEGGGGGEE         ", "       EEGG-----GGEE       ", "      EGG---------GGE      ",
-            "     EG-------------GE     ", "    EG---------------GE    ", "    EG---------------GE    ",
-            "   EG-----------------GE   ", "   EG-----------------GE   ", "H GG-------------------GE H",
-            "H GG-------------------GG H", "H GG-------------------GG H", "H GG-------------------GG H",
-            "H GG-------------------GE H", "   EG-----------------GE   ", "   EG-----------------GE   ",
-            "    EG---------------GE    ", "    EG---------------GE    ", "     EG-------------GE     ",
-            "      EGG---------GGE      ", "       EEGG-----GGEE       ", "         EEGGGGGEE         ",
-            "           EGGGE           ", "                           ", "           HHHHH           " },
-        { "          H     H          ", "                           ", "           GAGAG           ",
-            "         GGB---BGG         ", "       GG--B---B--GG       ", "      G----B---B----G      ",
-            "     GB----DDDDD----BG     ", "    G--B-DDD---DDD-B--G    ", "    G---DD-------DD---G    ",
-            "   G---DD---------DD---G   ", "H  G---D-----------D---G  H", "  GBBBDD-----------DDBBBG  ",
-            "  A---D-------------D---A  ", "  A---D-------------D---A  ", "  A---D-------------D---A  ",
-            "  GBBBDD-----------DDBBBG  ", "H  G---D-----------D---G  H", "   G---DD---------DD---G   ",
-            "    G---DD-------DD---G    ", "    G--B-DDD---DDD-B--G    ", "     GB----DDDDD----BG     ",
-            "      G----B---B----G      ", "       GG--B---B--GG       ", "         GGB---BGG         ",
-            "           GAAAG           ", "                           ", "          H     H          " },
-        { "         CH     HC         ", "         CE     EC         ", "       CCEGAAGAAGECC       ",
-            "      CEEGG-----GGEEC      ", "     CEGG---------GGEC     ", "    CEG-------------GEC    ",
-            "   CEG---------------GEC   ", "  CEG-----------------GEC  ", "  CEG-----------------GEC  ",
-            "CCEG-------------------GECC", "HEGG-------------------GGEH", "  A---------------------A  ",
-            "  A---------------------A  ", "  A---------------------A  ", "  A---------------------A  ",
-            "  A---------------------A  ", "HEGG-------------------GGEH", "CCEG-------------------GECC",
-            "  CEG-----------------GEC  ", "  CEG-----------------GEC  ", "   CEG---------------GEC   ",
-            "    CEG-------------GEC    ", "     CEGG---------GGEC     ", "      CEEGG-----GGEEC      ",
-            "       CCEGAAAAAGECC       ", "         CE     EC         ", "         CH     HC         " },
-        { "         CH     HC         ", "       CCEE     EECC       ", "      CEEGGGG~GGGGEEC      ",
-            "     CEGGGG-----GGGGEC     ", "    CEGGG---------GGGEC    ", "   CEGG-------------GGEC   ",
-            "  CEGG---------------GGEC  ", " CEGG-----------------GGEC ", " CEGG-----------------GGEC ",
-            "CEGG-------------------GGEC", "HEGG-------------------GGEH", "  A---------------------A  ",
-            "  A---------------------A  ", "  A----------I----------A  ", "  A---------------------A  ",
-            "  A---------------------A  ", "HEGG-------------------GGEH", "CEGG-------------------GGEC",
-            " CEGG-----------------GGEC ", " CEGG-----------------GEEC ", "  CEGG---------------GEEC  ",
-            "   CEGG-------------GGEC   ", "    CEGGG---------GGGEC    ", "     CEGGGG-----GGGGEC     ",
-            "      CEEGGAAAAAGGEEC      ", "       CCEE     EECC       ", "         CH     HC         " },
-        { "         CH     HC         ", "         CE     EC         ", "       CCEGAAGAAGECC       ",
-            "      CEEGG-----GGEEC      ", "     CEGG---------GGEC     ", "    CEG-------------GEC    ",
-            "   CEG---------------GEC   ", "  CEG-----------------GEC  ", "  CEG-----------------GEC  ",
-            "CCEG-------------------GECC", "HEGG-------------------GGEH", "  A---------------------A  ",
-            "  A---------------------A  ", "  A---------------------A  ", "  A---------------------A  ",
-            "  A---------------------A  ", "HEGG-------------------GGEH", "CCEG-------------------GECC",
-            "  CEG-----------------GEC  ", "  CEG-----------------GEC  ", "   CEG---------------GEC   ",
-            "    CEG-------------GEC    ", "     CEGG---------GGEC     ", "      CEEGG-----GGEEC      ",
-            "       CCEGAAAAAGECC       ", "         CE     EC         ", "         CH     HC         " },
-        { "          H     H          ", "                           ", "           GAGAG           ",
-            "         GGB---BGG         ", "       GG--B---B--GG       ", "      G----B---B----G      ",
-            "     GB----DDDDD---B-G     ", "    G--B-DDD---DDDB---G    ", "    G---DD-------DD---G    ",
-            "   G---DD---------DD---G   ", "H  G---D-----------D---G  H", "  GBBBDD-----------DDBBBG  ",
-            "  A---D-------------D---A  ", "  A---D-------------D---A  ", "  A---D-------------D---A  ",
-            "  GBBBDD-----------DDBBBG  ", "H  G---D-----------D---G  H", "   G---DD---------DD---G   ",
-            "    G---DD-------DD---G    ", "    G--B-DDD---DDD-B--G    ", "     GB----DDDDD----BG     ",
-            "      G----B---B----G      ", "       GG--B---B--GG       ", "         GGB---BGG         ",
-            "           GAAAG           ", "                           ", "          H     H          " },
-        { "           HHHHH           ", "                           ", "           EGGGE           ",
-            "         EEGGGGGEE         ", "       EEGG-----GGEE       ", "      EGG---------GGE      ",
-            "     EG-------------GE     ", "    EG---------------GE    ", "    EG---------------GE    ",
-            "   EG-----------------GE   ", "   EG-----------------GE   ", "H GG-------------------GE H",
-            "H GG-------------------GG H", "H GG-------------------GG H", "H GG-------------------GG H",
-            "H GG-------------------GE H", "   EG-----------------GE   ", "   EG-----------------GE   ",
-            "    EG---------------GE    ", "    EG---------------GE    ", "     EG-------------GE     ",
-            "      EGG---------GGE      ", "       EEGG-----GGEE       ", "         EEGGGGGEE         ",
-            "           EGGGE           ", "                           ", "           HHHHH           " },
-        { "            CCC            ", "            EEE            ", "            EEE            ",
-            "           GGGGG           ", "         GGFFFFFGG         ", "       GGFF-----FFGG       ",
-            "      GFF---------FFG      ", "     GF-------------FG     ", "     GF-------------FG     ",
-            "    GF---------------FG    ", "    GF---------------FG    ", "   GF-----------------FG   ",
-            "CEEGF-----------------FGEEC", "CEEGF-----------------FGEEC", "CEEGF-----------------FGEEC",
-            "   GF-----------------FG   ", "    GF---------------FG    ", "    GF---------------FG    ",
-            "     GF-------------FG     ", "     GF-------------FG     ", "      GFF---------FFG      ",
-            "       GGFF-----FFGG       ", "         GGFFFFFGG         ", "           GGGGG           ",
-            "            EEE            ", "            EEE            ", "            CCC            " },
-        { "                           ", "            CCC            ", "            CCC            ",
-            "           EEEEE           ", "         EEGGGGGEE         ", "       EEGG-----GGEE       ",
-            "      EGG---------GGE      ", "     EG-------------GE     ", "     EG-------------GE     ",
-            "    EG---------------GE    ", "    EG---------------GE    ", "   EG-----------------GE   ",
-            " CCEG-----------------GECC ", " CCEG-----------------GECC ", " CCEG-----------------GECC ",
-            "   EG-----------------GE   ", "    EG---------------GE    ", "    EG---------------GE    ",
-            "     EG-------------GE     ", "     EG-------------GE     ", "      EGG---------GGE      ",
-            "       EEGG-----GGEE       ", "         EEGGGGGEE         ", "           EEEEE           ",
-            "            CCC            ", "            CCC            ", "                           " },
-        { "                           ", "                           ", "                           ",
-            "                           ", "           GGGGG           ", "         GGFFFFFGG         ",
-            "       GGFF-----FFGG       ", "      GFF---------FFG      ", "      GF-----------FG      ",
-            "     GF-------------FG     ", "     GF-------------FG     ", "    GF---------------FG    ",
-            "    GF---------------FG    ", "    GF---------------FG    ", "    GF---------------FG    ",
-            "    GF---------------FG    ", "     GF-------------FG     ", "     GF-------------FG     ",
-            "      GF-----------FG      ", "      GFF---------FFG      ", "       GGFF-----FFGG       ",
-            "         GGFFFFFGG         ", "           GGGGG           ", "                           ",
-            "                           ", "                           ", "                           " },
-        { "                           ", "                           ", "                           ",
-            "                           ", "           EEEEE           ", "         EEGGGGGEE         ",
-            "       EEGGGGGGGGGEE       ", "      EGGGG-----GGGGE      ", "      EGG---------GGE      ",
-            "     EGG-----------GGE     ", "     EGG-----------GGE     ", "    EGG-------------GGE    ",
-            "    EGG-------------GGE    ", "    EGG-------------GGE    ", "    EGG-------------GGE    ",
-            "    EGG-------------GGE    ", "     EGG-----------GGE     ", "     EGG-----------GGE     ",
-            "      EGG---------GGE      ", "      EGGGG-----GGGGE      ", "       EEGGGGGGGGGEE       ",
-            "         EEGGGGGEE         ", "           EEEEE           ", "                           ",
-            "                           ", "                           ", "                           " },
-        { "                           ", "                           ", "                           ",
-            "                           ", "                           ", "           GGGGG           ",
-            "         GGGGGGGGG         ", "       GGGGFFFFFGGGG       ", "       GGFF-----FFGG       ",
-            "      GGF---------FGG      ", "      GGF---------FGG      ", "     GGF-----------FGG     ",
-            "     GGF-----------FGG     ", "     GGF-----------FGG     ", "     GGF-----------FGG     ",
-            "     GGF-----------FGG     ", "      GGF---------FGG      ", "      GGF---------FGG      ",
-            "       GGFF-----FFGG       ", "        GGGFFFFFGGGG       ", "         GGGGGGGGG         ",
-            "           GGGGG           ", "                           ", "                           ",
-            "                           ", "                           ", "                           " },
-        { "                           ", "                           ", "                           ",
-            "                           ", "                           ", "                           ",
-            "                           ", "           GGGGG           ", "         GGGGGGGGG         ",
-            "        GGGFFFFFGGG        ", "        GGF-----FGG        ", "       GGF-------FGG       ",
-            "       GGF-------FGG       ", "       GGF-------FGG       ", "       GGF-------FGG       ",
-            "       GGF-------FGG       ", "        GGF-----FGG        ", "        GGGFFFFFGGG        ",
-            "         GGGGGGGGG         ", "           GGGGG           ", "                           ",
-            "                           ", "                           ", "                           ",
-            "                           ", "                           ", "                           " },
-        { "                           ", "                           ", "                           ",
-            "                           ", "                           ", "                           ",
-            "                           ", "                           ", "                           ",
-            "           GGGGG           ", "          GGGGGGG          ", "         GGGAAAGGG         ",
-            "         GGAAAAAGG         ", "         GGAAAAAGG         ", "         GGAAAAAGG         ",
-            "         GGGAAAGGG         ", "          GGGGGGG          ", "           GGGGG           ",
-            "                           ", "                           ", "                           ",
-            "                           ", "                           ", "                           ",
-            "                           ", "                           ", "                           " } };
-
     private static IStructureDefinition<MTECriticalSingularityCompressor> createStructureDefinition(
         MachineShape shape) {
         int casingIndex = GTUtility.getCasingTextureIndex(GregTechAPI.sBlockCasings8, 6);
         var builder = StructureDefinition.<MTECriticalSingularityCompressor>builder();
-        if (shape != null) shape.addTo(builder);
-        else builder.addShape(STRUCTURE_PIECE_MAIN, transpose(SHAPE_MAIN));
+        shape.addTo(builder);
         return builder.addElement('-', isAir())
-            .addElement('A', ofBlock(getTier2GlassBlock(), 3))
-            .addElement('B', ofBlock(getTier2FrameBlock(), getTier2FrameMeta()))
-            .addElement('C', ofBlock(GameRegistry.findBlock("gregtech", "gt.blockcasings"), 6))
-            .addElement('D', ofBlock(GameRegistry.findBlock("gregtech", "gt.blockcasings"), 15))
-            .addElement('E', ofBlock(GameRegistry.findBlock("gregtech", "gt.blockcasings4"), 6))
-            .addElement('F', ofBlock(GameRegistry.findBlock("gregtech", "gt.blockcasings4"), 7))
             .addElement(
                 'G',
                 withRedstoneHatch(
@@ -590,34 +345,22 @@ public class MTECriticalSingularityCompressor extends MTESingularityMachineBase
                             .hint(2)
                             .build(),
                         onElementPass(t -> t.mCasingCount++, ofBlock(GregTechAPI.sBlockCasings8, 6)))))
-            .addElement('H', ofBlock(GameRegistry.findBlock("gregtech", "gt.blockframes"), 70))
-            .addElement('I', singularityLocator())
             .build();
     }
 
     @Override
     @SuppressWarnings("unchecked")
     public IStructureDefinition<MTESingularityMachineBase> getStructureDefinition() {
-        MachineShape shape = machineShape();
-        IStructureDefinition<?> selected;
-        if (shape != null) {
-            if (definition == null) definition = createStructureDefinition(shape);
-            selected = definition;
-        } else {
-            if (legacyDefinition == null) legacyDefinition = createStructureDefinition(null);
-            selected = legacyDefinition;
-        }
-        return (IStructureDefinition<MTESingularityMachineBase>) selected;
+        if (definition == null) definition = createStructureDefinition(machineShape());
+        return (IStructureDefinition<MTESingularityMachineBase>) (IStructureDefinition<?>) definition;
     }
 
     private MachineShape machineShape() {
-        return ControllerRevision.isNew(mName) ? MachineShape.of(ControllerRevision.CRITICAL_SINGULARITY_COMPRESSOR)
-            : null;
+        return MachineShape.of(ControllerRevision.CRITICAL_SINGULARITY_COMPRESSOR);
     }
 
     private Offsets mainOffsets() {
-        MachineShape shape = machineShape();
-        return shape == null ? LEGACY_OFFSETS : shape.offsets(STRUCTURE_PIECE_MAIN);
+        return machineShape().offsets(STRUCTURE_PIECE_MAIN);
     }
 
     @Override
@@ -657,7 +400,7 @@ public class MTECriticalSingularityCompressor extends MTESingularityMachineBase
         Offsets offsets = mainOffsets();
         if (!checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors)) return;
         checkHasMaintenanceHatch(errors);
-        if (mCasingCount < minimumCasings(machineShape(), STRUCTURE_PIECE_MAIN, MIN_CASINGS)) {
+        if (mCasingCount < minimumCasings(machineShape(), STRUCTURE_PIECE_MAIN)) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
         }
@@ -683,9 +426,8 @@ public class MTECriticalSingularityCompressor extends MTESingularityMachineBase
     protected EntanglementSpec getEntanglementSpec() {
         // I 定位块：形状偏移 (a+0, b+0, c+11)（I 字符在 slice10 行13 列13，控制器在 slice10 行2 列13），
         // 经 ExtendedFacing 换算世界偏移（与 checkPiece 同源映射）
-        SingularityPreset visual = ControllerRevision.isNew(mName) ? SingularityPreset.COMPRESSOR_LOCK : null;
-        Vec3Impl off = visual != null ? visual.offset(getExtendedFacing())
-            : getExtendedFacing().getWorldOffset(new Vec3Impl(0, 0, 11));
+        SingularityPreset visual = SingularityPreset.COMPRESSOR_LOCK;
+        Vec3Impl off = visual.offset(getExtendedFacing());
         // T6 状态化颜色（v1.1 §2.6）：撕裂积累条件成立 → purple，解除 → gray；
         // 颜色随 spec 变化由基类自愈分支（参数比对不符即 setParams 重应用）自动落到机内奇点
         String color = isTearAccumulating() ? "purple" : steamColor("gray");
@@ -695,28 +437,7 @@ public class MTECriticalSingularityCompressor extends MTESingularityMachineBase
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
         MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder();
-        String keyPrefix = getTooltipKeyPrefix();
-        if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.CRITICAL_SINGULARITY_COMPRESSOR)) {
-            tt.beginStructureBlock(27, 21, 27, false)
-                .addController(StatCollector.translateToLocal(keyPrefix + "ctrl"))
-                .addCasingInfoMin(
-                    Casings.AdvancedRhodiumPlatedPalladiumMachineCasing.getLocalizedName(),
-                    MIN_CASINGS,
-                    false)
-                .addOtherStructurePart(
-                    StatCollector.translateToLocal("gtsr.tooltip.critical_singularity_compressor.steam_input_hatch"),
-                    StatCollector.translateToLocal(keyPrefix + "steam_input"),
-                    1);
-            tt.addInputBus(StatCollector.translateToLocal(keyPrefix + "input_bus"), 1);
-            tt.addOutputBus(StatCollector.translateToLocal(keyPrefix + "output_bus"), 1);
-            tt.addStructureInfo("");
-            for (String row : GTSplit.splitLocalized(keyPrefix + "desc6"))
-                tt.addStructureInfo(EnumChatFormatting.DARK_GRAY + row);
-            for (String row : GTSplit.splitLocalized(keyPrefix + "tier1_blocks"))
-                tt.addStructureInfo(EnumChatFormatting.DARK_PURPLE + row);
-            tt.addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.structure.special.singularity_ports"))
-                .addMaintenanceHatch("1+", Casings.AdvancedRhodiumPlatedPalladiumMachineCasing.getLocalizedName(), 1);
-        }
+        ControllerTooltips.addReviewedStructure(tt, ControllerRevision.CRITICAL_SINGULARITY_COMPRESSOR);
         return tt.toolTipFinisher();
     }
 

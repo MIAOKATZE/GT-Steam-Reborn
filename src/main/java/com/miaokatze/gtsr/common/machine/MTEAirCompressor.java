@@ -3,11 +3,9 @@
 
 package com.miaokatze.gtsr.common.machine;
 
-import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlock;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlocksTiered;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
-import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.withChannel;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.PressureSteamInputHatch;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.SteamCoolingHatch;
@@ -16,7 +14,6 @@ import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.withRedst
 import static gregtech.api.enums.HatchElement.OutputHatch;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import javax.annotation.Nullable;
@@ -41,7 +38,6 @@ import com.gtnewhorizons.modularui.common.widget.FakeSyncWidget;
 import com.gtnewhorizons.modularui.common.widget.SlotWidget;
 import com.gtnewhorizons.modularui.common.widget.TextWidget;
 import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
-import com.miaokatze.gtsr.api.compat.GTVersionCompat;
 import com.miaokatze.gtsr.api.compat.ICoolingHatchHolder;
 import com.miaokatze.gtsr.api.compat.SteamCoolingSupport;
 import com.miaokatze.gtsr.api.recipe.GTSRRecipeMaps;
@@ -56,7 +52,6 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
 import com.miaokatze.gtsr.common.steam.SteamFuelHost;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
-import com.miaokatze.gtsr.common.structure.GTSRStructureChannels;
 import com.miaokatze.gtsr.common.structure.MachineShape;
 import com.miaokatze.gtsr.common.structure.MachineShape.Offsets;
 import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
@@ -109,19 +104,11 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
     private boolean pendingFlushMoved;
     private boolean mMotionShape;
 
-    // Only retained mechanical casings on hatch-replaceable positions count toward this minimum.
-    private static final int REPLACEABLE_CASING_POSITIONS = 23;
-    private static final int MIN_MECHANICAL_CASINGS = minimumCasings(REPLACEABLE_CASING_POSITIONS);
     private int mMechanicalCasingCount;
 
     private static final String STRUCTURE_PIECE_MAIN = "main";
-    private static final int HORIZONTAL_OFF_SET = 1;
-    private static final int VERTICAL_OFF_SET = 2;
-    private static final int DEPTH_OFF_SET = 0;
 
-    private static IStructureDefinition<MTEAirCompressor> legacyDefinition;
     private static IStructureDefinition<MTEAirCompressor> currentDefinition;
-    private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
 
     public int mSetTier = -1;
     private int mGlassTier = -1;
@@ -238,17 +225,12 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
     }
 
     private MachineShape machineShape() {
-        return ControllerRevision.isNew(mName) ? MachineShape.of(ControllerRevision.AIR_COMPRESSOR) : null;
+        return MachineShape.of(ControllerRevision.AIR_COMPRESSOR);
     }
 
     @Override
     public IStructureDefinition<MTEAirCompressor> getStructureDefinition() {
-        MachineShape shape = machineShape();
-        if (shape == null) {
-            if (legacyDefinition == null) legacyDefinition = createStructureDefinition(null);
-            return legacyDefinition;
-        }
-        if (currentDefinition == null) currentDefinition = createStructureDefinition(shape);
+        if (currentDefinition == null) currentDefinition = createStructureDefinition(machineShape());
         return currentDefinition;
     }
 
@@ -261,25 +243,11 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
                 1,
                 OrdinarySteamMaterials.casingChoices()
                     .size());
-        if (shape != null) {
-            shape.addTo(
-                builder,
-                t -> t.mSetTier,
-                (t, level) -> t.mSetTier = level,
-                shape.glass(t -> t.mGlassTier, (t, tier) -> t.mGlassTier = tier));
-        } else {
-            builder
-                .addShape(
-                    STRUCTURE_PIECE_MAIN,
-                    transpose(
-                        new String[][] { { "EBE", "CDC", "BBB", "CDC", "EBE" }, { "EBE", "CDC", "B B", "CDC", "EBE" },
-                            { "E~E", "CDC", "B B", "CDC", "EBE" }, { "EBE", "BBB", "BBB", "BBB", "EBE" } }))
-                .addShape(
-                    "motion",
-                    transpose(
-                        MachineVisualDefinition.get("air_compressor")
-                            .shapeLayers()));
-        }
+        shape.addTo(
+            builder,
+            t -> t.mSetTier,
+            (t, level) -> t.mSetTier = level,
+            shape.glass(t -> t.mGlassTier, (t, tier) -> t.mGlassTier = tier));
         return builder
             .addElement(
                 'B',
@@ -347,14 +315,11 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
                             -1,
                             (MTEAirCompressor t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
                             (MTEAirCompressor t) -> t.mSetTier))))
-            .addElement(
-                'G',
-                ofBlock(GTVersionCompat.getReinforcedGlassBlock(), GTVersionCompat.getReinforcedGlassMeta()))
             .build();
     }
 
     private Offsets mainOffsets() {
-        return machineShape() != null ? machineShape().offsets(STRUCTURE_PIECE_MAIN) : LEGACY_OFFSETS;
+        return machineShape().offsets(STRUCTURE_PIECE_MAIN);
     }
 
     private void onCasingAdded() {
@@ -363,31 +328,24 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
 
     @Override
     public void construct(ItemStack stackSize, boolean hintsOnly) {
-        if (ControllerRevision.isNew(mName)) {
-            Offsets offsets = mainOffsets();
-            buildPiece(STRUCTURE_PIECE_MAIN, stackSize, hintsOnly, offsets.a(), offsets.b(), offsets.c());
-            return;
-        }
-        buildPiece("motion", stackSize, hintsOnly, 1, 2, 0);
+        Offsets offsets = mainOffsets();
+        buildPiece(STRUCTURE_PIECE_MAIN, stackSize, hintsOnly, offsets.a(), offsets.b(), offsets.c());
     }
 
     @Override
     public int survivalConstruct(ItemStack stackSize, int elementBudget, ISurvivalBuildEnvironment env) {
         if (mMachine) return -1;
-        if (ControllerRevision.isNew(mName)) {
-            Offsets offsets = mainOffsets();
-            return survivalBuildPiece(
-                STRUCTURE_PIECE_MAIN,
-                stackSize,
-                offsets.a(),
-                offsets.b(),
-                offsets.c(),
-                elementBudget,
-                env,
-                false,
-                true);
-        }
-        return survivalBuildPiece("motion", stackSize, 1, 2, 0, elementBudget, env, false, true);
+        Offsets offsets = mainOffsets();
+        return survivalBuildPiece(
+            STRUCTURE_PIECE_MAIN,
+            stackSize,
+            offsets.a(),
+            offsets.b(),
+            offsets.c(),
+            elementBudget,
+            env,
+            false,
+            true);
     }
 
     @Override
@@ -396,41 +354,18 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
         mSetTier = -1;
         mCasingCount = 0;
         MachineShape shape = machineShape();
-        if (shape != null) {
-            mGlassTier = -1;
-            Offsets offsets = shape.offsets(STRUCTURE_PIECE_MAIN);
-            mMotionShape = checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors);
-            if (mMotionShape && !shape.matchesGlass(mSetTier, mGlassTier)) {
-                errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
-                mMotionShape = false;
-            }
-            if (!mMotionShape) {
-                mSetTier = -1;
-                return;
-            }
-        } else {
-            List<StructureError> motionErrors = new ArrayList<>();
-            mMotionShape = checkPiece("motion", 1, 2, 0, motionErrors);
-            if (!mMotionShape) {
-                // A failed candidate pass may have collected partial hatch/casing facts.
-                clearHatches();
-                mMechanicalCasingCount = 0;
-                mSetTier = -1;
-                mCasingCount = 0;
-                if (!checkPiece(
-                    STRUCTURE_PIECE_MAIN,
-                    HORIZONTAL_OFF_SET,
-                    VERTICAL_OFF_SET,
-                    DEPTH_OFF_SET,
-                    new ArrayList<>())) {
-                    errors.addAll(motionErrors);
-                    mSetTier = -1;
-                    return;
-                }
-            }
+        mGlassTier = -1;
+        Offsets offsets = shape.offsets(STRUCTURE_PIECE_MAIN);
+        mMotionShape = checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors);
+        if (mMotionShape && !shape.matchesGlass(mSetTier, mGlassTier)) {
+            errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
+            mMotionShape = false;
         }
-        int legacyMinimum = mMotionShape ? minimumCasings(visualDefinition().countToken('B')) : MIN_MECHANICAL_CASINGS;
-        if (mMechanicalCasingCount < minimumCasings(shape, STRUCTURE_PIECE_MAIN, legacyMinimum)) {
+        if (!mMotionShape) {
+            mSetTier = -1;
+            return;
+        }
+        if (mMechanicalCasingCount < minimumCasings(shape, STRUCTURE_PIECE_MAIN)) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
         }
@@ -599,65 +534,7 @@ public class MTEAirCompressor extends MTESteamMultiBlockBase<MTEAirCompressor>
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
         MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder();
-        if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.AIR_COMPRESSOR)) {
-            tt.beginStructureBlock(
-                visualDefinition().size(0),
-                visualDefinition().size(1),
-                visualDefinition().size(2),
-                false)
-                .addCasingInfoMin(
-                    StatCollector.translateToLocal("gtsr.tooltip.shared.mechanical_casing"),
-                    minimumCasings(visualDefinition().countToken('B')),
-                    false)
-                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.structure.AirCompressor.hatches"))
-                .addStructureInfo(StatCollector.translateToLocal("gtsr.structurelib.ordinary_steam_material_levels"))
-                .addController(StatCollector.translateToLocal("gtsr.tooltip.air_compressor.ctrl"))
-                .addOutputHatch(StatCollector.translateToLocal("gtsr.tooltip.air_compressor.output_hatch"), 1)
-                .addOtherStructurePart(
-                    StatCollector.translateToLocal("gtsr.tooltip.air_compressor.steam_input"),
-                    StatCollector.translateToLocal("gtsr.tooltip.shared.any_casing"),
-                    1)
-                .addStructureInfo("")
-                .addCasingInfoExactly(
-                    StatCollector.translateToLocal("gtsr.tooltip.shared.casing"),
-                    visualDefinition().countToken('B'),
-                    false)
-                .addCasingInfoExactly(
-                    StatCollector.translateToLocal("gtsr.tooltip.shared.pipe"),
-                    visualDefinition().countToken('C'),
-                    false)
-                .addCasingInfoExactly(
-                    StatCollector.translateToLocal("gtsr.tooltip.shared.gear_box"),
-                    visualDefinition().countToken('D'),
-                    false)
-                .addCasingInfoExactly(
-                    StatCollector.translateToLocal("gtsr.tooltip.shared.frame"),
-                    visualDefinition().countToken('E'),
-                    false)
-                .addCasingInfoExactly(
-                    StatCollector.translateToLocal("gtsr.tooltip.shared.reinforced_glass"),
-                    visualDefinition().countToken('G'),
-                    false)
-                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.air_compressor.legacy_structure"))
-                .addSubChannelUsage(GTSRStructureChannels.CASING)
-                .addStructureInfo(
-                    EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.tooltip.shared.parallel")
-                        + ": "
-                        + EnumChatFormatting.GOLD
-                        + "1"
-                        + EnumChatFormatting.GRAY
-                        + " ("
-                        + StatCollector.translateToLocal("gtsr.gui.tier.bronze")
-                        + ")"
-                        + EnumChatFormatting.GOLD
-                        + "/4"
-                        + EnumChatFormatting.GRAY
-                        + " ("
-                        + StatCollector.translateToLocal("gtsr.gui.tier.steel")
-                        + ")")
-                .addStructureHint("gtsr.tooltip.shared.no_maintenance")
-                .addStructureHint("gtsr.tooltip.air_compressor.optional_cooling");
-        }
+        ControllerTooltips.addReviewedStructure(tt, ControllerRevision.AIR_COMPRESSOR);
         return tt.toolTipFinisher();
     }
 

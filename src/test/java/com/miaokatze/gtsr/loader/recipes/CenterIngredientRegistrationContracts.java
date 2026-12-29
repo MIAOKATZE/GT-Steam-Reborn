@@ -14,6 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -311,30 +312,40 @@ public final class CenterIngredientRegistrationContracts {
                 && revision.activeItem()
                     .name()
                     .equals(text(entry, "field"))
-                && revision.oldId() == MetaTileEntityID.valueOf(revisionName).ID
                 && revision.newId() == MetaTileEntityID.valueOf(revisionName + "_NEW").ID
-                && revision.oldId() != revision.newId(),
-            "reviewed controller revision binds the registered item and distinct OLD/NEW IDs: " + enumKey(entry));
+                && ControllerRevision.byMeta(revision.newId()) == revision
+                && ControllerRevision.byMeta(revision.oldId()) == null,
+            "only the active controller ID binds the registered item: " + enumKey(entry));
         MethodNode register = method(node, selected, "()V");
         String constructorOwner = text(entry, "controllerConstructor");
-        int calls = 0;
+        Set<ControllerRevision> missing = EnumSet.allOf(ControllerRevision.class);
+        Set<String> names = new HashSet<>();
         for (AbstractInsnNode insn : register.instructions.toArray()) {
             if (!calls(insn, Opcodes.INVOKESTATIC, MACHINE_LOADER, "registerController", REGISTER_CONTROLLER)) continue;
             AbstractInsnNode factory = previous(insn), regionalName = previous(factory);
             AbstractInsnNode registryName = previous(regionalName), pair = previous(registryName);
-            if (!(pair instanceof FieldInsnNode) || !((FieldInsnNode) pair).name.equals(revisionName)) continue;
             check(
-                pair.getOpcode() == Opcodes.GETSTATIC && ((FieldInsnNode) pair).owner.equals(REVISION)
+                pair instanceof FieldInsnNode && pair.getOpcode() == Opcodes.GETSTATIC
+                    && ((FieldInsnNode) pair).owner.equals(REVISION)
                     && ((FieldInsnNode) pair).desc.equals("L" + REVISION + ";")
                     && registryName instanceof LdcInsnNode
                     && ((LdcInsnNode) registryName).cst instanceof String
                     && regionalName instanceof LdcInsnNode
-                    && ((LdcInsnNode) regionalName).cst instanceof String
-                    && constructorReference(factory, constructorOwner),
-                "reviewed controller revision and concrete constructor feed MachineLoader: " + enumKey(entry));
-            calls++;
+                    && ((LdcInsnNode) regionalName).cst instanceof String,
+                "controller registration must identify its revision and names");
+            ControllerRevision current = ControllerRevision.valueOf(((FieldInsnNode) pair).name);
+            String name = (String) ((LdcInsnNode) registryName).cst;
+            check(missing.remove(current), "duplicate controller registration: " + current);
+            check(
+                names.add(name) && !name.endsWith(".new")
+                    && ControllerRevision.newName(name)
+                        .equals(name + ".new"),
+                "active controller must keep a unique .new registry name: " + current);
+            if (current == revision) check(
+                constructorReference(factory, constructorOwner),
+                "reviewed concrete constructor feeds MachineLoader: " + enumKey(entry));
         }
-        check(calls == 1, "reviewed controller revision is registered exactly once: " + enumKey(entry));
+        check(missing.isEmpty() && names.size() == 24, "missing active controller registrations: " + missing);
         controllerAssignment(node);
     }
 
@@ -342,7 +353,10 @@ public final class CenterIngredientRegistrationContracts {
         MethodNode register = method(node, "registerController", REGISTER_CONTROLLER);
         MethodInsnNode id = null;
         boolean newName = false;
+        int creations = 0;
         for (AbstractInsnNode insn : register.instructions.toArray()) {
+            if (calls(insn, Opcodes.INVOKEINTERFACE, CONTROLLER_FACTORY, "create", CONTROLLER_ARGUMENTS + MTE))
+                creations++;
             if (local(insn, Opcodes.ASTORE, 4)) {
                 AbstractInsnNode conversion = previous(insn);
                 check(
@@ -380,6 +394,7 @@ public final class CenterIngredientRegistrationContracts {
             id = (MethodInsnNode) newId;
         }
         check(id != null, "reviewed NEW controller assignment must write to GTSRItemList.set");
+        check(creations == 1, "controller factory must only create the active controller");
         return id;
     }
 

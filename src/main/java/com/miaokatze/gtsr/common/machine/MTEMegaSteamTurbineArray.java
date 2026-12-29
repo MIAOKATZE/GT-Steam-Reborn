@@ -3,10 +3,7 @@
 
 package com.miaokatze.gtsr.common.machine;
 
-import static com.miaokatze.gtsr.common.machine.turbine.MegaSteamTurbineStructureDef.DEPTH_OFFSET;
-import static com.miaokatze.gtsr.common.machine.turbine.MegaSteamTurbineStructureDef.HORIZONTAL_OFFSET;
 import static com.miaokatze.gtsr.common.machine.turbine.MegaSteamTurbineStructureDef.SOLID_STEEL_CASING_INDEX;
-import static com.miaokatze.gtsr.common.machine.turbine.MegaSteamTurbineStructureDef.VERTICAL_OFFSET;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -92,7 +89,6 @@ import gregtech.api.util.MultiblockTooltipBuilder;
 import gregtech.api.util.shutdown.ShutDownReason;
 import gregtech.api.util.shutdown.ShutDownReasonRegistry;
 import gregtech.common.gui.modularui.multiblock.base.MTEMultiBlockBaseGui;
-import gregtech.common.misc.GTStructureChannels;
 import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTEHatchCustomFluidBase;
 import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTEHatchCustomFluidBaseDebug;
 import tectech.thing.metaTileEntity.hatch.MTEHatchDynamoMulti;
@@ -100,8 +96,6 @@ import tectech.thing.metaTileEntity.hatch.MTEHatchDynamoMulti;
 @IMetaTileEntity.SkipGenerateDescription
 public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEMegaSteamTurbineArray> implements
     IConstructable, ISurvivalConstructable, MachineVisualHost, IAdditionalSteamSourceHolder, IGTSRHatchCasingProvider {
-
-    private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFFSET, VERTICAL_OFFSET, DEPTH_OFFSET);
 
     private final List<MTEHatch> additionalSteamSources = new ArrayList<>();
 
@@ -571,7 +565,7 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
     }
 
     private MachineShape machineShape() {
-        return ControllerRevision.isNew(mName) ? MachineShape.of(ControllerRevision.MEGA_STEAM_TURBINE_ARRAY) : null;
+        return MachineShape.of(ControllerRevision.MEGA_STEAM_TURBINE_ARRAY);
     }
 
     /**
@@ -657,27 +651,6 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
         eDynamoMulti.clear();
     }
 
-    private boolean checkLegacyStructure(List<StructureError> errors) {
-        // Each candidate is the complete approved axial model, including its own relocated rear equipment.
-        // Reset the hatch lifecycle between probes so a rejected longer candidate cannot leave registrations.
-        for (int count = MAX_EXTRA_STACKS; count >= 0; count--) {
-            resetStructureRegistration();
-            if (checkPiece(
-                MegaSteamTurbineStructureDef.piece(count),
-                HORIZONTAL_OFFSET,
-                VERTICAL_OFFSET,
-                DEPTH_OFFSET,
-                null)) {
-                mStackCount = count;
-                return true;
-            }
-        }
-        resetStructureRegistration();
-        checkPiece(MegaSteamTurbineStructureDef.piece(0), HORIZONTAL_OFFSET, VERTICAL_OFFSET, DEPTH_OFFSET, errors);
-        errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
-        return false;
-    }
-
     private boolean checkVariableStructure(MachineShape shape, List<StructureError> errors) {
         resetStructureRegistration();
         MachineShape.Detection detected = shape.detectLength(getBaseMetaTileEntity(), getExtendedFacing());
@@ -700,7 +673,7 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
     @Override
     public void checkMachine(IGregTechTileEntity aBaseMetaTileEntity, ItemStack aStack, List<StructureError> errors) {
         MachineShape shape = machineShape();
-        if (shape != null ? !checkVariableStructure(shape, errors) : !checkLegacyStructure(errors)) return;
+        if (!checkVariableStructure(shape, errors)) return;
         if (mCasingAmount < 1 || !MegaSteamTurbinePolicy.supportsCasing(mCasingTier)
             || RebuiltMachineMaterials.materialRank(mMaterialTier) == 0) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
@@ -974,7 +947,7 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
     @Override
     public void onScrewdriverRightClick(ForgeDirection side, EntityPlayer aPlayer, float aX, float aY, float aZ,
         ItemStack aTool) {
-        if (hasReviewedRotor() && aPlayer.isSneaking()) {
+        if (aPlayer.isSneaking()) {
             if (!aPlayer.worldObj.isRemote) {
                 stopAllRendering = !stopAllRendering;
                 GTUtility
@@ -1308,7 +1281,7 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
 
     @Override
     public boolean hasReviewedRotor() {
-        return ControllerRevision.isNew(mName);
+        return true;
     }
 
     @Override
@@ -1319,19 +1292,19 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
     @Override
     public void writeToStream(io.netty.buffer.ByteBuf buffer) {
         super.writeToStream(buffer);
-        if (hasReviewedRotor()) buffer.writeBoolean(stopAllRendering);
+        buffer.writeBoolean(stopAllRendering);
     }
 
     @Override
     public void readFromStream(io.netty.buffer.ByteBuf buffer) {
         super.readFromStream(buffer);
-        if (hasReviewedRotor()) stopAllRendering = buffer.readBoolean();
+        stopAllRendering = buffer.readBoolean();
     }
 
     @Override
     public void saveNBTData(NBTTagCompound aNBT) {
         super.saveNBTData(aNBT);
-        if (hasReviewedRotor()) aNBT.setBoolean("stopAllRendering", stopAllRendering);
+        aNBT.setBoolean("stopAllRendering", stopAllRendering);
         aNBT.setInteger("excessWater", excessWater);
         aNBT.setInteger("lastCoolingFuel", lastCoolingFuel.ordinal());
         aNBT.setInteger("mCasingTier", mCasingTier);
@@ -1350,7 +1323,7 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
     @Override
     public void loadNBTData(NBTTagCompound aNBT) {
         super.loadNBTData(aNBT);
-        if (hasReviewedRotor()) stopAllRendering = aNBT.getBoolean("stopAllRendering");
+        stopAllRendering = aNBT.getBoolean("stopAllRendering");
         excessWater = aNBT.getInteger("excessWater");
         int previousFuel = aNBT.hasKey("lastCoolingFuel") ? aNBT.getInteger("lastCoolingFuel")
             : aNBT.getInteger("mSteamType");
@@ -1462,13 +1435,11 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
 
     private String constructionPiece(ItemStack stackSize) {
         int extraStacks = MegaSteamTurbineStructureDef.constructExtraStacks(stackSize);
-        MachineShape shape = machineShape();
-        return shape != null ? shape.piece(extraStacks + 1) : MegaSteamTurbineStructureDef.piece(extraStacks);
+        return machineShape().piece(extraStacks + 1);
     }
 
     private Offsets structureOffsets(String piece) {
-        MachineShape shape = machineShape();
-        return shape != null ? shape.offsets(piece) : LEGACY_OFFSETS;
+        return machineShape().offsets(piece);
     }
 
     @Override
@@ -1537,28 +1508,7 @@ public class MTEMegaSteamTurbineArray extends MTESingularityModeMachineBase<MTEM
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
         MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder();
-        if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.MEGA_STEAM_TURBINE_ARRAY)) {
-            tt.beginVariableStructureBlock(51, 51, 25, 25, 79, 127, true)
-                .addController(StatCollector.translateToLocal("gtsr.tooltip.turbine_array.ctrl"))
-                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.turbine_array.structure_size"))
-                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.turbine_array.structure_casings"))
-                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.turbine_array.structure_glass"))
-                .addOtherStructurePart(
-                    StatCollector.translateToLocal("gtsr.tooltip.turbine_array.structure_hatches"),
-                    StatCollector.translateToLocal("gtsr.tooltip.turbine_array.structure_hatch_location"),
-                    1)
-                .addOtherStructurePart(
-                    StatCollector.translateToLocal("gtsr.tooltip.turbine_array.structure_cooling_hatches"),
-                    StatCollector.translateToLocal("gtsr.tooltip.turbine_array.structure_hatch_location"),
-                    1)
-                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.turbine_array.structure_required"))
-                .addStructureInfo(
-                    EnumChatFormatting.BLUE
-                        + StatCollector.translateToLocal("gtsr.tooltip.turbine_array.structure_material"))
-                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.turbine_array.height_channel"))
-                .addSubChannelUsage(GTStructureChannels.TIER_CASING)
-                .addStructureHint("gtsr.structurelib.channel.material.usage");
-        }
+        ControllerTooltips.addReviewedStructure(tt, ControllerRevision.MEGA_STEAM_TURBINE_ARRAY);
         return tt.toolTipFinisher();
     }
 

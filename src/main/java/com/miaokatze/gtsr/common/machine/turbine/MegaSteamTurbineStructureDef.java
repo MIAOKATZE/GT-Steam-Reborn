@@ -3,11 +3,9 @@
 
 package com.miaokatze.gtsr.common.machine.turbine;
 
-import static com.gtnewhorizon.structurelib.structure.StructureUtility.isAir;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlocksTiered;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
-import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.withChannel;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.SteamInputBus;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.withRedstoneHatch;
@@ -49,17 +47,9 @@ public final class MegaSteamTurbineStructureDef {
 
     private MegaSteamTurbineStructureDef() {}
 
-    public static final int HORIZONTAL_OFFSET = 25;
-    public static final int VERTICAL_OFFSET = 22;
-    public static final int DEPTH_OFFSET = 1;
     public static final int STACK_PITCH = 12;
     public static final int SOLID_STEEL_CASING_INDEX = GTUtility.getCasingTextureIndex(GregTechAPI.sBlockCasings2, 0);
-    private static IStructureDefinition<MTEMegaSteamTurbineArray> legacyDefinition;
     private static IStructureDefinition<MTEMegaSteamTurbineArray> currentDefinition;
-
-    public static String piece(int extraStacks) {
-        return "axial_" + extraStacks;
-    }
 
     public static int constructExtraStacks(ItemStack trigger) {
         int selection = 1;
@@ -98,10 +88,6 @@ public final class MegaSteamTurbineStructureDef {
     }
 
     public static IStructureDefinition<MTEMegaSteamTurbineArray> definition(MachineShape shape) {
-        if (shape == null) {
-            if (legacyDefinition == null) legacyDefinition = buildDefinition(null);
-            return legacyDefinition;
-        }
         if (currentDefinition == null) currentDefinition = buildDefinition(shape);
         return currentDefinition;
     }
@@ -117,13 +103,7 @@ public final class MegaSteamTurbineStructureDef {
                 RebuiltMachineMaterials.shellChoices()
                     .size())
             .addChannel(RebuiltMachineGlass.CHANNEL);
-        if (shape == null) {
-            for (int count = 0; count <= MTEMegaSteamTurbineArray.MAX_EXTRA_STACKS; count++) {
-                builder.addShape(piece(count), transpose(visual(count).shapeLayers()));
-            }
-        } else {
-            shape.addTo(builder);
-        }
+        shape.addTo(builder);
         return builder.addElement(
             'U',
             withRedstoneHatch(
@@ -201,17 +181,6 @@ public final class MegaSteamTurbineStructureDef {
                         -1,
                         (t, tier) -> t.setMaterialTier(tier),
                         t -> t.mMaterialTier)))
-            .addElement('A', isAir())
-            .addElement(
-                'B',
-                withChannel(
-                    "material",
-                    ofBlocksTiered(
-                        RebuiltMachineMaterials::shellTier,
-                        RebuiltMachineMaterials.shellChoices(),
-                        -1,
-                        (t, tier) -> t.setMaterialTier(tier),
-                        t -> t.mMaterialTier)))
             .addElement('G', RebuiltMachineGlass.element((t, tier) -> t.mGlassTier = tier, t -> t.mGlassTier))
             .addElement(
                 'C',
@@ -230,16 +199,6 @@ public final class MegaSteamTurbineStructureDef {
                     ofBlocksTiered(
                         RebuiltMachineMaterials::gearTier,
                         RebuiltMachineMaterials.gearChoices(),
-                        -1,
-                        (t, tier) -> t.setMaterialTier(tier),
-                        t -> t.mMaterialTier)))
-            .addElement(
-                'E',
-                withChannel(
-                    "material",
-                    ofBlocksTiered(
-                        RebuiltMachineMaterials::frameTier,
-                        RebuiltMachineMaterials.frameChoices(),
                         -1,
                         (t, tier) -> t.setMaterialTier(tier),
                         t -> t.mMaterialTier)))

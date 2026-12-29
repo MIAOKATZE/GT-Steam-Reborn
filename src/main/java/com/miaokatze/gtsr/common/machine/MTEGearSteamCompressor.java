@@ -3,11 +3,9 @@
 
 package com.miaokatze.gtsr.common.machine;
 
-import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlock;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlocksTiered;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
-import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.withChannel;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.withRedstoneHatch;
@@ -52,7 +50,6 @@ import com.gtnewhorizons.modularui.common.widget.FakeSyncWidget;
 import com.gtnewhorizons.modularui.common.widget.SlotWidget;
 import com.gtnewhorizons.modularui.common.widget.TextWidget;
 import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
-import com.miaokatze.gtsr.api.compat.GTVersionCompat;
 import com.miaokatze.gtsr.api.recipe.GTSRRecipeMaps;
 import com.miaokatze.gtsr.common.api.compat.IGTSRHatchCasingProvider;
 import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
@@ -65,7 +62,6 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
-import com.miaokatze.gtsr.common.structure.GTSRStructureChannels;
 import com.miaokatze.gtsr.common.structure.MachineShape;
 import com.miaokatze.gtsr.common.structure.MachineShape.Offsets;
 import com.miaokatze.gtsr.compat.gtnl.IndependentSteamSupport;
@@ -101,19 +97,11 @@ public class MTEGearSteamCompressor extends MTEGTSRMultiBlockBase<MTEGearSteamCo
 
     private final MachineVisualState machineVisualState = new MachineVisualState();
 
-    // Only retained mechanical casings on hatch-replaceable positions count toward this minimum.
-    private static final int REPLACEABLE_CASING_POSITIONS = 99;
-    private static final int MIN_MECHANICAL_CASINGS = minimumCasings(REPLACEABLE_CASING_POSITIONS);
     private int mMechanicalCasingCount;
 
     private static final String STRUCTURE_PIECE_MAIN = "main";
-    private static final int HORIZONTAL_OFF_SET = 4;
-    private static final int VERTICAL_OFF_SET = 3;
-    private static final int DEPTH_OFF_SET = 1;
     private static final int BRONZE_CASING_INDEX = GTUtility.getCasingTextureIndex(GregTechAPI.sBlockCasings1, 10);
-    private static IStructureDefinition<MTEGearSteamCompressor> legacyDefinition;
     private static IStructureDefinition<MTEGearSteamCompressor> currentDefinition;
-    private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
 
     private static final long[] STEAM_CONSUMPTION_PER_SEC = { 0, 6400, 25600 };
     private static final long[] SUPERHEATED_OUTPUT_PER_SEC = { 0, 1600, 6400 };
@@ -288,17 +276,12 @@ public class MTEGearSteamCompressor extends MTEGTSRMultiBlockBase<MTEGearSteamCo
     }
 
     private MachineShape machineShape() {
-        return ControllerRevision.isNew(mName) ? MachineShape.of(ControllerRevision.GEAR_STEAM_COMPRESSOR) : null;
+        return MachineShape.of(ControllerRevision.GEAR_STEAM_COMPRESSOR);
     }
 
     @Override
     public IStructureDefinition<MTEGearSteamCompressor> getStructureDefinition() {
-        MachineShape shape = machineShape();
-        if (shape == null) {
-            if (legacyDefinition == null) legacyDefinition = createStructureDefinition(null);
-            return legacyDefinition;
-        }
-        if (currentDefinition == null) currentDefinition = createStructureDefinition(shape);
+        if (currentDefinition == null) currentDefinition = createStructureDefinition(machineShape());
         return currentDefinition;
     }
 
@@ -306,26 +289,13 @@ public class MTEGearSteamCompressor extends MTEGTSRMultiBlockBase<MTEGearSteamCo
         StructureDefinition.Builder<MTEGearSteamCompressor> builder = StructureDefinition
             .<MTEGearSteamCompressor>builder()
             .addChannel("casing", 1, ALLOWED_CASINGS.size());
-        if (shape != null) {
-            shape.addTo(
-                builder,
-                t -> t.mFrameTier,
-                (t, level) -> t.mFrameTier = level,
-                onElementPass(
-                    MTEGearSteamCompressor::onCasingAdded,
-                    shape.glass(t -> t.mGlassTier, (t, tier) -> t.mGlassTier = tier)));
-        } else {
-            builder.addShape(
-                STRUCTURE_PIECE_MAIN,
-                transpose(
-                    new String[][] {
-                        { "         ", "         ", "  BBBBB  ", "  BBBBB  ", "  BBBBB  ", "         ", "         " },
-                        { "F       F", " BBBBBBB ", " BDDDDDB ", " BDDDDDB ", " BDDDDDB ", " BBBBBBB ", "F       F" },
-                        { "F       F", " CEEEEEC ", " C     C ", " C     C ", " C     C ", " CEEEEEC ", "F       F" },
-                        { "F       F", " CBB~BBC ", " BDDDDDB ", " BDDDDDB ", " BDDDDDB ", " CBBBBBC ", "F       F" },
-                        { "BB     BB", "BCBBBBBCB", "BBBBBBBBB", "BBBBBBBBB", "BBBBBBBBB", "BCBBBBBCB",
-                            "BB     BB" } }));
-        }
+        shape.addTo(
+            builder,
+            t -> t.mFrameTier,
+            (t, level) -> t.mFrameTier = level,
+            onElementPass(
+                MTEGearSteamCompressor::onCasingAdded,
+                shape.glass(t -> t.mGlassTier, (t, tier) -> t.mGlassTier = tier)));
         return builder
             .addElement(
                 'B',
@@ -384,12 +354,6 @@ public class MTEGearSteamCompressor extends MTEGTSRMultiBlockBase<MTEGearSteamCo
                             (t, tier) -> t.mGearTier = tier,
                             t -> t.mGearTier))))
             .addElement(
-                'E',
-                onElementPass(
-                    MTEGearSteamCompressor::onCasingAdded,
-                    // 防爆玻璃：三版共用 GregTechAPI.sBlockGlass1 meta10，现有门面直接读取
-                    ofBlock(GTVersionCompat.getReinforcedGlassBlock(), GTVersionCompat.getReinforcedGlassMeta())))
-            .addElement(
                 'F',
                 onElementPass(
                     MTEGearSteamCompressor::onCasingAdded,
@@ -405,7 +369,7 @@ public class MTEGearSteamCompressor extends MTEGTSRMultiBlockBase<MTEGearSteamCo
     }
 
     private Offsets mainOffsets() {
-        return machineShape() != null ? machineShape().offsets(STRUCTURE_PIECE_MAIN) : LEGACY_OFFSETS;
+        return machineShape().offsets(STRUCTURE_PIECE_MAIN);
     }
 
     @Nullable
@@ -497,9 +461,8 @@ public class MTEGearSteamCompressor extends MTEGTSRMultiBlockBase<MTEGearSteamCo
             return;
         }
         MachineShape shape = machineShape();
-        int requiredCasings = minimumCasings(shape, STRUCTURE_PIECE_MAIN, MIN_MECHANICAL_CASINGS);
-        if (mMechanicalCasingCount < requiredCasings
-            || (shape != null && !shape.matchesGlass(mFrameTier, mGlassTier))) {
+        int requiredCasings = minimumCasings(shape, STRUCTURE_PIECE_MAIN);
+        if (mMechanicalCasingCount < requiredCasings || !shape.matchesGlass(mFrameTier, mGlassTier)) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
         }
@@ -812,34 +775,7 @@ public class MTEGearSteamCompressor extends MTEGTSRMultiBlockBase<MTEGearSteamCo
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
         MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder();
-        if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.GEAR_STEAM_COMPRESSOR)) {
-            tt.beginStructureBlock(9, 5, 7, true)
-                .addCasingInfoMin(
-                    StatCollector.translateToLocal("gtsr.tooltip.shared.mechanical_casing"),
-                    MIN_MECHANICAL_CASINGS,
-                    false)
-                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.structure.GearSteamCompressor.hatches"))
-                .addController(StatCollector.translateToLocal("gtsr.tooltip.gear_compressor.ctrl"))
-                .addOtherStructurePart(
-                    StatCollector.translateToLocal("gtsr.tooltip.gear_compressor.steam_input"),
-                    StatCollector.translateToLocal("gtsr.tooltip.shared.any_casing"),
-                    1)
-                .addOtherStructurePart(
-                    StatCollector.translateToLocal("gtsr.tooltip.gear_compressor.cooling_hatch"),
-                    StatCollector.translateToLocal("gtsr.tooltip.shared.any_casing"),
-                    2)
-                .addOutputHatch(StatCollector.translateToLocal("gtsr.tooltip.gear_compressor.output_hatch"), 3)
-                .addStructureInfo("")
-                .addStructureInfo(
-                    EnumChatFormatting.BLUE + StatCollector.translateToLocal("gtsr.tooltip.shared.bronze_steel_tier"))
-                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.casing"), 99, false)
-                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.pipe"), 18, false)
-                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.gear_box"), 30, false)
-                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.frame"), 12, false)
-                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.reinforced_glass"), 10, false)
-                .addSubChannelUsage(GTSRStructureChannels.CASING)
-                .addStructureHint("gtsr.tooltip.shared.no_maintenance");
-        }
+        ControllerTooltips.addReviewedStructure(tt, ControllerRevision.GEAR_STEAM_COMPRESSOR);
         return tt.toolTipFinisher();
     }
 

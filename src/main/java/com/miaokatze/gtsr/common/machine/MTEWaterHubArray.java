@@ -6,9 +6,7 @@ package com.miaokatze.gtsr.common.machine;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlocksTiered;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
-import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.withChannel;
-import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.withRedstoneHatch;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
@@ -64,23 +62,16 @@ import gregtech.api.interfaces.IHatchElement;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.util.IGTHatchAdder;
-import gregtech.api.util.MultiblockTooltipBuilder;
 import gregtech.common.gui.modularui.multiblock.base.MTEMultiBlockBaseGui;
-import gregtech.common.misc.GTStructureChannels;
 
 @IMetaTileEntity.SkipGenerateDescription
 public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
     implements IConstructable, ISurvivalConstructable {
 
-    // 结构探偏移（construct/survivalConstruct 与基类 checkMachine 探高模板共用）
-    private static final int HORIZONTAL_OFF_SET = 3;
-    private static final int VERTICAL_OFF_SET = 0;
-    private static final int DEPTH_OFF_SET = 0;
     /** 自动输出速率：每 tick 64,000 L = 1,280,000 L/s */
     private static final int AUTO_OUTPUT_RATE = 64_000;
     private static final int BOUND_TRANSFER_INTERVAL = 20;
 
-    private static IStructureDefinition<MTEWaterHubArray> legacyDefinition;
     private static IStructureDefinition<MTEWaterHubArray> currentDefinition;
 
     private static IStructureDefinition<MTEWaterHubArray> buildDefinition(MachineShape shape) {
@@ -91,19 +82,7 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
                 HubMaterial.casingChoices()
                     .size())
             .addChannel("height", 1, 30);
-        if (shape == null) {
-            builder.addShape(
-                STRUCTURE_PIECE_BASE,
-                transpose(
-                    new String[][] { { "  C~C  ", " CDCDC ", "CDCCCDC", "ECCCCCE", "CDCCCDC", " CDCDC ", "  CEC  " } }))
-                .addShape(
-                    STRUCTURE_PIECE_STACK,
-                    transpose(
-                        new String[][] {
-                            { "       ", "  DCD  ", " DAAAD ", "ECAAACE", " DAAAD ", "  DCD  ", "   E   " } }));
-        } else {
-            shape.addTo(builder, MTEWaterHubArray::materialGrade, MTEWaterHubArray::setMaterialGrade);
-        }
+        shape.addTo(builder, MTEWaterHubArray::materialGrade, MTEWaterHubArray::setMaterialGrade);
         return builder
             .addElement(
                 'A',
@@ -139,26 +118,6 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
                                     -1,
                                     (MTEWaterHubArray t, Integer tier) -> t.mCasingTier = tier,
                                     (MTEWaterHubArray t) -> t.mCasingTier))))))
-            .addElement(
-                'D',
-                withChannel(
-                    "casing",
-                    ofBlocksTiered(
-                        MTEWaterHubArray::getPipeTier,
-                        HubMaterial.pipeChoices(),
-                        -1,
-                        (MTEWaterHubArray t, Integer tier) -> t.mPipeTier = tier,
-                        (MTEWaterHubArray t) -> t.mPipeTier)))
-            .addElement(
-                'E',
-                withChannel(
-                    "casing",
-                    ofBlocksTiered(
-                        MTEWaterHubArray::getFrameTier,
-                        HubMaterial.frameChoices(),
-                        -1,
-                        (MTEWaterHubArray t, Integer tier) -> t.mFrameTier = tier,
-                        (MTEWaterHubArray t) -> t.mFrameTier)))
             .build();
     }
 
@@ -226,16 +185,8 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
         }
     }
 
-    private static final class WaterStructureSnapshot {
-
-        int casingAmount;
-        int inputHatchSize;
-        int outputHatchSize;
-    }
-
     private final ArrayList<MTEWaterHubInputHatch> mWaterInputHatches = new ArrayList<>();
     private final ArrayList<MTEWaterHubOutputHatch> mWaterOutputHatches = new ArrayList<>();
-    private final WaterStructureSnapshot mStructureSnapshot = new WaterStructureSnapshot();
 
     private int mCasingAmount = 0;
     public long mWaterStored = 0;
@@ -306,37 +257,14 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
     }
 
     @Override
-    protected MachineShape machineShape() {
-        return ControllerRevision.isNew(mName) ? MachineShape.of(ControllerRevision.WATER_HUB_ARRAY) : null;
+    protected ControllerRevision controllerRevision() {
+        return ControllerRevision.WATER_HUB_ARRAY;
     }
 
     @Override
     public IStructureDefinition<MTEWaterHubArray> getStructureDefinition() {
-        MachineShape shape = machineShape();
-        if (shape == null) {
-            if (legacyDefinition == null) legacyDefinition = buildDefinition(null);
-            return legacyDefinition;
-        }
-        if (currentDefinition == null) currentDefinition = buildDefinition(shape);
+        if (currentDefinition == null) currentDefinition = buildDefinition(machineShape());
         return currentDefinition;
-    }
-
-    // A04-H4 结构校验钩子（checkMachine 骨架见 MTEHubArrayBase：reset→BASE→探高→tier 一致→
-    // 三段互斥→贴图→issueTileUpdate；蓄水无 CAP 件，checkCapPiece 走基类默认通过）
-
-    @Override
-    protected int horizontalOffset() {
-        return HORIZONTAL_OFF_SET;
-    }
-
-    @Override
-    protected int verticalOffset() {
-        return VERTICAL_OFF_SET;
-    }
-
-    @Override
-    protected int depthOffset() {
-        return DEPTH_OFF_SET;
     }
 
     @Override
@@ -355,28 +283,6 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
         mWaterInputHatches.clear();
         mWaterOutputHatches.clear();
         mAutoOutputBackoff.resetAll();
-    }
-
-    @Override
-    protected Object snapshotFamilyStructureState() {
-        mStructureSnapshot.casingAmount = mCasingAmount;
-        mStructureSnapshot.inputHatchSize = mWaterInputHatches.size();
-        mStructureSnapshot.outputHatchSize = mWaterOutputHatches.size();
-        return mStructureSnapshot;
-    }
-
-    @Override
-    protected void restoreFamilyStructureState(Object snapshot) {
-        if (!(snapshot instanceof WaterStructureSnapshot s)) return;
-        mCasingAmount = s.casingAmount;
-        for (int i = mWaterInputHatches.size() - 1; i >= s.inputHatchSize; i--) {
-            MTEWaterHubInputHatch hatch = mWaterInputHatches.remove(i);
-            if (hatch.mController == this) hatch.mController = null;
-        }
-        for (int i = mWaterOutputHatches.size() - 1; i >= s.outputHatchSize; i--) {
-            MTEWaterHubOutputHatch hatch = mWaterOutputHatches.remove(i);
-            if (hatch.mController == this) hatch.mController = null;
-        }
     }
 
     @Override
@@ -541,62 +447,17 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
     }
 
     @Override
-    protected int getMechanicalCasingSlots() {
-        return 25 + 13 * mStackCount;
-    }
-
-    @Override
     public void construct(ItemStack stackSize, boolean hintsOnly) {
         MachineShape shape = machineShape();
-        if (shape != null) {
-            constructShape(shape, stackSize, hintsOnly, getConstructTotalHeight(stackSize) - 1);
-            return;
-        }
-        buildPiece(STRUCTURE_PIECE_BASE, stackSize, hintsOnly, HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
-        int tTotalHeight = getConstructTotalHeight(stackSize);
-        int stackCount = tTotalHeight - 1;
-        for (int i = 0; i < stackCount; i++) {
-            int bOffset = 1 + i;
-            buildPiece(STRUCTURE_PIECE_STACK, stackSize, hintsOnly, HORIZONTAL_OFF_SET, bOffset, DEPTH_OFF_SET);
-        }
+        constructShape(shape, stackSize, hintsOnly, getConstructTotalHeight(stackSize) - 1);
     }
 
     @Override
     public int survivalConstruct(ItemStack stackSize, int elementBudget, ISurvivalBuildEnvironment env) {
         if (mMachine) return -1;
         MachineShape shape = machineShape();
-        if (shape != null) {
-            int height = getConstructTotalHeight(stackSize) - 1;
-            return survivalConstructShape(shape, stackSize, height, elementBudget, env);
-        }
-        int built = survivalBuildPiece(
-            STRUCTURE_PIECE_BASE,
-            stackSize,
-            HORIZONTAL_OFF_SET,
-            VERTICAL_OFF_SET,
-            DEPTH_OFF_SET,
-            elementBudget,
-            env,
-            false,
-            true);
-        if (built >= 0) return built;
-        int tTotalHeight = getConstructTotalHeight(stackSize);
-        int stackCount = tTotalHeight - 1;
-        for (int i = 0; i < stackCount; i++) {
-            int bOffset = 1 + i;
-            built = survivalBuildPiece(
-                STRUCTURE_PIECE_STACK,
-                stackSize,
-                HORIZONTAL_OFF_SET,
-                bOffset,
-                DEPTH_OFF_SET,
-                elementBudget,
-                env,
-                false,
-                true);
-            if (built >= 0) return built;
-        }
-        return -1;
+        int height = getConstructTotalHeight(stackSize) - 1;
+        return survivalConstructShape(shape, stackSize, height, elementBudget, env);
     }
 
     @Override
@@ -904,21 +765,6 @@ public class MTEWaterHubArray extends MTEHubArrayBase<MTEWaterHubArray>
     @Override
     protected Fluid familyFallbackFluid() {
         return FluidRegistry.WATER;
-    }
-
-    @Override
-    protected int[] tooltipStructureDims() {
-        return new int[] { 7, 31, 7 };
-    }
-
-    @Override
-    protected void addFamilyStructureInfo(MultiblockTooltipBuilder tt) {
-        tt.addCasingInfoMin(StatCollector.translateToLocal("gtsr.tooltip.shared.casing"), minimumCasings(38), true)
-            .addSubChannelUsage(GTStructureChannels.TIER_CASING)
-            .addSubChannelUsage(GTStructureChannels.STRUCTURE_HEIGHT)
-            .addStructureHint("gtsr.structurelib.channel.water_hub_height.usage")
-            .addStructureHint("gtsr.structurelib.channel.hub_min_casings")
-            .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.water_hub.counts"));
     }
 
     @Override

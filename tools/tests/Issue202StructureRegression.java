@@ -121,12 +121,11 @@ public final class Issue202StructureRegression {
         }
         for (String type : List.of("KineticProcessingArray", "MegaSteamTurbineArray")) {
             Class<?> machine = Class.forName("com.miaokatze.gtsr.common.machine.MTE" + type);
-            for (String name : List.of(type, ControllerRevision.newName(type))) {
-                Object controller = machine.getConstructor(String.class).newInstance(name);
-                var structure = (StructureDefinition<Object>) machine.getMethod("getStructureDefinition").invoke(controller);
-                verifyGlassChannel(name, controller, structure, world);
-                System.out.println("RESULT PASS #215 " + name);
-            }
+            String name = ControllerRevision.newName(type);
+            Object controller = machine.getConstructor(String.class).newInstance(name);
+            var structure = (StructureDefinition<Object>) machine.getMethod("getStructureDefinition").invoke(controller);
+            verifyGlassChannel(name, controller, structure, world);
+            System.out.println("RESULT PASS #215 " + name);
         }
     }
 

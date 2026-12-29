@@ -102,8 +102,8 @@ public final class GTSRStructureUtility {
         return Math.min(minimumCasings(shellPositions), Math.max(0, shellPositions - Math.max(0, requiredPorts)));
     }
 
-    public static int minimumCasings(MachineShape shape, String piece, int legacyMinimum) {
-        return shape == null ? legacyMinimum : minimumCasings(shape.count(piece, "port"));
+    public static int minimumCasings(MachineShape shape, String piece) {
+        return minimumCasings(shape.count(piece, "port"));
     }
 
     public static boolean hasMinimumCasings(int actualCasings, int shellPositions) {

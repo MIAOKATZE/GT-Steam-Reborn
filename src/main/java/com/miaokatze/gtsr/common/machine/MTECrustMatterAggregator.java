@@ -4,14 +4,11 @@
 package com.miaokatze.gtsr.common.machine;
 
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.isAir;
-import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlock;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlocksTiered;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
-import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.withChannel;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
-import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.singularityLocator;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.withRedstoneHatch;
 import static gregtech.api.enums.GTValues.emptyItemStackArray;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
@@ -38,7 +35,6 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraft.util.StatCollector;
-import net.minecraft.world.World;
 import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.FluidRegistry;
@@ -54,7 +50,6 @@ import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
 import com.gtnewhorizon.structurelib.structure.StructureDefinition;
 import com.gtnewhorizon.structurelib.util.Vec3Impl;
 import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
-import com.miaokatze.gtsr.api.compat.GTVersionCompat;
 import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.api.gui.OreEntryInfo;
@@ -106,15 +101,9 @@ import gtneioreplugin.util.DimensionHelper;
 @IMetaTileEntity.SkipGenerateDescription
 public class MTECrustMatterAggregator extends MTESingularityMachineBase implements ISurvivalConstructable {
 
-    // Only the 569 replaceable mechanical-casing positions count toward this minimum.
-    private static final int MIN_CASINGS = minimumCasings(569);
     private int mCasingCount;
 
     private static final String STRUCTURE_PIECE_MAIN = "main";
-    // 控制器形状偏移 (列 2, 层 2, 行 2)
-    private static final int HORIZONTAL_OFF_SET = 2;
-    private static final int VERTICAL_OFF_SET = 2;
-    private static final int DEPTH_OFF_SET = 2;
 
     // 蒸汽消耗：普通 1200 L/tick（24000 L/s）；致密 12 L/tick（240 L/s = 普通 1/100）
     public static final int NORMAL_STEAM_PER_TICK = 1200;
@@ -136,14 +125,7 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
     public static final double[] FORTUNE_STEAM_BONUS = { 0.0d, 0.5d, 1.0d, 1.5d, 2.0d, 2.5d, 3.0d };
     public static final int DIRECTIONAL_STEAM_FACTOR = 3;
 
-    private static IStructureDefinition<MTECrustMatterAggregator> legacyDefinition;
     private static IStructureDefinition<MTECrustMatterAggregator> definition;
-    private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
-
-    // 结构特殊位形状偏移缓存（静态惰性初始化，运行时扫描 SHAPE_MAIN 计算，勿硬编码）
-    private static List<int[]> mSingularityOffsets = null;
-    private static List<int[]> mParticleOffsetsG = null;
-    private static List<int[]> mParticleOffsetsH = null;
 
     // —— 维度 / 虚空采矿（多维度矿池）——
     public String lastDimAbbr = "None";
@@ -187,9 +169,6 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
     private double mOreAccumulator = 0.0d;
     /** Exact remainder of an already-accounted ore group; never reroll or replay its placed prefix. */
     private ItemStack mPendingOreOutput;
-
-    // —— 客户端粒子状态（getUpdateData/onValueUpdate 字节通道同步）——
-    private boolean mWorkingForFX = false;
 
     public MTECrustMatterAggregator(int aID, String aName, String aNameRegional) {
         super(aID, aName, aNameRegional);
@@ -245,85 +224,6 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
         return mSingularityMode != 0 || super.shouldRenderEntanglementSingularity(aBaseMetaTileEntity);
     }
 
-    // Shape: GTUDK export — Y slices (top -> bottom); each row = depth line (front face first);
-    // each char = horizontal axis (left -> right, seen from the machine front).
-    // 注册：.addShape(STRUCTURE_PIECE_MAIN, transpose(SHAPE_MAIN))，旋转由 StructureLib ExtendedFacing 自动处理
-    // 控制器 '~' 位于 (列 2, 层 2, 行 2)；F 失控奇点位 1 个 (16,3,16)；G 泥土粒子位 54 个（层 4）；
-    // H 草方块粒子位 36 个（层 2）。
-    private static final String[][] SHAPE_MAIN = {
-        { "                          ", "                          ", "                          ",
-            "                          ", "                          ", "                          ",
-            "                          ", "        AAA           AAA ", "       A---A         A---A",
-            "       A---A         A---A", "       A---A         A---A", "        AAA           AAA ",
-            "                          ", "                          ", "                          ",
-            "                          ", "                          ", "                          ",
-            "                          ", "                          ", "                          ",
-            "        AAA           AAA ", "       A---A         A---A", "       A---A         A---A",
-            "       A---A         A---A", "        AAA           AAA " },
-        { "                          ", "                          ", "  A                       ",
-            " AAA                      ", "                          ", "                          ",
-            "                          ", "        AAA           AAA ", "       A---A         A---A",
-            "       A---A         A---A", "       A---A         A---A", "        AAA           AAA ",
-            "                          ", "                          ", "                          ",
-            "               ---        ", "               ---        ", "               ---        ",
-            "                          ", "                          ", "                          ",
-            " AAA    AAA           AAA ", "A---A  A---A         A---A", "A---A  A---A         A---A",
-            "A---A  A---A         A---A", " AAA    AAA           AAA " },
-        { "        AAA    AAA    AAA ", "       A---A  A---A  A---A", " B~B   A---A  A---A  A---A",
-            " BBB   A---A  A---A  A---A", "        AAA    AAA    AAA ", "                       E  ",
-            "                       E  ", " AAA    AAA           AAA ", "A---A  AHHHA         AHHHA",
-            "A---A  AHHHAEEEEEEEEEAHHHA", "A---A  AHHHA    E    AHHHA", " AAA    AAA     E     AAA ",
-            "         E      E      E  ", "         E      E      E  ", " AAA     E    EEEEE    E  ",
-            "A---A    E    E---E    E  ", "A---A    EEEEEE---EEEEEE  ", "A---A    E    E---E    E  ",
-            " AAA     E    EEEEE    E  ", "         E      E      E  ", "         E      E      E  ",
-            " AAA    AAA     E     AAA ", "A---A  AHHHA    E    AHHHA", "A---AEEAHHHAEEEEEEEEEAHHHA",
-            "A---A  AHHHA         AHHHA", " AAA    AAA           AAA " },
-        { "        AAA    AAA    AAA ", " AAA   A---A  A---A  A---A", " AAA   A---A  A---A  A---A",
-            " AAA   A---A  A---A  A---A", "        AAA    AAA    ACA ", "                      ECE ",
-            "                      ECE ", " AAA   DAAAD         DACAD", "A---A  ACCCAEEEEEEEEEACCCA",
-            "A---A  ACCCCCCCCCCCCCCCCCA", "A---A  ACCCAEEEECEEEEACCCA", " AAA   DACAD   ECE   DACAD",
-            "        ECE    ECE    ECE ", "        ECE  DEECEED  ECE ", " AAA    ECE  E-----E  ECE ",
-            "A---A   ECEEEE-----EEEECE ", "A---A   ECCCCC--F--CCCCCE ", "A---A   ECEEEE-----EEEECE ",
-            " AAA    ECE  E-----E  ECE ", "        ECE  DEECEED  ECE ", "        ECE    ECE    ECE ",
-            " AAA   DACAD   ECE   DACAD", "A   AEEACCCAEEEECEEEEACCCA", "A   CCCCCCCCCCCCCCCCCCCCCA",
-            "A   AEEACCCAEEEEEEEEEACCCA", " AAA   DAAAD         DAAAD" },
-        { "AAAAA  DAAAD  DAAAD  DAAAD", "ACCCA  AGGGA  AGGGA  AGGGA", "ACCCAEEAGGGAEEAGGGAEEAGGGA",
-            "ACCCA  AGGGA  AGGGA  AGGGA", "AAAAA  DAAAD  DAAAD  DACAD", "  E                   ECE ",
-            "  E                   ECE ", "DAAAD  DAAAD         DACAD", "AGGGA  ACCCAEEEEEEEEEACCCA",
-            "AGGGA  ACCCCCCCCCCCCCCCCCA", "AGGGA  ACCCAEEEECEEEEACCCA", "DAAAD  DACAD   ECE   DACAD",
-            "  E     ECE    ECE    ECE ", "  E     ECE  DEECEED  ECE ", "DAAAD   ECE  E-----E  ECE ",
-            "AGGGA   ECEEEE-----EEEECE ", "AGGGA   ECCCCC-----CCCCCE ", "AGGGA   ECEEEE-----EEEECE ",
-            "DAAAD   ECE  E------  ECE ", "  E     ECE  DEECEED  ECE ", "  E     ECE    ECE    ECE ",
-            "DAAAD  DACAD   ECE   DACAD", "AGGGAEEACCCAEEEECEEEEACCCA", "AGGGCCCCCCCCCCCCCCCCCCCCCA",
-            "AGGGAEEACCCAEEEEEEEEEACCCA", "DAAAD  DAAAD         DAAAD" },
-        { "DEEED  DAAAD  DAAAD  DAAAD", "ECCCEEEACCCAEEACCCAEEACCCA", "ECCCCCCCCCCCCCCCCC CCCCCCA",
-            "ECCCEEEACCCAEEACCCAEEACCCA", "DECED  DAAAD  DAAAD  DAAAD", " ECE                   E  ",
-            " ECE                   E  ", "DACAD  D   D         D E D", "ACCCA   EEE           EEE ",
-            "ACCCA   EEEEEEEEEEEEEEEEE ", "ACCCA   EEE           EEE ", "DACAD  D E D         D E D",
-            " ECE     E             E  ", " ECE     E   D-----D   E  ", "DACAD    E   -------   E  ",
-            "ACCCA    E   -------   E  ", "ACCCA    E   -------   E  ", "ACCCA    E   -------   E  ",
-            "DACAD    E   -------   E  ", " ECE     E   D-----D   E  ", " ECE     E             E  ",
-            "DACAD  D E D         D E D", "ACCCA   EEE           EEE ", "ACCC EEEEEEEEEEEEEEEEEEEE ",
-            "ACCCA   EEE           EEE ", "DACAD  D   D         D   D" },
-        { "D   D  D   D  D   D  D   D", " EEE    AAA    AAA    AAA ", " EEEEEEEEEEEEEEEEEEEEEEEEE",
-            " EEE    AAA    AAA    AAA ", "D E D  D   D  D   D  D   D", "  E                       ",
-            "  E                       ", "D E D  D   D         D   D", " AEA                      ",
-            " AEA                      ", " AEA                      ", "D E D  D   D         D   D",
-            "  E                       ", "  E          D-----D      ", "D E D        -------      ",
-            " AEA         -------      ", " AEA         -------      ", " AEA         -------      ",
-            "D E D        -------      ", "  E          D-----D      ", "  E                       ",
-            "D E D  D   D         D   D", " AEA                      ", " AEA                      ",
-            " AEA                      ", "D E D  D   D         D   D" },
-        { "D   D  D   D  D   D  D   D", "                          ", "                          ",
-            "                          ", "D   D  D   D  D   D  D   D", "                          ",
-            "                          ", "D   D  D   D         D   D", "                          ",
-            "                          ", "                          ", "D   D  D   D         D   D",
-            "                          ", "             D     D      ", "D   D                     ",
-            "                          ", "                          ", "                          ",
-            "D   D                     ", "             D     D      ", "                          ",
-            "D   D  D   D         D   D", "                          ", "                          ",
-            "                          ", "D   D  D   D         D   D" } };
-
     private static final IChannelDefinition MATERIAL = IChannelDefinition
         .bounded(GTSRStructureChannels.MATERIAL.get(), 1, 5);
 
@@ -344,8 +244,7 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
         int casingIndex = OrdinarySteamMaterials.casingTexture(2);
         var builder = StructureDefinition.<MTECrustMatterAggregator>builder()
             .addChannel(MATERIAL);
-        if (shape != null) shape.addTo(builder);
-        else builder.addShape(STRUCTURE_PIECE_MAIN, transpose(SHAPE_MAIN));
+        shape.addTo(builder);
         return builder
             // A = 仓室优先，同级机械外壳回退；可选流体/物品输入，输出总线必需。
             .addElement(
@@ -371,15 +270,6 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
             .addElement('B', material(OrdinarySteamMaterials.gearChoices()))
             .addElement('C', material(OrdinarySteamMaterials.pipeChoices()))
             .addElement('D', material(OrdinarySteamMaterials.frameChoices()))
-            // E = 防爆玻璃（三版共用 sBlockGlass1/meta10，GTVersionCompat 直接读取）
-            .addElement(
-                'E',
-                ofBlock(GTVersionCompat.getReinforcedGlassBlock(), GTVersionCompat.getReinforcedGlassMeta()))
-            // F = 失控奇点定位位（CheckOnly：接受奇点方块或空气，构建/投影不放置）
-            .addElement('F', singularityLocator())
-            // G/H = 纯空气位（粒子喷口，导出为泥土/草方块但结构上按空气处理）
-            .addElement('G', isAir())
-            .addElement('H', isAir())
             .addElement('-', isAir())
             .build();
     }
@@ -387,26 +277,16 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
     @Override
     @SuppressWarnings("unchecked")
     public IStructureDefinition<MTESingularityMachineBase> getStructureDefinition() {
-        MachineShape shape = machineShape();
-        IStructureDefinition<?> selected;
-        if (shape != null) {
-            if (definition == null) definition = createStructureDefinition(shape);
-            selected = definition;
-        } else {
-            if (legacyDefinition == null) legacyDefinition = createStructureDefinition(null);
-            selected = legacyDefinition;
-        }
-        return (IStructureDefinition<MTESingularityMachineBase>) selected;
+        if (definition == null) definition = createStructureDefinition(machineShape());
+        return (IStructureDefinition<MTESingularityMachineBase>) (IStructureDefinition<?>) definition;
     }
 
     private MachineShape machineShape() {
-        return ControllerRevision.isNew(mName) ? MachineShape.of(ControllerRevision.SINGULARITY_CRUST_STEAM_BORER)
-            : null;
+        return MachineShape.of(ControllerRevision.SINGULARITY_CRUST_STEAM_BORER);
     }
 
     private Offsets mainOffsets() {
-        MachineShape shape = machineShape();
-        return shape == null ? LEGACY_OFFSETS : shape.offsets(STRUCTURE_PIECE_MAIN);
+        return machineShape().offsets(STRUCTURE_PIECE_MAIN);
     }
 
     @Override
@@ -440,8 +320,7 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
 
         Offsets offsets = mainOffsets();
         if (!checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors)) return;
-        if (mTier < 1 || mTier > 5
-            || mCasingCount < minimumCasings(machineShape(), STRUCTURE_PIECE_MAIN, MIN_CASINGS)) {
+        if (mTier < 1 || mTier > 5 || mCasingCount < minimumCasings(machineShape(), STRUCTURE_PIECE_MAIN)) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
         }
@@ -475,39 +354,6 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
     }
 
     // —— 结构特殊位形状偏移缓存（(列, 层, 行) - 控制器 (2,2,2)）——
-
-    private static List<int[]> scanShape(char target) {
-        List<int[]> offsets = new ArrayList<>();
-        for (int b = 0; b < SHAPE_MAIN.length; b++) {
-            for (int c = 0; c < SHAPE_MAIN[b].length; c++) {
-                String row = SHAPE_MAIN[b][c];
-                for (int a = 0; a < row.length(); a++) {
-                    if (row.charAt(a) == target) {
-                        offsets.add(new int[] { a - HORIZONTAL_OFF_SET, b - VERTICAL_OFF_SET, c - DEPTH_OFF_SET });
-                    }
-                }
-            }
-        }
-        return offsets;
-    }
-
-    /** F 失控奇点定位位（1 个）形状偏移 */
-    private static List<int[]> getSingularityOffsets() {
-        if (mSingularityOffsets == null) mSingularityOffsets = scanShape('F');
-        return mSingularityOffsets;
-    }
-
-    /** G 泥土粒子位（54 个）形状偏移 */
-    private static List<int[]> getParticleOffsetsG() {
-        if (mParticleOffsetsG == null) mParticleOffsetsG = scanShape('G');
-        return mParticleOffsetsG;
-    }
-
-    /** H 草方块粒子位（36 个）形状偏移 */
-    private static List<int[]> getParticleOffsetsH() {
-        if (mParticleOffsetsH == null) mParticleOffsetsH = scanShape('H');
-        return mParticleOffsetsH;
-    }
 
     // —— 维度 / 虚空采矿（多维度矿池：槽 1 = mInventory[1]，槽 2-25 = mPluginSlots）——
 
@@ -1327,17 +1173,15 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
 
     @Override
     public boolean needsClientTick() {
-        return ControllerRevision.isNew(mName) || super.needsClientTick();
+        return true;
     }
 
     @Override
     public void onPostTick(IGregTechTileEntity aBaseMetaTileEntity, long aTick) {
         super.onPostTick(aBaseMetaTileEntity, aTick);
         if (aBaseMetaTileEntity.isClientSide()) {
-            if (ControllerRevision.isNew(mName)) {
-                com.miaokatze.gtsr.main.GTSteamReborn.proxy
-                    .emitReviewedExhaust(this, getExtendedFacing(), aTick, aBaseMetaTileEntity.isActive());
-            } else spawnParticles(aBaseMetaTileEntity);
+            com.miaokatze.gtsr.main.GTSteamReborn.proxy
+                .emitReviewedExhaust(this, getExtendedFacing(), aTick, aBaseMetaTileEntity.isActive());
             return;
         }
         // 时运钳位（即时，v1.10.56）：超过奇点模式上限（无奇点7/奇点11/临界15）的档位每 tick 自动降档——
@@ -1361,15 +1205,8 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
 
     @Override
     protected List<EntanglementSpec> getEntanglementSpecs() {
-        SingularityPreset visual = ControllerRevision.isNew(mName) ? SingularityPreset.AGGREGATE_INTAKE : null;
-        Vec3Impl worldOff;
-        if (visual != null) worldOff = visual.offset(getExtendedFacing());
-        else {
-            List<int[]> fOffsets = getSingularityOffsets();
-            if (fOffsets.isEmpty()) return Collections.emptyList();
-            int[] off = fOffsets.get(0);
-            worldOff = getExtendedFacing().getWorldOffset(new Vec3Impl(off[0], off[1], off[2]));
-        }
+        SingularityPreset visual = SingularityPreset.AGGREGATE_INTAKE;
+        Vec3Impl worldOff = visual.offset(getExtendedFacing());
         double range;
         double damage;
         double fxRadius;
@@ -1405,37 +1242,9 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
                 visual));
     }
 
-    // —— 粒子（客户端，太阳能锅炉同款）——
-
-    /** G 位固定 1 个/tick（工作即喷）；H 位工作即 2 个/tick（恒满浓度，热量机制已删除）。 */
-    private void spawnParticles(IGregTechTileEntity aBaseMetaTileEntity) {
-        World world = aBaseMetaTileEntity.getWorld();
-        if (mWorkingForFX) {
-            spawnOneParticle(world, aBaseMetaTileEntity, getParticleOffsetsG());
-            for (int i = 0; i < 2; i++) {
-                spawnOneParticle(world, aBaseMetaTileEntity, getParticleOffsetsH());
-            }
-        }
-    }
-
-    /** 在随机一个粒子位生成单个上升白色云朵粒子 */
-    private void spawnOneParticle(World world, IGregTechTileEntity base, List<int[]> offsets) {
-        if (offsets.isEmpty()) return;
-        int[] off = offsets.get(world.rand.nextInt(offsets.size()));
-        Vec3Impl worldOff = getExtendedFacing().getWorldOffset(new Vec3Impl(off[0], off[1], off[2]));
-        world.spawnParticle(
-            "cloud",
-            base.getXCoord() + worldOff.get0() + 0.5D + (world.rand.nextDouble() - 0.5D) * 0.8D,
-            base.getYCoord() + worldOff.get1() + 0.5D,
-            base.getZCoord() + worldOff.get2() + 0.5D + (world.rand.nextDouble() - 0.5D) * 0.8D,
-            0.0D,
-            0.3D,
-            0.0D);
-    }
-
     @Override
     public void onValueUpdate(byte aValue) {
-        mWorkingForFX = (aValue & 0x01) != 0;
+        // Bit zero is reserved for the working flag in the existing packet layout.
         mTier = CrustAggregatorScale.tier(aValue >> 1);
     }
 
@@ -1582,26 +1391,7 @@ public class MTECrustMatterAggregator extends MTESingularityMachineBase implemen
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
         MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder();
-        String keyPrefix = getTooltipKeyPrefix();
-        if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.SINGULARITY_CRUST_STEAM_BORER)) {
-            tt.beginStructureBlock(26, 8, 26, false)
-                .addController(StatCollector.translateToLocal(keyPrefix + "ctrl"))
-                .addCasingInfoMin(StatCollector.translateToLocal(keyPrefix + "casing"), MIN_CASINGS, false)
-                .addOtherStructurePart(
-                    StatCollector.translateToLocal("gtsr.tooltip.crust_matter_agg.steam_input_hatch"),
-                    StatCollector.translateToLocal(keyPrefix + "steam_input"),
-                    1)
-                .addInputBus(StatCollector.translateToLocal(keyPrefix + "input_bus"), 1)
-                .addOutputBus(StatCollector.translateToLocal(keyPrefix + "output_bus"), 1)
-                .addStructureInfo("")
-                .addStructureInfo(EnumChatFormatting.DARK_GRAY + StatCollector.translateToLocal(keyPrefix + "desc6"))
-                .addStructureInfo(EnumChatFormatting.DARK_PURPLE + StatCollector.translateToLocal(keyPrefix + "desc7"))
-                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.structure.special.crust_ports"))
-                .addStructureHint("gtsr.tooltip.shared.no_maintenance")
-                .addSubChannelUsage(GTSRStructureChannels.MATERIAL)
-                .addStructureHint("gtsr.structurelib.channel.material.usage")
-                .addStructureHint(keyPrefix + "hint_dimension");
-        }
+        ControllerTooltips.addReviewedStructure(tt, ControllerRevision.SINGULARITY_CRUST_STEAM_BORER);
         return tt.toolTipFinisher();
     }
 

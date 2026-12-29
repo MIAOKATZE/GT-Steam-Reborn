@@ -341,6 +341,7 @@ class VerifyGtsrBoundariesTests(unittest.TestCase):
             "public static final int RETIRED_CLUSTER_MAX_RELATIVE = 364;\n"
             "public static final int MAX_ALLOWED_RELATIVE_EXCLUSIVE = 365;\n"
             "MetaTileEntityID(int relative) {\n"
+            "  if (isRetiredController(relative)) throw new IllegalArgumentException();\n"
             "  if (relative == RETIRED_MINERAL_CENTER_RELATIVE) throw new IllegalArgumentException();\n"
             "  if (relative >= RETIRED_CLUSTER_MIN_RELATIVE && relative <= RETIRED_CLUSTER_MAX_RELATIVE) throw new IllegalArgumentException();\n"
             "  if (relative >= MAX_ALLOWED_RELATIVE_EXCLUSIVE) throw new IllegalArgumentException();\n"
@@ -357,7 +358,11 @@ class VerifyGtsrBoundariesTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             _make_repo(root)
-            self._write_mte_id(root, "STEAM_HUB_ARRAY(50),\nSTEAM_HUB_ARRAY_NEW(53),\nREDSTONE_HATCH(267),\nHIGH_PRESSURE_STEAM_HATCH(277)")
+            self._write_mte_id(
+                root,
+                "REINFORCED_BRICK_BLAST_FURNACE(156),\nORE_INTEGRATION_CENTER(158),\n"
+                "STEAM_HUB_ARRAY_NEW(53),\nREDSTONE_HATCH(267),\nHIGH_PRESSURE_STEAM_HATCH(277)",
+            )
             self.assertEqual(vgb.verify_gtsr_repo(root), [])
 
     def test_meta_tile_entity_id_272_reservation_enforced(self) -> None:
@@ -381,12 +386,26 @@ class VerifyGtsrBoundariesTests(unittest.TestCase):
             self._write_mte_id(root, "OVER_BOUNDARY(365)")
             self.assertIn("mte_id.occupied_gt5u_boundary", {f.rule for f in vgb.verify_gtsr_repo(root)})
 
-    def test_meta_tile_entity_id_missing_old_tombstone_detected(self) -> None:
+    def test_retired_controller_numbers_cannot_be_reassigned(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _make_repo(root)
+            for rel in (*range(50, 53), *range(100, 110), *range(150, 156), 157, *range(200, 204)):
+                with self.subTest(relative_id=rel):
+                    self._write_mte_id(root, f"UNRELATED({rel})")
+                    self.assertIn("mte_id.retired_controller", {f.rule for f in vgb.verify_gtsr_repo(root)})
+
+    def test_retired_controller_guard_required_even_when_slots_are_empty(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             _make_repo(root)
             self._write_mte_id(root, "STEAM_HUB_ARRAY_NEW(53)")
-            self.assertIn("mte_id.missing_old_tombstone", {f.rule for f in vgb.verify_gtsr_repo(root)})
+            mte = root / vgb.MTE_ID_REL
+            source = mte.read_text(encoding="utf-8")
+            mte.write_text(source.replace("if (isRetiredController", "// if (isRetiredController"), encoding="utf-8")
+            self.assertEqual(
+                {f.rule for f in vgb.verify_gtsr_repo(root)}, {"mte_id.missing_controller_reservation"}
+            )
 
 
 if __name__ == "__main__":

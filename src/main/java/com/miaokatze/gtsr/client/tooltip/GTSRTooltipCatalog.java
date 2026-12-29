@@ -18,7 +18,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidStack;
 
-import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.blocks.BlockSteamComponent;
 import com.miaokatze.gtsr.common.critical.CriticalMaterialCatalog;
@@ -60,10 +59,8 @@ public final class GTSRTooltipCatalog {
         MACHINES.clear();
         for (GTSRItemList entry : GTSRItemList.values()) {
             if (!entry.hasBeenSet() || entry.getItem() == null) continue;
-            Set<Integer> metas = MACHINES.computeIfAbsent(entry.getItem(), item -> new java.util.HashSet<>());
-            metas.add(entry.getMeta());
-            ControllerRevision revision = ControllerRevision.byMeta(entry.getMeta());
-            if (revision != null && entry == revision.activeItem()) metas.add(revision.oldId());
+            MACHINES.computeIfAbsent(entry.getItem(), item -> new java.util.HashSet<>())
+                .add(entry.getMeta());
         }
         for (ItemStack stack : GTSRItemOrderCatalog.generatedDimensionItems()) {
             if (ItemList.Display_Fluid.hasBeenSet() && stack.getItem() == ItemList.Display_Fluid.getItem()) {

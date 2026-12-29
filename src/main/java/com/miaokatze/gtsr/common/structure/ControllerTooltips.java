@@ -18,39 +18,14 @@ import com.miaokatze.gtsr.common.structure.MachineShape.Summary;
 import gregtech.api.casing.Casings;
 import gregtech.api.util.MultiblockTooltipBuilder;
 
-/** Shared native structure page and GT deprecation marker for the transition. */
+/** Shared native structure pages for the registered controllers. */
 public final class ControllerTooltips {
 
-    private static final String PREFIX = "gtsr.tooltip.transition.";
-    private static final String STRUCTURE = PREFIX + "structure.";
-
-    public enum Conversion {
-        CONTROLLER,
-        CLUSTER,
-        MODULE
-    }
+    private static final String STRUCTURE = "gtsr.tooltip.transition.structure.";
 
     private ControllerTooltips() {}
 
-    public static String deprecationText() {
-        return StatCollector
-            .translateToLocalFormatted("GT5U.MBTT.Deprecated", StatCollector.translateToLocal(PREFIX + "removal"));
-    }
-
-    public static String conversionText(Conversion conversion) {
-        return StatCollector.translateToLocal(
-            PREFIX + "nei."
-                + conversion.name()
-                    .toLowerCase(Locale.ROOT));
-    }
-
-    /** The previous controller retains its original structure section. */
-    public static boolean addReviewedStructure(MultiblockTooltipBuilder tooltip, String name,
-        ControllerRevision revision) {
-        if (!ControllerRevision.isNew(name)) {
-            return false;
-        }
-
+    public static void addReviewedStructure(MultiblockTooltipBuilder tooltip, ControllerRevision revision) {
         Summary summary = MachineShape.of(revision)
             .summary();
         PieceSummary first = summary.minimum();
@@ -96,7 +71,6 @@ public final class ControllerTooltips {
         int seats = count(first, "singularity");
         if (seats > 0) line(tooltip, seats == 1 ? "focus" : "double_focus");
         addSubChannels(tooltip, revision);
-        return true;
     }
 
     private static void addSubChannels(MultiblockTooltipBuilder tooltip, ControllerRevision revision) {

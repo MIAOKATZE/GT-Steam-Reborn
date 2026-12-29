@@ -113,11 +113,6 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
     /** 非缓存节点（奇点仓等）的固定交互速率上限（L/tick）：两侧原独立常量现值同为 1,000,000，统一单源。 */
     protected static final int DEFAULT_NODE_TRANSFER_RATE = 1_000_000;
 
-    /** 结构件名（字面值两侧一致，单源上提；结构定义本体仍留子类）。 */
-    protected static final String STRUCTURE_PIECE_BASE = "base";
-    protected static final String STRUCTURE_PIECE_STACK = "stack";
-    protected static final String STRUCTURE_PIECE_CAP = "cap";
-
     /** 基材外壳纹理索引（sBlockCasings1:10）：结构注册与贴图回退共用。 */
     protected static final int CASING_INDEX = GTUtility.getCasingTextureIndex(GregTechAPI.sBlockCasings1, 10);
 
@@ -171,8 +166,6 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
     public boolean mOverflowInput = false;
     public int mSetTier = -1;
     private final int[] unitCounts = new int[HubMaterial.channels()
-        .size()];
-    private final int[] mUnitCountsScratch = new int[HubMaterial.channels()
         .size()];
     private long mCachedBaseUnitCapacity = -1L;
     private boolean mHasCompletedStructureCheck = false;
@@ -1438,75 +1431,18 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
         return info.toArray(new String[0]);
     }
 
-    /** tooltip 结构块尺寸（beginStructureBlock 宽/高/深）：蒸汽 9×32×9、蓄水 7×31×7。 */
-    protected abstract int[] tooltipStructureDims();
-
-    /** tooltip 族专属结构信息段：蒸汽侧 4 行 casingExactly、蓄水侧 counts 行（历史差异保留）。 */
-    protected abstract void addFamilyStructureInfo(MultiblockTooltipBuilder tt);
-
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
         MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder();
-        String prefix = "gtsr.tooltip." + guiLangPrefix();
-        int[] dims = tooltipStructureDims();
-        ControllerRevision revision = ControllerRevision.byMeta(getBaseMetaTileEntity().getMetaTileID());
-        if (!ControllerTooltips.addReviewedStructure(tt, mName, revision)) {
-            tt.beginStructureBlock(dims[0], dims[1], dims[2], false)
-                .addController(StatCollector.translateToLocal(prefix + ".ctrl"))
-                .addOtherStructurePart(
-                    StatCollector.translateToLocal(prefix + ".hub_input"),
-                    StatCollector.translateToLocal("gtsr.tooltip.shared.any_casing"),
-                    1)
-                .addOtherStructurePart(
-                    StatCollector.translateToLocal(prefix + ".hub_output"),
-                    StatCollector.translateToLocal("gtsr.tooltip.shared.any_casing"),
-                    1)
-                .addOtherStructurePart(
-                    StatCollector.translateToLocal(prefix + ".storage"),
-                    StatCollector.translateToLocal(prefix + ".storage"),
-                    2)
-                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.hub_array.material_levels"));
-            addFamilyStructureInfo(tt);
-            tt.addStructureHint(prefix + ".height")
-                .addStructureHint("gtsr.tooltip.shared.no_maintenance")
-                .addStructureHint(prefix + ".hint_tier1")
-                .addStructureHint(prefix + ".hint_tier2")
-                .addStructureHint(prefix + ".hint_tier4")
-                .addStructureHint(prefix + ".hint_tier5")
-                .addStructureHint(prefix + ".hint_tier6")
-                .addStructureHint(prefix + ".hint_tier3")
-                .addStructureHint("gtsr.tooltip.shared.hub_singularity_cost")
-                .addStructureHint("gtsr.tooltip.shared.overflow_input_screwdriver")
-                .addStructureHint(prefix + ".hint_status");
-        }
+        ControllerTooltips.addReviewedStructure(tt, controllerRevision());
         return tt.toolTipFinisher();
     }
-
-    // 结构探偏移钩子（探高模板参数化）：蒸汽 4/0/1、蓄水 3/0/0。
-    protected abstract int horizontalOffset();
-
-    protected abstract int verticalOffset();
-
-    protected abstract int depthOffset();
 
     /** 校验前置：把当前挂接的族 hatch 控制器引用置空（重建期间 hatch 回退独立运行）。 */
     protected abstract void detachHatchControllers();
 
     /** 族结构状态复位（计数/族 tier/列表清空）；公共 tier 与堆叠字段由模板先复位。 */
     protected abstract void resetFamilyStructureState();
-
-    /** 事务性探层快照：保存可选堆叠层校验前可被修改的族状态（如外壳计数、族 tier、仓列表长度）。 */
-    protected Object snapshotFamilyStructureState() {
-        return null;
-    }
-
-    /** 事务性探层回滚：仅撤销失败堆叠层新增的族仓引用与计数/tier 变更。 */
-    protected void restoreFamilyStructureState(Object snapshot) {}
-
-    /** CAP 件校验钩子：蒸汽侧校验顶盖件（垂直偏移 -1），蓄水侧无 CAP（默认通过）。 */
-    protected boolean checkCapPiece(List<StructureError> errors) {
-        return true;
-    }
 
     /** 全部族 tier 字段已探得（>0）：蒸汽含 Gear 四轴、蓄水三轴。 */
     protected abstract boolean areTiersComplete();
@@ -1525,8 +1461,6 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
     /** Counts only mechanical casing at hatch/storage replacement positions. */
     protected abstract int getMechanicalCasingCount();
 
-    protected abstract int getMechanicalCasingSlots();
-
     private void resetCommonStructureState() {
         mSetTier = -1;
         mCasingTier = -1;
@@ -1537,50 +1471,11 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
         mCachedBaseUnitCapacity = -1L;
     }
 
-    private boolean probeStackLayers(List<StructureError> errors) {
-        for (int i = 0; i < 30; i++) {
-            int bOffset = 1 + i;
-            int prevCasingTier = mCasingTier;
-            int prevPipeTier = mPipeTier;
-            int prevFrameTier = mFrameTier;
-            int prevInputHatches = mInputHatches.size();
-            int prevOutputHatches = mOutputHatches.size();
-            System.arraycopy(unitCounts, 0, mUnitCountsScratch, 0, unitCounts.length);
-            Object familySnapshot = snapshotFamilyStructureState();
+    protected abstract ControllerRevision controllerRevision();
 
-            if (!checkPiece(STRUCTURE_PIECE_STACK, horizontalOffset(), bOffset, depthOffset(), null)) {
-                if (mInputHatches.size() != prevInputHatches || mOutputHatches.size() != prevOutputHatches) {
-                    return recheckAcceptedLayers(mStackCount, errors);
-                }
-                mCasingTier = prevCasingTier;
-                mPipeTier = prevPipeTier;
-                mFrameTier = prevFrameTier;
-                System.arraycopy(mUnitCountsScratch, 0, unitCounts, 0, unitCounts.length);
-                restoreFamilyStructureState(familySnapshot);
-                mCachedBaseUnitCapacity = -1L;
-                return true;
-            }
-            mStackCount++;
-        }
-        return true;
+    protected final MachineShape machineShape() {
+        return MachineShape.of(controllerRevision());
     }
-
-    private boolean recheckAcceptedLayers(int acceptedLayers, List<StructureError> errors) {
-        // A failed optional layer may already have registered hatches, units and tier state.
-        detachHatchControllers();
-        clearHatches();
-        resetCommonStructureState();
-        resetFamilyStructureState();
-        if (!checkPiece(STRUCTURE_PIECE_BASE, horizontalOffset(), verticalOffset(), depthOffset(), errors))
-            return false;
-        for (int i = 0; i < acceptedLayers; i++) {
-            if (!checkPiece(STRUCTURE_PIECE_STACK, horizontalOffset(), 1 + i, depthOffset(), errors)) return false;
-            mStackCount++;
-        }
-        return true;
-    }
-
-    protected abstract MachineShape machineShape();
 
     protected final void constructShape(MachineShape shape, ItemStack trigger, boolean hintsOnly, int height) {
         String piece = shape.piece(height);
@@ -1647,11 +1542,6 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
         }
     }
 
-    /**
-     * checkMachine 骨架（reset→BASE→探高→CAP→tier 一致→三段互斥→贴图→diff-gated issueTileUpdate）：
-     * 失败分支的复位动作时序逐字保留；piece 序列与 tier 字段集差异经钩子参数化
-     * （蒸汽有 CAP+Gear，蓄水无——O2-A04 施工图 4.1 迁移表末行落地）。
-     */
     @Override
     public void checkMachine(IGregTechTileEntity aBaseMetaTileEntity, ItemStack aStack, List<StructureError> errors) {
         final boolean prevFormed = mMachine;
@@ -1663,24 +1553,12 @@ public abstract class MTEHubArrayBase<T extends MTEHubArrayBase<T>> extends MTEG
         resetCommonStructureState();
         resetFamilyStructureState();
 
-        int requiredCasings;
         MachineShape shape = machineShape();
-        if (shape != null) {
-            if (!checkVariableStructure(shape, errors)) {
-                issueTileUpdateIfStructureChanged(prevFormed, prevSetTier, prevStackCount, prevTotalUnits, false);
-                return;
-            }
-            requiredCasings = minimumCasings(shape, shape.piece(mStackCount), 0);
-        } else {
-            if (!checkPiece(STRUCTURE_PIECE_BASE, horizontalOffset(), verticalOffset(), depthOffset(), errors)
-                || !probeStackLayers(errors)
-                || !require(mStackCount > 0, errors)
-                || !checkCapPiece(errors)) {
-                issueTileUpdateIfStructureChanged(prevFormed, prevSetTier, prevStackCount, prevTotalUnits, false);
-                return;
-            }
-            requiredCasings = minimumCasings(getMechanicalCasingSlots());
+        if (!checkVariableStructure(shape, errors)) {
+            issueTileUpdateIfStructureChanged(prevFormed, prevSetTier, prevStackCount, prevTotalUnits, false);
+            return;
         }
+        int requiredCasings = minimumCasings(shape, shape.piece(mStackCount));
 
         if (!require(getMechanicalCasingCount() >= requiredCasings, errors)) {
             issueTileUpdateIfStructureChanged(prevFormed, prevSetTier, prevStackCount, prevTotalUnits, false);

@@ -20,7 +20,7 @@ const registry = new Map(materials.map(row => [row.id, row.native]));
 const assets = new URL('../src/main/resources/assets/gtsr/machinevisual/reviewed/', import.meta.url);
 const pairs = new URL('../src/main/java/com/miaokatze/gtsr/common/api/enums/ControllerRevision.java', import.meta.url);
 const designs = [...readFileSync(pairs, 'utf8').matchAll(/"([a-z0-9-]+)"\)/g)].map(match => match[1]);
-if (designs.length !== 24) throw Error('Expected 24 registered controller pairs');
+if (designs.length !== 24) throw Error('Expected 24 current controllers');
 
 const out = (name, bytes) => {
     const path = new URL(name, assets);

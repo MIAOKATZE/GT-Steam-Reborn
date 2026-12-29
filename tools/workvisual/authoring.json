@@ -29,11 +29,12 @@
     {"root": "repo", "path": "LICENSE", "role": "root_license_metadata"},
     {"root": "repo", "path": "src/main/resources/LICENSE", "role": "resource_license_metadata"},
     {"root": "repo", "path": "tools/workvisual/assets.py", "role": "deterministic_exporter"},
-    {"root": "repo", "path": "tools/workeffects/export_effects.py", "role": "deterministic_effect_exporter"},
+    {"root": "repo", "path": "tools/workeffects/export_effects.py", "role": "fallback_effect_exporter"},
+    {"root": "repo", "path": "tools/export_reviewed_effects.mjs", "role": "reviewed_effect_exporter"},
     {"root": "repo", "path": "src/main/resources/assets/gtsr/machinevisual/motions.json", "role": "runtime_definition"},
-    {"root": "repo", "path": "src/main/resources/assets/gtsr/workeffects/provenance.json", "role": "effect_provenance"},
-    {"root": "repo", "path": "src/main/java/com/miaokatze/gtsr/common/machine/tcds/MTEThermoChemicalDenseSteamGenerator.java", "role": "original_tcds_twenty_anchor_shape_source"},
-    {"root": "repo", "path": "src/main/java/com/miaokatze/gtsr/common/machine/tcds/TcdsParticleFxClient.java", "role": "tcds_owner_sampling_and_budget_consumer"}
+    {"root": "repo", "path": "src/main/resources/assets/gtsr/workeffects/provenance.json", "role": "fallback_effect_provenance"},
+    {"root": "repo", "path": "src/main/resources/assets/gtsr/machinevisual/reviewed/exhaust.json", "role": "reviewed_exhaust_programs"},
+    {"root": "repo", "path": "src/main/java/com/miaokatze/gtsr/client/workeffects/ReviewedExhaust.java", "role": "reviewed_exhaust_owner_sampling_and_budget_consumer"}
   ],
   "licenseMetadata": {
     "status": "OWNER_REVIEW_REQUIRED",

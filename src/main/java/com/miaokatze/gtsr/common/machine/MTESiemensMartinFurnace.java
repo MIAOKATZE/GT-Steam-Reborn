@@ -6,7 +6,6 @@ package com.miaokatze.gtsr.common.machine;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlock;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
-import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.withRedstoneHatch;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
@@ -116,15 +115,9 @@ public class MTESiemensMartinFurnace extends MTEGTSRMultiBlockBase<MTESiemensMar
         workVisualState.advanced(getBaseMetaTileEntity().getTimer());
     }
 
-    // Only retained mechanical casings on hatch-replaceable positions count toward this minimum.
-    private static final int REPLACEABLE_CASING_POSITIONS = 318;
-    private static final int MIN_MECHANICAL_CASINGS = minimumCasings(REPLACEABLE_CASING_POSITIONS);
     private int mMechanicalCasingCount;
 
     private static final String STRUCTURE_PIECE_MAIN = "main";
-    private static final int HORIZONTAL_OFF_SET = 7;
-    private static final int VERTICAL_OFF_SET = 16;
-    private static final int DEPTH_OFF_SET = 3;
 
     private static final int SUPERHEATED_STEAM_COST = 300;
     private static final int SUPERHEATED_STEAM_COST_OVERHEAT = 3_000;
@@ -145,9 +138,7 @@ public class MTESiemensMartinFurnace extends MTEGTSRMultiBlockBase<MTESiemensMar
     private static final int AIR_COST_PER_TICK = 50;
     private static final int AIR_COST_PER_SECOND = 1_000;
 
-    private static IStructureDefinition<MTESiemensMartinFurnace> legacyDefinition;
     private static IStructureDefinition<MTESiemensMartinFurnace> currentDefinition;
-    private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
 
     public double mFurnaceTemperature = 0.0d;
     private final List<MTEHatchCustomFluidBase> mPressureSteamInputs = new ArrayList<>();
@@ -369,17 +360,12 @@ public class MTESiemensMartinFurnace extends MTEGTSRMultiBlockBase<MTESiemensMar
     }
 
     private MachineShape machineShape() {
-        return ControllerRevision.isNew(mName) ? MachineShape.of(ControllerRevision.SIEMENS_MARTIN_FURNACE) : null;
+        return MachineShape.of(ControllerRevision.SIEMENS_MARTIN_FURNACE);
     }
 
     @Override
     public IStructureDefinition<MTESiemensMartinFurnace> getStructureDefinition() {
-        MachineShape shape = machineShape();
-        if (shape == null) {
-            if (legacyDefinition == null) legacyDefinition = createStructureDefinition(null);
-            return legacyDefinition;
-        }
-        if (currentDefinition == null) currentDefinition = createStructureDefinition(shape);
+        if (currentDefinition == null) currentDefinition = createStructureDefinition(machineShape());
         return currentDefinition;
     }
 
@@ -388,71 +374,7 @@ public class MTESiemensMartinFurnace extends MTEGTSRMultiBlockBase<MTESiemensMar
 
         StructureDefinition.Builder<MTESiemensMartinFurnace> builder = StructureDefinition
             .<MTESiemensMartinFurnace>builder();
-        if (shape != null) {
-            shape.addTo(builder);
-        } else {
-            builder.addShape(
-                STRUCTURE_PIECE_MAIN,
-                transpose(
-                    new String[][] {
-                        { "              ", "              ", "              ", "      BBBG    ", "     B   BG   ",
-                            "    B     B   ", "    B     B   ", "    B     B   ", "     B   BG   ", "      BBBG    ",
-                            "              ", "              " },
-                        { "              ", "              ", "              ", "      BBBG    ", "     BGGGBG   ",
-                            "    BGGGGGB   ", "    BGGGGGB   ", "    BGGGGGB   ", "     BGGGBG   ", "      BBBG    ",
-                            "              ", "              " },
-                        { "              ", "              ", "              ", "      BBBG    ", "     B   BG   ",
-                            "    B     B   ", "    B     B   ", "    B     B   ", "     B   BG   ", "      BBBG    ",
-                            "              ", "              " },
-                        { "              ", "              ", "              ", "      BBBG    ", "     B   BG   ",
-                            "    B     B   ", "    B     B   ", "    B     B   ", "     B   BG   ", "      BBBG    ",
-                            "              ", "              " },
-                        { "              ", "              ", "              ", "      BBBG    ", "     B   BG   ",
-                            "    B     B   ", "    B     B   ", "    B     B   ", "     B   BG   ", "      BBBG    ",
-                            "              ", "              " },
-                        { "              ", "              ", "              ", "      BBBG    ", "     B   BG   ",
-                            "    B     B   ", "    B     B   ", "    B     B   ", "     B   BG   ", "      BBBG    ",
-                            "              ", "              " },
-                        { "              ", "              ", "              ", "      BBBG    ", "     B   BG   ",
-                            "    B     B   ", "    B     B   ", "    B     B   ", "     B   BG   ", "      BBBG    ",
-                            "              ", "              " },
-                        { " GFG          ", " F F          ", "F   F         ", "F   F BBBG    ", "F   FB   BG   ",
-                            "F   B     B   ", "F   B     B   ", "F   B     B   ", "F   FB   BG   ", "F   F BBBG    ",
-                            " F F          ", " GFG          " },
-                        { " GFG          ", " FGF          ", "FGGGF         ", "FGGGF BBBG    ", "FGGGFB   BG   ",
-                            "FGGGB     B   ", "FGGGB     B   ", "FGGGB     B   ", "FGGGFB   BG   ", "FGGGF BBBG    ",
-                            " FGF          ", " GFG          " },
-                        { " GFG          ", " F F          ", "F   F         ", "F   F BBBG    ", "F   FB   BG   ",
-                            "F   B     B   ", "F   B     B   ", "F   B     B   ", "F   FB   BG   ", "F   F BBBG    ",
-                            " F F          ", " GFG          " },
-                        { " GFG          ", " F F          ", "F   F         ", "F   F BBBG    ", "F   FB   BG   ",
-                            "F   B     B   ", "F   B     B   ", "F   B     B   ", "F   FB   BG   ", "F   F BBBG    ",
-                            " F F          ", " GFG          " },
-                        { " GFG          ", " F F          ", "F   F         ", "F   F BBBG    ", "F   FB   BG   ",
-                            "F   B     B   ", "F   C     B   ", "F   B     B   ", "F   FB   BG   ", "F   F BBBG    ",
-                            " F F          ", " GFG          " },
-                        { " GFG          ", " F F          ", "F   F         ", "F   F BBBG    ", "F   FB   BG   ",
-                            "F   B     B   ", "F   C     B   ", "F   B     B   ", "F   FB   BG   ", "F   F BBBG    ",
-                            " F F          ", " GFG          " },
-                        { " GFG          ", " F F          ", "F   F         ", "F   F BBBG    ", "F   FB   BG   ",
-                            "F   B     B   ", "F   C     B   ", "F   B     B   ", "F   FB   BG   ", "F   F BBBG    ",
-                            " F F          ", " GFG          " },
-                        { " GFG          ", " F F          ", "F   F         ", "F   F BBBG    ", "F   FB   BGF  ",
-                            "F   B     BFF ", "F   C     BFFF", "F   B     BFF ", "F   FB   BGF  ", "F   F BBBG    ",
-                            " F F          ", " GFG          " },
-                        { " GFG          ", " F F          ", "F   F     BBB ", "F   F BBBGBBB ", "F   FB   BBFB ",
-                            "F   B     BFF ", "F   C     CCFF", "F   B     BFF ", "F   FB   BGF  ", "F   F BBBG    ",
-                            " F F          ", " GFG          " },
-                        { " GFG          ", " F F      BBB ", "F   F     BCB ", "F   F B~BGBCB ", "F   FB   BDCD ",
-                            "F   B     BCF ", "F   C     CCFF", "F   B     BFF ", "F   FB   BGF  ", "F   F BBBG    ",
-                            " F F          ", " GFG          " },
-                        { " GFG          ", " F F      BBB ", "F   F BBB BCB ", "F   F BBBGBCB ", "F   FB   BDCD ",
-                            "F   B     BCF ", "F   B     CCFF", "F   B     BFF ", "F   FB   BGF  ", "F   F BBBG    ",
-                            " F F          ", " GFG          " },
-                        { " GEG          ", " EEE  BBB BBB ", "EEEEE BBB BBB ", "EEEEE EEEGBBB ", "EEEEEEEEEEDED ",
-                            "EEEEEEEEEEEEE ", "EEEEEEEEEEEEEE", "EEEEEEEEEEEEE ", "EEEEEEEEEEGE  ", "EEEEE EEEG    ",
-                            " EEE          ", " GEG          " } }));
-        }
+        shape.addTo(builder);
         return builder.addElement('~', onElementPass(x -> {}, ofBlock(GregTechAPI.sBlockCasings2, 0)))
             .addElement(
                 'B',
@@ -476,16 +398,11 @@ public class MTESiemensMartinFurnace extends MTEGTSRMultiBlockBase<MTESiemensMar
                             .hint(1)
                             .build(),
                         onElementPass(t -> t.mMechanicalCasingCount++, ofBlock(GregTechAPI.sBlockCasings2, 0)))))
-            .addElement('C', ofBlock(GregTechAPI.sBlockCasings2, 13))
-            .addElement('D', ofBlock(GregTechAPI.sBlockCasings2, 3))
-            .addElement('E', FireboxEffects.element(ofBlock(GregTechAPI.sBlockCasings3, 14)))
-            .addElement('F', ofBlock(GregTechAPI.sBlockCasings4, 15))
-            .addElement('G', ofBlock(GregTechAPI.sBlockFrames, Materials.Steel.mMetaItemSubID))
             .build();
     }
 
     private Offsets mainOffsets() {
-        return machineShape() != null ? machineShape().offsets(STRUCTURE_PIECE_MAIN) : LEGACY_OFFSETS;
+        return machineShape().offsets(STRUCTURE_PIECE_MAIN);
     }
 
     @Override
@@ -520,7 +437,7 @@ public class MTESiemensMartinFurnace extends MTEGTSRMultiBlockBase<MTESiemensMar
         if (!checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors)) {
             return;
         }
-        int requiredCasings = minimumCasings(machineShape(), STRUCTURE_PIECE_MAIN, MIN_MECHANICAL_CASINGS);
+        int requiredCasings = minimumCasings(machineShape(), STRUCTURE_PIECE_MAIN);
         if (mMechanicalCasingCount < requiredCasings) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
@@ -1111,55 +1028,7 @@ public class MTESiemensMartinFurnace extends MTEGTSRMultiBlockBase<MTESiemensMar
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
         MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder();
-        if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.SIEMENS_MARTIN_FURNACE)) {
-            tt.beginStructureBlock(14, 19, 12, false)
-                .addCasingInfoMin(
-                    StatCollector.translateToLocal("gtsr.tooltip.shared.mechanical_casing"),
-                    MIN_MECHANICAL_CASINGS,
-                    false)
-                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.structure.SiemensMartinFurnace.hatches"))
-                .addController(StatCollector.translateToLocal("gtsr.tooltip.siemens_martin.ctrl"))
-                .addOtherStructurePart(
-                    StatCollector.translateToLocal("gtsr.tooltip.siemens_martin.steam_input_hatch"),
-                    StatCollector.translateToLocal("gtsr.tooltip.siemens_martin.steam_input"),
-                    1)
-                .addInputBus(StatCollector.translateToLocal("gtsr.tooltip.siemens_martin.input_bus"), 1)
-                .addOutputBus(StatCollector.translateToLocal("gtsr.tooltip.siemens_martin.output_bus"), 1)
-                .addStructureInfo("")
-                .addStructureInfo(
-                    EnumChatFormatting.DARK_PURPLE + StatCollector.translateToLocal("gtsr.tooltip.shared.steel_only"))
-                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.steel_casing"), 318, false)
-                .addCasingInfoExactly(
-                    StatCollector.translateToLocal("gtsr.tooltip.shared.steel_pipe_casing"),
-                    20,
-                    false)
-                .addCasingInfoExactly(
-                    StatCollector.translateToLocal("gtsr.tooltip.shared.steel_gear_box_casing"),
-                    6,
-                    false)
-                .addCasingInfoExactly(
-                    StatCollector.translateToLocal("gtsr.tooltip.shared.steel_firebox_casing"),
-                    91,
-                    false)
-                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.firebricks"), 238, false)
-                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.steel_frame_box"), 167, false)
-                .addStructureInfo(
-                    EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.tooltip.shared.parallel")
-                        + ": "
-                        + EnumChatFormatting.GOLD
-                        + BASE_PARALLEL
-                        + EnumChatFormatting.GRAY
-                        + " (100%)"
-                        + EnumChatFormatting.GOLD
-                        + " / "
-                        + MAX_PARALLEL
-                        + EnumChatFormatting.GRAY
-                        + " (200%)")
-                .addStructureHint("gtsr.tooltip.shared.no_maintenance")
-                .addStructureHint("gtsr.tooltip.siemens_martin.hint_temp")
-                .addStructureHint("gtsr.tooltip.siemens_martin.hint_interrupt")
-                .addStructureHint("gtsr.tooltip.siemens_martin.steam_note");
-        }
+        ControllerTooltips.addReviewedStructure(tt, ControllerRevision.SIEMENS_MARTIN_FURNACE);
         return tt.toolTipFinisher();
     }
 }

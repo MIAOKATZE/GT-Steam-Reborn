@@ -16,7 +16,6 @@ import net.minecraft.world.World;
 import com.gtnewhorizon.structurelib.alignment.enumerable.ExtendedFacing;
 import com.gtnewhorizon.structurelib.util.Vec3Impl;
 import com.miaokatze.gtsr.client.machinevisual.MachineVisualClient;
-import com.miaokatze.gtsr.common.machine.tcds.TcdsParticleFx;
 import com.miaokatze.gtsr.common.workeffects.WorkEffectDefinition.Cell;
 import com.miaokatze.gtsr.common.workeffects.WorkEffectDefinition.Emitter;
 
@@ -145,7 +144,6 @@ public final class CloudParticleQueue {
         if (event.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getMinecraft();
         World world = mc.theWorld;
-        TcdsParticleFx.retainLiveWorld(world);
         clientTicks++;
         if (world == null || world != requestWorld
             || mc.isGamePaused()

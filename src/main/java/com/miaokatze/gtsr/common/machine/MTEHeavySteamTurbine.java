@@ -84,10 +84,6 @@ import tectech.thing.metaTileEntity.hatch.MTEHatchDynamoMulti;
 public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTurbine>
     implements IConstructable, ISurvivalConstructable, MachineVisualHost, IGTSRHatchCasingProvider {
 
-    public static final int HORIZONTAL_OFF_SET = 2;
-    public static final int VERTICAL_OFF_SET = 7;
-    public static final int DEPTH_OFF_SET = 1;
-    private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
     public int mMaterialTier = -1;
     public int mGlassTier = -1;
     private final List<MTEHatchDynamoMulti> multiDynamos = new ArrayList<>();
@@ -291,12 +287,11 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
     }
 
     private MachineShape machineShape() {
-        return ControllerRevision.isNew(mName) ? MachineShape.of(ControllerRevision.HEAVY_STEAM_TURBINE) : null;
+        return MachineShape.of(ControllerRevision.HEAVY_STEAM_TURBINE);
     }
 
     private Offsets mainOffsets() {
-        MachineShape shape = machineShape();
-        return shape != null ? shape.offsets("main") : LEGACY_OFFSETS;
+        return machineShape().offsets("main");
     }
 
     @Override
@@ -332,7 +327,7 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
         Offsets offsets = mainOffsets();
         if (!checkPiece("main", offsets.a(), offsets.b(), offsets.c(), errors)) return;
         MachineShape shape = machineShape();
-        if (mMaterialTier < 1 || (shape != null && !shape.matchesGlass(mMaterialTier, mGlassTier))
+        if (mMaterialTier < 1 || !shape.matchesGlass(mMaterialTier, mGlassTier)
             || (pressureInputs.isEmpty() && mInputHatches.isEmpty()
                 && PipelessSteamSupport.count(this) == 0
                 && !GTSRHatchFluidAccess.hasWorkingFluidDualInput(mDualInputHatches))
@@ -812,16 +807,7 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
         MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder();
-        if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.HEAVY_STEAM_TURBINE)) {
-            tt.beginStructureBlock(12, 10, 8, false)
-                .addStructureInfo(StatCollector.translateToLocal("gtsr.structurelib.heavy_steam_material_levels"))
-                .addController(StatCollector.translateToLocal("gtsr.tooltip.heavy_turbine.controller"))
-                .addInputHatch(StatCollector.translateToLocal("gtsr.tooltip.heavy_turbine.ports"), 1)
-                .addOutputHatch(StatCollector.translateToLocal("gtsr.tooltip.heavy_turbine.ports"), 1)
-                .addDynamoHatch(StatCollector.translateToLocal("gtsr.tooltip.heavy_turbine.ports"), 1)
-                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.heavy_turbine.structure_material"))
-                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.heavy_turbine.structure_required"));
-        }
+        ControllerTooltips.addReviewedStructure(tt, ControllerRevision.HEAVY_STEAM_TURBINE);
         return tt.toolTipFinisher();
     }
 
@@ -829,7 +815,7 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
 
     @Override
     public boolean hasReviewedRotor() {
-        return ControllerRevision.isNew(mName);
+        return true;
     }
 
     @Override
@@ -840,19 +826,19 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
     @Override
     public void writeToStream(io.netty.buffer.ByteBuf buffer) {
         super.writeToStream(buffer);
-        if (hasReviewedRotor()) buffer.writeBoolean(stopAllRendering);
+        buffer.writeBoolean(stopAllRendering);
     }
 
     @Override
     public void readFromStream(io.netty.buffer.ByteBuf buffer) {
         super.readFromStream(buffer);
-        if (hasReviewedRotor()) stopAllRendering = buffer.readBoolean();
+        stopAllRendering = buffer.readBoolean();
     }
 
     @Override
     public void onScrewdriverRightClick(ForgeDirection side, net.minecraft.entity.player.EntityPlayer aPlayer, float aX,
         float aY, float aZ, ItemStack aTool) {
-        if (hasReviewedRotor() && aPlayer.isSneaking()) {
+        if (aPlayer.isSneaking()) {
             if (!aPlayer.worldObj.isRemote) {
                 stopAllRendering = !stopAllRendering;
                 GTUtility
@@ -868,7 +854,7 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
     @Override
     public void saveNBTData(NBTTagCompound nbt) {
         super.saveNBTData(nbt);
-        if (hasReviewedRotor()) nbt.setBoolean("stopAllRendering", stopAllRendering);
+        nbt.setBoolean("stopAllRendering", stopAllRendering);
         nbt.setInteger("energyCredit", energyCredit);
         nbt.setTag("steamFuelAccount", steamAccount.save());
         nbt.setInteger("paidSteam", paidSteam);
@@ -885,7 +871,7 @@ public class MTEHeavySteamTurbine extends MTEGTSRMultiBlockBase<MTEHeavySteamTur
     @Override
     public void loadNBTData(NBTTagCompound nbt) {
         super.loadNBTData(nbt);
-        if (hasReviewedRotor()) stopAllRendering = nbt.getBoolean("stopAllRendering");
+        stopAllRendering = nbt.getBoolean("stopAllRendering");
         energyCredit = nbt.getInteger("energyCredit");
         steamAccount.load(nbt.getCompoundTag("steamFuelAccount"));
         paidSteam = nbt.getInteger("paidSteam");

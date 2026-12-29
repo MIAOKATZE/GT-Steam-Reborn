@@ -52,7 +52,6 @@ import gtneioreplugin.plugin.item.ItemDimensionDisplay;
 /** GT .277 with real controllers, NBT, input hatches and a deterministic one-ore pool. */
 public final class AggregatorNativeRegression {
 
-    private static final short[] CONTROLLERS = { 14802, 14812 };
     private static final String STEAM = "steam";
     private static final String DENSE = "densesteam";
     private static final String DENSE_HOT = "densesuperheatedsteam";
@@ -60,6 +59,8 @@ public final class AggregatorNativeRegression {
     private static final String UU = "ic2uumatter";
     private static final int[] SLOTS = { 1, 2, 3, 4, 25 };
     private static final int[] COSTS = { 1, 2, 4, 7, 301 };
+    private static final int[] TIER_DRAWS = { 1, 2, 4, 8, 16 };
+    private static final int[] TIER_COSTS = { 1, 4, 16, 64, 128 };
 
     private static Method nativeTick;
     private static GTMockWorld world;
@@ -98,36 +99,38 @@ public final class AggregatorNativeRegression {
             .getCodeSource().getLocation());
 
         List<String> failures = new ArrayList<>();
-        for (short id : CONTROLLERS) {
-            scenario(failures, id + " tiered material channel", () -> materials(id));
-            scenario(failures, id + " required module and single tick recovery", () -> fallback(id));
-            for (int i = 0; i < SLOTS.length; i++) {
-                int slots = SLOTS[i];
-                int cost = COSTS[i];
-                for (String steam : List.of(STEAM, DENSE)) {
-                    for (boolean directional : new boolean[] { false, true }) {
-                        scenario(failures, id + " " + steam + " slots=" + slots + " directional=" + directional,
-                            () -> exactCycle(id, slots, cost, steam, directional, 1));
-                    }
-                }
-            }
-            for (int level = 2; level <= 5; level++) {
-                int tier = level;
+        ControllerRevision revision = ControllerRevision.SINGULARITY_CRUST_STEAM_BORER;
+        require(GregTechAPI.METATILEENTITIES[revision.oldId()] == null, "retired controller ID remains vacant");
+        short id = (short) revision.newId();
+        require(id == 14812, "default aggregator ID");
+        scenario(failures, id + " tiered material channel", () -> materials(id));
+        scenario(failures, id + " required module and single tick recovery", () -> fallback(id));
+        for (int i = 0; i < SLOTS.length; i++) {
+            int slots = SLOTS[i];
+            int cost = COSTS[i];
+            for (String steam : List.of(STEAM, DENSE)) {
                 for (boolean directional : new boolean[] { false, true }) {
-                    scenario(failures, id + " tier=" + tier + " directional=" + directional,
-                        () -> exactCycle(id, 4, 7, DENSE, directional, tier));
+                    scenario(failures, id + " " + steam + " slots=" + slots + " directional=" + directional,
+                        () -> exactCycle(id, slots, cost, steam, directional, 1));
                 }
             }
-            scenario(failures, id + " busy slot edits and native NBT reload", () -> reloadActive(id));
-            scenario(failures, id + " restored balances and pending output", () -> restoredBalances(id));
-            scenario(failures, id + " full bus and paid ore balance", () -> fullBus(id));
-            scenario(failures, id + " output admission receipt and reload", () -> outputRace(id));
-            scenario(failures, id + " insufficient supply on first and final ticks", () -> refuseBeforeDebit(id));
-            scenario(failures, id + " short real steam or UU receipt", () -> refuseReceipt(id));
-            scenario(failures, id + " decimal UU remainder over full cycle", () -> decimalUU(id));
-            scenario(failures, id + " native fluid integer boundary", () -> oversizedBill(id));
-            scenario(failures, id + " cross-dimension weighted ore and exclusions", () -> weightedDraws(id));
         }
+        for (int level = 2; level <= 5; level++) {
+            int tier = level;
+            for (boolean directional : new boolean[] { false, true }) {
+                scenario(failures, id + " tier=" + tier + " directional=" + directional,
+                    () -> exactCycle(id, 4, 7, DENSE, directional, tier));
+            }
+        }
+        scenario(failures, id + " busy slot edits and native NBT reload", () -> reloadActive(id));
+        scenario(failures, id + " restored balances and pending output", () -> restoredBalances(id));
+        scenario(failures, id + " full bus and paid ore balance", () -> fullBus(id));
+        scenario(failures, id + " output admission receipt and reload", () -> outputRace(id));
+        scenario(failures, id + " insufficient supply on first and final ticks", () -> refuseBeforeDebit(id));
+        scenario(failures, id + " short real steam or UU receipt", () -> refuseReceipt(id));
+        scenario(failures, id + " decimal UU remainder over full cycle", () -> decimalUU(id));
+        scenario(failures, id + " native fluid integer boundary", () -> oversizedBill(id));
+        scenario(failures, id + " cross-dimension weighted ore and exclusions", () -> weightedDraws(id));
         if (!failures.isEmpty()) throw new AssertionError("Failed scenarios: " + failures);
     }
 
@@ -180,8 +183,9 @@ public final class AggregatorNativeRegression {
 
     private static void fallback(short id) throws Exception {
         Rig rig = new Rig(id, null);
-        rig.addFluid(DENSE, 24);
-        require(!rig.machine.checkProcessing().wasSuccessful() && rig.amount(DENSE) == 24, "no free default dimension");
+        int oneTick = 12 * TIER_COSTS[1];
+        rig.addFluid(DENSE, oneTick);
+        require(!rig.machine.checkProcessing().wasSuccessful() && rig.amount(DENSE) == oneTick, "no free default dimension");
         rig.machine.mTier = 2;
         rig.slots(1, overworld);
         rig.start(100);
@@ -189,7 +193,7 @@ public final class AggregatorNativeRegression {
         require(rig.amount(DENSE) == 0, "debit only one tick under supply pressure");
         Rig restored = new Rig(id, rig.save());
         restored.machine.mTier = 5;
-        restored.addFluid(DENSE, 24);
+        restored.addFluid(DENSE, oneTick);
         restored.tick(1);
         require(restored.machine.mProgresstime == 2 && restored.amount(DENSE) == 0
             && restored.machine.getProductionTier() == 2, "reload preserves unpaid ticks and original material");
@@ -200,12 +204,13 @@ public final class AggregatorNativeRegression {
     private static void exactCycle(short id, int slots, int cost, String steam, boolean directional, int tier) throws Exception {
         Rig rig = new Rig(id, null);
         rig.machine.mTier = tier;
-        int factor = new int[] { 1, 2, 4, 8, 16 }[tier - 1];
+        int draws = slots * TIER_DRAWS[tier - 1];
+        int bill = cost * TIER_COSTS[tier - 1];
         rig.slots(slots, overworld);
         if (directional) rig.aim(Items.coal);
         if (slots == 0) rig.machine.setInventorySlotContents(1, new ItemStack(Items.stick));
-        double uuRate = directional ? 5 * cost * factor : 0;
-        int steamMultiplier = factor * cost * (directional ? 15 : 1);
+        double uuRate = directional ? 5 * bill : 0;
+        int steamMultiplier = bill * (directional ? 15 : 1);
         boolean dense = steam.equals(DENSE);
         int duration = dense ? 100 : 400;
         int perTick = (dense ? 12 : 1200) * steamMultiplier;
@@ -215,7 +220,7 @@ public final class AggregatorNativeRegression {
         if (dense) rig.addFluid("supercriticalsteam", 10_000);
         rig.start(duration);
         require(rig.machine.getActiveDense() == dense, "selected steam kind");
-        require(rig.machine.getDimensionOutputMultiplier() == slots * factor, "occupied slots determine output multiplier");
+        require(rig.machine.getDimensionOutputMultiplier() == draws, "occupied slots determine output multiplier");
         require(rig.machine.getDimensionIncreasePercent() == (cost - 1) * 100, "dimension cost percent");
         require(rig.machine.getSteamMultiplier() == steamMultiplier && rig.machine.getUUMultiplier() == uuRate,
             "server steam and UU display rates");
@@ -236,9 +241,9 @@ public final class AggregatorNativeRegression {
             "last running tick and full cycle charged exactly");
         require(rig.amount(UU) == 100, "exact UU debit; ordinary mode leaves UU untouched");
         require(!dense || rig.amount("supercriticalsteam") == 10_000, "supplied ordinary steam left untouched");
-        int oreCount = (int) (2.5 * slots * factor);
+        int oreCount = (int) (2.5 * draws);
         require(rig.output.count(Items.coal) == oreCount && rig.output.deliveries == oreCount, "one native delivery per draw");
-        require(rig.save().getDouble("oreAccumulator") == 2.5 * slots * factor - oreCount, "fractional ore balance");
+        require(rig.save().getDouble("oreAccumulator") == 2.5 * draws - oreCount, "fractional ore balance");
     }
 
     private static void reloadActive(short id) throws Exception {
@@ -549,7 +554,7 @@ public final class AggregatorNativeRegression {
             machine = (MTECrustMatterAggregator) tile.getMetaTileEntity();
             require(tile.getMetaTileID() == id && machine.getClass() == MTECrustMatterAggregator.class
                 && GregTechAPI.METATILEENTITIES[id].getClass() == machine.getClass()
-                && ControllerRevision.isNew(machine.getMetaName()) == (id == 14812), "native controller identity " + id);
+                && ControllerRevision.isNew(machine.getMetaName()), "native controller identity " + id);
             machine.mMachine = true;
             machine.mWrench = machine.mScrewdriver = machine.mSoftMallet = machine.mHardHammer = true;
             machine.mSolderingTool = machine.mCrowbar = true;
@@ -688,7 +693,7 @@ public final class AggregatorNativeRegression {
         }
     }
 
-    /** Register only this controller pair because other loaders require their runtime mixins. */
+    /** Register only this controller because other loaders require their runtime mixins. */
     private static void registerAggregator() throws Exception {
         Class<?> factory = Class.forName(MachineLoader.class.getName() + "$ControllerFactory");
         var register = MachineLoader.class.getDeclaredMethod("registerController", ControllerRevision.class,

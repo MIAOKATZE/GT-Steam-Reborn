@@ -161,7 +161,7 @@ public final class ThermalMachineBalanceContract {
         Object binding = Proxy.newProxyInstance(factory.getClassLoader(), new Class<?>[] { factory },
             (proxy, invocation, args) -> constructor.newInstance(args));
         method.invoke(null, revision, name, machine.getSimpleName(), binding);
-        require(GregTechAPI.METATILEENTITIES[revision.oldId()].getClass() == machine, "old controller registered");
+        require(GregTechAPI.METATILEENTITIES[revision.oldId()] == null, "retired controller ID remains vacant");
         require(GregTechAPI.METATILEENTITIES[revision.newId()].getClass() == machine, "new controller registered");
     }
 
@@ -191,21 +191,20 @@ public final class ThermalMachineBalanceContract {
         ControllerRevision revision = ControllerRevision.VEIN_STEAM_PYROLYZER;
         Method finish = MTEVeinSteamPyrolyzer.class.getDeclaredMethod("outputAfterRecipe");
         finish.setAccessible(true);
-        for (int id : new int[] { revision.oldId(), revision.newId() }) {
-            for (int rank = 1; rank <= VEIN_CAPS.length; rank++) {
-                int cap = VEIN_CAPS[rank - 1];
-                refill(id, rank, cap - VEIN_REFILLS[rank - 1] - 1, cap - 1, chunk, put, storage, amount, vein, finish);
-                refill(id, rank, cap - 1, cap, chunk, put, storage, amount, vein, finish);
-                refill(id, rank, cap, cap, chunk, put, storage, amount, vein, finish);
-            }
-            refill(id, 1, 9_999, 9_999, chunk, put, storage, amount, vein, finish);
-            refill(id, 1, 10_001, 10_001, chunk, put, storage, amount, vein, finish);
-            refill(id, 1, 12_000, 12_000, chunk, put, storage, amount, vein, finish);
-            refill(id, 1, 20_000, 20_000, chunk, put, storage, amount, vein, finish);
-            refill(id, 1, 20_001, 20_000, chunk, put, storage, amount, vein, finish);
-            refill(id, 6, 19_990, 20_000, chunk, put, storage, amount, vein, finish);
-            System.out.printf("RESULT pyrolyzer id=%d caps=500,2000,3000,6000,12000,20000 cycles=24%n", id);
+        int id = revision.newId();
+        for (int rank = 1; rank <= VEIN_CAPS.length; rank++) {
+            int cap = VEIN_CAPS[rank - 1];
+            refill(id, rank, cap - VEIN_REFILLS[rank - 1] - 1, cap - 1, chunk, put, storage, amount, vein, finish);
+            refill(id, rank, cap - 1, cap, chunk, put, storage, amount, vein, finish);
+            refill(id, rank, cap, cap, chunk, put, storage, amount, vein, finish);
         }
+        refill(id, 1, 9_999, 9_999, chunk, put, storage, amount, vein, finish);
+        refill(id, 1, 10_001, 10_001, chunk, put, storage, amount, vein, finish);
+        refill(id, 1, 12_000, 12_000, chunk, put, storage, amount, vein, finish);
+        refill(id, 1, 20_000, 20_000, chunk, put, storage, amount, vein, finish);
+        refill(id, 1, 20_001, 20_000, chunk, put, storage, amount, vein, finish);
+        refill(id, 6, 19_990, 20_000, chunk, put, storage, amount, vein, finish);
+        System.out.printf("RESULT pyrolyzer id=%d caps=500,2000,3000,6000,12000,20000 cycles=24%n", id);
     }
 
     private static void refill(int id, int rank, int before, int after, Constructor<?> chunk, Method put, Object storage,
@@ -295,36 +294,35 @@ public final class ThermalMachineBalanceContract {
         finish.setAccessible(true);
         var fluids = MTEMultiBlockBase.class.getDeclaredField("mOutputFluids");
         fluids.setAccessible(true);
-        for (int id : new int[] { revision.oldId(), revision.newId() }) {
-            for (AirSource source : sources) {
-                for (int rank = 1; rank <= AIR_YIELDS.length; rank++) {
-                    var machine = controller(MTEAirCompressor.class, id, new AirWorld(source));
-                    machine.mSetTier = rank;
-                    var steam = addSteam(machine, 1_000_000);
-                    var output = addOutput(machine);
-                    int cycles = TEST_TICKS / AIR_TICKS[rank - 1];
-                    int steamBefore = steam.getFluidAmount();
-                    for (int cycle = 0; cycle < cycles; cycle++) {
-                        require(machine.checkProcessing().wasSuccessful(), "air starts with steam and output space");
-                        var planned = (FluidStack[]) fluids.get(machine);
-                        require(planned[0].getFluid() == source.gas && planned[0].amount == AIR_YIELDS[rank - 1],
-                            "source yield id=" + id + " rank=" + rank + " gas=" + source.gas.getName());
-                        require(machine.mMaxProgresstime == AIR_TICKS[rank - 1] && machine.lEUt == -AIR_STEAM[rank - 1],
-                            "air cycle duration and steam rate");
-                        machine.mEfficiency = 10_000;
-                        paySteamCycle(machine);
-                        finish.invoke(machine, (Object) planned);
-                    }
-                    require(steamBefore - steam.getFluidAmount() == TEST_TICKS * AIR_STEAM[rank - 1],
-                        "native steam consumed over same elapsed ticks");
-                    require(output.getFluidAmount() == cycles * AIR_YIELDS[rank - 1],
-                        "native output quantity over same elapsed ticks");
+        int id = revision.newId();
+        for (AirSource source : sources) {
+            for (int rank = 1; rank <= AIR_YIELDS.length; rank++) {
+                var machine = controller(MTEAirCompressor.class, id, new AirWorld(source));
+                machine.mSetTier = rank;
+                var steam = addSteam(machine, 1_000_000);
+                var output = addOutput(machine);
+                int cycles = TEST_TICKS / AIR_TICKS[rank - 1];
+                int steamBefore = steam.getFluidAmount();
+                for (int cycle = 0; cycle < cycles; cycle++) {
+                    require(machine.checkProcessing().wasSuccessful(), "air starts with steam and output space");
+                    var planned = (FluidStack[]) fluids.get(machine);
+                    require(planned[0].getFluid() == source.gas && planned[0].amount == AIR_YIELDS[rank - 1],
+                        "source yield id=" + id + " rank=" + rank + " gas=" + source.gas.getName());
+                    require(machine.mMaxProgresstime == AIR_TICKS[rank - 1] && machine.lEUt == -AIR_STEAM[rank - 1],
+                        "air cycle duration and steam rate");
+                    machine.mEfficiency = 10_000;
+                    paySteamCycle(machine);
+                    finish.invoke(machine, (Object) planned);
                 }
-                System.out.printf("RESULT air id=%d source=%s cycles tested over %d ticks at all six ranks%n",
-                    id, source.gas.getName(), TEST_TICKS);
+                require(steamBefore - steam.getFluidAmount() == TEST_TICKS * AIR_STEAM[rank - 1],
+                    "native steam consumed over same elapsed ticks");
+                require(output.getFluidAmount() == cycles * AIR_YIELDS[rank - 1],
+                    "native output quantity over same elapsed ticks");
             }
-            verifyAirBacklog(id, sources.get(0));
+            System.out.printf("RESULT air id=%d source=%s cycles tested over %d ticks at all six ranks%n",
+                id, source.gas.getName(), TEST_TICKS);
         }
+        verifyAirBacklog(id, sources.get(0));
     }
 
     private static void paySteamCycle(MTESteamMultiBlockBase<?> machine) {
@@ -408,20 +406,19 @@ public final class ThermalMachineBalanceContract {
         GTRecipeBuilder.builder().fluidInputs(new FluidStack(liquid, 1))
             .metadata(GTRecipeConstants.FUEL_VALUE, 450).addTo(RecipeMaps.dieselFuels);
         ControllerRevision revision = ControllerRevision.TCDS_CONTROLLER;
-        for (int id : new int[] { revision.oldId(), revision.newId() }) {
-            combust(id, gas, liquid, 100, 100, 0, 2_000, 70_000, 438);
-            combust(id, gas, liquid, 100, 0, 100, 2_000, 90_000, 563);
-            combust(id, gas, liquid, 100, 100, 100, 4_000, 160_000, 1_000);
-            combust(id, gas, liquid, 100, 37, 11, 960, 35_800, 224);
-            combust(id, gas, liquid, 1, 1, 0, 19, 0, 0);
-            combust(id, gas, liquid, 1, 1, 0, 20, 700, 4);
-            combustWithLargeAirBill(id, gas, false);
-            combustWithLargeAirBill(id, gas, true);
-            System.out.printf("RESULT TCDS id=%d gas=2000L oil=2000L dual=4000L reduced=960L boundary=19/20L%n",
-                id);
-            System.out.printf("RESULT TCDS id=%d large-bill short=2147483659L exact=2147483660L terminal=2147483660L%n",
-                id);
-        }
+        int id = revision.newId();
+        combust(id, gas, liquid, 100, 100, 0, 2_000, 70_000, 438);
+        combust(id, gas, liquid, 100, 0, 100, 2_000, 90_000, 563);
+        combust(id, gas, liquid, 100, 100, 100, 4_000, 160_000, 1_000);
+        combust(id, gas, liquid, 100, 37, 11, 960, 35_800, 224);
+        combust(id, gas, liquid, 1, 1, 0, 19, 0, 0);
+        combust(id, gas, liquid, 1, 1, 0, 20, 700, 4);
+        combustWithLargeAirBill(id, gas, false);
+        combustWithLargeAirBill(id, gas, true);
+        System.out.printf("RESULT TCDS id=%d gas=2000L oil=2000L dual=4000L reduced=960L boundary=19/20L%n",
+            id);
+        System.out.printf("RESULT TCDS id=%d large-bill short=2147483659L exact=2147483660L terminal=2147483660L%n",
+            id);
     }
 
     private static void combust(int id, Fluid gas, Fluid liquid, int flow, int gasLitres, int liquidLitres,

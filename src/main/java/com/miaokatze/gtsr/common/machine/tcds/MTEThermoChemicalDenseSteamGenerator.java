@@ -7,7 +7,6 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.isAir;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlock;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
-import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.withRedstoneHatch;
 import static gregtech.api.enums.HatchElement.Maintenance;
@@ -59,9 +58,7 @@ import com.miaokatze.gtsr.common.structure.ControllerTooltips;
 import com.miaokatze.gtsr.common.structure.MachineShape;
 import com.miaokatze.gtsr.common.structure.MachineShape.Offsets;
 
-import cpw.mods.fml.common.registry.GameRegistry;
 import gregtech.api.GregTechAPI;
-import gregtech.api.casing.Casings;
 import gregtech.api.enums.Materials;
 import gregtech.api.enums.Textures;
 import gregtech.api.interfaces.IHatchElement;
@@ -119,84 +116,14 @@ public class MTEThermoChemicalDenseSteamGenerator extends MTEGTSRMultiBlockBase<
     implements IConstructable, ISurvivalConstructable, IGTSRHatchCasingProvider {
 
     private static final String STRUCTURE_PIECE_MAIN = "main";
-    private static final int MIN_CASINGS = minimumCasings(1191);
     private int mCasingCount;
-    private static final int HORIZONTAL_OFF_SET = 4;
-    private static final int VERTICAL_OFF_SET = 5;
-    private static final int DEPTH_OFF_SET = 0;
-
-    // GTUDK 导出结构（config/GTUDK/structures/热化学-致密蒸汽发生系统.java）：11 层 × 28 行 × 12 列；
-    // 层在前（顶→底）、行在前（正面行 0）、列自左向右；'~' 控制器在（列 4, 层 5, 行 0）；
-    // 'A' = gt.blockcasings4:1 洁净不锈钢机械方块（兼四类仓室位）、'B' = gt.blockframes:306 不锈钢框架、
-    // '-' = 强制空气、'e' = 蒸汽粒子动画位（空气 + 偏移收集）、' ' = skip。
-    // 注册时 transpose(SHAPE_MAIN) 轴交换回 StructureLib canonical [深][层][列]。
-    private static final String[][] SHAPE_MAIN = {
-        { "            ", "            ", "         AA ", "        A--A", "        A--A", "         AA ",
-            "            ", "         AA ", "        A--A", "        A--A", "         AA ", "            ",
-            "         AA ", "        A--A", "        A--A", "         AA ", "            ", "         AA ",
-            "        A--A", "        A--A", "         AA ", "            ", "         AA ", "        A--A",
-            "        A--A", "         AA ", "            ", "            " },
-        { "            ", "            ", "   AAA  BAAB", "   AAA  AeeA", "   AAA  AeeA", "   AAA  BAAB",
-            "   AAA      ", "   AAA  BAAB", "   AAA  AeeA", "   AAA  AeeA", "   AAA  BAAB", "   AAA      ",
-            "   AAA  BAAB", "   AAA  AeeA", "   AAA  AeeA", "   AAA  BAAB", "   AAA      ", "   AAA  BAAB",
-            "   AAA  AeeA", "   AAA  AeeA", "   AAA  BAAB", "   AAA      ", "   AAA  BAAB", "   AAA  AeeA",
-            "   AAA  AeeA", "   AAA  BAAB", "            ", "            " },
-        { "            ", "   AAA      ", "  A A A BAAB", "  A A A ABBA", "  A A A ABBA", "  A A A BAAB",
-            "  A A A     ", "  A A A BAAB", "  A A A ABBA", "  A A A ABBA", "  A A A BAAB", "  A A A     ",
-            "  A A A BAAB", "  A A A ABBA", "  A A A ABBA", "  A A A BAAB", "  A A A     ", "  A A A BAAB",
-            "  A A A ABBA", "  A A A ABBA", "  A A A BAAB", "  A A A     ", "  A A A BAAB", "  A A A ABBA",
-            "  A A A ABBA", "  A A A BAAB", "   AAA      ", "            " },
-        { "    A       ", "  AA-AA     ", " A-A-A-ABAAB", " A-A-A-AA--A", " A-A-A-AA--A", " A-A-A-ABAAB",
-            " A-A-A-A    ", " A-A-A-ABAAB", " A-A-A-AA--A", " A-A-A-AA--A", " A-A-A-ABAAB", " A-A-A-A    ",
-            " A-A-A-ABAAB", " A-A-A-AA--A", " A-A-A-AA--A", " A-A-A-ABAAB", " A-A-A-A    ", " A-A-A-ABAAB",
-            " A-A-A-AA--A", " A-A-A-AA--A", " A-A-A-ABAAB", " A-A-A-A    ", " A-A-A-ABAAB", " A-A-A-AA--A",
-            " A-A-A-AA--A", " A-A-A-ABAAB", "  AA AA     ", "    A       " },
-        { "   AAA      ", " AAAAAAA    ", "A-A-A-A-AAAB", "A-A-A-A-A--A", "A-A-A-A-A--A", "A-A-A-A-AAAB",
-            "A-A-A-A-A   ", "A-A-A-A-AAAB", "A-A-A-A-A--A", "A-A-A-A-A--A", "A-A-A-A-AAAB", "A-A-A-A-A   ",
-            "A-A-A-A-AAAB", "A-A-A-A-A--A", "A-A-A-A-A--A", "A-A-A-A-AAAB", "A-A-A-A-A   ", "A-A-A-A-AAAB",
-            "A-A-A-A-A--A", "A-A-A-A-A--A", "A-A-A-A-AAAB", "A-A-A-A-A   ", "A-A-A-A-AAAB", "A-A-A-A-A--A",
-            "A-A-A-A-A--A", "A-A-A-A-AAAB", " AAAAAAA    ", "   AAA      " },
-        { "  AA~AA     ", " AAA-AAA    ", "A--A-A--AAAB", "A--A-A--A--A", "A--A-A--A--A", "A--A-A--AAAB",
-            "A--A-A--A   ", "A--A-A--AAAB", "A--A-A--A--A", "A--A-A--A--A", "A--A-A--AAAB", "A--A-A--A   ",
-            "A--A-A--AAAB", "A--A-A--A--A", "A--A-A--A--A", "A--A-A--AAAB", "A--A-A--A   ", "A--A-A--AAAB",
-            "A--A-A--A--A", "A--A-A--A--A", "A--A-A--AAAB", "A--A-A--A   ", "A--A-A--AAAB", "A--A-A--A--A",
-            "A--A-A--A--A", "A--A-A--AAAB", " AAA-AAA    ", "  AAAAA     " },
-        { "   AAA      ", " AA---AA    ", "A-------AAAB", "A-------A--A", "A-------A--A", "A-------AAAB",
-            "A-------A   ", "A-------AAAB", "A-------A--A", "A-------A--A", "A-------AAAB", "A-------A   ",
-            "A-------AAAB", "A-------A--A", "A-------A--A", "A-------AAAB", "A-------A   ", "A-------AAAB",
-            "A-------A--A", "A-------A--A", "A-------AAAB", "A-------A   ", "A-------AAAB", "A-------A--A",
-            "A-------A--A", "A-------AAAB", " AA---AA    ", "   AAA      " },
-        { "    A       ", "  AAAAA     ", "BA-----ABAAB", " A-----AA--A", " A-----AA--A", " A-----ABAAB",
-            "BA-----A    ", " A-----ABAAB", " A-----AA--A", " A-----AA--A", "BA-----ABAAB", " A-----A    ",
-            " A-----ABAAB", "BA-----AA--A", " A-----AA--A", " A-----ABAAB", " A-----A    ", "BA-----ABAAB",
-            " A-----AA--A", " A-----AA--A", " A-----ABAAB", "BA-----A    ", " A-----ABAAB", " A-----AA--A",
-            " A-----AA--A", "BA-----ABAAB", "  AAAAA     ", "    A       " },
-        { "            ", "   AAA      ", "B A---A BAAB", "  A---A A--A", "  A---A A--A", "  A---A BAAB",
-            "B A---A     ", "  A---A BAAB", "  A---A A--A", "  A---A A--A", "B A---A BAAB", "  A---A     ",
-            "  A---A BAAB", "B A---A A--A", "  A---A A--A", "  A---A BAAB", "  A---A     ", "B A---A BAAB",
-            "  A---A A--A", "  A---A A--A", "  A---A BAAB", "B A---A     ", "  A---A BAAB", "  A---A A--A",
-            "  A---A A--A", "B A---A BAAB", "   AAA      ", "            " },
-        { "            ", "            ", "B  AAA  BAAB", "   AAA  A--A", "   AAA  A--A", "   AAA  BAAB",
-            "B  AAA      ", "   AAA  BAAB", "   AAA  A--A", "   AAA  A--A", "B  AAA  BAAB", "   AAA      ",
-            "   AAA  BAAB", "B  AAA  A--A", "   AAA  A--A", "   AAA  BAAB", "   AAA      ", "B  AAA  BAAB",
-            "   AAA  A--A", "   AAA  A--A", "   AAA  BAAB", "B  AAA      ", "   AAA  BAAB", "   AAA  A--A",
-            "   AAA  A--A", "B  AAA  BAAB", "            ", "            " },
-        { "            ", "            ", "B       BAAB", "        AAAA", "        AAAA", "        BAAB",
-            "B           ", "        BAAB", "        AAAA", "        AAAA", "B       BAAB", "            ",
-            "        BAAB", "B       AAAA", "        AAAA", "        BAAB", "            ", "B       BAAB",
-            "        AAAA", "        AAAA", "        BAAB", "B           ", "        BAAB", "        AAAA",
-            "        AAAA", "B       BAAB", "            ", "            " } };
 
     /** ic2 过热蒸汽采样（1 mB；惰性查 FluidRegistry，避免类加载期时序依赖；LGB 同名流体字符串） */
     private static FluidStack getIc2SuperheatedSteam() {
         return FluidRegistry.getFluidStack("ic2superheatedsteam", 1);
     }
 
-    private static IStructureDefinition<MTEThermoChemicalDenseSteamGenerator> legacyDefinition;
     private static IStructureDefinition<MTEThermoChemicalDenseSteamGenerator> currentDefinition;
-    private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
-    // 'e' 蒸汽粒子动画位偏移缓存（20 个，惰性扫描 SHAPE_MAIN，勿硬编码；集群 collectAirFxOffsets 同范式）
-    private static List<int[]> mFxOffsets = null;
 
     // ===== 数值模型常量（单一权威；plan 契约逐条对应）=====
     /** 热量初值（%）：新机 0% 起步，运行自热至 100%，供给富余可至热量链上限；旧档已写值保留，缺省回落 0% */
@@ -276,8 +203,6 @@ public class MTEThermoChemicalDenseSteamGenerator extends MTEGTSRMultiBlockBase<
     public String mCurrentFuelLiquidName = "";
     /** 客户端粒子工作态（getUpdateData/onValueUpdate bit0 通道同步；集群 mWorkingForFX 同范式） */
     protected boolean mWorkingForFX = false;
-    /** 客户端 'e' 候选登记边沿标记（true = 已登记） */
-    private boolean fxCandidatesRegistered = false;
     private boolean mChipCacheInitialized = false;
     private boolean mCachedHasDenseSteamChip = false;
 
@@ -414,17 +339,12 @@ public class MTEThermoChemicalDenseSteamGenerator extends MTEGTSRMultiBlockBase<
     }
 
     private MachineShape machineShape() {
-        return ControllerRevision.isNew(mName) ? MachineShape.of(ControllerRevision.TCDS_CONTROLLER) : null;
+        return MachineShape.of(ControllerRevision.TCDS_CONTROLLER);
     }
 
     @Override
     public IStructureDefinition<MTEThermoChemicalDenseSteamGenerator> getStructureDefinition() {
-        MachineShape shape = machineShape();
-        if (shape == null) {
-            if (legacyDefinition == null) legacyDefinition = createStructureDefinition(null);
-            return legacyDefinition;
-        }
-        if (currentDefinition == null) currentDefinition = createStructureDefinition(shape);
+        if (currentDefinition == null) currentDefinition = createStructureDefinition(machineShape());
         return currentDefinition;
     }
 
@@ -432,13 +352,7 @@ public class MTEThermoChemicalDenseSteamGenerator extends MTEGTSRMultiBlockBase<
         final int casingIndex = getCasingTextureID();
         StructureDefinition.Builder<MTEThermoChemicalDenseSteamGenerator> builder = StructureDefinition
             .<MTEThermoChemicalDenseSteamGenerator>builder();
-        if (shape != null) {
-            shape.addTo(builder);
-        } else {
-            builder.addShape(STRUCTURE_PIECE_MAIN, transpose(SHAPE_MAIN));
-            // 原生自动建造每类仓默认放一个后回退外壳；维护仓数量由 checkMachine 校验。
-            // 只有真实洁净不锈钢机械方块计入最低外壳数。
-        }
+        shape.addTo(builder);
         return builder
             .addElement(
                 'A',
@@ -450,16 +364,12 @@ public class MTEThermoChemicalDenseSteamGenerator extends MTEGTSRMultiBlockBase<
                             .hint(1)
                             .build(),
                         onElementPass(t -> t.mCasingCount++, ofBlock(GregTechAPI.sBlockCasings4, 1)))))
-            // 'B' 不锈钢框架：gt.blockframes meta 306
-            .addElement('B', ofBlock(GameRegistry.findBlock("gregtech", "gt.blockframes"), 306))
-            // 'e' 蒸汽粒子动画位：结构上是空气，偏移在惰性扫描时收集供客户端喷粒
-            .addElement('e', isAir())
             .addElement('-', isAir())
             .build();
     }
 
     private Offsets mainOffsets() {
-        return machineShape() != null ? machineShape().offsets(STRUCTURE_PIECE_MAIN) : LEGACY_OFFSETS;
+        return machineShape().offsets(STRUCTURE_PIECE_MAIN);
     }
 
     @Override
@@ -468,7 +378,7 @@ public class MTEThermoChemicalDenseSteamGenerator extends MTEGTSRMultiBlockBase<
         Offsets offsets = mainOffsets();
         if (!checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors)) return;
         checkHasMaintenanceHatch(errors);
-        int requiredCasings = minimumCasings(machineShape(), STRUCTURE_PIECE_MAIN, MIN_CASINGS);
+        int requiredCasings = minimumCasings(machineShape(), STRUCTURE_PIECE_MAIN);
         if (mCasingCount < requiredCasings) errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
         mChipCacheInitialized = false;
     }
@@ -881,16 +791,8 @@ public class MTEThermoChemicalDenseSteamGenerator extends MTEGTSRMultiBlockBase<
         super.onPostTick(aBaseMetaTileEntity, aTick);
         if (aBaseMetaTileEntity.isClientSide()) {
             // 工作态（bit0）驱动 'e' 位蒸汽粒子：边沿登记/清理候选位，工作时每 tick 喷粒
-            if (ControllerRevision.isNew(mName)) {
-                com.miaokatze.gtsr.main.GTSteamReborn.proxy
-                    .emitReviewedExhaust(this, getExtendedFacing(), aTick, mWorkingForFX);
-                return;
-            }
-            updateClientFxCandidates();
-            if (mWorkingForFX) {
-                TcdsParticleFxClient.spawnParticles(this);
-            }
-            return;
+            com.miaokatze.gtsr.main.GTSteamReborn.proxy
+                .emitReviewedExhaust(this, getExtendedFacing(), aTick, mWorkingForFX);
         }
 
         // 每 tick 分摊输出（缓冲 → 输出仓）
@@ -971,52 +873,9 @@ public class MTEThermoChemicalDenseSteamGenerator extends MTEGTSRMultiBlockBase<
 
     // ===== 客户端粒子 =====
 
-    /** 'e' 偏移收集（惰性扫描 SHAPE_MAIN，集群 ClusterStructureDef.collectAirFxOffsets 同范式） */
-    private static List<int[]> getFxOffsets() {
-        if (mFxOffsets == null) {
-            List<int[]> offsets = new ArrayList<>();
-            for (int layer = 0; layer < SHAPE_MAIN.length; layer++) {
-                for (int row = 0; row < SHAPE_MAIN[layer].length; row++) {
-                    String line = SHAPE_MAIN[layer][row];
-                    for (int col = 0; col < line.length(); col++) {
-                        if (line.charAt(col) == 'e') {
-                            offsets.add(
-                                new int[] { col - HORIZONTAL_OFF_SET, layer - VERTICAL_OFF_SET, row - DEPTH_OFF_SET });
-                        }
-                    }
-                }
-            }
-            mFxOffsets = offsets;
-        }
-        return mFxOffsets;
-    }
-
-    /**
-     * 客户端 onPostTick 粒子链（updateClientFxCandidates / TcdsParticleFxClient.spawnParticles）依赖持续客户端 tick。
-     * 基类默认 false 会 tryDisableTicking 摘出 tick 列表，致粒子链不执行；与 MTECharcoalPit 等 GT5U 先例同范式。
-     */
     @Override
     public boolean needsClientTick() {
         return true;
-    }
-
-    /** 客户端 'e' 候选登记/清理（工作态边沿各执行一次，集群 updateClientFxAirCandidates 同范式） */
-    private void updateClientFxCandidates() {
-        if (mWorkingForFX) {
-            if (!fxCandidatesRegistered) {
-                TcdsParticleFx.registerCandidates(this, getFxOffsets());
-                fxCandidatesRegistered = true;
-            }
-        } else if (fxCandidatesRegistered) {
-            fxCandidatesRegistered = false;
-            TcdsParticleFx.clearCandidates(this);
-        }
-    }
-
-    @Override
-    public void onRemoval() {
-        TcdsParticleFx.clearCandidates(this);
-        super.onRemoval();
     }
 
     // ===== 客户端工作态同步（bit0，集群 getUpdateData/onValueUpdate 范式）=====
@@ -1207,19 +1066,7 @@ public class MTEThermoChemicalDenseSteamGenerator extends MTEGTSRMultiBlockBase<
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
         MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder();
-        if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.TCDS_CONTROLLER)) {
-            tt.beginStructureBlock(12, 11, 28, false)
-                .addController(EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.tooltip.tcds.ctrl"))
-                .addMaintenanceHatch("1+", Casings.CleanStainlessSteelMachineCasing.getLocalizedName(), 1)
-                .addMufflerHatch(StatCollector.translateToLocal("gtsr.tooltip.structure.special.tcds_muffler"))
-                .addInputHatch(StatCollector.translateToLocal("gtsr.tooltip.structure.special.tcds_input"), 1)
-                .addOutputHatch(StatCollector.translateToLocal("gtsr.tooltip.structure.special.tcds_output"), 1)
-                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.structure.special.tcds_ports"))
-                .addStructureInfo("")
-                .addCasingInfoMin(StatCollector.translateToLocal("gtsr.tooltip.tcds.casing"), MIN_CASINGS, false)
-                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.tcds.frame"), 218, false)
-                .addSeparator();
-        }
+        ControllerTooltips.addReviewedStructure(tt, ControllerRevision.TCDS_CONTROLLER);
         return tt.toolTipFinisher();
     }
 }

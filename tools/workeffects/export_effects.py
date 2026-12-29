@@ -1,6 +1,7 @@
-"""Deterministic TASK03 work effects: current Java shape tokens -> typed catalog and selected pixel foreground.
+"""Build the fallback work-effect catalog and pixel foreground.
 
-No world, recipe, NBT, or model geometry is changed. --check compares resources bytewise and Java ignoring formatting.
+The brick furnace uses its current Java shape. The pre-rebuild preview coordinates
+are frozen in provenance.json. Current machines use tools/export_reviewed_effects.mjs.
 """
 from __future__ import annotations
 
@@ -56,6 +57,16 @@ def cell_java(abc):
     return f"new Cell({abc[0]}, {abc[1]}, {abc[2]})"
 
 
+def archived_coordinates():
+    manifest = json.loads((RES / "provenance.json").read_bytes())
+    rows = [r for r in manifest["machines"]
+            if r["machine"] not in {"ReinforcedBrickBlastFurnace", "KineticProcessingArray"}]
+    digest = hashlib.sha256(json.dumps([rows, manifest["tcds"]], sort_keys=True).encode()).hexdigest()
+    if digest != "1e44e46312f908b6d298f54d82be093418ee2d7db9b947cac0b5524bce41e766":
+        raise ValueError("Archived preview coordinates have changed; use the reviewed exporter for new programs")
+    return {row["machine"]: row for row in rows}, manifest["tcds"]
+
+
 def png():
     # Exact selected runtime/app.js proposal: the three native grate apertures only.
     pixels = [(0, 0, 0, 0)] * 256
@@ -77,13 +88,19 @@ def png():
 
 def outputs():
     imports, constants, choices, records = [], [], [], []
+    archive, tcds = archived_coordinates()
     for name, fire_token, particle_token, proposal, expected_fireboxes in MACHINES:
         path = JAVA / "common/machine" / f"MTE{name}.java"
-        source = path.read_text(encoding="utf-8")
-        layers, offsets = shape_and_offsets(source)
-        fireboxes = cells(layers, offsets, fire_token) if fire_token else []
+        if name == "ReinforcedBrickBlastFurnace":
+            layers, offsets = shape_and_offsets(path.read_text(encoding="utf-8"))
+            fireboxes = cells(layers, offsets, fire_token)
+            outlets = []
+        else:
+            row = archive[name]
+            fireboxes = row["fireboxesABC"]
+            outlets = [item["abc"] + [int(n) for n in item["id"].split(":")[-3:]]
+                       for item in row["emitters"] if item["origin"] == "existing"]
         assert len(fireboxes) == expected_fireboxes, (name, len(fireboxes))
-        outlets = cells(layers, offsets, particle_token) if particle_token else []
         if particle_token:
             assert len(outlets) == 9, name
         key = re.sub(r"(?<!^)(?=[A-Z])", "_", name).upper()
@@ -151,7 +168,7 @@ def outputs():
         "        return null;", "    }", "}", ""])
     foreground = png()
     manifest = {"schema": "gtsr.workeffects.v1", "coordinates": "StructureLib ABC; B down; world +Y particle velocity",
-                "machines": records, "tcds": {"existingAnchors": 20, "owner": "original TcdsParticleFxClient chain"},
+                "machines": records, "tcds": tcds,
                 "cloudPolicy": {"worldVelocity": [0, .3, 0], "worldXZJitterWidth": .8,
                                 "thermalExpectedPerControllerTick": "2 * existing native quantized mHeat; sample nine original points",
                                 "selectedOutletRate": "one per ten client ticks while authoritative work snapshot is fresh and working",
@@ -193,7 +210,7 @@ def main():
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(content)
-    print(f"{'PASS' if args.check else 'EXPORTED'}: {len(result)} outputs; 194 firebox cells; 18 existing thermal anchors + 3 selected outlets + 6 KPA apertures; game=NOT_RUN")
+    print(f"{'PASS' if args.check else 'EXPORTED'}: {len(result)} fallback outputs; reviewed effects use verifyReviewedEffects; game=NOT_RUN")
 
 
 if __name__ == "__main__":

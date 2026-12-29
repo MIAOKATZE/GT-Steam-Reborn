@@ -6,7 +6,6 @@ package com.miaokatze.gtsr.common.machine;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlocksTiered;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
-import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.withChannel;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.PressureSteamInputHatch;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.SteamCoolingHatch;
@@ -51,7 +50,6 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
 import com.miaokatze.gtsr.common.steam.SteamFuelHost;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
-import com.miaokatze.gtsr.common.structure.GTSRStructureChannels;
 import com.miaokatze.gtsr.common.structure.MachineShape;
 import com.miaokatze.gtsr.common.structure.MachineShape.Offsets;
 import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
@@ -117,15 +115,9 @@ public class MTEVeinSteamPyrolyzer extends MTESteamMultiBlockBase<MTEVeinSteamPy
         workVisualState.observe(this, tick, mMachine, mProgresstime, mMaxProgresstime, true);
     }
 
-    // Only retained mechanical casings on hatch-replaceable positions count toward this minimum.
-    private static final int REPLACEABLE_CASING_POSITIONS = 8;
-    private static final int MIN_MECHANICAL_CASINGS = minimumCasings(REPLACEABLE_CASING_POSITIONS);
     private int mMechanicalCasingCount;
 
     private static final String STRUCTURE_PIECE_MAIN = "main";
-    private static final int HORIZONTAL_OFF_SET = 3;
-    private static final int VERTICAL_OFF_SET = 5;
-    private static final int DEPTH_OFF_SET = 1;
 
     // 探测时显示的每抽升数是 GT 内部储量除以 UndergroundOil.DIVIDER。
     private static final int[] CAP_PER_OP = { 500, 2_000, 3_000, 6_000, 12_000, 20_000 };
@@ -134,9 +126,7 @@ public class MTEVeinSteamPyrolyzer extends MTESteamMultiBlockBase<MTEVeinSteamPy
     private static final int[] CYCLE_TICKS = { 7_200, 3_600, 2_850, 2_200, 1_650, 1_200 };
     private static final int[] STEAM_RATE = { 50, 200, 430, 840, 1_720, 3_800 };
 
-    private static IStructureDefinition<MTEVeinSteamPyrolyzer> legacyDefinition;
     private static IStructureDefinition<MTEVeinSteamPyrolyzer> currentDefinition;
-    private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
 
     private Fluid mLockedFluid = null;
     private final ArrayList<ChunkCoordIntPair> mVeinChunks = new ArrayList<>();
@@ -254,17 +244,12 @@ public class MTEVeinSteamPyrolyzer extends MTESteamMultiBlockBase<MTEVeinSteamPy
     }
 
     private MachineShape machineShape() {
-        return ControllerRevision.isNew(mName) ? MachineShape.of(ControllerRevision.VEIN_STEAM_PYROLYZER) : null;
+        return MachineShape.of(ControllerRevision.VEIN_STEAM_PYROLYZER);
     }
 
     @Override
     public IStructureDefinition<MTEVeinSteamPyrolyzer> getStructureDefinition() {
-        MachineShape shape = machineShape();
-        if (shape == null) {
-            if (legacyDefinition == null) legacyDefinition = createStructureDefinition(null);
-            return legacyDefinition;
-        }
-        if (currentDefinition == null) currentDefinition = createStructureDefinition(shape);
+        if (currentDefinition == null) currentDefinition = createStructureDefinition(machineShape());
         return currentDefinition;
     }
 
@@ -278,20 +263,7 @@ public class MTEVeinSteamPyrolyzer extends MTESteamMultiBlockBase<MTEVeinSteamPy
                 1,
                 OrdinarySteamMaterials.casingChoices()
                     .size());
-        if (shape != null) {
-            shape.addTo(builder, t -> t.mSetTier, (t, level) -> t.mSetTier = level);
-        } else {
-            builder.addShape(
-                STRUCTURE_PIECE_MAIN,
-                transpose(
-                    new String[][] { { "       ", "       ", "       ", "   E   ", "       ", "       ", "       " },
-                        { "       ", "       ", "       ", "   E   ", "       ", "       ", "       " },
-                        { "       ", "       ", "   E   ", "  EDE  ", "   E   ", "       ", "       " },
-                        { "       ", "       ", "   E   ", "  EDE  ", "   E   ", "       ", "       " },
-                        { "       ", "       ", "   D   ", "  DDD  ", "   D   ", "       ", "       " },
-                        { "       ", "   ~   ", "  DDD  ", " CDDDC ", "  DDD  ", "   C   ", "       " },
-                        { "   B   ", "  DBD  ", " DDDDD ", "BBDDDBB", " DDDDD ", "  DBD  ", "   B   " } }));
-        }
+        shape.addTo(builder, t -> t.mSetTier, (t, level) -> t.mSetTier = level);
         return builder
             .addElement(
                 'B',
@@ -364,7 +336,7 @@ public class MTEVeinSteamPyrolyzer extends MTESteamMultiBlockBase<MTEVeinSteamPy
     }
 
     private Offsets mainOffsets() {
-        return machineShape() != null ? machineShape().offsets(STRUCTURE_PIECE_MAIN) : LEGACY_OFFSETS;
+        return machineShape().offsets(STRUCTURE_PIECE_MAIN);
     }
 
     private void onCasingAdded() {
@@ -404,7 +376,7 @@ public class MTEVeinSteamPyrolyzer extends MTESteamMultiBlockBase<MTEVeinSteamPy
             mSetTier = -1;
             return;
         }
-        int requiredCasings = minimumCasings(machineShape(), STRUCTURE_PIECE_MAIN, MIN_MECHANICAL_CASINGS);
+        int requiredCasings = minimumCasings(machineShape(), STRUCTURE_PIECE_MAIN);
         if (mMechanicalCasingCount < requiredCasings) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
@@ -565,37 +537,7 @@ public class MTEVeinSteamPyrolyzer extends MTESteamMultiBlockBase<MTEVeinSteamPy
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
         MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder();
-        if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.VEIN_STEAM_PYROLYZER)) {
-            tt.beginStructureBlock(7, 7, 7, false)
-                .addCasingInfoMin(
-                    StatCollector.translateToLocal("gtsr.tooltip.shared.mechanical_casing"),
-                    MIN_MECHANICAL_CASINGS,
-                    false)
-                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.structure.VeinSteamPyrolyzer.hatches"))
-                .addStructureInfo(StatCollector.translateToLocal("gtsr.structurelib.ordinary_steam_material_levels"))
-                .addController(StatCollector.translateToLocal("gtsr.tooltip.vein_pyrolyzer.ctrl"))
-                .addOtherStructurePart(
-                    StatCollector.translateToLocal("gtsr.tooltip.vein_pyrolyzer.steam_input"),
-                    StatCollector.translateToLocal("gtsr.tooltip.shared.any_casing"),
-                    1)
-                .addStructureInfo("")
-                .addStructureInfo(
-                    EnumChatFormatting.BLUE + StatCollector.translateToLocal("gtsr.gui.tier.bronze")
-                        + EnumChatFormatting.DARK_PURPLE
-                        + "/"
-                        + EnumChatFormatting.BLUE
-                        + StatCollector.translateToLocal("gtsr.gui.tier.steel")
-                        + " "
-                        + EnumChatFormatting.DARK_PURPLE
-                        + StatCollector.translateToLocal("gtsr.gui.tier"))
-                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.casing"), 8, false)
-                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.gear_box"), 3, false)
-                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.frame"), 10, false)
-                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.firebox"), 33, false)
-                .addSubChannelUsage(GTSRStructureChannels.CASING)
-                .addStructureHint("gtsr.tooltip.shared.no_maintenance")
-                .addStructureHint("gtsr.tooltip.vein_pyrolyzer.hint_bronze");
-        }
+        ControllerTooltips.addReviewedStructure(tt, ControllerRevision.VEIN_STEAM_PYROLYZER);
         return tt.toolTipFinisher();
     }
 

@@ -9,8 +9,10 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 
@@ -36,6 +38,8 @@ import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
 import com.gtnewhorizon.structurelib.structure.StructureDefinition;
 import com.gtnewhorizon.structurelib.structure.StructureUtility;
 import com.gtnewhorizon.structurelib.util.Vec3Impl;
+import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
+import com.miaokatze.gtsr.common.api.enums.MetaTileEntityID;
 import com.miaokatze.gtsr.common.structure.MachineShape.Offsets;
 import com.miaokatze.gtsr.common.structure.ReviewedGeometry.BlockState;
 import com.miaokatze.gtsr.common.structure.ReviewedGeometry.Piece;
@@ -59,12 +63,11 @@ public final class ReviewedStructureContracts {
         Class<?> bootstrap = Class.forName("com.miaokatze.gtsr.compat.gtnl.GtnlNativeBootstrap");
         Method enter = com.miaokatze.gtsr.ContractSupport.method(bootstrap, "enter", String.class, String[].class);
         if (!(Boolean) enter.invoke(null, ReviewedStructureContracts.class.getName(), names)) return;
-        if (names.length == 0) {
-            names = java.util.Arrays.stream(com.miaokatze.gtsr.common.api.enums.ControllerRevision.values())
-                .map(com.miaokatze.gtsr.common.api.enums.ControllerRevision::designId)
-                .toArray(String[]::new);
-        }
-        require(names.length == 24, "Expected all reviewed multiblocks");
+        Set<String> active = activeDesigns();
+        if (names.length == 0) names = active.toArray(new String[0]);
+        require(
+            names.length == active.size() && active.equals(new HashSet<>(Arrays.asList(names))),
+            "Expected each active multiblock exactly once");
         allocator = com.miaokatze.gtsr.ContractSupport.unsafe();
         Field proxy = com.miaokatze.gtsr.ContractSupport.field(StructureLib.class, "proxy");
         proxy.set(null, allocator.allocateInstance(HintRecorder.class));
@@ -74,6 +77,43 @@ public final class ReviewedStructureContracts {
         for (String name : names) walked += verify(ReviewedGeometry.forDesign(name));
         require(walked == 344, "Expected 86 structure pieces in four facings, got " + walked);
         System.out.println("ReviewedStructureContracts passed " + walked + " native walks");
+    }
+
+    private static Set<String> activeDesigns() {
+        Set<String> designs = new LinkedHashSet<>();
+        Map<Integer, Integer> slots = new HashMap<>();
+        for (ControllerRevision revision : ControllerRevision.values()) {
+            MetaTileEntityID active = MetaTileEntityID.valueOf(revision.name() + "_NEW");
+            int base = active.ID - active.relativeId();
+            require(
+                revision.newId() == active.ID && ControllerRevision.byMeta(active.ID) == revision
+                    && ControllerRevision.isNewMeta(active.ID)
+                    && ControllerRevision.configuredNewMeta(14700 + active.relativeId()) == active.ID,
+                "Active ID does not resolve to the bundled controller " + revision);
+            require(
+                slots.put(revision.oldId() - base, active.relativeId()) == null
+                    && ControllerRevision.byMeta(revision.oldId()) == null
+                    && !ControllerRevision.isNewMeta(revision.oldId()),
+                "Retired ID is duplicated or still selects a controller " + revision);
+            require(
+                designs.add(revision.designId()) && MachineShape.of(revision) == MachineShape.of(revision.designId()),
+                "Missing or duplicate active shape " + revision);
+        }
+        require(designs.size() == 24, "Expected all reviewed multiblocks");
+        for (int id = 0; id < MetaTileEntityID.MAX_ALLOWED_RELATIVE_EXCLUSIVE; id++) {
+            int active = -1;
+            if (id >= 50 && id <= 52) active = id + 3;
+            if (id >= 100 && id <= 109) active = id + 10;
+            if (id >= 150 && id <= 155) active = id + 9;
+            if (id == 157) active = 165;
+            if (id >= 200 && id <= 203) active = id + 14;
+            require(
+                slots.getOrDefault(id, -1) == active && MetaTileEntityID.isRetiredController(id) == (active != -1),
+                "Unexpected controller reservation at relative ID " + id);
+        }
+        for (MetaTileEntityID id : MetaTileEntityID.values())
+            require(!slots.containsKey(id.relativeId()), "Active machine occupies retired controller slot " + id);
+        return designs;
     }
 
     private static void register(ReviewedGeometry geometry) throws ReflectiveOperationException {
@@ -102,6 +142,19 @@ public final class ReviewedStructureContracts {
         });
     }
 
+    private static void verifyHubStorage(MachineShape shape, int portsPerRow) {
+        MachineShape.Summary summary = shape.summary();
+        require(summary.minLength() == 1 && summary.maxLength() == 30, "Hub height range");
+        for (int height = 1; height <= 30; height++) {
+            String piece = shape.piece(height);
+            require(
+                shape.offsets(piece)
+                    .equals(new Offsets(7, height + 3, 0))
+                    && shape.count(piece, "port:A") == portsPerRow * (height + 1),
+                "Incorrect hub controller offset or storage ports for " + piece);
+        }
+    }
+
     private static int verify(ReviewedGeometry data) throws ReflectiveOperationException {
         Map<Character, Rule> symbols = new HashMap<>();
         Set<Character> portLetters = new HashSet<>();
@@ -110,6 +163,8 @@ public final class ReviewedStructureContracts {
             if (rule.role.contains(":") && !rule.decorated) symbols.put(rule.role.charAt(rule.role.length() - 1), rule);
         }
         MachineShape shape = MachineShape.of(data.id);
+        if (data.id.equals(ControllerRevision.WATER_HUB_ARRAY.designId())) verifyHubStorage(shape, 12);
+        if (data.id.equals(ControllerRevision.STEAM_HUB_ARRAY.designId())) verifyHubStorage(shape, 6);
         if (data.id.equals("air-compressor-new")) {
             require(
                 shape.count("main", "pipe") == 18 && shape.count("main", "frame") == 32,

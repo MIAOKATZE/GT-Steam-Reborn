@@ -514,7 +514,6 @@ public class MachineLoader {
                 "gtsr.critical.me.output_bus",
                 "Critical Output Bus (ME)"));
 
-        // --- 多方块机器: 热化学致密蒸汽发生系统（全新 ID 109，无旧存档机器）---
         registerController(
             ControllerRevision.TCDS_CONTROLLER,
             "gtsr.tcds.dense.steam.generator",
@@ -530,10 +529,8 @@ public class MachineLoader {
 
     private static void registerController(ControllerRevision revision, String name, String regionalName,
         ControllerFactory factory) {
-        requireFreeControllerId(revision.oldId(), name);
         String newName = ControllerRevision.newName(name);
         requireFreeControllerId(revision.newId(), newName);
-        factory.create(revision.oldId(), name, "[OLD] " + regionalName);
         revision.activeItem()
             .set(factory.create(revision.newId(), newName, regionalName));
     }
@@ -642,7 +639,6 @@ public class MachineLoader {
         if (MTEMineralIntegrationCenter.REGISTRATION_ENABLED) {
             CreativeTabManager.addItemToTab(GTSRItemList.OreIntegrationCenter.get(1));
         }
-        // --- 热化学致密蒸汽发生系统（TCDS）控制器（109） ---
         CreativeTabManager.addItemToTab(GTSRItemList.TcdsController.get(1));
     }
 }

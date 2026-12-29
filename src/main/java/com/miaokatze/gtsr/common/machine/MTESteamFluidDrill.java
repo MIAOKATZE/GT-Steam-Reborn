@@ -6,7 +6,6 @@ package com.miaokatze.gtsr.common.machine;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlocksTiered;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
-import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.withChannel;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.PressureSteamInputHatch;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.SteamCoolingHatch;
@@ -56,7 +55,6 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
 import com.miaokatze.gtsr.common.steam.SteamFuel;
 import com.miaokatze.gtsr.common.steam.SteamFuelAccount;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
-import com.miaokatze.gtsr.common.structure.GTSRStructureChannels;
 import com.miaokatze.gtsr.common.structure.MachineShape;
 import com.miaokatze.gtsr.common.structure.MachineShape.Offsets;
 import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
@@ -95,15 +93,9 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
 
     private final MachineVisualState machineVisualState = new MachineVisualState();
 
-    // Only retained mechanical casings on hatch-replaceable positions count toward this minimum.
-    private static final int REPLACEABLE_CASING_POSITIONS = 11;
-    private static final int MIN_MECHANICAL_CASINGS = minimumCasings(REPLACEABLE_CASING_POSITIONS);
     private int mMechanicalCasingCount;
 
     private static final String STRUCTURE_PIECE_MAIN = "main";
-    private static final int HORIZONTAL_OFF_SET = 2;
-    private static final int VERTICAL_OFF_SET = 5;
-    private static final int DEPTH_OFF_SET = 0;
 
     private static final int[] BASE_STEAM_PER_CYCLE = { 1_000, 1_000, 2_200, 4_000, 7_200, 12_000 };
     private static final int[] EFFICIENCY_GAIN = { 33, 3, 5, 8, 12, 16 };
@@ -122,9 +114,7 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
     private int batchModeIndex, batchTier, batchCyclesLeft;
     private boolean resetEfficiencyAfterBatch;
 
-    private static IStructureDefinition<MTESteamFluidDrill> legacyDefinition;
     private static IStructureDefinition<MTESteamFluidDrill> currentDefinition;
-    private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
 
     private int mCountCasing = 0;
     public int mSetTier = -1;
@@ -234,17 +224,12 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
     }
 
     private MachineShape machineShape() {
-        return ControllerRevision.isNew(mName) ? MachineShape.of(ControllerRevision.STEAM_FLUID_DRILL) : null;
+        return MachineShape.of(ControllerRevision.STEAM_FLUID_DRILL);
     }
 
     @Override
     public IStructureDefinition<MTESteamFluidDrill> getStructureDefinition() {
-        MachineShape shape = machineShape();
-        if (shape == null) {
-            if (legacyDefinition == null) legacyDefinition = createStructureDefinition(null);
-            return legacyDefinition;
-        }
-        if (currentDefinition == null) currentDefinition = createStructureDefinition(shape);
+        if (currentDefinition == null) currentDefinition = createStructureDefinition(machineShape());
         return currentDefinition;
     }
 
@@ -257,19 +242,7 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
                 1,
                 OrdinarySteamMaterials.casingChoices()
                     .size());
-        if (shape != null) {
-            shape.addTo(builder, t -> t.mSetTier, (t, level) -> t.mSetTier = level);
-        } else {
-            builder.addShape(
-                STRUCTURE_PIECE_MAIN,
-                transpose(
-                    new String[][] { { "     ", "     ", "  E  ", "     ", "     " },
-                        { "     ", "     ", "  E  ", "     ", "     " },
-                        { "     ", "  E  ", " ECE ", "  E  ", "     " },
-                        { "     ", "  E  ", " ECE ", "  E  ", "     " },
-                        { "     ", "  D  ", " DCD ", "  D  ", "     " },
-                        { "  ~  ", " BBB ", "BBCBB", " BBB ", "  B  " } }));
-        }
+        shape.addTo(builder, t -> t.mSetTier, (t, level) -> t.mSetTier = level);
         return builder
             .addElement(
                 'B',
@@ -301,47 +274,11 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
                                         -1,
                                         (MTESteamFluidDrill t, Integer tier) -> t.mSetTier = tier,
                                         (MTESteamFluidDrill t) -> t.mSetTier)))))))
-            .addElement(
-                'C',
-                onElementPass(
-                    MTESteamFluidDrill::onCasingAdded,
-                    withChannel(
-                        "casing",
-                        ofBlocksTiered(
-                            MTESteamFluidDrill::getPipeTier,
-                            OrdinarySteamMaterials.pipeChoices(),
-                            -1,
-                            (MTESteamFluidDrill t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
-                            (MTESteamFluidDrill t) -> t.mSetTier))))
-            .addElement(
-                'D',
-                onElementPass(
-                    MTESteamFluidDrill::onCasingAdded,
-                    withChannel(
-                        "casing",
-                        ofBlocksTiered(
-                            MTESteamFluidDrill::getGearTier,
-                            OrdinarySteamMaterials.gearChoices(),
-                            -1,
-                            (MTESteamFluidDrill t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
-                            (MTESteamFluidDrill t) -> t.mSetTier))))
-            .addElement(
-                'E',
-                onElementPass(
-                    MTESteamFluidDrill::onCasingAdded,
-                    withChannel(
-                        "casing",
-                        ofBlocksTiered(
-                            MTESteamFluidDrill::getFrameTier,
-                            OrdinarySteamMaterials.frameChoices(),
-                            -1,
-                            (MTESteamFluidDrill t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
-                            (MTESteamFluidDrill t) -> t.mSetTier))))
             .build();
     }
 
     private Offsets mainOffsets() {
-        return machineShape() != null ? machineShape().offsets(STRUCTURE_PIECE_MAIN) : LEGACY_OFFSETS;
+        return machineShape().offsets(STRUCTURE_PIECE_MAIN);
     }
 
     private void onCasingAdded() {
@@ -381,7 +318,7 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
             mSetTier = -1;
             return;
         }
-        int requiredCasings = minimumCasings(machineShape(), STRUCTURE_PIECE_MAIN, MIN_MECHANICAL_CASINGS);
+        int requiredCasings = minimumCasings(machineShape(), STRUCTURE_PIECE_MAIN);
         if (mMechanicalCasingCount < requiredCasings) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
@@ -727,38 +664,7 @@ public class MTESteamFluidDrill extends MTESteamMultiBlockBase<MTESteamFluidDril
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
         MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder();
-        if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.STEAM_FLUID_DRILL)) {
-            tt.beginStructureBlock(5, 6, 5, false)
-                .addCasingInfoMin(
-                    StatCollector.translateToLocal("gtsr.tooltip.shared.mechanical_casing"),
-                    MIN_MECHANICAL_CASINGS,
-                    false)
-                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.structure.SteamFluidDrill.hatches"))
-                .addStructureInfo(StatCollector.translateToLocal("gtsr.structurelib.ordinary_steam_material_levels"))
-                .addController(StatCollector.translateToLocal("gtsr.tooltip.fluid_drill.ctrl"))
-                .addOtherStructurePart(
-                    StatCollector.translateToLocal("gtsr.tooltip.fluid_drill.steam_input"),
-                    StatCollector.translateToLocal("gtsr.tooltip.shared.any_casing"),
-                    1)
-                .addOutputHatch(StatCollector.translateToLocal("gtsr.tooltip.fluid_drill.output_hatch"), 1)
-                .addStructureInfo("")
-                .addStructureInfo(
-                    EnumChatFormatting.BLUE + "Bronze"
-                        + EnumChatFormatting.DARK_PURPLE
-                        + "/"
-                        + EnumChatFormatting.BLUE
-                        + "Steel "
-                        + EnumChatFormatting.DARK_PURPLE
-                        + "Tier")
-                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.casing"), 11, false)
-                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.pipe"), 3, false)
-                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.gear_box"), 4, false)
-                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.frame"), 10, false)
-                .addSubChannelUsage(GTSRStructureChannels.CASING)
-                .addStructureHint("gtsr.tooltip.shared.no_maintenance")
-                .addStructureHint("gtsr.tooltip.fluid_drill.hint_bronze")
-                .addStructureHint("gtsr.tooltip.shared.optional_cooling");
-        }
+        ControllerTooltips.addReviewedStructure(tt, ControllerRevision.STEAM_FLUID_DRILL);
         return tt.toolTipFinisher();
     }
 

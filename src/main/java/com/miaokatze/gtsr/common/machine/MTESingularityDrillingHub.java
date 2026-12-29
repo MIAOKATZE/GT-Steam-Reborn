@@ -7,7 +7,6 @@ import static com.gtnewhorizon.structurelib.structure.IStructureWalker.ignoreBlo
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlock;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
-import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.PressureSteamInputHatch;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.SteamCoolingHatch;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.SteamOutputBus;
@@ -51,7 +50,6 @@ import com.gtnewhorizons.modularui.common.widget.FakeSyncWidget;
 import com.gtnewhorizons.modularui.common.widget.SlotWidget;
 import com.gtnewhorizons.modularui.common.widget.TextWidget;
 import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
-import com.miaokatze.gtsr.api.compat.GTVersionCompat;
 import com.miaokatze.gtsr.api.compat.ICoolingHatchHolder;
 import com.miaokatze.gtsr.api.compat.SteamCoolingSupport;
 import com.miaokatze.gtsr.common.api.compat.IGTSRHatchCasingProvider;
@@ -75,7 +73,6 @@ import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import gregtech.api.GregTechAPI;
-import gregtech.api.enums.Materials;
 import gregtech.api.enums.Textures;
 import gregtech.api.interfaces.IIconContainer;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
@@ -98,15 +95,9 @@ import gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTESteam
 public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingularityDrillingHub>
     implements ISurvivalConstructable, IHubArray, FireboxEffects.Host, IGTSRHatchCasingProvider {
 
-    // Only retained mechanical casings on hatch-replaceable positions count toward this minimum.
-    private static final int REPLACEABLE_CASING_POSITIONS = 381;
-    private static final int MIN_MECHANICAL_CASINGS = minimumCasings(REPLACEABLE_CASING_POSITIONS);
     private int mMechanicalCasingCount;
 
     private static final String STRUCTURE_PIECE_MAIN = "main";
-    private static final int HORIZONTAL_OFF_SET = 9;
-    private static final int VERTICAL_OFF_SET = 10;
-    private static final int DEPTH_OFF_SET = 0;
 
     private static final int BASE_STEAM_PER_SECOND = CostCache.BASE_STEAM_PER_SECOND;
 
@@ -181,9 +172,7 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
         }
     }
 
-    private static IStructureDefinition<MTESingularityDrillingHub> legacyDefinition;
     private static IStructureDefinition<MTESingularityDrillingHub> definition;
-    private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
     private List<ChunkCoordIntPair> chunkLoadingFootprint;
     private ExtendedFacing chunkLoadingFacing;
     private int chunkLoadingX, chunkLoadingY, chunkLoadingZ;
@@ -369,47 +358,7 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
         final int casingIndex = getCasingTextureID();
 
         var builder = StructureDefinition.<MTESingularityDrillingHub>builder();
-        if (shape != null) shape.addTo(builder);
-        else builder.addShape(
-            STRUCTURE_PIECE_MAIN,
-            transpose(
-                new String[][] {
-                    { "            ", "            ", "            ", "            ", "            ", "            ",
-                        "            ", "  BBB   BBB ", " B   B B   B", " B   B B   B", " B   B B   B",
-                        "  BBB   BBB " },
-                    { "            ", "            ", "            ", "            ", "            ", "            ",
-                        "            ", "  BBB   BBB ", " BGGGB BGGGB", " BGGGB BGGGB", " BGGGB BGGGB",
-                        "  BBB   BBB " },
-                    { "            ", "            ", "            ", "            ", "            ", "            ",
-                        "            ", "  BBB   BBB ", " B   B B   B", " B   B B   B", " B   B B   B",
-                        "  BBB   BBB " },
-                    { "            ", "         F  ", "        FCF ", "         F  ", "            ", "            ",
-                        "            ", "  BBB   BBB ", " B   B B   B", " B   B B   B", " B   B B   B",
-                        "  BBB   BBB " },
-                    { "         F  ", "        BCB ", "       FC CF", "        BCB ", "         F  ", "            ",
-                        "            ", " GBBBG GBBBG", " B   B B   B", " B   B B   B", " B   B B   B",
-                        " GBBBG GBBBG" },
-                    { "       GBBBG", "       B C B", "       BC CB", "       B C B", "       GBBBG", "            ",
-                        "            ", " GBBBG GBBBG", " B   B B   B", " B   B B   B", " B   B B   B",
-                        " GBBBG GBBBG" },
-                    { "       GFFFG", "       F C F", "       FC CF", "       F C F", "       GFCFG", "         C  ",
-                        "         C  ", " GBBBG GBCBG", " B   B B   B", " B   CCC   B", " B   B B   B",
-                        " GBBBG GBBBG" },
-                    { "       GFFFG", "       F C F", " FFFFFFFC CF", "       F C F", "       GFCFG", "         C  ",
-                        "         C  ", " GBBBG GBCBG", " B   B B   B", " B   CCC   B", " B   B B   B",
-                        " GBBBG GBBBG" },
-                    { "       GFFFG", "GBBBBBBF C F", "DCCCCCCCC CF", "GEEEEEEF C F", "       GFCFG", "         C  ",
-                        "         C  ", " GBBBG GBCBG", " B   B B   B", " B   CCC   B", " B   B B   B",
-                        " GBBBG GBBBG" },
-                    { "       GFFFG", "GBBBBBBF C F", "DCCCCCCCC CF", "GEEEEEEF C F", "       GFCFG", "         C  ",
-                        "         C  ", " GBBBG GBCBG", " B   B B   B", " B   CCC   B", " B   B B   B",
-                        " GBBBG GBBBG" },
-                    { "       GF~FG", "GBBBBBBFEEEF", "DDDDDDDFEEEF", "GEEEEEEFEEEF", "       GFBFG", "         G  ",
-                        "         G  ", " GBBBG GBBBG", " BEEEB BEEEB", " BEEEBGBEEEB", " BEEEB BEEEB",
-                        " GBBBG GBBBG" },
-                    { " BBBBBBGBBBG", "GBBBBBBBBBBB", "BBBBBBBBBBBB", "GBBBBBBBBBBB", " BBBBBBGBBBG", "         G  ",
-                        "         G  ", " GBBBG GBBBG", " BBBBB BBBBB", " BBBBBGBBBBB", " BBBBB BBBBB",
-                        " GBBBG GBBBG" } }));
+        shape.addTo(builder);
         return builder
             .addElement(
                 'B',
@@ -438,35 +387,21 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
                             onElementPass(
                                 MTESingularityDrillingHub::onCasingAdded,
                                 ofBlock(GregTechAPI.sBlockCasings2, 0))))))
-            .addElement('C', ofBlock(GregTechAPI.sBlockCasings2, 13))
-            .addElement('D', ofBlock(GregTechAPI.sBlockCasings2, 3))
-            .addElement('E', FireboxEffects.element(ofBlock(GregTechAPI.sBlockCasings3, 14)))
-            .addElement(
-                'F',
-                // 防爆玻璃：三版共用 GregTechAPI.sBlockGlass1 meta10，现有门面直接读取
-                ofBlock(GTVersionCompat.getReinforcedGlassBlock(), GTVersionCompat.getReinforcedGlassMeta()))
-            .addElement('G', ofBlock(GregTechAPI.sBlockFrames, Materials.Steel.mMetaItemSubID))
             .build();
     }
 
     @Override
     public IStructureDefinition<MTESingularityDrillingHub> getStructureDefinition() {
-        MachineShape shape = machineShape();
-        if (shape != null) {
-            if (definition == null) definition = createStructureDefinition(shape);
-            return definition;
-        }
-        if (legacyDefinition == null) legacyDefinition = createStructureDefinition(null);
-        return legacyDefinition;
+        if (definition == null) definition = createStructureDefinition(machineShape());
+        return definition;
     }
 
     private MachineShape machineShape() {
-        return ControllerRevision.isNew(mName) ? MachineShape.of(ControllerRevision.SINGULARITY_DRILLING_HUB) : null;
+        return MachineShape.of(ControllerRevision.SINGULARITY_DRILLING_HUB);
     }
 
     private Offsets mainOffsets() {
-        MachineShape shape = machineShape();
-        return shape == null ? LEGACY_OFFSETS : shape.offsets(STRUCTURE_PIECE_MAIN);
+        return machineShape().offsets(STRUCTURE_PIECE_MAIN);
     }
 
     private void onCasingAdded() {
@@ -506,7 +441,7 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
         if (!checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors)) {
             return;
         }
-        int requiredCasings = minimumCasings(machineShape(), STRUCTURE_PIECE_MAIN, MIN_MECHANICAL_CASINGS);
+        int requiredCasings = minimumCasings(machineShape(), STRUCTURE_PIECE_MAIN);
         if (mMechanicalCasingCount < requiredCasings) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
@@ -553,7 +488,7 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
 
     @Override
     public boolean needsClientTick() {
-        return ControllerRevision.isNew(mName) || super.needsClientTick();
+        return true;
     }
 
     @Override
@@ -563,7 +498,7 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
 
     @Override
     public void onPostTick(IGregTechTileEntity aBaseMetaTileEntity, long aTick) {
-        if (aBaseMetaTileEntity.isClientSide() && ControllerRevision.isNew(mName)) {
+        if (aBaseMetaTileEntity.isClientSide()) {
             com.miaokatze.gtsr.main.GTSteamReborn.proxy
                 .emitReviewedExhaust(this, getExtendedFacing(), aTick, aBaseMetaTileEntity.isActive());
         }
@@ -1411,46 +1346,7 @@ public class MTESingularityDrillingHub extends MTESteamMultiBlockBase<MTESingula
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
         MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder();
-        if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.SINGULARITY_DRILLING_HUB)) {
-            tt.beginStructureBlock(12, 12, 12, false)
-                .addCasingInfoMin(
-                    StatCollector.translateToLocal("gtsr.tooltip.shared.mechanical_casing"),
-                    MIN_MECHANICAL_CASINGS,
-                    false)
-                .addStructureInfo(
-                    StatCollector.translateToLocal("gtsr.tooltip.structure.SingularityDrillingHub.hatches"))
-                .addController(StatCollector.translateToLocal("gtsr.tooltip.singularity_hub.ctrl"))
-                .addOtherStructurePart(
-                    StatCollector.translateToLocal("gtsr.tooltip.singularity_hub.steam_input_hatch"),
-                    StatCollector.translateToLocal("gtsr.tooltip.singularity_hub.steam_input"),
-                    1)
-                .addOutputBus(StatCollector.translateToLocal("gtsr.tooltip.singularity_hub.output_bus"), 1)
-                .addOutputHatch(StatCollector.translateToLocal("gtsr.tooltip.singularity_hub.output_hatch"), 1)
-                .addStructureInfo("")
-                .addStructureInfo(
-                    EnumChatFormatting.DARK_PURPLE + StatCollector.translateToLocal("gtsr.tooltip.shared.steel_only"))
-                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.steel_casing"), 381, false)
-                .addCasingInfoExactly(
-                    StatCollector.translateToLocal("gtsr.tooltip.shared.steel_pipe_casing"),
-                    67,
-                    false)
-                .addCasingInfoExactly(
-                    StatCollector.translateToLocal("gtsr.tooltip.shared.steel_gear_box_casing"),
-                    9,
-                    false)
-                .addCasingInfoExactly(
-                    StatCollector.translateToLocal("gtsr.tooltip.shared.steel_firebox_casing"),
-                    45,
-                    false)
-                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.reinforced_glass"), 66, false)
-                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.steel_frame_box"), 124, false)
-                .addStructureHint("gtsr.tooltip.shared.no_maintenance")
-                .addStructureHint("gtsr.tooltip.singularity_hub.hint_node")
-                .addStructureHint("gtsr.tooltip.singularity_hub.hint_chunk")
-                .addStructureHint("gtsr.tooltip.singularity_hub.hint_status")
-                .addStructureHint("gtsr.tooltip.shared.hub_singularity_cost")
-                .addStructureHint("gtsr.tooltip.singularity_hub.optional_cooling");
-        }
+        ControllerTooltips.addReviewedStructure(tt, ControllerRevision.SINGULARITY_DRILLING_HUB);
         return tt.toolTipFinisher();
     }
 

@@ -28,7 +28,6 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.miaokatze.gtsr.client.weapons.WeaponKeys;
 import com.miaokatze.gtsr.client.weapons.WeaponTooltip;
-import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.items.SpacetimeAnchorBeacon;
 import com.miaokatze.gtsr.common.weapons.PortableWeapons;
@@ -193,11 +192,6 @@ public final class GTSRReviewedPages {
                 Map<Integer, Entry> entries = index.computeIfAbsent(target, ignored -> new HashMap<>());
                 if (entries.putIfAbsent(damage, new Entry(machine, id, localized)) != null)
                     throw new IllegalArgumentException("Duplicate reviewed item " + o.get("id"));
-                ControllerRevision revision = machine ? ControllerRevision.byMeta(damage) : null;
-                if (revision != null && revision.newId() == damage
-                    && entries.putIfAbsent(revision.oldId(), new Entry(true, id, localized)) != null) {
-                    throw new IllegalArgumentException("Duplicate legacy reviewed item " + o.get("id"));
-                }
             } catch (RuntimeException malformed) {
                 throw new IllegalStateException(
                     "Invalid GTSR component " + item.getAsJsonObject()
@@ -234,7 +228,6 @@ public final class GTSRReviewedPages {
             NativeTooltipPage.Tier tier = page.tier();
             int variant = labels.isEmpty() ? 0 : page.variant(id, labels.size());
             if (fixed.containsKey(tier) && selected.getOrDefault(tier, 0) == variant) return fixed.get(tier);
-            GTSRTooltipHandler.addTransitionWarning(page, meta);
             final boolean[] cache = { !(stack.getItem() instanceof PortableWeapons.AmmoItem
                 || stack.getItem() instanceof SpacetimeAnchorBeacon) };
             TooltipCatalog.render(page, tiers, (block, out) -> {

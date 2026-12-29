@@ -7,7 +7,6 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.isAir;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlocksTiered;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
-import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.withChannel;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.withRedstoneHatch;
@@ -73,7 +72,6 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
-import com.miaokatze.gtsr.common.structure.GTSRStructureChannels;
 import com.miaokatze.gtsr.common.structure.MachineShape;
 import com.miaokatze.gtsr.common.structure.MachineShape.Offsets;
 
@@ -132,96 +130,11 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
         return true;
     }
 
-    // Only retained mechanical casings on hatch-replaceable positions count toward this minimum.
-    private static final int REPLACEABLE_CASING_POSITIONS = 1306;
-    private static final int MIN_MECHANICAL_CASINGS = minimumCasings(REPLACEABLE_CASING_POSITIONS);
     private int mMechanicalCasingCount;
 
     private static final String STRUCTURE_PIECE_MAIN = "main";
-    private static final int HORIZONTAL_OFF_SET = 3;
-    private static final int VERTICAL_OFF_SET = 4;
-    private static final int DEPTH_OFF_SET = 1;
 
-    // GTUDK 导出结构：27 列 × 7 层 × 30 行；'~' 控制器在 (列 3, 层 4, 行 1)；
-    // b=slice（层，顶→底）、c=row（深度线，前面第一）、a=char（列，自左向右）
-    private static final String[][] SHAPE_MAIN = {
-        { "                           ", "  AAA                      ", " A---A                     ",
-            " A---A                     ", " A---A                     ", "  AAA                      ",
-            "                           ", "                           ", "                           ",
-            "                           ", "                           ", "                           ",
-            "                           ", "                           ", "                           ",
-            "                           ", "                           ", "                           ",
-            "                           ", "                           ", "                           ",
-            "                           ", "                           ", "                           ",
-            "                           ", "                           ", "                           ",
-            "                           ", "                           ", "                           " },
-        { "                           ", "  AAA                      ", " A---A                     ",
-            " A---A                     ", " A---A                     ", "  AAA                      ",
-            "                           ", "                           ", "                           ",
-            "                           ", "                           ", "                           ",
-            "                           ", "                           ", "                           ",
-            "                           ", "                           ", "                           ",
-            "                           ", "                           ", "                           ",
-            "                           ", "                           ", "                           ",
-            "                           ", "                           ", "                           ",
-            "                           ", "                           ", "                           " },
-        { "                           ", " DAAAAAAAA           AAAAA ", " AFFFA                    A",
-            " AFFFA                    A", " AFFFA                    A", " AAAA                   AA ",
-            " A                         ", " A                      AA ", " A                        A",
-            " A                        A", "                          A", "                        AA ",
-            "                           ", "                        AA ", "                          A",
-            "                          A", "                          A", "                        AA ",
-            "                           ", "                        AA ", "                          A",
-            "                          A", "                          A", "                        AA ",
-            " A                         ", " A                      AA ", " A                        A",
-            " A                        A", " A                        A", "  AAAAA              AAAAA " },
-        { "                           ", " DAAAAAAAAAAAAAAAAAAAAAAAAD", " ACCCAGGGGGGGGGGGGGGGGGGGGA",
-            " ACCCCGGGGGGGGGGGGGGGGGGGGA", " ACCCAGGGGGGGGGGGGGGGGGGGGA", " AAAAAAAAAAAAAAAAAAAAAAAAAD",
-            " AGGGAD    D    D    D     ", " AGGGAAAAAAAAAAAAAAAAAAAAAD", " AGGGGGGGGGGGGGGGGGGGGGGGGA",
-            " AGGGGGGGGGGGGGGGGGGGGGGGGA", " AGGGGGGGGGGGGGGGGGGGGGGGGA", " AGGGAAAAAAAAAAAAAAAAAAAAAD",
-            " AGGGAD    D    D    D     ", " AGGGAAAAAAAAAAAAAAAAAAAAAD", " AGGGGGGGGGGGGGGGGGGGGGGGGA",
-            " AGGGGGGGGGGGGGGGGGGGGGGGGA", " AGGGGGGGGGGGGGGGGGGGGGGGGA", " AGGGAAAAAAAAAAAAAAAAAAAAAD",
-            " AGGGAD    D    D    D     ", " AGGGAAAAAAAAAAAAAAAAAAAAAD", " AGGGGGGGGGGGGGGGGGGGGGGGGA",
-            " AGGGGGGGGGGGGGGGGGGGGGGGGA", " AGGGGGGGGGGGGGGGGGGGGGGGGA", " AGGGAAAAAAAAAAAAAAAAAAAAAD",
-            " AGGGAD    D    D    D     ", " AGGGAAAAAAAAAAAAAAAAAAAAAD", " AGGGGGGGGGGGGGGGGGGGGGGGGA",
-            " AGGGGGGGGGGGGGGGGGGGGGGGGA", " AGGGGGGGGGGGGGGGGGGGGGGGGA", " DAAAAAAAAAAAAAAAAAAAAAAAAD" },
-        { "                           ", " DA~AAAAAAAAAAAAAAAAAAAAAAD", " ACCCAHHHHHHHHHHHHHHHHHHHHA",
-            " ACCCCEEEEEEEEEEEEEEEEEEEEA", " ACCCAHHHHHHHHHHHHHHHHHHHHA", " AACAAAAAAAAAAAAAAAAAAAAAAD",
-            " AHEHAD    D    D    D     ", " AHEHAAAAAAAAAAAAAAAAAAAAAD", " AHEHHHHHHHHHHHHHHHHHHHHHHA",
-            " AHEEEEEEEEEEEEEEEEEEEEEEEA", " AHEHHHHHHHHHHHHHHHHHHHHHHA", " AHEHAAAAAAAAAAAAAAAAAAAAAD",
-            " AHEHAD    D    D    D     ", " AHEHAAAAAAAAAAAAAAAAAAAAAD", " AHEHHHHHHHHHHHHHHHHHHHHHHA",
-            " AHEEEEEEEEEEEEEEEEEEEEEEEA", " AHEHHHHHHHHHHHHHHHHHHHHHHA", " AHEHAAAAAAAAAAAAAAAAAAAAAD",
-            " AHEHAD    D    D    D     ", " AHEHAAAAAAAAAAAAAAAAAAAAAD", " AHEHHHHHHHHHHHHHHHHHHHHHHA",
-            " AHEEEEEEEEEEEEEEEEEEEEEEEA", " AHEHHHHHHHHHHHHHHHHHHHHHHA", " AHEHAAAAAAAAAAAAAAAAAAAAAD",
-            " AHEHAD    D    D    D     ", " AHEHAAAAAAAAAAAAAAAAAAAAAD", " AHEHHHHHHHHHHHHHHHHHHHHHHA",
-            " AHEEEEEEEEEEEEEEEEEEEEEEEA", " AHHHHHHHHHHHHHHHHHHHHHHHHA", " DAAAAAAAAAAAAAAAAAAAAAAAAD" },
-        { "                           ", " DAAABBBBBBBBBBBBBBBBBBBBBD", " ACCCACCCCCCCCCCCCCCCCCCCCB",
-            " ACCCCHHHHHHHHHHHHHHHHHHHHB", " ACCCACCCCCCCCCCCCCCCCCCCCB", " AACABBBBBBBBBBBBBBBBBBBBBD",
-            " BCHCBD    D    D    D     ", " BCHCBBBBBBBBBBBBBBBBBBBBBD", " BCHCCCCCCCCCCCCCCCCCCCCCCB",
-            " BCHHHHHHHHHHHHHHHHHHHHHHHB", " BCHCCCCCCCCCCCCCCCCCCCCCCB", " BCHCBBBBBBBBBBBBBBBBBBBBBD",
-            " BCHCBD    D    D    D     ", " BCHCBBBBBBBBBBBBBBBBBBBBBD", " BCHCCCCCCCCCCCCCCCCCCCCCCB",
-            " BCHH HHHHHHHHHHHHHHHHHHHHB", " BCHCCCCCCCCCCCCCCCCCCCCCCB", " BCHCBBBBBBBBBBBBBBBBBBBBBD",
-            " BCHCBD    D    D    D     ", " BCHCBBBBBBBBBBBBBBBBBBBBBD", " BCHCHCCCCCCCCCCCCCCCCCCCCB",
-            " BCHH HHHHHHHHHHHHHHHHHHHHB", " BCHCHCCCCCCCCCCCCCCCCCCCCB", " BCHCBBBBBBBBBBBBBBBBBBBBBD",
-            " BCHCBD    D    D    D     ", " BCHCBBBBBBBBBBBBBBBBBBBBBD", " BCHCCCCCCCCCCCCCCCCCCCCCCB",
-            " BCHHHHHHHHHHHHHHHHHHHHHHHB", " BCCCCCCCCCCCCCCCCCCCCCCCCB", " DBBBBBBBBBBBBBBBBBBBBBBBBD" },
-        { " AAAA                      ", "ADAAAAAAAAAAAAAAAAAAAAAAAAD", "AAAAAAAAAAAAAAAAAAAAAAAAAAA",
-            "AAAAAAAAAAAAAAAAAAAAAAAAAAA", "AAAAAAAAAAAAAAAAAAAAAAAAAAA", " AAAAAAAAAAAAAAAAAAAAAAAAAD",
-            " AAAAAD    D    D    D     ", " AAAAAAAAAAAAAAAAAAAAAAAAAD", " AAAAAAAAAAAAAAAAAAAAAAAAAA",
-            " AAAAAAAAAAAAAAAAAAAAAAAAAA", " AAAAAAAAAAAAAAAAAAAAAAAAAA", " AAAAAAAAAAAAAAAAAAAAAAAAAD",
-            " AAAAAD    D    D    D     ", " AAAAAAAAAAAAAAAAAAAAAAAAAD", " AAAAAAAAAAAAAAAAAAAAAAAAAA",
-            " AAAAAAAAAAAAAAAAAAAAAAAAAA", " AAAAAAAAAAAAAAAAAAAAAAAAAA", " AAAAAAAAAAAAAAAAAAAAAAAAAD",
-            " AAAAAD    D    D    D     ", " AAAAAAAAAAAAAAAAAAAAAAAAAD", " AAAAAAAAAAAAAAAAAAAAAAAAAA",
-            " AAAAAAAAAAAAAAAAAAAAAAAAAA", " AAAAAAAAAAAAAAAAAAAAAAAAAA", " AAAAAAAAAAAAAAAAAAAAAAAAAD",
-            " AAAAAD    D    D    D     ", " AAAAAAAAAAAAAAAAAAAAAAAAAD", " AAAAAAAAAAAAAAAAAAAAAAAAAA",
-            " AAAAAAAAAAAAAAAAAAAAAAAAAA", " AAAAAAAAAAAAAAAAAAAAAAAAAA", " DAAAAAAAAAAAAAAAAAAAAAAAAD" } };
-
-    // 顶面方块形状偏移缓存（静态惰性初始化，运行时扫描 SHAPE_MAIN 计算，勿硬编码数量）
-    private static List<Offsets> mTopSurfaceOffsets = null;
-
-    private static IStructureDefinition<MTELargeSolarOverpressureArray> legacyDefinition;
     private static IStructureDefinition<MTELargeSolarOverpressureArray> currentDefinition;
-    private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
     private static final NumberFormat numberFormat = NumberFormat.getNumberInstance();
 
     static {
@@ -442,18 +355,12 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
     }
 
     private MachineShape machineShape() {
-        return ControllerRevision.isNew(mName) ? MachineShape.of(ControllerRevision.LARGE_SOLAR_OVERPRESSURE_ARRAY)
-            : null;
+        return MachineShape.of(ControllerRevision.LARGE_SOLAR_OVERPRESSURE_ARRAY);
     }
 
     @Override
     public IStructureDefinition<MTELargeSolarOverpressureArray> getStructureDefinition() {
-        MachineShape shape = machineShape();
-        if (shape == null) {
-            if (legacyDefinition == null) legacyDefinition = createStructureDefinition(null);
-            return legacyDefinition;
-        }
-        if (currentDefinition == null) currentDefinition = createStructureDefinition(shape);
+        if (currentDefinition == null) currentDefinition = createStructureDefinition(machineShape());
         return currentDefinition;
     }
 
@@ -464,16 +371,11 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
             .<MTELargeSolarOverpressureArray>builder()
             .addChannel("casing", 1, 2)
             .addChannel("material", 1, 3);
-        if (shape != null) {
-            shape.addTo(
-                builder,
-                t -> t.tierFrame,
-                (t, level) -> t.tierFrame = level,
-                shape.glass(t -> t.tierGlass, (t, tier) -> t.tierGlass = tier));
-        } else {
-            builder.addChannel("glass", 1, 2);
-            builder.addShape(STRUCTURE_PIECE_MAIN, transpose(SHAPE_MAIN));
-        }
+        shape.addTo(
+            builder,
+            t -> t.tierFrame,
+            (t, level) -> t.tierFrame = level,
+            shape.glass(t -> t.tierGlass, (t, tier) -> t.tierGlass = tier));
         return builder
             .addElement(
                 'A',
@@ -537,22 +439,6 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
                     // 水位：圆石位可被水替代（洗矿机同款机制），否则接受空气（注水前）
                     ofAnyWater(false),
                     isAir()))
-            .addElement('F', isAir())
-            .addElement(
-                'G',
-                withChannel(
-                    "glass",
-                    ofBlocksTiered(
-                        MTELargeSolarOverpressureArray::getGlassTier,
-                        ImmutableList.of(
-                            Pair.of(Blocks.glass, 0),
-                            // 防爆玻璃：三版共用 GregTechAPI.sBlockGlass1 meta10，现有门面直接读取
-                            Pair.of(
-                                GTVersionCompat.getReinforcedGlassBlock(),
-                                GTVersionCompat.getReinforcedGlassMeta())),
-                        -1,
-                        (MTELargeSolarOverpressureArray t, Integer tier) -> t.tierGlass = Math.max(t.tierGlass, tier),
-                        (MTELargeSolarOverpressureArray t) -> t.tierGlass)))
             .addElement(
                 'H',
                 withChannel(
@@ -571,7 +457,7 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
     }
 
     private Offsets mainOffsets() {
-        return machineShape() != null ? machineShape().offsets(STRUCTURE_PIECE_MAIN) : LEGACY_OFFSETS;
+        return machineShape().offsets(STRUCTURE_PIECE_MAIN);
     }
 
     @Override
@@ -591,8 +477,8 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
             return;
         }
         MachineShape shape = machineShape();
-        int requiredCasings = minimumCasings(shape, STRUCTURE_PIECE_MAIN, MIN_MECHANICAL_CASINGS);
-        if (mMechanicalCasingCount < requiredCasings || (shape != null && !shape.matchesGlass(tierFrame, tierGlass))) {
+        int requiredCasings = minimumCasings(shape, STRUCTURE_PIECE_MAIN);
+        if (mMechanicalCasingCount < requiredCasings || !shape.matchesGlass(tierFrame, tierGlass)) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
         }
@@ -637,26 +523,6 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
         return !mOutputHatches.isEmpty();
     }
 
-    // 顶面方块形状偏移列表：对每个 (列 a, 行 c) 取 slice 索引最小（最高）的非空格/非'-'/非'~' 字符位置，
-    // 记录形状差 (a-3, b-4, c-1)（相对控制器），惰性缓存（共 694 个顶面位置，勿硬编码）。
-    private static List<Offsets> getTopSurfaceOffsets() {
-        if (mTopSurfaceOffsets == null) {
-            List<Offsets> offsets = new ArrayList<>();
-            for (int c = 0; c < SHAPE_MAIN[0].length; c++) {
-                for (int a = 0; a < SHAPE_MAIN[0][c].length(); a++) {
-                    for (int b = 0; b < SHAPE_MAIN.length; b++) {
-                        char ch = SHAPE_MAIN[b][c].charAt(a);
-                        if (ch == ' ' || ch == '-' || ch == '~') continue;
-                        offsets.add(new Offsets(a - HORIZONTAL_OFF_SET, b - VERTICAL_OFF_SET, c - DEPTH_OFF_SET));
-                        break;
-                    }
-                }
-            }
-            mTopSurfaceOffsets = offsets;
-        }
-        return mTopSurfaceOffsets;
-    }
-
     /**
      * 太阳可见比例：顶面各位置经 ExtendedFacing 换算世界偏移并叠加控制器坐标，
      * 用 canBlockSeeTheSky(wy + 1) 判定可见性（y+1 防止顶面方块自身遮挡；1.7.10 heightMap O(1) 查询）。
@@ -664,8 +530,7 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
     private void calculateSunRatio() {
         com.gtnewhorizon.structurelib.alignment.enumerable.ExtendedFacing facing = getExtendedFacing();
         if (mCachedSunWorldOffsets == null || mCachedSunFacing != facing) {
-            List<Offsets> offsets = machineShape() != null ? machineShape().topSurface(STRUCTURE_PIECE_MAIN)
-                : getTopSurfaceOffsets();
+            List<Offsets> offsets = machineShape().topSurface(STRUCTURE_PIECE_MAIN);
             if (offsets.isEmpty()) {
                 mCachedSunWorldOffsets = new int[0];
             } else {
@@ -752,7 +617,7 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
             needsWaterFill = !GTStructureUtility.fillStructureWithWater(
                 aBaseMetaTileEntity,
                 getExtendedFacing(),
-                machineShape() == null ? transpose(SHAPE_MAIN) : machineShape().layers(STRUCTURE_PIECE_MAIN),
+                machineShape().layers(STRUCTURE_PIECE_MAIN),
                 origin.a(),
                 origin.b(),
                 origin.c(),
@@ -927,48 +792,7 @@ public class MTELargeSolarOverpressureArray extends MTEGTSRMultiBlockBase<MTELar
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
         MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder();
-        if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.LARGE_SOLAR_OVERPRESSURE_ARRAY)) {
-            tt.beginStructureBlock(27, 7, 30, false)
-                .addCasingInfoMin(
-                    StatCollector.translateToLocal("gtsr.tooltip.shared.mechanical_casing"),
-                    MIN_MECHANICAL_CASINGS,
-                    false)
-                .addStructureInfo(
-                    StatCollector.translateToLocal("gtsr.tooltip.structure.LargeSolarOverpressureArray.hatches"))
-                .addController(StatCollector.translateToLocal("gtsr.tooltip.solar_array.ctrl"))
-                .addInputHatch(StatCollector.translateToLocal("gtsr.tooltip.solar_array.input_hatch"), 1)
-                .addOtherStructurePart(
-                    StatCollector.translateToLocal("gtsr.tooltip.solar_array.steam_output"),
-                    StatCollector.translateToLocal("gtsr.tooltip.shared.any_casing"),
-                    1)
-                .addStructureInfo("")
-                .addStructureInfo(
-                    EnumChatFormatting.BLUE + StatCollector.translateToLocal("gtsr.tooltip.solar_array.three_tier"))
-                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.solar_array.desc3"))
-                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.solar_array.desc4"))
-                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.solar_array.desc5"))
-                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.solar_array.desc6"))
-                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.solar_array.casing"), 1306, false)
-                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.pipe"), 281, false)
-                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.gear_box"), 255, false)
-                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.solar_array.metal"), 381, false)
-                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.solar_array.glass"), 381, false)
-                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.frame"), 113, false)
-                .addCasingInfoExactly(
-                    StatCollector.translateToLocal("gtsr.tooltip.solar_array.water_block"),
-                    130,
-                    false)
-                .addCasingInfoExactly(
-                    StatCollector.translateToLocal("gtsr.tooltip.solar_array.particle_block"),
-                    9,
-                    false)
-                .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.solar_array.air_block"), 18, false)
-                .addSubChannelUsage(GTSRStructureChannels.CASING)
-                .addSubChannelUsage(GTSRStructureChannels.GLASS)
-                .addSubChannelUsage(GTSRStructureChannels.MATERIAL)
-                .addStructureHint("gtsr.tooltip.shared.no_maintenance")
-                .addSeparator();
-        }
+        ControllerTooltips.addReviewedStructure(tt, ControllerRevision.LARGE_SOLAR_OVERPRESSURE_ARRAY);
         return tt.toolTipFinisher();
     }
 

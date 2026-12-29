@@ -73,9 +73,7 @@ public final class SpacetimeAuditCommand extends CommandBase {
                         && !block.canDropFromExplosion(null),
                     "Protected fixture block: " + id);
             }
-            ControllerRevision calibration = ControllerRevision.SPACETIME_CALIBRATION;
-            requireCalibrationStructure(calibration.oldId());
-            requireCalibrationStructure(calibration.newId());
+            requireCalibrationStructure(ControllerRevision.SPACETIME_CALIBRATION.newId());
             ItemStack beacon = GTSRItemList.SpacetimeAnchorBeacon.get(1)
                 .copy();
             require(beacon.getItem() instanceof SpacetimeAnchorBeacon, "Beacon registry");

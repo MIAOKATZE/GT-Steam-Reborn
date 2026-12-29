@@ -101,17 +101,23 @@ public final class ActualNeiPreviewProbe {
             if (!Boolean.getBoolean("nei.audit.expectRed")) {
                 if ("all".equals(System.getProperty("nei.audit.matrix"))) {
                     int ordinary = 0;
+                    Set<Integer> pending = new HashSet<Integer>();
+                    for (Object revision : type("com.miaokatze.gtsr.common.api.enums.ControllerRevision").getEnumConstants())
+                        pending.add(((Number)call(revision, "newId")).intValue());
+                    receipt.addProperty("reviewedControllers", pending.size());
                     Class<?> multi = type("gregtech.api.metatileentity.implementations.MTEMultiBlockBase");
                     Class<?> critical = type("com.miaokatze.gtsr.common.machine.MTECriticalMachine");
                     for (Object id : type("com.miaokatze.gtsr.common.api.enums.MetaTileEntityID").getEnumConstants()) {
-                        Object p = registry[((Number) field(id, "ID")).intValue()];
+                        int meta = ((Number) field(id, "ID")).intValue();
+                        Object p = registry[meta];
                         if (!multi.isInstance(p) || critical.isInstance(p)) continue;
+                        pending.remove(meta);
                         ordinary++;
                         if (p.getClass().getSimpleName().equals("MTEMegaSteamTurbineArray") || p.getClass().getSimpleName().equals("MTESingularityDrillingHub")) continue;
                         audit(((Enum<?>) id).name(), p);
                     }
                     receipt.addProperty("ordinaryRegisteredEntries", ordinary);
-                    if (ordinary != 38) throw new AssertionError("Expected 38 ordinary entries, got " + ordinary);
+                    if (!pending.isEmpty()) throw new AssertionError("Missing controllers " + pending);
                 }
                 for (String name : new String[] { "MTEMegaSteamTurbineArray", "MTESingularityDrillingHub" }) {
                     Object p = null; for (Object q : registry) if (q != null && q.getClass().getSimpleName().equals(name)) { p = q; break; }
@@ -156,31 +162,41 @@ public final class ActualNeiPreviewProbe {
             f.setAccessible(true); leaves(f.get(element),nativeElements,seen);
         }
     }
-    static int offset(Object machine, String... names) throws Exception {
-        for(String name:names) try {return ((Number)field(machine,name)).intValue();}catch(NoSuchFieldException ignored){}
-        throw new NoSuchFieldException("No structure origin on " + machine.getClass());
-    }
-    List<Object[]> plannedPieces(Object machine, Object trigger, boolean maximum) throws Exception {
-        String name=machine.getClass().getSimpleName(); List<Object[]> result=new ArrayList<Object[]>();
-        if(name.equals("MTEMegaSteamTurbineArray")) {
-            result.add(new Object[]{"base",6,5,0}); int extra=maximum?4:0;
-            for(int i=0;i<extra;i++)result.add(new Object[]{"stack",6,9+i*4,0});
-            result.add(new Object[]{"cap",6,7+extra*4,0}); return result;
+    List<Object[]> plannedPieces(Object machine, Object trigger, Object host) throws Exception {
+        String name = machine.getClass().getSimpleName();
+        List<Object[]> result = new ArrayList<Object[]>();
+        int meta = ((Number)call(host, "getMetaTileID")).intValue();
+        Object revision = call(type("com.miaokatze.gtsr.common.api.enums.ControllerRevision"), "byMeta", meta);
+        if (revision != null) {
+            Object shape = call(type("com.miaokatze.gtsr.common.structure.MachineShape"), "of", revision);
+            String piece = "main";
+            if (name.equals("MTEMegaSteamTurbineArray")) {
+                piece = (String)call(machine, "constructionPiece", trigger);
+            } else if (name.equals("MTESteamHubArray") || name.equals("MTEWaterHubArray")) {
+                int height = ((Number)call(machine, "getConstructTotalHeight", trigger)).intValue();
+                piece = (String)call(shape, "piece", height - (name.equals("MTESteamHubArray") ? 2 : 1));
+            }
+            Object offsets = call(shape, "offsets", piece);
+            result.add(new Object[]{piece, call(offsets, "a"), call(offsets, "b"), call(offsets, "c")});
+        } else if (name.equals("MTELargeTurbineSteam")) {
+            result.add(new Object[]{"main", 1, 1, 1});
+        } else if (name.equals("MTEMineralIntegrationCenter")) {
+            Object structure = field(machine, "structure");
+            for (Object blueprint : (List<?>)call(structure, "pieces", call(machine, "selectedTier", trigger),
+                    call(machine, "selectedSectors", trigger))) {
+                Object piece = call(blueprint, "nativePiece");
+                result.add(new Object[]{field(piece, "name"), field(piece, "baseA"), field(piece, "baseB"), field(piece, "baseC")});
+            }
+        } else if (name.equals("MTEIsotopeSource")) {
+            result.add(new Object[]{field(machine, "mName"), 4, call(machine, "top"), 0});
+        } else if (name.equals("MTEDecayWarehouse")) {
+            result.add(new Object[]{field(machine, "mName"), 3, 3, 0});
+        } else if (name.equals("MTEFluidFuelReactor")) {
+            result.add(new Object[]{field(machine, "mName"), 27, 43, 15});
+        } else {
+            result.add(new Object[]{field(machine, "STRUCTURE_PIECE_MAIN"), field(machine, "HORIZONTAL_OFF_SET"),
+                field(machine, "VERTICAL_OFF_SET"), field(machine, "DEPTH_OFF_SET")});
         }
-        if(type("com.miaokatze.gtsr.common.machine.cluster.MTEClusterUnitBase").isInstance(machine)) {
-            result.add(new Object[]{"main",call(machine,"getStructureOffsetA"),call(machine,"getStructureOffsetB"),call(machine,"getStructureOffsetC")}); return result;
-        }
-        if(name.equals("MTESteamMineralLogisticsCluster")) {
-            Class<?> def=type("com.miaokatze.gtsr.common.machine.cluster.ClusterStructureDef");
-            result.add(new Object[]{"main",call(def,"mainOffsetA"),call(def,"mainOffsetB"),call(def,"mainOffsetC")}); return result;
-        }
-        if(name.equals("MTELargeTurbineSteam")) {result.add(new Object[]{"main",1,1,1});return result;}
-        int a=offset(machine,"HORIZONTAL_OFF_SET","OFFSET_X"), b=offset(machine,"VERTICAL_OFF_SET","OFFSET_Y"), c=offset(machine,"DEPTH_OFF_SET","OFFSET_Z");
-        if(name.equals("MTESteamHubArray")||name.equals("MTEWaterHubArray")) {
-            boolean steam=name.equals("MTESteamHubArray"); int height=((Number)call(machine,"getConstructTotalHeight",trigger)).intValue();
-            result.add(new Object[]{"base",a,b,c}); for(int i=0;i<height-(steam?2:1);i++)result.add(new Object[]{"stack",a,1+i,c});
-            if(steam)result.add(new Object[]{"cap",a,-1,c});
-        } else result.add(new Object[]{"main",a,b,c});
         return result;
     }
     static Map<?,?> quotaMap(Object object, Set<Object> seen) throws Exception {
@@ -208,9 +224,17 @@ public final class ActualNeiPreviewProbe {
         observed.clear();
         call(handler, "loadMultiblock", prototype, item, data);
         String className = prototype.getClass().getSimpleName();
+        Map<String,Integer> selected = new LinkedHashMap<String,Integer>();
         if (maximum && className.equals("MTEMegaSteamTurbineArray")) {
-            call(handler,"setChannelTier","casing",12,false); call(handler,"setChannelTier","pipe",3,false);
-            call(handler,"setChannelTier","gear",2,false); call(handler,"setChannelTier","height",17,false);
+            Class<?> policy = type("com.miaokatze.gtsr.common.machine.turbine.MegaSteamTurbinePolicy");
+            Object glass = field(type("com.miaokatze.gtsr.common.structure.RebuiltMachineGlass"), "CHANNEL");
+            Class<?> materials = type("com.miaokatze.gtsr.common.structure.RebuiltMachineMaterials");
+            selected.put("casing", ((Number)field(policy, "MAX_CASING_TIER")).intValue());
+            selected.put("length", ((Number)field(prototype, "MAX_EXTRA_STACKS")).intValue() + 1);
+            selected.put("material", ((Collection<?>)call(materials, "shellChoices")).size());
+            selected.put((String)call(glass, "getChannel"), ((Number)call(glass, "getMaximumValue")).intValue());
+            for (Map.Entry<String,Integer> channel : selected.entrySet())
+                call(handler, "setChannelTier", channel.getKey(), channel.getValue(), false);
             observed.clear(); call(handler,"initializeSceneRenderer",false);
         }
         Object renderer = field(handler, "renderer"), world = field(renderer, "world");
@@ -218,20 +242,19 @@ public final class ActualNeiPreviewProbe {
         Object host = call(world, "getTileEntity|func_147438_o", field(pos,"x"), field(pos,"y"), field(pos,"z"));
         Object machine = call(host, "getMetaTileEntity");
         Object definition = call(machine, "getStructureDefinition");
-        Map<?,?> definitionElements = (Map<?,?>) call(definition,"getElements");
+        boolean center = className.equals("MTEMineralIntegrationCenter");
+        Map<?,?> definitionElements = center ? Collections.emptyMap() : (Map<?,?>)call(definition, "getElements");
         Object trigger = call(handler,"getBuildTriggerStack");
         Object environment = field(type("blockrenderer6343.client.utils.BRUtil"),"AUTO_PLACE_ENVIRONMENT");
         Map<Object,Character> shellElements = new IdentityHashMap<Object,Character>();
         Map<Object,List<net.minecraft.item.ItemStack>> casingChoices = new IdentityHashMap<Object,List<net.minecraft.item.ItemStack>>();
         Map<Object,List<gregtech.api.interfaces.IHatchElement>> acceptedFamilies = new IdentityHashMap<Object,List<gregtech.api.interfaces.IHatchElement>>();
         JsonArray quotaEvidence = new JsonArray(); int quotaUpper = 0, unboundedBranches = 0;
-        boolean clusterUnit = type("com.miaokatze.gtsr.common.machine.cluster.MTEClusterUnitBase").isInstance(machine);
         for (Map.Entry<?,?> e : definitionElements.entrySet()) {
             char symbol = (Character) e.getKey();
             if ((className.equals("MTESteamHubArray") || className.equals("MTEWaterHubArray")) && symbol == 'A') continue;
             List<Object> nativeElements = new ArrayList<Object>(); leaves(e.getValue(), nativeElements, Collections.newSetFromMap(new IdentityHashMap<Object,Boolean>()));
-            // Processing-only cluster units have pure A casings and dedicated P energy positions.
-            if (nativeElements.isEmpty() && !(clusterUnit && symbol=='A')) continue;
+            if (nativeElements.isEmpty()) continue;
             com.gtnewhorizon.structurelib.structure.IStructureElement raw = (com.gtnewhorizon.structurelib.structure.IStructureElement) e.getValue();
             com.gtnewhorizon.structurelib.structure.IStructureElement.BlocksToPlace candidates = raw.getBlocksToPlace(machine,(net.minecraft.world.World)world,0,0,0,(net.minecraft.item.ItemStack)trigger,(com.gtnewhorizon.structurelib.structure.AutoPlaceEnvironment)environment);
             List<net.minecraft.item.ItemStack> casings = new ArrayList<net.minecraft.item.ItemStack>();
@@ -257,7 +280,13 @@ public final class ActualNeiPreviewProbe {
             acceptedFamilies.put(e.getValue(),families);
         }
         final Map<Long,Object> canonical = new LinkedHashMap<Long,Object>();
-        List<Object[]> plans=plannedPieces(machine,trigger,maximum);
+        List<Object[]> plans=plannedPieces(machine,trigger,host);
+        if (center) {
+            // Its sparse StructureLib pieces bind optional ports directly, without GT hatch builders.
+            for (Object[] plan : plans) for (Object element : (Object[])call(definition, "getStructureFor", plan[0]))
+                if (element.getClass().getSimpleName().equals("SafeElement") && (Boolean)field(element, "port"))
+                    shellElements.put(element, 'P');
+        }
         final int originX=((Number)field(pos,"x")).intValue(), originY=((Number)field(pos,"y")).intValue(), originZ=((Number)field(pos,"z")).intValue();
         for(Object[] plan:plans) ((com.gtnewhorizon.structurelib.structure.IStructureDefinition)definition).iterate(
             (String)plan[0], (net.minecraft.world.World)world,
@@ -276,7 +305,15 @@ public final class ActualNeiPreviewProbe {
             String kind = hatch == null ? String.valueOf(call(type("net.minecraft.block.Block"), "getIdFromBlock|func_149682_b", block)) + ":" + metas.get(key) : hatch.getClass().getSimpleName();
             kinds.put(kind, kinds.containsKey(kind) ? kinds.get(kind) + 1 : 1);
             boolean valid = false;
-            if (hatch != null) {
+            if (center) {
+                long keyPosition = ((Number)key).longValue();
+                valid = hatch == null && ((com.gtnewhorizon.structurelib.structure.IStructureElement)field(entry.getValue(), "block"))
+                    .check(machine, (net.minecraft.world.World)world,
+                        com.gtnewhorizon.gtnhlib.util.CoordinatePacker.unpackX(keyPosition),
+                        com.gtnewhorizon.gtnhlib.util.CoordinatePacker.unpackY(keyPosition),
+                        com.gtnewhorizon.gtnhlib.util.CoordinatePacker.unpackZ(keyPosition));
+                if (valid) shells++;
+            } else if (hatch != null) {
                 hatches++;
                 for (gregtech.api.interfaces.IHatchElement family : acceptedFamilies.get(entry.getValue())) if (family.matchesHatch((gregtech.api.interfaces.metatileentity.IMetaTileEntity) hatch)) valid = true;
             } else for (net.minecraft.item.ItemStack choice : casingChoices.get(entry.getValue())) {
@@ -298,9 +335,18 @@ public final class ActualNeiPreviewProbe {
         result.add("quotaCounters",quotaEvidence); result.addProperty("specialFirstCatalog",poison); result.addProperty("maximumConfiguration",maximum);
         result.addProperty("rawInstrumentVisitedPositions",observed.size());
         result.addProperty("coordinateSource","Current live definition.iterate over native selected piece origins, read from unchanged BR-created world; independent of transient definition identity and speculative checkMachine visits");
-        result.addProperty("configuration",maximum && className.equals("MTEMegaSteamTurbineArray") ? "casing=12,pipe=3,gear=2,height=17" : maximum && className.equals("MTESingularityDrillingHub") ? "fixed geometry; same maximum and default" : "native default trigger");
+        result.addProperty("configuration", !selected.isEmpty() ? selected.toString()
+            : maximum ? "fixed geometry; same maximum and default" : "native default trigger");
         JsonObject channelValues = new JsonObject();
-        for(String channel : new String[]{"casing","pipe","gear","height"}) channelValues.addProperty(channel,((Number)call(type("com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor"),"getChannelData",trigger,channel)).intValue());
+        Set<String> channels = new LinkedHashSet<String>(Arrays.asList("casing", "material", "length", "height"));
+        channels.addAll(selected.keySet());
+        for (String channel : channels) {
+            int value = ((Number)call(type("com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor"),
+                "getChannelData", trigger, channel)).intValue();
+            channelValues.addProperty(channel, value);
+            if (selected.containsKey(channel) && value != selected.get(channel))
+                throw new AssertionError("NEI did not set " + channel + " to " + selected.get(channel));
+        }
         result.add("triggerChannels",channelValues);
         result.add("placedKinds", new Gson().toJsonTree(kinds)); result.add("positions", positions);
         boolean bug = shells < 8 && hatches > 100;

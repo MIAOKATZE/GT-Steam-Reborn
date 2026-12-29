@@ -183,8 +183,18 @@ def _verify_meta_tile_entity_ids(repo: Path, findings: list[GtsrFinding]) -> Non
     src = mte_file.read_text(encoding="utf-8", errors="replace")
     code = NON_CODE_RE.sub(" ", src)
     entries = [(name, int(val)) for name, val in MTE_ENUM_CONST_RE.findall(code)]
-    by_name = {name: val for name, val in entries}
     seen_ids: dict[int, str] = {}
+
+    if not re.search(
+        r"\bif\s*\(\s*isRetiredController\s*\(\s*relative\s*\)\s*\)\s*\{?\s*throw\b", code
+    ):
+        findings.append(
+            GtsrFinding(
+                "mte_id.missing_controller_reservation",
+                MTE_ID_REL,
+                "MetaTileEntityID must reject retired controller IDs at construction",
+            )
+        )
 
     if not re.search(r"\bRETIRED_MINERAL_CENTER_RELATIVE\s*=\s*272\b", code) or not re.search(
         r"\brelative\s*==\s*RETIRED_MINERAL_CENTER_RELATIVE\b", code
@@ -236,7 +246,15 @@ def _verify_meta_tile_entity_ids(repo: Path, findings: list[GtsrFinding]) -> Non
         else:
             seen_ids[rel] = name
 
-        if rel == 272:
+        if 50 <= rel <= 52 or 100 <= rel <= 109 or 150 <= rel <= 155 or rel == 157 or 200 <= rel <= 203:
+            findings.append(
+                GtsrFinding(
+                    "mte_id.retired_controller",
+                    MTE_ID_REL,
+                    f"MetaTileEntityID {name} reuses retired controller relative ID {rel}",
+                )
+            )
+        elif rel == 272:
             findings.append(
                 GtsrFinding(
                     "mte_id.occupied_272",
@@ -260,17 +278,6 @@ def _verify_meta_tile_entity_ids(repo: Path, findings: list[GtsrFinding]) -> Non
                     f"MetaTileEntityID {name} occupies out-of-bounds relative ID {rel} (>= 365)",
                 )
             )
-
-        if name.endswith("_NEW"):
-            old_name = name[: -len("_NEW")]
-            if old_name not in by_name:
-                findings.append(
-                    GtsrFinding(
-                        "mte_id.missing_old_tombstone",
-                        MTE_ID_REL,
-                        f"MetaTileEntityID {name} is missing its >= v2.1.0 [OLD] tombstone counterpart {old_name}",
-                    )
-                )
 
 
 PROJECT_PACKAGE_PREFIX = "com/miaokatze/gtsr/"

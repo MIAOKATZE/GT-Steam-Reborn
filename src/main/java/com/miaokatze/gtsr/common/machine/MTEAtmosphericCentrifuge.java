@@ -3,11 +3,9 @@
 
 package com.miaokatze.gtsr.common.machine;
 
-import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlock;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlocksTiered;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
-import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.withChannel;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.PressureSteamInputHatch;
 import static com.miaokatze.gtsr.common.api.enums.GTSRHatchElement.SteamCoolingHatch;
@@ -17,7 +15,6 @@ import static gregtech.api.enums.HatchElement.InputHatch;
 import static gregtech.api.enums.HatchElement.OutputHatch;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import javax.annotation.Nonnull;
@@ -39,7 +36,6 @@ import com.gtnewhorizons.modularui.common.widget.FakeSyncWidget;
 import com.gtnewhorizons.modularui.common.widget.SlotWidget;
 import com.gtnewhorizons.modularui.common.widget.TextWidget;
 import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
-import com.miaokatze.gtsr.api.compat.GTVersionCompat;
 import com.miaokatze.gtsr.api.compat.ICoolingHatchHolder;
 import com.miaokatze.gtsr.api.compat.SteamCoolingSupport;
 import com.miaokatze.gtsr.api.recipe.GTSRRecipeMaps;
@@ -55,7 +51,6 @@ import com.miaokatze.gtsr.common.machinevisual.MachineVisualState;
 import com.miaokatze.gtsr.common.steam.SteamFuel;
 import com.miaokatze.gtsr.common.steam.SteamFuelHost;
 import com.miaokatze.gtsr.common.structure.ControllerTooltips;
-import com.miaokatze.gtsr.common.structure.GTSRStructureChannels;
 import com.miaokatze.gtsr.common.structure.MachineShape;
 import com.miaokatze.gtsr.common.structure.MachineShape.Offsets;
 import com.miaokatze.gtsr.common.structure.OrdinarySteamMaterials;
@@ -100,19 +95,11 @@ public class MTEAtmosphericCentrifuge extends MTESteamMultiBlockBase<MTEAtmosphe
     private final MachineVisualState machineVisualState = new MachineVisualState();
     private boolean mMotionShape;
 
-    // Only retained mechanical casings on hatch-replaceable positions count toward this minimum.
-    private static final int REPLACEABLE_CASING_POSITIONS = 89;
-    private static final int MIN_MECHANICAL_CASINGS = minimumCasings(REPLACEABLE_CASING_POSITIONS);
     private int mMechanicalCasingCount;
 
     private static final String STRUCTURE_PIECE_MAIN = "main";
-    private static final int HORIZONTAL_OFF_SET = 3;
-    private static final int VERTICAL_OFF_SET = 2;
-    private static final int DEPTH_OFF_SET = 0;
 
-    private static IStructureDefinition<MTEAtmosphericCentrifuge> legacyDefinition;
     private static IStructureDefinition<MTEAtmosphericCentrifuge> currentDefinition;
-    private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
 
     public int mSetTier = -1;
     private int mGlassTier = -1;
@@ -229,17 +216,12 @@ public class MTEAtmosphericCentrifuge extends MTESteamMultiBlockBase<MTEAtmosphe
     }
 
     private MachineShape machineShape() {
-        return ControllerRevision.isNew(mName) ? MachineShape.of(ControllerRevision.ATMOSPHERIC_CENTRIFUGE) : null;
+        return MachineShape.of(ControllerRevision.ATMOSPHERIC_CENTRIFUGE);
     }
 
     @Override
     public IStructureDefinition<MTEAtmosphericCentrifuge> getStructureDefinition() {
-        MachineShape shape = machineShape();
-        if (shape == null) {
-            if (legacyDefinition == null) legacyDefinition = createStructureDefinition(null);
-            return legacyDefinition;
-        }
-        if (currentDefinition == null) currentDefinition = createStructureDefinition(shape);
+        if (currentDefinition == null) currentDefinition = createStructureDefinition(machineShape());
         return currentDefinition;
     }
 
@@ -253,28 +235,13 @@ public class MTEAtmosphericCentrifuge extends MTESteamMultiBlockBase<MTEAtmosphe
                 1,
                 OrdinarySteamMaterials.casingChoices()
                     .size());
-        if (shape != null) {
-            shape.addTo(
-                builder,
-                t -> t.mSetTier,
-                (t, level) -> t.mSetTier = level,
-                onElementPass(
-                    MTEAtmosphericCentrifuge::onCasingAdded,
-                    shape.glass(t -> t.mGlassTier, (t, tier) -> t.mGlassTier = tier)));
-        } else {
-            builder.addShape(
-                STRUCTURE_PIECE_MAIN,
-                transpose(
-                    new String[][] { { " EBBBE ", "EBBBBBE", "BBBBBBB", "BBBBBBB", "BBBBBBB", "EBBBBBE", " EBBBE " },
-                        { " EDDDE ", "ED   DE", "D     D", "D  C  D", "D     D", "ED   DE", " EDDDE " },
-                        { " EB~BE ", "EB C BE", "B  C  B", "BCCCCCB", "B  C  B", "EB C BE", " EBBBE " },
-                        { " EBBBE ", "EBBBBBE", "BBBBBBB", "BBBBBBB", "BBBBBBB", "EBBBBBE", " EBBBE " } }))
-                .addShape(
-                    "motion",
-                    transpose(
-                        MachineVisualDefinition.get("atmospheric_centrifuge")
-                            .shapeLayers()));
-        }
+        shape.addTo(
+            builder,
+            t -> t.mSetTier,
+            (t, level) -> t.mSetTier = level,
+            onElementPass(
+                MTEAtmosphericCentrifuge::onCasingAdded,
+                shape.glass(t -> t.mGlassTier, (t, tier) -> t.mGlassTier = tier)));
         return builder
             .addElement(
                 'B',
@@ -322,12 +289,6 @@ public class MTEAtmosphericCentrifuge extends MTESteamMultiBlockBase<MTEAtmosphe
                             (MTEAtmosphericCentrifuge t, Integer tier) -> { if (tier > t.mSetTier) t.mSetTier = tier; },
                             (MTEAtmosphericCentrifuge t) -> t.mSetTier))))
             .addElement(
-                'D',
-                onElementPass(
-                    MTEAtmosphericCentrifuge::onCasingAdded,
-                    // 防爆玻璃：三版共用 GregTechAPI.sBlockGlass1 meta10，现有门面直接读取
-                    ofBlock(GTVersionCompat.getReinforcedGlassBlock(), GTVersionCompat.getReinforcedGlassMeta())))
-            .addElement(
                 'E',
                 onElementPass(
                     MTEAtmosphericCentrifuge::onCasingAdded,
@@ -343,7 +304,7 @@ public class MTEAtmosphericCentrifuge extends MTESteamMultiBlockBase<MTEAtmosphe
     }
 
     private Offsets mainOffsets() {
-        return machineShape() != null ? machineShape().offsets(STRUCTURE_PIECE_MAIN) : LEGACY_OFFSETS;
+        return machineShape().offsets(STRUCTURE_PIECE_MAIN);
     }
 
     private void onCasingAdded() {
@@ -352,37 +313,24 @@ public class MTEAtmosphericCentrifuge extends MTESteamMultiBlockBase<MTEAtmosphe
 
     @Override
     public void construct(ItemStack stackSize, boolean hintsOnly) {
-        if (ControllerRevision.isNew(mName)) {
-            Offsets offsets = mainOffsets();
-            buildPiece(STRUCTURE_PIECE_MAIN, stackSize, hintsOnly, offsets.a(), offsets.b(), offsets.c());
-            return;
-        }
-        buildPiece("motion", stackSize, hintsOnly, 4, 3, 0);
+        Offsets offsets = mainOffsets();
+        buildPiece(STRUCTURE_PIECE_MAIN, stackSize, hintsOnly, offsets.a(), offsets.b(), offsets.c());
     }
 
     @Override
     public int survivalConstruct(ItemStack stackSize, int elementBudget, ISurvivalBuildEnvironment env) {
         if (mMachine) return -1;
-        if (ControllerRevision.isNew(mName)) {
-            Offsets offsets = mainOffsets();
-            return survivalBuildPiece(
-                STRUCTURE_PIECE_MAIN,
-                stackSize,
-                offsets.a(),
-                offsets.b(),
-                offsets.c(),
-                elementBudget,
-                env,
-                false,
-                true);
-        }
-        // A failed legacy-shape fallback clears the motion piece's hatch quotas between build passes.
-        clearHatches();
-        mMechanicalCasingCount = 0;
-        mSetTier = -1;
-        mCasingCount = 0;
-        checkPiece("motion", 4, 3, 0, new ArrayList<>());
-        return survivalBuildPiece("motion", stackSize, 4, 3, 0, elementBudget, env, false, true);
+        Offsets offsets = mainOffsets();
+        return survivalBuildPiece(
+            STRUCTURE_PIECE_MAIN,
+            stackSize,
+            offsets.a(),
+            offsets.b(),
+            offsets.c(),
+            elementBudget,
+            env,
+            false,
+            true);
     }
 
     @Override
@@ -391,40 +339,18 @@ public class MTEAtmosphericCentrifuge extends MTESteamMultiBlockBase<MTEAtmosphe
         mSetTier = -1;
         mCasingCount = 0;
         MachineShape shape = machineShape();
-        if (shape != null) {
-            mGlassTier = -1;
-            Offsets offsets = shape.offsets(STRUCTURE_PIECE_MAIN);
-            mMotionShape = checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors);
-            if (mMotionShape && !shape.matchesGlass(mSetTier, mGlassTier)) {
-                errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
-                mMotionShape = false;
-            }
-            if (!mMotionShape) {
-                mSetTier = -1;
-                return;
-            }
-        } else {
-            List<StructureError> motionErrors = new ArrayList<>();
-            mMotionShape = checkPiece("motion", 4, 3, 0, motionErrors);
-            if (!mMotionShape) {
-                // A failed candidate pass may have collected partial hatch/casing facts.
-                clearHatches();
-                mMechanicalCasingCount = 0;
-                mSetTier = -1;
-                mCasingCount = 0;
-                if (!checkPiece(
-                    STRUCTURE_PIECE_MAIN,
-                    HORIZONTAL_OFF_SET,
-                    VERTICAL_OFF_SET,
-                    DEPTH_OFF_SET,
-                    new ArrayList<>())) {
-                    errors.addAll(motionErrors);
-                    mSetTier = -1;
-                    return;
-                }
-            }
+        mGlassTier = -1;
+        Offsets offsets = shape.offsets(STRUCTURE_PIECE_MAIN);
+        mMotionShape = checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors);
+        if (mMotionShape && !shape.matchesGlass(mSetTier, mGlassTier)) {
+            errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
+            mMotionShape = false;
         }
-        int requiredCasings = minimumCasings(shape, STRUCTURE_PIECE_MAIN, MIN_MECHANICAL_CASINGS);
+        if (!mMotionShape) {
+            mSetTier = -1;
+            return;
+        }
+        int requiredCasings = minimumCasings(shape, STRUCTURE_PIECE_MAIN);
         if (mMechanicalCasingCount < requiredCasings) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
@@ -580,71 +506,7 @@ public class MTEAtmosphericCentrifuge extends MTESteamMultiBlockBase<MTEAtmosphe
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
         MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder();
-        if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.ATMOSPHERIC_CENTRIFUGE)) {
-            tt.beginStructureBlock(
-                visualDefinition().size(0),
-                visualDefinition().size(1),
-                visualDefinition().size(2),
-                false)
-                .addCasingInfoMin(
-                    StatCollector.translateToLocal("gtsr.tooltip.shared.mechanical_casing"),
-                    MIN_MECHANICAL_CASINGS,
-                    false)
-                .addStructureInfo(
-                    StatCollector.translateToLocal("gtsr.tooltip.structure.AtmosphericCentrifuge.hatches"))
-                .addStructureInfo(StatCollector.translateToLocal("gtsr.structurelib.ordinary_steam_material_levels"))
-                .addController(StatCollector.translateToLocal("gtsr.tooltip.atmospheric_centrifuge.ctrl"))
-                .addInputHatch(StatCollector.translateToLocal("gtsr.tooltip.atmospheric_centrifuge.input_hatch"), 1)
-                .addOutputHatch(StatCollector.translateToLocal("gtsr.tooltip.atmospheric_centrifuge.output_hatch"), 1)
-                .addOtherStructurePart(
-                    StatCollector.translateToLocal("gtsr.tooltip.atmospheric_centrifuge.steam_input"),
-                    StatCollector.translateToLocal("gtsr.tooltip.shared.any_casing"),
-                    1)
-                .addStructureInfo(
-                    EnumChatFormatting.LIGHT_PURPLE
-                        + StatCollector.translateToLocal("gtsr.tooltip.atmospheric_centrifuge.mega_air_hint"))
-                .addStructureInfo("")
-                .addCasingInfoExactly(
-                    StatCollector.translateToLocal("gtsr.tooltip.shared.casing"),
-                    visualDefinition().countToken('B'),
-                    false)
-                .addCasingInfoExactly(
-                    StatCollector.translateToLocal("gtsr.tooltip.shared.gear_box"),
-                    visualDefinition().countToken('C'),
-                    false)
-                .addCasingInfoExactly(
-                    StatCollector.translateToLocal("gtsr.tooltip.shared.frame"),
-                    visualDefinition().countToken('E'),
-                    false)
-                .addCasingInfoExactly(
-                    StatCollector.translateToLocal("gtsr.tooltip.shared.reinforced_glass"),
-                    visualDefinition().countToken('D'),
-                    false)
-                .addStructureInfo(
-                    StatCollector.translateToLocal("gtsr.tooltip.atmospheric_centrifuge.legacy_structure"))
-                .addSubChannelUsage(GTSRStructureChannels.CASING)
-                .addStructureInfo(
-                    EnumChatFormatting.YELLOW + StatCollector.translateToLocal("gtsr.tooltip.shared.parallel")
-                        + ": "
-                        + EnumChatFormatting.GOLD
-                        + "4"
-                        + EnumChatFormatting.GRAY
-                        + " ("
-                        + StatCollector.translateToLocal("gtsr.gui.tier.bronze")
-                        + ")"
-                        + EnumChatFormatting.GOLD
-                        + "/16"
-                        + EnumChatFormatting.GRAY
-                        + " ("
-                        + StatCollector.translateToLocal("gtsr.gui.tier.steel")
-                        + ")")
-                .addStructureInfo("")
-                .addOtherStructurePart(
-                    StatCollector.translateToLocal("gtsr.tooltip.atmospheric_centrifuge.chip"),
-                    StatCollector.translateToLocal("gtsr.tooltip.atmospheric_centrifuge.chip_desc"))
-                .addStructureHint("gtsr.tooltip.shared.no_maintenance")
-                .addStructureHint("gtsr.tooltip.atmospheric_centrifuge.optional_cooling");
-        }
+        ControllerTooltips.addReviewedStructure(tt, ControllerRevision.ATMOSPHERIC_CENTRIFUGE);
         return tt.toolTipFinisher();
     }
 

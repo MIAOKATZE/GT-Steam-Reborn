@@ -8,7 +8,6 @@ import static com.miaokatze.gtsr.loader.recipes.RecipeLoaderUtils.log;
 import com.miaokatze.gtsr.common.dimension.prosperity.industrial.ProsperityIndustrialRecipes;
 import com.miaokatze.gtsr.common.machine.orecenter.MTEMineralIntegrationCenter;
 import com.miaokatze.gtsr.loader.recipes.AbyssalObsessionRecipes;
-import com.miaokatze.gtsr.loader.recipes.ControllerConversionRecipes;
 import com.miaokatze.gtsr.loader.recipes.CriticalMEHatchRecipes;
 import com.miaokatze.gtsr.loader.recipes.CriticalMachineRecipes;
 import com.miaokatze.gtsr.loader.recipes.CriticalManufacturingRecipes;
@@ -94,7 +93,6 @@ public class GTSRRecipeLoader implements Runnable {
         registerGroup("Implosion", MiscRecipes::registerImplosionRecipes); // 聚爆压缩机：2 临界奇点 → 8 普通奇点
         registerGroup("DenseStateManipulatorDisplay", DisplayRecipes::registerDenseStateManipulatorDisplayRecipes);
         registerGroup("ReinforcedBrickBlastFurnace", MiscRecipes::registerReinforcedBrickBlastFurnaceRecipe);
-        registerGroup("ControllerConversions", ControllerConversionRecipes::register);
         registerGroup("ProsperityIndustrial", ProsperityIndustrialRecipes::registerAll);
         registerGroup("IsotopeIndustry", com.miaokatze.gtsr.common.isotope.IsotopeRecipes::register);
         if (MTEMineralIntegrationCenter.REGISTRATION_ENABLED) {

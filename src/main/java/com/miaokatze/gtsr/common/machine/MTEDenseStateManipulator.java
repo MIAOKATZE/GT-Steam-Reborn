@@ -7,9 +7,7 @@ import static com.gtnewhorizon.structurelib.structure.StructureUtility.isAir;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlock;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
-import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
-import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.singularityLocator;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.withRedstoneHatch;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
@@ -17,7 +15,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-import net.minecraft.block.Block;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
@@ -35,7 +32,6 @@ import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
 import com.gtnewhorizon.structurelib.structure.StructureDefinition;
 import com.gtnewhorizon.structurelib.util.Vec3Impl;
 import com.miaokatze.gtsr.api.compat.GTSRHatchFluidAccess;
-import com.miaokatze.gtsr.api.compat.GTVersionCompat;
 import com.miaokatze.gtsr.api.recipe.GTSRRecipeMaps;
 import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.blocks.SingularityPreset;
@@ -46,13 +42,9 @@ import com.miaokatze.gtsr.common.structure.MachineShape;
 import com.miaokatze.gtsr.common.structure.MachineShape.Offsets;
 import com.miaokatze.gtsr.compat.gtnl.PipelessSteamSupport;
 
-import bartworks.system.material.Werkstoff;
-import bartworks.system.material.WerkstoffLoader;
-import cpw.mods.fml.common.registry.GameRegistry;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import gregtech.api.GregTechAPI;
-import gregtech.api.casing.Casings;
 import gregtech.api.enums.Textures;
 import gregtech.api.interfaces.IIconContainer;
 import gregtech.api.interfaces.ITexture;
@@ -71,23 +63,13 @@ import gregtech.api.util.MultiblockTooltipBuilder;
 @IMetaTileEntity.SkipGenerateDescription
 public class MTEDenseStateManipulator extends MTESingularityMachineBase implements ISurvivalConstructable {
 
-    // Only the 986 replaceable mechanical-casing positions count toward this minimum.
-    private static final int MIN_CASINGS = minimumCasings(986);
     private int mCasingCount;
 
     private static final String STRUCTURE_PIECE_MAIN = "main";
-    private static final int HORIZONTAL_OFF_SET = 10;
-    private static final int VERTICAL_OFF_SET = 8;
-    private static final int DEPTH_OFF_SET = 1;
 
     private static final long DENSE_COMPRESSION_RATIO = 1000L;
 
-    private static IStructureDefinition<MTEDenseStateManipulator> legacyDefinition;
     private static IStructureDefinition<MTEDenseStateManipulator> definition;
-    private static final Offsets LEGACY_OFFSETS = new Offsets(HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
-    private static Block TIER2_FRAME_BLOCK;
-    private static Integer TIER2_FRAME_META;
-    private static Block TIER2_GLASS_BLOCK;
 
     public static final int MODE_COMPRESS = 0;
     public static final int MODE_DECOMPRESS = 1;
@@ -98,88 +80,6 @@ public class MTEDenseStateManipulator extends MTESingularityMachineBase implemen
 
     private static IIconContainer OVERLAY_OFF;
     private static IIconContainer OVERLAY_ON;
-
-    // Shape: GTUDK export — Y slices (top -> bottom); each row = depth line (front face first);
-    // each char = horizontal axis (left -> right, seen from the machine front).
-    // Controller '~' at (col 10, layer 8, row 1); runaway singularity 'F' at (10,5,10) and (24,5,10).
-    private static final String[][] SHAPE_MAIN = {
-        { "        EEEEE                 ", "      EEEEEEEEE               ", "    EEEEEEEEEEEEE             ",
-            "   EEEEEEEEEEEEEEE            ", "  EEEEEEEEEEEEEEEEE           ", "  EEEEEEEEEEEEEEEEE   EEEEE   ",
-            " EEEEEEEEEEEEEEEEEEE EEEEEEE  ", " EEEEEEEEEEEEEEEEEEEEEEEEEEEE ", "EEEEEEEEEEEEEEEEEEEEEEEEEEEEEE",
-            "EEEEEEEEEEEEEEEEEEEEEEEEEEEEEE", "EEEEEEEEEEEEEEEEEEEEEEEEEEEEEE", "EEEEEEEEEEEEEEEEEEEEEEEEEEEEEE",
-            "EEEEEEEEEEEEEEEEEEEEEEEEEEEEEE", " EEEEEEEEEEEEEEEEEEEEEEEEEEEE ", " EEEEEEEEEEEEEEEEEEE EEEEEEE  ",
-            "  EEEEEEEEEEEEEEEEE   EEEEE   ", "  EEEEEEEEEEEEEEEEE           ", "   EEEEEEEEEEEEEEE            ",
-            "    EEEEEEEEEEEEE             ", "      EEEEEEEEE               ", "        EEEEE                 " },
-        { "                              ", "        EEEEE                 ", "      EEDDDDDEE               ",
-            "    EEDD-----DDEE             ", "   EDD-----------E            ", "   ED------------E            ",
-            "  ED--------------E   EEEEE   ", "  ED---B-----B----E  EDDDDDE  ", " ED----------------EE------DE ",
-            " ED--------------------B-B-DE ", " ED------------------------DE ", " ED----------------DD--B-B-DE ",
-            " ED---------------DEED-----DE ", "  ED---B-----B---DE  EDDDDDE  ", "  ED-------------DE   EEEEE   ",
-            "   ED-----------DE            ", "   EDD---------DDE            ", "    EEDD-----DDEE             ",
-            "      EEDDDDDEE               ", "        EEEEE                 ", "                              " },
-        { "                              ", "        AAAAA                 ", "      AA-----AA               ",
-            "    AA---------AA             ", "   A-------------A            ", "   A-------------A            ",
-            "  A---------------A   AAAAA   ", "  A----B-----B----A  A-----A  ", " A-----------------AA-------A ",
-            " A---------------------B-B--A ", " A--------------------------A ", " A---------------------B-B--A ",
-            " A-----------------AA-------A ", "  A----B-----B----A  A-----A  ", "  A---------------A   AAAAA   ",
-            "   A-------------A            ", "   A-------------A            ", "    AA---------AA             ",
-            "      AA-----AA               ", "        AAAAA                 ", "                              " },
-        { "                              ", "        AAAAA                 ", "      AA-----AA               ",
-            "    AA---------AA             ", "   A-------------A            ", "   A-------------A            ",
-            "  A---------------A   AAAAA   ", "  A----CCCCCCC----A  A-----A  ", " A-----C-----C-----AA-------A ",
-            " A-----C-----C---------CCC--A ", " A-----C-----C---------C-C--A ", " A-----C-----C---------CCC--A ",
-            " A-----C-----C-----AA-------A ", "  A----CCCCCCC----A  A-----A  ", "  A---------------A   AAAAA   ",
-            "   A-------------A            ", "   A-------------A            ", "    AA---------AA             ",
-            "      AA-----AA               ", "        AAAAA                 ", "                              " },
-        { "                              ", "        AAAAA                 ", "      AA-----AA               ",
-            "    AA---------AA             ", "   A-------------A            ", "   A-------------A            ",
-            "  A---------------A   AAAAA   ", "  A---------------A  A-----A  ", " A-----------------AA-------A ",
-            " A--------------------------A ", " A--------------------------A ", " A--------------------------A ",
-            " A-----------------AA-------A ", "  A---------------A  A-----A  ", "  A---------------A   AAAAA   ",
-            "   A-------------A            ", "   A-------------A            ", "    AA---------AA             ",
-            "      AA-----AA               ", "        AAAAA                 ", "                              " },
-        { "                              ", "        AAAAA                 ", "      AA-----AA               ",
-            "    AA---------AA             ", "   A-------------A            ", "   A-------------A            ",
-            "  A---------------A   AAAAA   ", "  A---------------A  A-----A  ", " A-----------------AA-------A ",
-            " A--------------------------A ", " A--------F-------------F---A ", " A--------------------------A ",
-            " A-----------------AA-------A ", "  A---------------A  A-----A  ", "  A---------------A   AAAAA   ",
-            "   A-------------A            ", "   A-------------A            ", "    AA---------AA             ",
-            "      AA-----AA               ", "        AAAAA                 ", "                              " },
-        { "                              ", "        AAAAA                 ", "      AA-----AA               ",
-            "    AA---------AA             ", "   A-------------A            ", "   A-------------A            ",
-            "  A---------------A   AAAAA   ", "  A---------------A  A-----A  ", " A-----------------AA-------A ",
-            " A--------------------------A ", " A--------------------------A ", " A--------------------------A ",
-            " A-----------------AA-------A ", "  A---------------A  A-----A  ", "  A---------------A   AAAAA   ",
-            "   A-------------A            ", "   A-------------A            ", "    AA---------AA             ",
-            "      AA-----AA               ", "        AAAAA                 ", "                              " },
-        { "                              ", "        AEEEA                 ", "      AA-----AA               ",
-            "    AA---------AA             ", "   A-------------A            ", "   A-------------A            ",
-            "  A---------------A   AAAAA   ", "  A----CCCCCCC----A  A-----A  ", " A-----C-----C-----AA-------A ",
-            " A-----C-----C---------CCC--A ", " A-----C-----C---------C-C--A ", " A-----C-----C---------CCC--A ",
-            " A-----C-----C-----AA-------A ", "  A----CCCCCCC----A  A-----A  ", "  A---------------A   AAAAA   ",
-            "   A-------------A            ", "   A-------------A            ", "    AA---------AA             ",
-            "      AA-----AA               ", "        AAAAA                 ", "                              " },
-        { "                              ", "        EE~EE                 ", "      AA-----AA               ",
-            "    AA---------AA             ", "   A-------------A            ", "   A-------------A            ",
-            "  A---------------A   AAAAA   ", "  A----B-----B----A  A-----A  ", " A-----------------AA-------A ",
-            " A---------------------B-B--A ", " A--------------------------A ", " A---------------------B-B--A ",
-            " A-----------------AA-------A ", "  A----B-----B----A  A-----A  ", "  A---------------A   AAAAA   ",
-            "   A-------------A            ", "   A-------------A            ", "    AA---------AA             ",
-            "      AA-----AA               ", "        AAAAA                 ", "                              " },
-        { "                              ", "        EEEEE                 ", "      EEDDDDDEE               ",
-            "    EEDD-----DDEE             ", "   EDD---------DDE            ", "   ED-----------DE            ",
-            "  ED-------------DE   EEEEE   ", "  ED---B-----B---DE  EDDDDDE  ", " ED---------------DEED-----DE ",
-            " ED----------------DD--B-B-DE ", " ED----------------DD------DE ", " ED----------------DD--B-B-DE ",
-            " ED---------------DEED-----DE ", "  ED---B-----B---DE  EDDDDDE  ", "  ED-------------DE   EEEEE   ",
-            "   ED-----------DE            ", "   EDD---------DDE            ", "    EEDD-----DDEE             ",
-            "      EEDDDDDEE               ", "        EEEEE                 ", "                              " },
-        { "        EEEEE                 ", "       EEEEEEEE               ", "    EEEEEEEEEEEEE             ",
-            "   EEEEEEEEEEEEEEE            ", "  EEEEEEEEEEEEEEEEE           ", "  EEEEEEEEEEEEEEEEE   EEEEE   ",
-            " EEEEEEEEEEEEEEEEEEE EEEEEEE  ", " EEEEEEEEEEEEEEEEEEEEEEEEEEEE ", "EEEEEEEEEEEEEEEEEEEEEEEEEEEEEE",
-            "EEEEEEEEEEEEEEEEEEEEEEEEEEEEEE", "EEEEEEEEEEEEEEEEEEEEEEEEEEEEEE", "EEEEEEEEEEEEEEEEEEEEEEEEEEEEEE",
-            "EEEEEEEEEEEEEEEEEEEEEEEEEEEEEE", " EEEEEEEEEEEEEEEEEEEEEEEEEEEE ", " EEEEEEEEEEEEEEEEEEE EEEEEEE  ",
-            "  EEEEEEEEEEEEEEEEE   EEEEE   ", "  EEEEEEEEEEEEEEEEE           ", "   EEEEEEEEEEEEEEE            ",
-            "    EEEEEEEEEEEEE             ", "      EEEEEEEEE               ", "        EEEEE                 " } };
 
     public MTEDenseStateManipulator(int aID, String aName, String aNameRegional) {
         super(aID, aName, aNameRegional);
@@ -281,38 +181,11 @@ public class MTEDenseStateManipulator extends MTESingularityMachineBase implemen
         return new ITexture[] { Textures.BlockIcons.getCasingTextureForId(casingIndex) };
     }
 
-    private static Block getTier2FrameBlock() {
-        if (TIER2_FRAME_BLOCK == null) {
-            TIER2_FRAME_BLOCK = GregTechAPI.sBlockFramesBW;
-            if (TIER2_FRAME_BLOCK == null) TIER2_FRAME_BLOCK = GameRegistry.findBlock("gregtech", "bw.frames");
-        }
-        return TIER2_FRAME_BLOCK;
-    }
-
-    private static int getTier2FrameMeta() {
-        if (TIER2_FRAME_META == null) {
-            Werkstoff werkstoff = WerkstoffLoader.RhodiumPlatedPalladium;
-            TIER2_FRAME_META = werkstoff != null ? (int) werkstoff.getmID() : 88;
-        }
-        return TIER2_FRAME_META;
-    }
-
-    private static Block getTier2GlassBlock() {
-        if (TIER2_GLASS_BLOCK == null) {
-            TIER2_GLASS_BLOCK = GTVersionCompat.getTieredBorosilicateGlassBlock();
-        }
-        return TIER2_GLASS_BLOCK;
-    }
-
     private static IStructureDefinition<MTEDenseStateManipulator> createStructureDefinition(MachineShape shape) {
         int casingIndex = GTUtility.getCasingTextureIndex(GregTechAPI.sBlockCasings8, 6);
         var builder = StructureDefinition.<MTEDenseStateManipulator>builder();
-        if (shape != null) shape.addTo(builder);
-        else builder.addShape(STRUCTURE_PIECE_MAIN, transpose(SHAPE_MAIN));
-        return builder.addElement('A', ofBlock(getTier2GlassBlock(), 3))
-            .addElement('B', ofBlock(getTier2FrameBlock(), getTier2FrameMeta()))
-            .addElement('C', ofBlock(GameRegistry.findBlock("gregtech", "gt.blockcasings"), 15))
-            .addElement('D', ofBlock(GameRegistry.findBlock("gregtech", "gt.blockcasings4"), 7))
+        shape.addTo(builder);
+        return builder
             .addElement(
                 'E',
                 withRedstoneHatch(
@@ -340,7 +213,6 @@ public class MTEDenseStateManipulator extends MTESingularityMachineBase implemen
                             .hint(2)
                             .build(),
                         onElementPass(t -> t.mCasingCount++, ofBlock(GregTechAPI.sBlockCasings8, 6)))))
-            .addElement('F', singularityLocator())
             .addElement('-', isAir())
             .build();
     }
@@ -348,25 +220,16 @@ public class MTEDenseStateManipulator extends MTESingularityMachineBase implemen
     @Override
     @SuppressWarnings("unchecked")
     public IStructureDefinition<MTESingularityMachineBase> getStructureDefinition() {
-        MachineShape shape = machineShape();
-        IStructureDefinition<?> selected;
-        if (shape != null) {
-            if (definition == null) definition = createStructureDefinition(shape);
-            selected = definition;
-        } else {
-            if (legacyDefinition == null) legacyDefinition = createStructureDefinition(null);
-            selected = legacyDefinition;
-        }
-        return (IStructureDefinition<MTESingularityMachineBase>) selected;
+        if (definition == null) definition = createStructureDefinition(machineShape());
+        return (IStructureDefinition<MTESingularityMachineBase>) (IStructureDefinition<?>) definition;
     }
 
     private MachineShape machineShape() {
-        return ControllerRevision.isNew(mName) ? MachineShape.of(ControllerRevision.DENSE_STATE_MANIPULATOR) : null;
+        return MachineShape.of(ControllerRevision.DENSE_STATE_MANIPULATOR);
     }
 
     private Offsets mainOffsets() {
-        MachineShape shape = machineShape();
-        return shape == null ? LEGACY_OFFSETS : shape.offsets(STRUCTURE_PIECE_MAIN);
+        return machineShape().offsets(STRUCTURE_PIECE_MAIN);
     }
 
     @Override
@@ -406,7 +269,7 @@ public class MTEDenseStateManipulator extends MTESingularityMachineBase implemen
         Offsets offsets = mainOffsets();
         if (!checkPiece(STRUCTURE_PIECE_MAIN, offsets.a(), offsets.b(), offsets.c(), errors)) return;
         checkHasMaintenanceHatch(errors);
-        if (mCasingCount < minimumCasings(machineShape(), STRUCTURE_PIECE_MAIN, MIN_CASINGS)) {
+        if (mCasingCount < minimumCasings(machineShape(), STRUCTURE_PIECE_MAIN)) {
             errors.add(StructureErrorRegistry.UNKNOWN_STRUCTURE_ERROR);
             return;
         }
@@ -430,11 +293,8 @@ public class MTEDenseStateManipulator extends MTESingularityMachineBase implemen
     protected List<EntanglementSpec> getEntanglementSpecs() {
         // 两个失控奇点定位位：F1 形状偏移 (0,-3,9)、F2 (14,-3,9)，经 ExtendedFacing 换算世界偏移（与 checkPiece 同源映射）。
         // 左白（range 14，fxRadius 30）/右灰（range 8，fxRadius 10）双失控节点动画（nullplus 无电弧，吸积盘 3+辉光）。
-        boolean newLayout = ControllerRevision.isNew(mName);
-        Vec3Impl left = newLayout ? SingularityPreset.DENSE_DRIVER.offset(getExtendedFacing())
-            : getExtendedFacing().getWorldOffset(new Vec3Impl(0, -3, 9));
-        Vec3Impl right = newLayout ? SingularityPreset.DENSE_ANVIL.offset(getExtendedFacing())
-            : getExtendedFacing().getWorldOffset(new Vec3Impl(14, -3, 9));
+        Vec3Impl left = SingularityPreset.DENSE_DRIVER.offset(getExtendedFacing());
+        Vec3Impl right = SingularityPreset.DENSE_ANVIL.offset(getExtendedFacing());
         return Arrays.asList(
             new EntanglementSpec(
                 left.get0(),
@@ -447,7 +307,7 @@ public class MTEDenseStateManipulator extends MTESingularityMachineBase implemen
                 -3,
                 "white",
                 30.0D,
-                newLayout ? SingularityPreset.DENSE_DRIVER : null),
+                SingularityPreset.DENSE_DRIVER),
             new EntanglementSpec(
                 right.get0(),
                 right.get1(),
@@ -459,49 +319,13 @@ public class MTEDenseStateManipulator extends MTESingularityMachineBase implemen
                 -3,
                 "gray",
                 10.0D,
-                newLayout ? SingularityPreset.DENSE_ANVIL : null));
+                SingularityPreset.DENSE_ANVIL));
     }
 
     @Override
     protected MultiblockTooltipBuilder createTooltip() {
         MultiblockTooltipBuilder tt = new MultiblockTooltipBuilder();
-        String keyPrefix = getTooltipKeyPrefix();
-        if (!ControllerTooltips.addReviewedStructure(tt, mName, ControllerRevision.DENSE_STATE_MANIPULATOR)) {
-            tt.beginStructureBlock(30, 11, 21, false)
-                .addController(StatCollector.translateToLocal(keyPrefix + "ctrl"))
-                .addCasingInfoMin(
-                    Casings.AdvancedRhodiumPlatedPalladiumMachineCasing.getLocalizedName(),
-                    MIN_CASINGS,
-                    false)
-                .addOtherStructurePart(
-                    StatCollector.translateToLocal("gtsr.tooltip.dense_state_manipulator.steam_input_hatch"),
-                    StatCollector.translateToLocal(keyPrefix + "steam_input"),
-                    1);
-            if (requiresInputBus()) {
-                tt.addInputBus(StatCollector.translateToLocal(keyPrefix + "input_bus"), 1);
-            }
-            if (requiresOutputHatch()) {
-                tt.addOutputHatch(StatCollector.translateToLocal(keyPrefix + "output_hatch"), 1);
-            }
-            tt.addStructureInfo("")
-                .addStructureInfo(
-                    EnumChatFormatting.DARK_GRAY
-                        + StatCollector.translateToLocal("gtsr.tooltip.dense_state_manipulator.desc6"))
-                .addStructureInfo(
-                    EnumChatFormatting.DARK_GRAY
-                        + StatCollector.translateToLocal("gtsr.tooltip.dense_state_manipulator.desc6_2"))
-                .addStructureInfo(
-                    EnumChatFormatting.DARK_GRAY
-                        + StatCollector.translateToLocal("gtsr.tooltip.dense_state_manipulator.desc6_3"))
-                .addStructureInfo(
-                    EnumChatFormatting.DARK_PURPLE
-                        + StatCollector.translateToLocal("gtsr.tooltip.dense_state_manipulator.tier1_blocks"))
-                .addStructureInfo(
-                    EnumChatFormatting.DARK_PURPLE
-                        + StatCollector.translateToLocal("gtsr.tooltip.dense_state_manipulator.tier1_blocks_2"))
-                .addStructureInfo(StatCollector.translateToLocal("gtsr.tooltip.structure.special.dense_ports"))
-                .addMaintenanceHatch("1+", Casings.AdvancedRhodiumPlatedPalladiumMachineCasing.getLocalizedName(), 1);
-        }
+        ControllerTooltips.addReviewedStructure(tt, ControllerRevision.DENSE_STATE_MANIPULATOR);
         return tt.toolTipFinisher();
     }
 

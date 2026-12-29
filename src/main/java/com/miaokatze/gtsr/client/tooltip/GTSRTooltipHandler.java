@@ -10,17 +10,12 @@ import net.minecraft.util.StatCollector;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 
-import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.isotope.IsotopeMaterials;
 import com.miaokatze.gtsr.common.machine.MTECriticalMachine;
-import com.miaokatze.gtsr.common.structure.ControllerTooltips;
-import com.miaokatze.gtsr.common.structure.ControllerTooltips.Conversion;
 import com.miaokatze.gtsr.common.util.GTSRUtils;
-import com.miaokatze.miaokatzecore.api.tooltip.component.NativeTooltipPage;
 
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
-import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.util.GTUtility;
 import gregtech.api.util.tooltip.TooltipHelper;
 import gregtech.common.blocks.ItemMachines;
@@ -64,22 +59,6 @@ public final class GTSRTooltipHandler {
             if (!containsLine(event.toolTip, line)) event.toolTip.add(EnumChatFormatting.GRAY + line);
         }
         normalizeBrand(event.toolTip, GTSRUtils.getAddedByLine());
-    }
-
-    static void addTransitionWarning(NativeTooltipPage page, IMetaTileEntity meta) {
-        Conversion conversion = conversion(meta);
-        if (conversion == null) return;
-        page.warning(ControllerTooltips.deprecationText());
-        page.line(ControllerTooltips.conversionText(conversion));
-    }
-
-    private static Conversion conversion(IMetaTileEntity meta) {
-        if (meta == null || meta.getBaseMetaTileEntity() == null) return null;
-        int id = meta.getBaseMetaTileEntity()
-            .getMetaTileID();
-        ControllerRevision revision = ControllerRevision.byMeta(id);
-        if (revision != null && id == revision.oldId()) return Conversion.CONTROLLER;
-        return null;
     }
 
     /** Only complete, formatting-free lines are equal; substrings, authors and lore remain untouched. */

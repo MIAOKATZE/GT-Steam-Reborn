@@ -26,7 +26,7 @@ OUT = ROOT / 'build/gt-machine-tooltip-cache-contract'
 OUT.mkdir(parents=True, exist_ok=True)
 source_root = ROOT / 'src/main/java/com/miaokatze/gtsr'
 loader = (source_root / 'loader/MachineLoader.java').read_text(encoding='utf-8')
-# Isotope machines use qualified constructors. Revised controllers use a factory for both metadata IDs.
+# Isotope machines use qualified constructors. Revised controllers use the active controller factory.
 direct = re.findall(r'\bnew\s+(?:\w+\.)*(MTE\w+)\s*\(', loader)
 factories = re.findall(r'\b(MTE\w+)\s*::\s*new\b', loader)
 owners = set(re.findall(r'GTSRItemList\.(\w+)', loader))

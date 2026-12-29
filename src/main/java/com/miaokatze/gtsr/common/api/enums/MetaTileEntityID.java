@@ -24,27 +24,11 @@ public enum MetaTileEntityID {
     SINGULARITY_FLUID_OUTPUT_COMPARTMENT(19),
 
     // --- 多方块机器: 枢纽段 (相对 50-99) ---
-    STEAM_HUB_ARRAY(50),
-    WATER_HUB_ARRAY(51),
-    SINGULARITY_DRILLING_HUB(52),
     STEAM_HUB_ARRAY_NEW(53),
     WATER_HUB_ARRAY_NEW(54),
     SINGULARITY_DRILLING_HUB_NEW(55),
 
     // --- 多方块机器: 蒸汽基类段 (相对 100-119) ---
-    STEAM_FLUID_DRILL(100),
-    CRUST_STEAM_BORER(101),
-    SINGULARITY_CRUST_STEAM_BORER(102),
-    VEIN_STEAM_PYROLYZER(103),
-    LARGE_STEAM_FURNACE(104),
-    AIR_COMPRESSOR(105),
-    ATMOSPHERIC_CENTRIFUGE(106),
-    LARGE_GEOTHERMAL_STEAM_BOILER(107),
-    LARGE_SOLAR_OVERPRESSURE_ARRAY(108),
-    // TCDS 控制器：绝对 ID 14809。硬边界：GT5U .133 自 15065 起为 EV*AWirelessEnergyHatch 连续占用区
-    // （15065-15082+，随版本增长），即 BASE=14700 下本 mod 可用相对 ID 上限 364；
-    // 相对 365/366 已被 GT5U 占用、禁用（v1.20.2 曾占用 366 与 GT5U 无线能量仓注册冲突的教训）。
-    TCDS_CONTROLLER(109),
     STEAM_FLUID_DRILL_NEW(110),
     CRUST_STEAM_BORER_NEW(111),
     SINGULARITY_CRUST_STEAM_BORER_NEW(112),
@@ -57,14 +41,7 @@ public enum MetaTileEntityID {
     TCDS_CONTROLLER_NEW(119),
 
     // --- 多方块机器: 工作机器段 (相对 150-199) ---
-    MEGA_STEAM_TURBINE_ARRAY(150),
-    KINETIC_PROCESSING_ARRAY(151),
-    LARGE_COKE_OVEN(152),
-    SIEMENS_MARTIN_FURNACE(153),
-    AMMONIA_PLANT(154),
-    GEAR_STEAM_COMPRESSOR(155),
     REINFORCED_BRICK_BLAST_FURNACE(156),
-    HEAVY_STEAM_TURBINE(157),
     ORE_INTEGRATION_CENTER(158),
     MEGA_STEAM_TURBINE_ARRAY_NEW(159),
     KINETIC_PROCESSING_ARRAY_NEW(160),
@@ -75,10 +52,6 @@ public enum MetaTileEntityID {
     HEAVY_STEAM_TURBINE_NEW(165),
 
     // --- 多方块机器: 临界段 (相对 200-249) ---
-    CRITICAL_SINGULARITY_COMPRESSOR(200),
-    DENSE_STATE_MANIPULATOR(201),
-    STEAM_SINGULARITY_ENTANGLER(202),
-    SPACETIME_CALIBRATION(203),
     CRITICAL_LOOM(204),
     CRITICAL_SOLAR(205),
     CRITICAL_TURBINE(206),
@@ -147,16 +120,25 @@ public enum MetaTileEntityID {
     public static final int RETIRED_CLUSTER_MIN_DEFAULT_ID = BASE + RETIRED_CLUSTER_MIN_RELATIVE;
     public static final int RETIRED_CLUSTER_MAX_DEFAULT_ID = BASE + RETIRED_CLUSTER_MAX_RELATIVE;
 
-    /**
-     * 新段位规则（BASE = 14700）：
-     * 单方块 0-49 / 枢纽 50-99 / 蒸汽基类 100-119（TCDS 控制器 = 109，绝对 14809）/ 工作机器 150-199 / 临界 200-249 / 仓室 250-350。
-     * 墓碑保留段 351-364（绝对 15051-15064）：已退役处理集群，永久保留禁止复用或平移。
-     * 硬边界：相对 365+ = 绝对 15065+ 属 GT5U（.133 起 EV*AWirelessEnergyHatch 连续占用区 15065-15082+，随版本增长），本 mod 禁用。
-     * 教训：v1.20.2 曾将 TCDS 控制器置于相对 366，落入上述 GT5U 占用区引发注册冲突，v1.20.3 迁至蒸汽基类段 109。
-     */
+    /** IDs of removed multiblock controllers. The blast furnace (156) and process center (158) remain active. */
+    public static boolean isRetiredController(int relative) {
+        return (relative >= 50 && relative <= 52) || (relative >= 100 && relative <= 109)
+            || (relative >= 150 && relative <= 155)
+            || relative == 157
+            || (relative >= 200 && relative <= 203);
+    }
+
+    static int retiredControllerId(int relative) {
+        if (!isRetiredController(relative)) throw new IllegalArgumentException("Not a retired controller: " + relative);
+        return BASE + relative + Config.metaIdOffset;
+    }
+
     MetaTileEntityID(int relative) {
         if (relative < 0) {
             throw new IllegalArgumentException("MetaTileEntityID relative must be >= 0: " + relative);
+        }
+        if (isRetiredController(relative)) {
+            throw new IllegalArgumentException("MetaTileEntityID relative " + relative + " is a retired controller");
         }
         if (relative == RETIRED_MINERAL_CENTER_RELATIVE) {
             throw new IllegalArgumentException(

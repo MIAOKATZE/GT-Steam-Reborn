@@ -43,10 +43,9 @@ public final class MachineUpdates {
     }
 
     public static ControllerRevision revision(MTEMultiBlockBase machine, IGregTechTileEntity tile) {
-        if (tile == null || !ControllerRevision.isNew(machine.mName)) return null;
-        int id = tile.getMetaTileID();
-        ControllerRevision revision = ControllerRevision.byMeta(id);
-        return revision != null && revision.newId() == id && tile.getMetaTileEntity() == machine ? revision : null;
+        if (tile == null || !ControllerRevision.isNew(machine.mName) || tile.getMetaTileEntity() != machine)
+            return null;
+        return ControllerRevision.byMeta(tile.getMetaTileID());
     }
 
     /** Enter only from a real GT check, including unsuccessful checks. Never build definitions during chunk loading. */

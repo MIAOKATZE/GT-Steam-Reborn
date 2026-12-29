@@ -6,9 +6,7 @@ package com.miaokatze.gtsr.common.machine;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofBlocksTiered;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.ofChain;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.onElementPass;
-import static com.gtnewhorizon.structurelib.structure.StructureUtility.transpose;
 import static com.gtnewhorizon.structurelib.structure.StructureUtility.withChannel;
-import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.minimumCasings;
 import static com.miaokatze.gtsr.common.structure.GTSRStructureUtility.withRedstoneHatch;
 import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 
@@ -64,24 +62,16 @@ import com.miaokatze.gtsr.common.util.UnitFormatUtil;
 import gregtech.api.interfaces.IHatchElement;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
-import gregtech.api.structure.error.StructureError;
 import gregtech.api.util.IGTHatchAdder;
-import gregtech.api.util.MultiblockTooltipBuilder;
 import gregtech.common.gui.modularui.multiblock.base.MTEMultiBlockBaseGui;
-import gregtech.common.misc.GTStructureChannels;
 
 @IMetaTileEntity.SkipGenerateDescription
 public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
     implements IConstructable, ISurvivalConstructable {
 
-    // 结构探偏移（construct/survivalConstruct 与基类 checkMachine 探高模板共用）
-    private static final int HORIZONTAL_OFF_SET = 4;
-    private static final int VERTICAL_OFF_SET = 0;
-    private static final int DEPTH_OFF_SET = 1;
     /** 自动输出速率：每 tick 1,000,000 L = 20,000,000 L/s */
     private static final int AUTO_OUTPUT_RATE = 1_000_000;
 
-    private static IStructureDefinition<MTESteamHubArray> legacyDefinition;
     private static IStructureDefinition<MTESteamHubArray> currentDefinition;
 
     private static IStructureDefinition<MTESteamHubArray> buildDefinition(MachineShape shape) {
@@ -92,26 +82,7 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
                 HubMaterial.casingChoices()
                     .size())
             .addChannel("height", 1, 30);
-        if (shape == null) {
-            builder
-                .addShape(
-                    STRUCTURE_PIECE_BASE,
-                    transpose(
-                        new String[][] { { "         ", "   F~F   ", "  ECCCE  ", " FCCCCCF ", " DCCCCCD ", " FCCCCCF ",
-                            "  ECCCE  ", "   FDF   ", "         " } }))
-                .addShape(
-                    STRUCTURE_PIECE_STACK,
-                    transpose(
-                        new String[][] { { "         ", "   FDF   ", "  AAAAA  ", " FAAAAAF ", " DAAAAAD ", " FAAAAAF ",
-                            "  AAAAA  ", "   FDF   ", "         " } }))
-                .addShape(
-                    STRUCTURE_PIECE_CAP,
-                    transpose(
-                        new String[][] { { "   CCC   ", "  CFCFC  ", " CCCCCCC ", "CFCCCCCFC", "CCCCCCCCC", "CFCCCCCFC",
-                            " CCCCCCC ", "  CFCFC  ", "   CCC   " } }));
-        } else {
-            shape.addTo(builder, MTESteamHubArray::materialGrade, MTESteamHubArray::setMaterialGrade);
-        }
+        shape.addTo(builder, MTESteamHubArray::materialGrade, MTESteamHubArray::setMaterialGrade);
         return builder
             .addElement(
                 'A',
@@ -147,36 +118,6 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
                                     -1,
                                     (MTESteamHubArray t, Integer tier) -> t.mCasingTier = tier,
                                     (MTESteamHubArray t) -> t.mCasingTier))))))
-            .addElement(
-                'D',
-                withChannel(
-                    "casing",
-                    ofBlocksTiered(
-                        MTESteamHubArray::getPipeTier,
-                        HubMaterial.pipeChoices(),
-                        -1,
-                        (MTESteamHubArray t, Integer tier) -> t.mPipeTier = tier,
-                        (MTESteamHubArray t) -> t.mPipeTier)))
-            .addElement(
-                'E',
-                withChannel(
-                    "casing",
-                    ofBlocksTiered(
-                        MTESteamHubArray::getGearTier,
-                        HubMaterial.gearChoices(),
-                        -1,
-                        (MTESteamHubArray t, Integer tier) -> t.mGearTier = tier,
-                        (MTESteamHubArray t) -> t.mGearTier)))
-            .addElement(
-                'F',
-                withChannel(
-                    "casing",
-                    ofBlocksTiered(
-                        MTESteamHubArray::getFrameTier,
-                        HubMaterial.frameChoices(),
-                        -1,
-                        (MTESteamHubArray t, Integer tier) -> t.mFrameTier = tier,
-                        (MTESteamHubArray t) -> t.mFrameTier)))
             .build();
     }
 
@@ -250,17 +191,8 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
         }
     }
 
-    private static final class SteamStructureSnapshot {
-
-        int casingAmount;
-        int gearTier;
-        int inputHatchSize;
-        int outputHatchSize;
-    }
-
     private final ArrayList<MTESteamHubInputHatch> mSteamInputHatches = new ArrayList<>();
     private final ArrayList<MTESteamHubOutputHatch> mSteamOutputHatches = new ArrayList<>();
-    private final SteamStructureSnapshot mStructureSnapshot = new SteamStructureSnapshot();
 
     private int mCasingAmount = 0;
     private int mGearTier = -1;
@@ -332,37 +264,14 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
     }
 
     @Override
-    protected MachineShape machineShape() {
-        return ControllerRevision.isNew(mName) ? MachineShape.of(ControllerRevision.STEAM_HUB_ARRAY) : null;
+    protected ControllerRevision controllerRevision() {
+        return ControllerRevision.STEAM_HUB_ARRAY;
     }
 
     @Override
     public IStructureDefinition<MTESteamHubArray> getStructureDefinition() {
-        MachineShape shape = machineShape();
-        if (shape == null) {
-            if (legacyDefinition == null) legacyDefinition = buildDefinition(null);
-            return legacyDefinition;
-        }
-        if (currentDefinition == null) currentDefinition = buildDefinition(shape);
+        if (currentDefinition == null) currentDefinition = buildDefinition(machineShape());
         return currentDefinition;
-    }
-
-    // A04-H4 结构校验钩子（checkMachine 骨架见 MTEHubArrayBase：reset→BASE→探高→CAP→tier 一致→
-    // 三段互斥→贴图→issueTileUpdate；失败分支复位动作时序由模板逐字保留）
-
-    @Override
-    protected int horizontalOffset() {
-        return HORIZONTAL_OFF_SET;
-    }
-
-    @Override
-    protected int verticalOffset() {
-        return VERTICAL_OFF_SET;
-    }
-
-    @Override
-    protected int depthOffset() {
-        return DEPTH_OFF_SET;
     }
 
     @Override
@@ -382,35 +291,6 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
         mSteamInputHatches.clear();
         mSteamOutputHatches.clear();
         mAutoOutputBackoff.resetAll();
-    }
-
-    @Override
-    protected Object snapshotFamilyStructureState() {
-        mStructureSnapshot.casingAmount = mCasingAmount;
-        mStructureSnapshot.gearTier = mGearTier;
-        mStructureSnapshot.inputHatchSize = mSteamInputHatches.size();
-        mStructureSnapshot.outputHatchSize = mSteamOutputHatches.size();
-        return mStructureSnapshot;
-    }
-
-    @Override
-    protected void restoreFamilyStructureState(Object snapshot) {
-        if (!(snapshot instanceof SteamStructureSnapshot s)) return;
-        mCasingAmount = s.casingAmount;
-        mGearTier = s.gearTier;
-        for (int i = mSteamInputHatches.size() - 1; i >= s.inputHatchSize; i--) {
-            MTESteamHubInputHatch hatch = mSteamInputHatches.remove(i);
-            if (hatch.mController == this) hatch.mController = null;
-        }
-        for (int i = mSteamOutputHatches.size() - 1; i >= s.outputHatchSize; i--) {
-            MTESteamHubOutputHatch hatch = mSteamOutputHatches.remove(i);
-            if (hatch.mController == this) hatch.mController = null;
-        }
-    }
-
-    @Override
-    protected boolean checkCapPiece(List<StructureError> errors) {
-        return checkPiece(STRUCTURE_PIECE_CAP, HORIZONTAL_OFF_SET, -1, DEPTH_OFF_SET, errors);
     }
 
     @Override
@@ -543,74 +423,17 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
     }
 
     @Override
-    protected int getMechanicalCasingSlots() {
-        return 70 + 25 * mStackCount;
-    }
-
-    @Override
     public void construct(ItemStack stackSize, boolean hintsOnly) {
         MachineShape shape = machineShape();
-        if (shape != null) {
-            constructShape(shape, stackSize, hintsOnly, getConstructTotalHeight(stackSize) - 2);
-            return;
-        }
-        buildPiece(STRUCTURE_PIECE_CAP, stackSize, hintsOnly, HORIZONTAL_OFF_SET, -1, DEPTH_OFF_SET);
-        buildPiece(STRUCTURE_PIECE_BASE, stackSize, hintsOnly, HORIZONTAL_OFF_SET, VERTICAL_OFF_SET, DEPTH_OFF_SET);
-        int tTotalHeight = getConstructTotalHeight(stackSize);
-        int stackCount = tTotalHeight - 2;
-        for (int i = 0; i < stackCount; i++) {
-            int bOffset = 1 + i;
-            buildPiece(STRUCTURE_PIECE_STACK, stackSize, hintsOnly, HORIZONTAL_OFF_SET, bOffset, DEPTH_OFF_SET);
-        }
+        constructShape(shape, stackSize, hintsOnly, getConstructTotalHeight(stackSize) - 2);
     }
 
     @Override
     public int survivalConstruct(ItemStack stackSize, int elementBudget, ISurvivalBuildEnvironment env) {
         if (mMachine) return -1;
         MachineShape shape = machineShape();
-        if (shape != null) {
-            int height = getConstructTotalHeight(stackSize) - 2;
-            return survivalConstructShape(shape, stackSize, height, elementBudget, env);
-        }
-        int built = survivalBuildPiece(
-            STRUCTURE_PIECE_BASE,
-            stackSize,
-            HORIZONTAL_OFF_SET,
-            VERTICAL_OFF_SET,
-            DEPTH_OFF_SET,
-            elementBudget,
-            env,
-            false,
-            true);
-        if (built >= 0) return built;
-        int tTotalHeight = getConstructTotalHeight(stackSize);
-        int stackCount = tTotalHeight - 2;
-        for (int i = 0; i < stackCount; i++) {
-            int bOffset = 1 + i;
-            built = survivalBuildPiece(
-                STRUCTURE_PIECE_STACK,
-                stackSize,
-                HORIZONTAL_OFF_SET,
-                bOffset,
-                DEPTH_OFF_SET,
-                elementBudget,
-                env,
-                false,
-                true);
-            if (built >= 0) return built;
-        }
-        built = survivalBuildPiece(
-            STRUCTURE_PIECE_CAP,
-            stackSize,
-            HORIZONTAL_OFF_SET,
-            -1,
-            DEPTH_OFF_SET,
-            elementBudget,
-            env,
-            false,
-            true);
-        if (built >= 0) return built;
-        return -1;
+        int height = getConstructTotalHeight(stackSize) - 2;
+        return survivalConstructShape(shape, stackSize, height, elementBudget, env);
     }
 
     @Override
@@ -910,22 +733,6 @@ public class MTESteamHubArray extends MTEHubArrayBase<MTESteamHubArray>
     @Override
     protected Fluid familyFallbackFluid() {
         return FluidRegistry.getFluid("steam");
-    }
-
-    @Override
-    protected int[] tooltipStructureDims() {
-        return new int[] { 9, 32, 9 };
-    }
-
-    @Override
-    protected void addFamilyStructureInfo(MultiblockTooltipBuilder tt) {
-        tt.addCasingInfoMin(StatCollector.translateToLocal("gtsr.tooltip.shared.casing"), minimumCasings(95), true)
-            .addSubChannelUsage(GTStructureChannels.TIER_CASING)
-            .addSubChannelUsage(GTStructureChannels.STRUCTURE_HEIGHT)
-            .addStructureHint("gtsr.structurelib.channel.steam_hub_height.usage")
-            .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.pipe"), 7, false)
-            .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.gear_box"), 4, false)
-            .addCasingInfoExactly(StatCollector.translateToLocal("gtsr.tooltip.shared.frame"), 24, false);
     }
 
     @Override
