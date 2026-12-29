@@ -12,6 +12,7 @@ import net.minecraftforge.event.entity.player.FillBucketEvent;
 
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.blocks.BlocksGTSR;
+import com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRuins;
 import com.miaokatze.gtsr.main.GTSteamReborn;
 
 import cpw.mods.fml.common.eventhandler.Event;
@@ -96,10 +97,9 @@ public final class AbyssalFluidConversionHandler {
             return;
         }
 
-        // 放置转换：原版水桶 / 自有桶，仅 dim78（dim 判定同仓内惯例 Config.prosperityDimId
-        // ——ProsperityWorldGenerator.java:130 同款；worldgen 换块归 P19 批2 U34，此处零耦合）
+        // 仅在已注册的繁荣维度转换放置。上方的舀取仍允许在任意维度进行。
         final boolean filledBucket = current.getItem() == Items.water_bucket || current.getItem() == abyssalBucket;
-        if (!filledBucket || !isProsperityDim(world)) {
+        if (!filledBucket || !WorldProviderProsperityRuins.owns(world)) {
             return;
         }
         final int x = offset(target.blockX, target.sideHit, 4, 5);
@@ -141,9 +141,5 @@ public final class AbyssalFluidConversionHandler {
             && event.entityPlayer.capabilities != null
             && event.world.canMineBlock(event.entityPlayer, x, y, z)
             && event.entityPlayer.canPlayerEdit(x, y, z, event.target.sideHit, event.current);
-    }
-
-    private static boolean isProsperityDim(World world) {
-        return world.provider != null && world.provider.dimensionId == com.miaokatze.gtsr.config.Config.prosperityDimId;
     }
 }

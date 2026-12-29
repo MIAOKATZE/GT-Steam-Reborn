@@ -7,6 +7,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.util.Vec3;
+import net.minecraft.world.World;
 import net.minecraft.world.chunk.storage.AnvilSaveHandler;
 
 import com.miaokatze.gtsr.common.dimension.framework.GTSRWorldProviderBase;
@@ -20,6 +21,15 @@ public class WorldProviderProsperityRuins extends GTSRWorldProviderBase {
 
     /** Change only for an intentional world reset. Never derive this from the mod version. */
     public static final int SAVE_GENERATION = 2;
+
+    /** The provider binds its successful registration when Forge attaches it to this world. */
+    public static boolean owns(World world) {
+        if (world == null || !(world.provider instanceof WorldProviderProsperityRuins provider)) return false;
+        return provider.worldObj == world && provider.def != null
+            && provider.def.getProviderClass() == provider.getClass()
+            && provider.def.getResolvedDimId() == provider.dimensionId
+            && provider.def.isMasterSwitchEnabled();
+    }
 
     @Override
     protected void prepareDimensionSave(AnvilSaveHandler save) {

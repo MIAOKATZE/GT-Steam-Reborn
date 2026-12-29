@@ -46,8 +46,6 @@ public class ItemStack {
  public NBTTagCompound writeToNBT(NBTTagCompound n){n.setInteger("id",id);n.setInteger("Damage",damage);n.setByte("Count",(byte)stackSize);if(tag!=null)n.setTag("tag",tag);return n;}
  public static ItemStack loadItemStackFromNBT(NBTTagCompound n){if(n.getInteger("id")<=0)return null;ItemStack s=new ItemStack(n.getInteger("id"),n.getByte("Count"),n.getInteger("Damage"));s.tag=n.hasKey("tag")?n.getCompoundTag("tag"):null;return s;}
 }'''
-    if not weapon_only:
-        sources["com/miaokatze/gtsr/config/Config.java"] = "package com.miaokatze.gtsr.config;public class Config {public static int prosperityDimId=78;}"
     sources["com/miaokatze/gtsr/common/api/enums/GTSRItemList.java"] = '''
 package com.miaokatze.gtsr.common.api.enums;
 import net.minecraft.item.ItemStack;
@@ -68,7 +66,7 @@ public enum GTSRItemList {CriticalSteamEntangledSingularity,SteamEntangledSingul
         "MinerBoundary": lambda: methods(paths["MinerBoundary"], [
             "public void saveNBTData(", "public void setItemNBT(", "public void loadNBTData("], ["private void savePendingItems("]),
         "BucketBoundary": lambda: methods(paths["BucketBoundary"], [
-            "public void onFillBucket(", "private static int offset(", "private static boolean playerCanEdit(", "private static boolean isProsperityDim("]),
+            "public void onFillBucket(", "private static int offset(", "private static boolean playerCanEdit("]),
         "WeaponBoundary": lambda: methods(paths["WeaponBoundary"], [
             "public static NBTTagCompound data(", "private static String packId(", "private static boolean samePack(",
             "static ItemStack findPack(", "private static void rememberPayment(", "private boolean refundMagazine(",

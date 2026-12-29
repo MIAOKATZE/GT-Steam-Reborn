@@ -24,6 +24,8 @@ import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.DimensionManager;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import com.miaokatze.gtsr.common.dimension.framework.DimensionRegistrar;
+import com.miaokatze.gtsr.common.dimension.framework.GTSRDimensionDef;
 import com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRuins;
 import com.miaokatze.gtsr.common.dimension.prosperity.lore.FictionTimeline;
 import com.miaokatze.gtsr.common.dimension.prosperity.portal.SpacetimeAttraction;
@@ -255,7 +257,7 @@ public final class SpacetimeTravel {
 
     public static boolean enterProsperity(EntityPlayerMP p, boolean reportFailure) {
         if (!eligible(p) || Config.prosperityDimId < 0) return false;
-        WorldServer w = destination(Config.prosperityDimId);
+        WorldServer w = prosperityDestination();
         if (w == null) {
             if (reportFailure) message(p, "failed");
             return false;
@@ -292,10 +294,19 @@ public final class SpacetimeTravel {
         return true;
     }
 
+    private static WorldServer prosperityDestination() {
+        int id = Config.prosperityDimId;
+        GTSRDimensionDef def = DimensionRegistrar.defForDimension(id);
+        if (def == null || def.getProviderClass() != WorldProviderProsperityRuins.class
+            || !def.isMasterSwitchEnabled()) return null;
+        WorldServer world = destination(id);
+        return WorldProviderProsperityRuins.owns(world) ? world : null;
+    }
+
     /** Server-thread diagnostic entry; initializes only the already registered configured dimension. */
     public static double[] findProsperityLanding() {
         if (Config.prosperityDimId < 0) return null;
-        WorldServer world = destination(Config.prosperityDimId);
+        WorldServer world = prosperityDestination();
         return world == null ? null : findProsperityLanding(world, null);
     }
 

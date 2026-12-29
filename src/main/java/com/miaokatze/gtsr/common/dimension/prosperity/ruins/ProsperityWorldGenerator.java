@@ -19,6 +19,7 @@ import com.miaokatze.gtsr.common.dimension.framework.structure.StructureRegistry
 import com.miaokatze.gtsr.common.dimension.prosperity.CompactSceneDecor;
 import com.miaokatze.gtsr.common.dimension.prosperity.CompactSceneTerrain;
 import com.miaokatze.gtsr.common.dimension.prosperity.ProsperityTerrainProfile;
+import com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRuins;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterSite;
 import com.miaokatze.gtsr.common.dimension.prosperity.remaster.RemasterWorldgen;
 import com.miaokatze.gtsr.common.dimension.prosperity.ruins.city.CityBlockResolver;
@@ -122,11 +123,7 @@ public class ProsperityWorldGenerator implements IWorldGenerator, GTSROwnedGener
     @Override
     public void generate(Random random, int chunkX, int chunkZ, World world, IChunkProvider chunkGenerator,
         IChunkProvider chunkProvider) {
-        // 维度过滤：仅繁荣维度（Config 可改口径；维度被禁用时该 id 不存在，此守卫为双保险）
-        if (world.provider.dimensionId != Config.prosperityDimId) {
-            return;
-        }
-        if (!Config.planDimension.prosperityDimension) {
+        if (!WorldProviderProsperityRuins.owns(world)) {
             return;
         }
         // Saved legacy buildings remain in the world; do not resume their geometry, nodes or actors.

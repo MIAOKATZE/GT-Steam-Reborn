@@ -499,6 +499,7 @@ mapOf(
     "verifyNativeFluidRegistration" to "com.miaokatze.gtsr.common.dimension.prosperity.fluid.NativeFluidRegistrationContracts",
     "verifyNativeFluidConsumers" to "com.miaokatze.gtsr.loader.recipes.NativeFluidConsumerContracts",
     "verifyProsperityTrees" to "com.miaokatze.gtsr.common.dimension.prosperity.ruins.ProsperityTreeContracts",
+    "verifyProsperityOwnership" to "com.miaokatze.gtsr.common.dimension.prosperity.ProsperityOwnershipContract",
     "verifyProsperityPosteaMigration" to "com.miaokatze.gtsr.common.dimension.prosperity.compatibility.ProsperityPosteaMigrationContracts",
     "verifyWeaponEnchantmentRegistration" to "com.miaokatze.gtsr.common.weapons.WeaponEnchantmentRegistrationContracts",
     "verifyChunkLoadingPolicy" to "com.miaokatze.gtsr.common.util.ChunkLoadingPolicyContracts",

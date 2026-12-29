@@ -13,6 +13,7 @@ import net.minecraftforge.event.world.ChunkEvent;
 import com.miaokatze.gtsr.common.dimension.framework.BiomePlaneAccess;
 import com.miaokatze.gtsr.common.dimension.framework.GTSRBiomeAuthority;
 import com.miaokatze.gtsr.common.dimension.framework.GTSRBiomeAuthority.BiomeId;
+import com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRuins;
 import com.miaokatze.gtsr.common.dimension.prosperity.river.GTSRVoronoiRiverField;
 import com.miaokatze.gtsr.compat.GalaxySpaceBiomeSlots;
 import com.miaokatze.gtsr.main.GTSteamReborn;
@@ -74,8 +75,7 @@ public final class ProsperityBiomeChunkRepair {
             return;
         }
         final World world = event.world;
-        if (world == null || world.isRemote
-            || world.provider == null
+        if (!WorldProviderProsperityRuins.owns(world) || world.isRemote
             || world.provider.dimensionId != this.prosperityDimId) {
             return;
         }
