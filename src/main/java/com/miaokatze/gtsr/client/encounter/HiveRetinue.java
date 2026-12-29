@@ -52,7 +52,7 @@ final class HiveRetinue {
         boolean charged = HiveBrood.enhanced(echo) || HiveBrood.blessed(echo);
         if (alive && (charged || moving && !guard || echo.getKind() == EchoKind.DR04 && age < 12))
             HiveScene.offer(echo, 0);
-        if (alive && (moving || charged || guard)) RigAsset.light(echo.getBrightnessForRender(partial), true);
+        if (alive && (moving || charged || guard)) RigAsset.fillLight(echo.getBrightnessForRender(partial), true);
         // Render the opaque actor first. Only the front of a glowing seam should cover its armor.
         boolean lit = alive && charged;
         boolean local = lit && (moving || echo.getKind() == EchoKind.DR04 && age < 15);

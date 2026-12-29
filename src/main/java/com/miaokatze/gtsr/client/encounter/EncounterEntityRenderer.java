@@ -97,7 +97,8 @@ public final class EncounterEntityRenderer extends Render {
             if (entity instanceof EntityResidualOathguard guard && guard.royalSeat() >= 0)
                 GL11.glScalef(.82F, .82F, .82F);
             GL11.glEnable(GL11.GL_NORMALIZE);
-            RigAsset.light(entity.getBrightnessForRender(partial), entity instanceof EntitySilentKing);
+            if (!(entity instanceof EntitySilentKing))
+                RigAsset.fillLight(entity.getBrightnessForRender(partial), false);
             BossPose pose = entity instanceof EntitySilentKing king
                 ? BossPose.of(king, code, clip, time, action, facing, partial)
                 : null;

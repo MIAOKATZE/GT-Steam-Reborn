@@ -41,11 +41,11 @@ import com.miaokatze.gtsr.client.render.ClientDisplayList;
  */
 public final class RigAsset {
 
-    /** Tall rigs sample light near their eyes, well beyond the reach of a service light on the floor. */
-    static void light(int packed, boolean large) {
+    /** Only lesser echoes and hive guards use fill light. Boss bodies inherit the RenderManager lightmap. */
+    static void fillLight(int packed, boolean guard) {
         int sky = packed >>> 16;
-        int ambient = (large ? 12 : 8) * 16 - (sky * 3 >> 2);
-        if (large) ambient = Math.max(160, ambient);
+        int ambient = (guard ? 12 : 8) * 16 - (sky * 3 >> 2);
+        if (guard) ambient = Math.max(160, ambient);
         OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, Math.max(ambient, packed & 65535), sky);
     }
 
@@ -58,7 +58,7 @@ public final class RigAsset {
     final Map<String, JsonObject> groups = new LinkedHashMap<String, JsonObject>();
     private final RigMeshData mesh;
     private final byte[] occlusion;
-    private final boolean stageLights;
+    private final boolean filterAtlas;
     private final JsonArray levels;
     public final ResourceLocation texture;
     public final String code;
@@ -148,11 +148,11 @@ public final class RigAsset {
         triangles = mesh.triangles();
         levels = rig.getAsJsonArray("emissive_levels");
         if (levels != null && levels.size() == 0) throw new IOException("Empty light levels for " + code);
-        stageLights = switch (code) {
+        filterAtlas = switch (code) {
             case "dc-02", "dc-08", "do-01", "do-02" -> true;
             default -> false;
         };
-        occlusion = stageLights || levels != null ? BossSurface.read(resources, texture, mesh) : null;
+        occlusion = filterAtlas || levels != null ? BossSurface.read(resources, texture, mesh) : null;
         guardRuns = "dr-09".equals(code) && levels != null && translucent.isEmpty() ? guardRuns() : null;
     }
 
@@ -399,7 +399,7 @@ public final class RigAsset {
             GL11.glTexParameteri(
                 GL11.GL_TEXTURE_2D,
                 GL11.GL_TEXTURE_MIN_FILTER,
-                stageLights && occlusion != null ? GL11.GL_LINEAR : GL11.GL_NEAREST);
+                filterAtlas && occlusion != null ? GL11.GL_LINEAR : GL11.GL_NEAREST);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
@@ -411,7 +411,7 @@ public final class RigAsset {
                 GL11.glDepthMask(false);
             } else GL11.glDisable(GL11.GL_BLEND);
             GL11.glColor4f(1, 1, 1, alpha);
-            if (occlusion != null) BossSurface.apply(alpha, stageLights);
+            if (occlusion != null) BossSurface.apply(alpha);
             // The kneeling and fallen formations have no moving joints.
             if ("dr-09".equals(code) && ("kneel".equals(name) && t >= 36 || "death".equals(name) && t >= 48)
                 && translucent.isEmpty()) {

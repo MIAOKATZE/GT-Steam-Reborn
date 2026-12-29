@@ -45,7 +45,8 @@ public final class EchoEntityRenderer extends Render {
                 facing = BossRigMotion.facing(echo.prevRenderYawOffset, echo.renderYawOffset, partial);
             GL11.glRotatef(180 - facing, 0, 1, 0);
             GL11.glEnable(GL11.GL_NORMALIZE);
-            RigAsset.light(entity.getBrightnessForRender(partial), echo.isMajorBoss() || echo.isApparition());
+            if (!echo.isMajorBoss() && !echo.isApparition())
+                RigAsset.fillLight(entity.getBrightnessForRender(partial), false);
             if (HiveRetinue.render(echo, asset, partial)) return;
             String clip = echo.getVisualClip();
             double tick = echo.getVisualTicks(partial);
