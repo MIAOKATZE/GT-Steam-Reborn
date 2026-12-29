@@ -38,15 +38,18 @@ class CriticalNativeTileScanPropertyTest {
         boolean otherwisePending = (flags & 32) != 0;
         boolean damaged = (flags & 64) != 0;
         boolean nativePending = (flags & 128) != 0;
-        boolean scan = CriticalMachineState.needsNativeScan(loaded, cached, active && recovering);
-        if (!loaded || (cached && !(active && recovering))) assertFalse(scan);
-        if (loaded && (!cached || (active && recovering))) assertTrue(scan);
         // A cache miss can restart recovery while validating, before the second recovery read.
-        boolean preserve = active && (recovering || (!cached && restart)) && !damaged;
-        assertEquals(loaded && !validGeometry && !nativePending, loaded && !validGeometry && !(scan && nativePending));
+        boolean recoveringNow = active && (recovering || (!cached && restart));
+        boolean scan = CriticalMachineState.needsNativeScan(loaded, validGeometry, recoveringNow);
+        if (!loaded || !validGeometry || !recoveringNow) assertFalse(scan);
+        else assertTrue(scan);
+        // Failed geometry already carries the readiness verdict from that exact check.
+        boolean pending = validGeometry ? scan && nativePending : nativePending;
+        boolean preserve = recoveringNow && !damaged;
+        assertEquals(loaded && !validGeometry && !nativePending, loaded && !validGeometry && !pending);
         assertEquals(
             preserve && (!loaded || nativePending || otherwisePending),
-            preserve && (!loaded || (scan && nativePending) || otherwisePending));
+            preserve && (!loaded || pending || otherwisePending));
     }
 
     @Property(tries = 200)

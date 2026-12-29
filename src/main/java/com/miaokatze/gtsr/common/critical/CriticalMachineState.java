@@ -1257,8 +1257,8 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
             && gt.getMetaTileEntity() == null;
     }
 
-    static boolean needsNativeScan(boolean loaded, boolean cachedGeometry, boolean preservingHeat) {
-        return loaded && (!cachedGeometry || preservingHeat);
+    static boolean needsNativeScan(boolean loaded, boolean validGeometry, boolean preservingHeat) {
+        return loaded && validGeometry && preservingHeat;
     }
 
     public boolean areLoomNativeTilesPending() {
@@ -2833,7 +2833,7 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
         lastIgnitionDraw = 0;
         // A restart/full incremental scan has no formed verdict yet. Do not turn its saved star into
         // a shutdown/refund, and never carry a previous tick's payment authorization across the wait.
-        if (state == 2 && (!areLoomChunksLoaded() || isLoomGeometryValid())
+        if (state == 2 && (!areLoomChunksLoaded() || isLoomGeometryValid() || gtMachine().isLoomValidationPending())
             && !structureValid
             && !structureMonitor.hasKnownDamage()) {
             stellarRuntime.setBoolean("tickAuthorized", false);
@@ -2934,13 +2934,12 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
         boolean loomGeometry = cachedGeometry || loomLoaded && isLoomGeometryValid();
         boolean recoveringNow = recovering
             || state == 2 && com.miaokatze.gtsr.common.machine.recovery.GtsrStructureRecovery.isRecovering(machine);
-        boolean loomNativePending = (!loomGeometry && (structureValid || state == 2 || state == 4) || recoveringNow)
-            && needsNativeScan(loomLoaded, cachedGeometry, recoveringNow)
-            && areLoomNativeTilesPending();
-        // Positive loom damage revokes protection before this tick can preserve any heat.
-        if (loomLoaded && !loomGeometry && !loomNativePending) revokeGeometryValidation();
-        boolean loomPending = !loomLoaded || loomNativePending
-            || gtMachine() != null && gtMachine().isLoomValidationPending();
+        // A failed check already distinguished missing tiles from real damage. A second probe could
+        // see a newly loaded port while the cached loom verdict still says pending.
+        boolean loomPending = !loomLoaded || machine == null
+            || !loomGeometry && machine.isLoomValidationPending()
+            || needsNativeScan(loomLoaded, loomGeometry, recoveringNow) && areLoomNativeTilesPending();
+        if (state == 2) structureMonitor.observeLoom(loomGeometry, loomPending);
         // The shared native startup budget protects retained heat while the physical verdict is unknown.
         // Real damage is still sampled below and cannot authorize production during recovery.
         if (!(state == 2 && (loomPending || !areStructureChunksLoaded() || !structureValid)
@@ -2982,13 +2981,12 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
             fail("ME扣料结果待人工核验，任务已锁定");
             return;
         }
-        if (!loomLoaded) {
+        if (loomPending) {
             if (config.kind != CriticalMachineKind.SOLAR) data().releaseNight(structureId);
             fail("结构加载等待，保留工单");
             return;
         }
         if (!isLoomStructureValid()) {
-            if (!isLoomGeometryValid() && !areLoomNativeTilesPending()) revokeGeometryValidation();
             if (config.kind != CriticalMachineKind.SOLAR) data().releaseNight(structureId);
             fail("必要织机结构缺损，请手动修复织机");
             return;
@@ -3274,15 +3272,25 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
 
     /** Cached evidence only. Even an occupied invalidated cell remains visible until owned installation succeeds. */
     public DamageHighlightSnapshot getDamageHighlightSnapshot() {
-        int[] xyz = new int[Math.min(MAX_DAMAGE_HIGHLIGHT_POSITIONS, knownDamagedPositions.size()) * 3];
+        // A player hatch can obstruct a port, but never belongs in the machine's paid repair records.
+        BitSet ports = geometryCache == null || integrityOptionalPorts == null ? new BitSet()
+            : structureMonitor.damagedPorts(geometryCache.size(), integrityOptionalPorts.size());
+        int total = knownDamagedPositions.size() + ports.cardinality();
+        int[] xyz = new int[Math.min(MAX_DAMAGE_HIGHLIGHT_POSITIONS, total) * 3];
         int cursor = 0;
+        for (int i = ports.nextSetBit(0); i >= 0 && cursor < xyz.length; i = ports.nextSetBit(i + 1)) {
+            CriticalGeometry.Voxel port = integrityOptionalPorts.get(i);
+            xyz[cursor++] = wx(port);
+            xyz[cursor++] = wy(port);
+            xyz[cursor++] = wz(port);
+        }
         for (CriticalGeometry.Voxel voxel : knownDamagedPositions.values()) {
             if (cursor == xyz.length) break;
             xyz[cursor++] = wx(voxel);
             xyz[cursor++] = wy(voxel);
             xyz[cursor++] = wz(voxel);
         }
-        return new DamageHighlightSnapshot(xyz, knownDamagedPositions.size(), damageHighlightScanPending);
+        return new DamageHighlightSnapshot(xyz, total, damageHighlightScanPending);
     }
 
     public boolean isConstructionRoundFunded() {

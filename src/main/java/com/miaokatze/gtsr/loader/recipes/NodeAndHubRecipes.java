@@ -141,9 +141,8 @@ public final class NodeAndHubRecipes {
             return;
         }
 
-        // 3. 获取中心材料：LV 电路板（OrePrefixes.circuit + Materials.LV 匹配任意种类 LV 电路板）
-        ItemStack lvCircuit = get(OrePrefixes.circuit, Materials.LV, 1);
-        if (lvCircuit == null) {
+        // Only check availability here. The crafting grid must match the whole ore entry.
+        if (get(OrePrefixes.circuit, Materials.LV, 1) == null) {
             warn("LV circuit is null, skipping Tiny Planet recipe!");
             return;
         }
@@ -156,12 +155,14 @@ public final class NodeAndHubRecipes {
         }
 
         // 5. 注册工作台配方：SSS / SCS / SSS（C 居中，S 绕一圈）
-        GTModHandler.addCraftingRecipe(
-            tinyPlanetBlock,
-            GTModHandler.RecipeBits.BITSD,
-            new Object[] { "SSS", "SCS", "SSS", 'S', singularity, 'C', lvCircuit });
+        GTModHandler.addCraftingRecipe(tinyPlanetBlock, GTModHandler.RecipeBits.BITSD, tinyPlanetInputs(singularity));
 
         log("Tiny Planet recipe registered.");
+    }
+
+    static Object[] tinyPlanetInputs(ItemStack singularity) {
+        return new Object[] { "SSS", "SCS", "SSS", 'S', singularity, 'C', OrePrefixes.circuit.get(Materials.LV)
+            .toString() };
     }
 
     /**

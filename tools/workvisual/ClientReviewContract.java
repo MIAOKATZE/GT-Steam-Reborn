@@ -123,7 +123,10 @@ public final class ClientReviewContract {
         MC.paused=false;tick();
         MachineVisualDefinition.Group group=h.definition.groups.get(0);
         int samples=group.samples;e.advanceUntil=System.nanoTime()-1;
-        MachineVisualRenderer.render(h,0,0,0,.9f);check(group.samples==samples,"ordinary cycle endpoint stops render sampling");
+        MachineVisualRenderer.render(h,0,0,0,.9f);
+        check(group.samples>samples&&!MachineVisualClient.isAnimating(h),
+            "fresh decoration continues while projected recipe progress stops");
+        samples=group.samples;
         e.snapshot.duration=1;e.receivedAt=System.nanoTime()-500000000L;
         MachineVisualRenderer.render(h,0,0,0,.9f);check(group.samples>samples,"one-tick generator retains its existing decorative coast");
         samples=group.samples;e.receivedAt=System.nanoTime()-2100000000L;

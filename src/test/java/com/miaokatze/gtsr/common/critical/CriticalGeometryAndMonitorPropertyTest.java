@@ -26,6 +26,87 @@ import net.minecraftforge.common.util.ForgeDirection;
  */
 class CriticalGeometryAndMonitorPropertyTest {
 
+    @org.junit.jupiter.api.Test
+    void portHighlightsFollowSampledObstructionsWithoutChangingPaidDamage() {
+        CriticalStructureMonitor monitor = new CriticalStructureMonitor();
+        monitor.primeConstruction(6);
+        monitor.cellChanged(1);
+        monitor.cellChanged(4);
+        assertFalse(monitor.tick(6, index -> false));
+        assertEquals(
+            1,
+            monitor.damagedPorts(3, 3)
+                .cardinality());
+        assertTrue(
+            monitor.damagedPorts(3, 3)
+                .get(1));
+        assertTrue(
+            monitor.damagedPorts(4, 3)
+                .isEmpty());
+        monitor.cellChanged(4);
+        assertFalse(monitor.tick(6, index -> true));
+        assertTrue(
+            monitor.damagedPorts(3, 3)
+                .isEmpty());
+        assertTrue(monitor.hasKnownDamage());
+    }
+
+    @Property(tries = 20)
+    void readyPortDuringLoomRetryIsNotDamage(@ForAll @IntRange(min = 1, max = 19) int delay) {
+        CriticalStructureMonitor monitor = new CriticalStructureMonitor();
+        monitor.primeConstruction(124961);
+        monitor.cellChanged(94);
+        monitor.observeLoom(false, true);
+        for (int tick = 0; tick < delay; tick++) {
+            assertFalse(monitor.tick(124961, index -> true));
+            assertFalse(monitor.hasKnownDamage());
+        }
+        monitor.observeLoom(true, false);
+        assertTrue(monitor.tick(124961, index -> false));
+        assertEquals(0, monitor.getLastChecks());
+        assertEquals(0, monitor.getCompletedRounds());
+    }
+
+    @org.junit.jupiter.api.Test
+    void replacingLoomHatchRechecksOnlyThatCellAndKeepsLedgerDamage() {
+        CriticalStructureMonitor monitor = new CriticalStructureMonitor();
+        monitor.primeConstruction(124961);
+        monitor.cellChanged(17);
+        monitor.observeLoom(false, false);
+        assertTrue(monitor.hasKnownDamage());
+        assertFalse(monitor.tick(124961, index -> index != 17));
+        monitor.observeLoom(false, true);
+        assertTrue(monitor.hasKnownDamage());
+        monitor.cellChanged(17);
+        monitor.observeLoom(true, false);
+        assertTrue(monitor.tick(124961, index -> index == 17));
+        assertEquals(1, monitor.getLastChecks());
+        assertEquals(0, monitor.getCompletedRounds());
+        monitor.lostPlacement(1037);
+        monitor.observeLoom(false, true);
+        monitor.observeLoom(true, false);
+        assertFalse(monitor.tick(124961, index -> index != 1037));
+        assertTrue(monitor.hasKnownDamage());
+    }
+
+    @org.junit.jupiter.api.Test
+    void replacingLoomHatchBehindCursorDoesNotPoisonRemainingSweep() {
+        CriticalStructureMonitor monitor = new CriticalStructureMonitor();
+        monitor.restoreValidation(12);
+        monitor.observeLoom(false, false);
+        assertFalse(monitor.tickSamples(12, 1, 4, index -> {
+            if (index == 0) return CriticalStructureMonitor.Sample.BROKEN;
+            return CriticalStructureMonitor.Sample.MATCH;
+        }));
+        monitor.cellChanged(0);
+        monitor.observeLoom(true, false);
+        assertTrue(monitor.hasKnownDamage());
+        assertTrue(monitor.tick(12, index -> true));
+        assertEquals(9, monitor.getLastChecks());
+        assertEquals(1, monitor.getCompletedRounds());
+        assertFalse(monitor.hasKnownDamage());
+    }
+
     @Property(tries = 120)
     void indexedRepairRetainsOtherFailuresAndUnknowns(@ForAll @IntRange(min = 4, max = 1024) int n) {
         CriticalStructureMonitor monitor = new CriticalStructureMonitor();

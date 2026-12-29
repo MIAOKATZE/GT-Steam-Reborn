@@ -10,6 +10,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.World;
 
 import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;
@@ -135,6 +136,11 @@ public final class MachineVisualClient {
         return isWorking(host) && (entry.snapshot.duration <= 1 || now() <= entry.advanceUntil);
     }
 
+    /** Rigid motion follows the working lease across recipe boundaries, including a late heartbeat. */
+    static boolean decorating(boolean fresh, MachineVisualSnapshot snapshot) {
+        return fresh && snapshot != null && snapshot.working() && !snapshot.stopIntent();
+    }
+
     public static void setQuality(Quality next) {
         quality = next;
     }
@@ -231,7 +237,7 @@ public final class MachineVisualClient {
                 entry.rotorSpeed = Math.max(0, Math.min(1, previous + (turning ? ramp : -ramp) / 1500));
                 entry.rotorTime += ramp * (previous + entry.rotorSpeed) * .5 + (elapsed - ramp) * entry.rotorSpeed;
                 entry.decorativeMs = (long) entry.rotorTime;
-            } else if (fresh && isAnimating(entry.host)) {
+            } else if (decorating(fresh, entry.snapshot)) {
                 entry.decorativeMs += Math.min(100, Math.max(0, (now - entry.lastClock) / 1000000L));
             } else entry.previousDecorativeMs = entry.decorativeMs = entry.sampledDecorativeMs = 0;
             entry.lastClock = now;
@@ -562,10 +568,10 @@ public final class MachineVisualClient {
 
     static final class Entry {
 
-        MachineVisualRenderAccess renderAccess;
         MachineVisualMeshCache meshCache;
         final long[] meshRevisions = new long[8];
         final MachineVisualVisibility.CellEntry[][] boundCells = new MachineVisualVisibility.CellEntry[8][];
+        final AxisAlignedBB[] fallbackBounds = new AxisAlignedBB[8];
         final MachineVisualVisibility.Entrance entrance = new MachineVisualVisibility.Entrance();
         long readyRevision = Long.MIN_VALUE;
         int readyMask;

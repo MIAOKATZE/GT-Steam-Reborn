@@ -90,7 +90,8 @@ public final class MachineVisualRenderer {
             clearMesh(entry);
             return;
         }
-        boolean animating = host.hasReviewedRotor() || MachineVisualClient.isAnimating(host);
+        boolean animating = host.hasReviewedRotor()
+            || MachineVisualClient.decorating(MachineVisualClient.isFresh(host), entry.snapshot);
         long decorativeTime = animating ? MachineVisualClient.decorativeTime(entry, partialTick) : 0;
         GL11.glPushAttrib(
             GL11.GL_ENABLE_BIT | GL11.GL_LIGHTING_BIT
@@ -125,12 +126,13 @@ public final class MachineVisualRenderer {
                 MachineVisualVisibility.CellEntry[] binding = entry.boundCells[index];
                 long revision = entry.meshRevisions[index];
                 if (((entry.pendingMask | entry.mask) & bit) != 0 && (entry.failedMask & bit) == 0
-                    && !entry.meshCache.ready(pass, index, revision)) {
+                    && entry.meshCache.needsCapture(index, revision)) {
                     try {
-                        MachineVisualMeshCache.Result result = entry.meshCache.prepare(index, revision, () -> {
-                            if (group.mesh != null) ReviewedRotorRenderer.draw(entry, group, binding);
-                            else drawGroup(entry, binding, pass, true);
-                        });
+                        MachineVisualMeshCache.Result result = entry.meshCache
+                            .prepare(index, revision, entry.world, light -> {
+                                if (group.mesh != null) ReviewedRotorRenderer.draw(entry, group, binding, light);
+                                else drawGroup(entry, binding, pass, light);
+                            });
                         if (result == MachineVisualMeshCache.Result.BUILT) MachineVisualClient.motionMeshCompiles++;
                         if (result == MachineVisualMeshCache.Result.DEFERRED) MachineVisualClient.motionMeshDeferred++;
                         if (result == MachineVisualMeshCache.Result.EMPTY) {
@@ -148,7 +150,7 @@ public final class MachineVisualRenderer {
                 if ((ready & bit) == 0 || !prepared(entry, index, binding)) {
                     // Partial installation, retirement or reload: only replace cells already absent from terrain.
                     GL11.glDisable(GL11.GL_CULL_FACE);
-                    drawGroup(entry, binding, pass, false);
+                    drawGroup(entry, binding, pass, null);
                     continue;
                 }
                 GL11.glPushMatrix();
@@ -195,15 +197,15 @@ public final class MachineVisualRenderer {
     }
 
     private static void drawGroup(MachineVisualClient.Entry entry, MachineVisualVisibility.CellEntry[] binding,
-        int pass, boolean full) {
-        RenderBlocks blocks = new NativeGroupBlocks(entry, binding, full);
+        int pass, MachineVisualRenderAccess light) {
+        RenderBlocks blocks = new NativeGroupBlocks(entry, binding, light);
         blocks.renderAllFaces = true;
         Tessellator tessellator = Tessellator.instance;
         boolean batch = false;
         try {
             for (MachineVisualVisibility.CellEntry cell : binding) {
                 int px = cell.x, py = cell.y, pz = cell.z;
-                if (!full && (!cell.uploaded || !cell.uploadedHidden)) continue;
+                if (light == null && (!cell.uploaded || !cell.uploadedHidden)) continue;
                 Block block = cell.block;
                 if (!block.canRenderInPass(pass)) continue;
                 if (!batch) {
@@ -214,6 +216,7 @@ public final class MachineVisualRenderer {
                         -entry.tile.getZCoord() - .5);
                     batch = true;
                 }
+                if (light != null) light.movingBlock(px, py, pz);
                 blocks.renderBlockByRenderType(block, px, py, pz);
                 MachineVisualClient.renderedCubes++;
             }
@@ -229,11 +232,12 @@ public final class MachineVisualRenderer {
         private final java.util.Map<String, MachineVisualVisibility.CellEntry> solids = new java.util.HashMap<>();
         private final boolean reviewed;
 
-        NativeGroupBlocks(MachineVisualClient.Entry entry, MachineVisualVisibility.CellEntry[] binding, boolean full) {
-            super(entry.world);
+        NativeGroupBlocks(MachineVisualClient.Entry entry, MachineVisualVisibility.CellEntry[] binding,
+            MachineVisualRenderAccess light) {
+            super(light == null ? entry.world : light);
             reviewed = entry.definition.id.startsWith("reviewed_");
             for (MachineVisualVisibility.CellEntry cell : binding)
-                if (full || cell.uploaded && cell.uploadedHidden) solids.put(cell.key, cell);
+                if (light != null || cell.uploaded && cell.uploadedHidden) solids.put(cell.key, cell);
         }
 
         private boolean covered(Block block, double x, double y, double z, int dx, int dy, int dz) {

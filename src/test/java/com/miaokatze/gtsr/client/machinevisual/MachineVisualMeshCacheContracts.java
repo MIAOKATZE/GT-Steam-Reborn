@@ -5,8 +5,12 @@ package com.miaokatze.gtsr.client.machinevisual;
 import static com.miaokatze.gtsr.ContractSupport.check;
 import static com.miaokatze.gtsr.ContractSupport.checks;
 
+import java.lang.reflect.Proxy;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.function.Consumer;
+
+import net.minecraft.world.IBlockAccess;
 
 /** Exercises VBO ownership and resampling policy without creating a GL context. */
 public final class MachineVisualMeshCacheContracts {
@@ -47,7 +51,7 @@ public final class MachineVisualMeshCacheContracts {
     }
 
     private static boolean draw(MachineVisualMeshCache cache, int group, long rev, Runnable commands) {
-        MachineVisualMeshCache.Result result = cache.prepare(group, rev, commands);
+        MachineVisualMeshCache.Result result = cache.prepare(group, rev, null, ignored -> commands.run());
         check(cache.replay(group, rev), "successful capture must also submit");
         return result == MachineVisualMeshCache.Result.HIT;
     }
@@ -55,12 +59,12 @@ public final class MachineVisualMeshCacheContracts {
     private static void coldQueue() {
         Driver driver = new Driver();
         MachineVisualMeshCache cache = new MachineVisualMeshCache(driver);
-        Runnable sample = () -> {};
+        Consumer<MachineVisualRenderAccess> sample = ignored -> {};
         cache.begin(0, 1);
         for (int quota : new int[] { 0, 1, 4 }) {
             driver.budget = quota;
             for (int group = 0; group < 5; group++) {
-                MachineVisualMeshCache.Result result = cache.prepare(group, 1, sample);
+                MachineVisualMeshCache.Result result = cache.prepare(group, 1, null, sample);
                 boolean available = group < driver.compiles;
                 check(available == (result != MachineVisualMeshCache.Result.DEFERRED), "deferral is not a build");
                 check(cache.ready(0, group, 1) == available && !cache.ready(1, group, 1), "layer ownership");
@@ -68,12 +72,52 @@ public final class MachineVisualMeshCacheContracts {
             check(driver.budget == 0 && driver.draws == 0, "preparation never draws or spends twice");
         }
         check(driver.compiles == 5 && cache.replay(2, 1), "all five become available");
-        check(cache.prepare(2, 2, sample) == MachineVisualMeshCache.Result.DEFERRED, "stale cold miss");
+        check(cache.prepare(2, 2, null, sample) == MachineVisualMeshCache.Result.DEFERRED, "stale cold miss");
         check(!cache.replay(2, 1) && !cache.replay(2, 2), "no stale replay or fake draw");
         driver.empty = true;
         driver.budget = 1;
-        check(cache.prepare(2, 2, sample) == MachineVisualMeshCache.Result.EMPTY, "empty layer");
+        check(cache.prepare(2, 2, null, sample) == MachineVisualMeshCache.Result.EMPTY, "empty layer");
         check(!cache.ready(0, 2, 2) && driver.draws == 1, "empty cannot mask terrain");
+        cache.clear();
+    }
+
+    private static void localLight() {
+        int[] level = { 0 }, calls = { 0 };
+        IBlockAccess world = (IBlockAccess) Proxy.newProxyInstance(
+            IBlockAccess.class.getClassLoader(),
+            new Class<?>[] { IBlockAccess.class },
+            (proxy, method, point) -> {
+                calls[0]++;
+                check((int) point[0] == -17 && (int) point[1] == 63 && (int) point[2] == -9, "signed light point");
+                return level[0];
+            });
+        Driver driver = new Driver();
+        MachineVisualMeshCache cache = new MachineVisualMeshCache(driver);
+        Consumer<MachineVisualRenderAccess> sample = light -> light.getLightBrightnessForSkyBlocks(-17, 63, -9, 0);
+        for (int pass = 0; pass < 2; pass++) {
+            cache.begin(pass, 1);
+            cache.prepare(1, 0, world, sample);
+        }
+        cache.begin(0, 1);
+        cache.lightChanged(1);
+        for (int frame = 0; frame < 400; frame++) check(!cache.needsCapture(1, 0), "no unrelated refresh");
+        check(calls[0] == 2, "steady motion never samples the world");
+        cache.lightChanged(2);
+        cache.lightChanged(2);
+        check(cache.prepare(1, 0, world, sample) == MachineVisualMeshCache.Result.HIT, "unchanged section upload");
+        check(calls[0] == 3 && !cache.needsCapture(1, 0), "coalesced light check");
+        level[0] = 112;
+        cache.lightChanged(2);
+        driver.budget = 0;
+        check(cache.prepare(1, 0, world, sample) == MachineVisualMeshCache.Result.DEFERRED, "refresh respects budget");
+        check(cache.replay(1, 0) && cache.needsCapture(1, 0), "old geometry remains until replacement");
+        driver.budget = 2;
+        for (int pass = 0; pass < 2; pass++) {
+            cache.begin(pass, 1);
+            check(cache.prepare(1, 0, world, sample) == MachineVisualMeshCache.Result.BUILT, "relight both layers");
+            check(!cache.needsCapture(1, 0), "refresh ends after one replacement");
+        }
+        check(driver.live.size() == 2 && driver.deletes == 2, "one live mesh per layer");
         cache.clear();
     }
 
@@ -81,6 +125,7 @@ public final class MachineVisualMeshCacheContracts {
         Driver driver = new Driver();
         MachineVisualMeshCache cache = new MachineVisualMeshCache(driver);
         coldQueue();
+        localLight();
         int[] samples = { 0 };
         Runnable sample = () -> samples[0]++;
         cache.begin(0, 1);

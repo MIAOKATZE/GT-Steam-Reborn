@@ -533,8 +533,8 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
             : forceLoomStructureCheck();
         boolean physicalPending = current.getState() != 0 && !current.areStructureChunksLoaded();
         boolean targetPending = current.getState() == 2 && !current.isStructureValidated();
-        boolean nativePending = current.areLoomNativeTilesPending();
-        if (current.hasKnownStructureDamage() || loomLoaded && !nativePending && !isLoomGeometryValid())
+        boolean nativePending = isLoomValidationPending();
+        if (current.hasKnownStructureDamage() || loomLoaded && !nativePending && !loomValid && !isLoomGeometryValid())
             GtsrStructureRecovery.confirmedDamage(this);
         else if (!loomLoaded || nativePending || physicalPending || targetPending)
             GtsrStructureRecovery.markUnknown(this);
@@ -761,13 +761,8 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
         if (loomValidationPending) {
             long now = tile.getWorld()
                 .getTotalWorldTime();
-            if (now - loomValidationTick >= 20) {
-                loomValidationTick = now;
-                CriticalMachineState current = getCriticalState();
-                // Probe only known port/chunk availability while waiting; never repeat an unknown full scan.
-                if (current.areLoomChunksLoaded() && !current.areLoomNativeTilesPending())
-                    return forceLoomStructureCheck();
-            }
+            // The forced check probes availability before touching geometry.
+            if (now - loomValidationTick >= 20) return forceLoomStructureCheck();
             return false;
         }
         return loomStructureValid;
@@ -781,7 +776,8 @@ public final class MTECriticalMachine extends MTEGTSRExtendedPowerMultiBlockBase
             return;
         }
         hatchesDirty = true;
-        if (geometry) {
+        // The readiness probe includes commissioned ports outside the manual loom.
+        if (geometry || loomValidationPending) {
             loomValidationTick = Long.MIN_VALUE;
             loomGeometryValid = loomStructureValid = false;
         }

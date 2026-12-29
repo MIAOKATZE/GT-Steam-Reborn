@@ -42,7 +42,7 @@ final class ReviewedRotorRenderer {
     }
 
     static void draw(MachineVisualClient.Entry entry, MachineVisualDefinition.Group group,
-        MachineVisualVisibility.CellEntry[] binding) {
+        MachineVisualVisibility.CellEntry[] binding, MachineVisualRenderAccess access) {
         if (MinecraftForgeClient.getRenderPass() == 1) return;
         float[] data = MESHES.computeIfAbsent(group.mesh, ReviewedRotorRenderer::read);
         MachineVisualClearance.Plan basis = entry.geometry;
@@ -55,7 +55,8 @@ final class ReviewedRotorRenderer {
             if (lastSlot != slot) {
                 MachineVisualVisibility.CellEntry face = binding[group.meshPalette[slot]];
                 icon = face.block.getIcon(entry.world, face.x, face.y, face.z, 2);
-                out.setBrightness(face.block.getMixedBrightnessForBlock(entry.world, face.x, face.y, face.z));
+                access.movingBlock(face.x, face.y, face.z);
+                out.setBrightness(face.block.getMixedBrightnessForBlock(access, face.x, face.y, face.z));
                 lastSlot = slot;
             }
             float x = data[i + 1], y = data[i + 2], z = data[i + 3];

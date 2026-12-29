@@ -12,6 +12,7 @@ import com.cleanroommc.modularui.screen.ModularPanel;
 import com.cleanroommc.modularui.screen.UISettings;
 import com.cleanroommc.modularui.value.sync.PanelSyncManager;
 import com.cleanroommc.modularui.widget.ParentWidget;
+import com.miaokatze.gtsr.api.compat.GTVersionCompat;
 import com.miaokatze.gtsr.common.critical.CriticalEnergyPorts.LongItemSource;
 
 import appeng.api.config.Actionable;
@@ -173,7 +174,8 @@ public class MTEHatchCriticalInputBusME extends MTEHatchInputBusME {
     @Override
     public ITexture[] getTexture(IGregTechTileEntity tile, ForgeDirection side, ForgeDirection facing, int color,
         boolean active, boolean redstone) {
-        ITexture base = Textures.BlockIcons.MACHINE_CASINGS[9][color + 1];
+        ITexture base = GTVersionCompat.getCasingTextureOrNull(this);
+        if (base == null) base = Textures.BlockIcons.MACHINE_CASINGS[9][color + 1];
         return side == facing ? (active ? getTexturesActive(base) : getTexturesInactive(base))
             : new ITexture[] { base };
     }

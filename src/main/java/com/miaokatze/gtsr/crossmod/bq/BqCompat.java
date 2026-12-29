@@ -3,25 +3,31 @@
 
 package com.miaokatze.gtsr.crossmod.bq;
 
+import java.util.UUID;
+
 import com.miaokatze.gtsr.main.GTSteamReborn;
 
 /**
  * BetterQuesting 可选集成探测类（任务注入）。
  * <p>
- * 仅负责 preInit 阶段的 BQ 存在性探测与标志位维护。
- * 本类不得 import 或以任何形式静态引用 betterquesting 类型：
- * BQ 缺席时本类必须能安全加载（探测走 {@link Class#forName} 反射），
- * 所有 BQ 类型引用一律收敛到 {@link BqQuestInjector}，且只在
- * {@link #isBqLoaded()} 为 true 时才触发其类加载。
- * <p>
- * 探测模式对齐 GTSWN 先例（BqCompat.detect 的 Class.forName 探测）。
+ * BQ 缺席时也必须能加载。实际 BQ 类型只在注入器和可选客户端集成中使用。
  */
 public final class BqCompat {
+
+    static final long MANAGED_QUEST_HIGH = 0x4754535200000000L;
 
     /** BQ 是否已加载（preInit 探测结果） */
     private static boolean bqLoaded = false;
 
     private BqCompat() {}
+
+    public static boolean showCellIcons(UUID quest, boolean consume, boolean autoConsume) {
+        return quest != null && quest.getMostSignificantBits() == MANAGED_QUEST_HIGH && !consume && !autoConsume;
+    }
+
+    static int fullCells(int amount) {
+        return amount > 0 && amount % 1000 == 0 ? amount / 1000 : 0;
+    }
 
     /**
      * preInit 探测 BQ 是否存在。

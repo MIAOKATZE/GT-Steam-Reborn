@@ -69,7 +69,7 @@ public final class CenterIngredientRegistrationContracts {
     private static final String MATERIALS = "gregtech/api/enums/Materials";
     private static final String PREFIXES = "gregtech/api/enums/OrePrefixes";
     private static final String STACK = "Lnet/minecraft/item/ItemStack;";
-    private static final String ORE_DESC = "(L" + PREFIXES + ";L" + MATERIALS + ";I)" + STACK;
+    private static final String ORE_ARGS = "(L" + PREFIXES + ";L" + MATERIALS + ";I)";
     private static final Set<String> ENUM_OWNERS = new HashSet<>(Arrays.asList(GT_ITEMS, GTPP_ITEMS, GTSR_ITEMS));
     private static final Set<String> SUPPORT = new HashSet<>(
         Arrays.asList(GT_ITEMS + ".Circuit_Integrated", GT_ITEMS + ".Tool_DataStick", GT_ITEMS + ".Tool_DataOrb"));
@@ -475,8 +475,10 @@ public final class CenterIngredientRegistrationContracts {
                         actual.add(field.owner + "." + field.name);
                 } else if (insn instanceof MethodInsnNode) {
                     MethodInsnNode call = (MethodInsnNode) insn;
-                    if (call.owner.equals(RECIPES) && call.name.equals("ore")) {
-                        check(call.desc.equals(ORE_DESC), "recognized production ore helper descriptor");
+                    if (call.owner.equals(RECIPES)
+                        && (call.name.equals("ore") || call.name.equals("oreAlternatives"))) {
+                        String result = call.name.equals("ore") ? STACK : "[Ljava/lang/Object;";
+                        check(call.desc.equals(ORE_ARGS + result), "recognized production ore helper descriptor");
                         AbstractInsnNode amount = previous(call), material = previous(amount),
                             prefix = previous(material);
                         number(amount);

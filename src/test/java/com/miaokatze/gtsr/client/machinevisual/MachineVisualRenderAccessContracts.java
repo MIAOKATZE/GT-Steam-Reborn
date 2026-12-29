@@ -7,12 +7,68 @@ import static com.miaokatze.gtsr.ContractSupport.checks;
 
 import java.lang.reflect.Proxy;
 
+import net.minecraft.block.Block;
+import net.minecraft.block.material.Material;
 import net.minecraft.world.IBlockAccess;
 
 /** Exact delegate results, coordinate keys and render/world scope; no GL or game instance. */
 public final class MachineVisualRenderAccessContracts {
 
+    private static void movingSurfaces() {
+        Block solid = new Block(Material.iron) {};
+        Block glass = new Block(Material.glass) {
+
+            @Override
+            public boolean isOpaqueCube() {
+                return false;
+            }
+        };
+        int[] sky = { 128 << 16 }, lamp = { 96 };
+        Block[] side = { glass };
+        IBlockAccess world = (IBlockAccess) Proxy.newProxyInstance(
+            IBlockAccess.class.getClassLoader(),
+            new Class<?>[] { IBlockAccess.class },
+            (proxy, method, point) -> {
+                int x = (int) point[0], y = (int) point[1], z = (int) point[2];
+                if (method.getName()
+                    .equals("getBlock")) return x == -1 ? side[0] : solid;
+                if (x == 1 && y == 0 && z == 0) return lamp[0];
+                if (x == 0 && y == 1 && z == 0) return sky[0];
+                return 0;
+            });
+        MachineVisualRenderAccess access = new MachineVisualRenderAccess();
+        access.begin(world);
+        access.movingBlock(0, 0, 0);
+        int exposed = sky[0] | lamp[0];
+        check(access.getLightBrightnessForSkyBlocks(0, 0, 0, 0) == exposed, "solid rotor palette samples its shell");
+        check(access.getLightBrightnessForSkyBlocks(0, 0, -1, 0) == exposed, "uncovered compressor face");
+        check(access.getLightBrightnessForSkyBlocks(1, 0, 0, 0) == lamp[0], "native lit face");
+        check(access.getLightBrightnessForSkyBlocks(-1, 0, 0, 0) == 0, "dark glass stays dark");
+        check(access.getLightBrightnessForSkyBlocks(0, 1, 1, 0) == 0, "AO diagonal stays native");
+        access.movingBlock(0, 0, -2);
+        check(access.getLightBrightnessForSkyBlocks(0, 0, -1, 0) == 0, "shared sample has no borrowed light");
+        access.end();
+        check(!access.changed(world), "unchanged raw samples");
+        side[0] = solid;
+        check(access.changed(world), "dark glass replaced by solid changes fallback with identical raw light");
+        access.begin(world);
+        access.movingBlock(0, 0, 0);
+        check(access.getLightBrightnessForSkyBlocks(-1, 0, 0, 0) == exposed, "replacement face borrows shell light");
+        access.end();
+        check(!access.changed(world), "stable solid keeps the capture");
+        side[0] = glass;
+        check(access.changed(world), "solid replaced by dark glass invalidates the borrowed light");
+        side[0] = solid;
+        sky[0] = lamp[0] = 0;
+        check(access.changed(world), "removing neighbouring light invalidates the capture");
+        access.begin(world);
+        access.movingBlock(0, 0, 0);
+        check(access.getLightBrightnessForSkyBlocks(0, 0, 0, 0) == 0, "sealed dark rotor never glows");
+        access.end();
+    }
+
     public static void main(String[] args) throws Exception {
+        movingSurfaces();
         int[] calls = { 0 }, light = { 0 }, metadata = { 1 };
         IBlockAccess world = (IBlockAccess) Proxy.newProxyInstance(
             IBlockAccess.class.getClassLoader(),

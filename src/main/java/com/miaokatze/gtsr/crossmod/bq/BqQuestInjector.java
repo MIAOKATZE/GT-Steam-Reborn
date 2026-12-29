@@ -3,6 +3,8 @@
 
 package com.miaokatze.gtsr.crossmod.bq;
 
+import static com.miaokatze.gtsr.crossmod.bq.BqCompat.MANAGED_QUEST_HIGH;
+
 import java.io.BufferedInputStream;
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
@@ -118,9 +120,6 @@ public final class BqQuestInjector {
     /** Refresh bundled definitions even when the Mod version matches. */
     private static final int DEFINITION_REVISION = 13;
     private static final long MAX_DATABASE_BYTES = 64L * 1024 * 1024;
-
-    /** Only this UUID namespace is owned by the bundled pack; shared/foreign quests are not deletions. */
-    private static final long MANAGED_QUEST_HIGH = 0x4754535200000000L;
 
     /**
      * 前排有序常量表（规范 §6 条款 10，2026-09-07 拍板 gtsr→gtswn→gtit）。

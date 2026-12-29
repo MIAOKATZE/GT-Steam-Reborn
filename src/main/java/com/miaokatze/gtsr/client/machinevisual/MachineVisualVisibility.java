@@ -15,7 +15,9 @@ import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderBlocks;
 import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.culling.Frustrum;
 import net.minecraft.client.renderer.texture.TextureMap;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
@@ -189,6 +191,7 @@ public final class MachineVisualVisibility {
             MachineVisualClient.Entry owner = current.owner;
             if (owner.world != receipt.world) continue;
             int bit = current.groupBit;
+            if (target.hide && owner.meshCache != null) owner.meshCache.lightChanged(bit);
             CellDecision built = receipt.cells.get(current.key);
             boolean exact = built != null && built.cell == current && built.epoch == target.epoch;
             if (target.section == id) {
@@ -756,7 +759,23 @@ public final class MachineVisualVisibility {
         pruneRevision = revision();
     }
 
-    /** Retired controllers have no TESR callback; fill only their still-hidden original world cells. */
+    /** A fallback draws the original whole cubes, never the animated pose or just the controller. */
+    static AxisAlignedBB fallbackBounds(CellEntry[] cells) {
+        CellEntry first = cells[0];
+        int x0 = first.x, y0 = first.y, z0 = first.z;
+        int x1 = x0, y1 = y0, z1 = z0;
+        for (CellEntry cell : cells) {
+            x0 = Math.min(x0, cell.x);
+            y0 = Math.min(y0, cell.y);
+            z0 = Math.min(z0, cell.z);
+            x1 = Math.max(x1, cell.x);
+            y1 = Math.max(y1, cell.y);
+            z1 = Math.max(z1, cell.z);
+        }
+        return AxisAlignedBB.getBoundingBox(x0, y0, z0, x1 + 1, y1 + 1, z1 + 1);
+    }
+
+    /** Cover hidden terrain when a controller was culled or retired before a static replacement arrived. */
     @SubscribeEvent
     public void restoreRetired(RenderWorldLastEvent event) {
         if (!com.miaokatze.gtsr.client.render.ClientRenderFrame.primary()) return;
@@ -774,23 +793,33 @@ public final class MachineVisualVisibility {
             }
         }
         if (!needsProxy) return;
-        java.util.List<CellEntry> targets = null;
-        for (CellEntry cell : CELLS.values()) {
-            if ((!cell.owner.retired && cell.owner.lastRenderFrame == MachineVisualClient.renderFrame())
-                || !cell.uploadedHidden
-                || cell.owner.world != mc.theWorld) continue;
-            if (mc.theWorld.getBlock(cell.x, cell.y, cell.z) != cell.block
-                || mc.theWorld.getBlockMetadata(cell.x, cell.y, cell.z) != cell.metadata) continue;
-            if (targets == null) targets = new java.util.ArrayList<>();
-            targets.add(cell);
-        }
-        if (targets == null) return;
         double cameraX = mc.renderViewEntity.lastTickPosX
             + (mc.renderViewEntity.posX - mc.renderViewEntity.lastTickPosX) * event.partialTicks;
         double cameraY = mc.renderViewEntity.lastTickPosY
             + (mc.renderViewEntity.posY - mc.renderViewEntity.lastTickPosY) * event.partialTicks;
         double cameraZ = mc.renderViewEntity.lastTickPosZ
             + (mc.renderViewEntity.posZ - mc.renderViewEntity.lastTickPosZ) * event.partialTicks;
+        Frustrum camera = new Frustrum();
+        camera.setPosition(cameraX, cameraY, cameraZ);
+        java.util.List<CellEntry> targets = null;
+        for (Map.Entry<MachineVisualClient.Entry, Integer> item : heldOwners().entrySet()) {
+            MachineVisualClient.Entry owner = item.getKey();
+            if (owner.world != mc.theWorld || !owner.retired && owner.lastRenderFrame == frame) continue;
+            for (int groups = item.getValue(); groups != 0; groups &= groups - 1) {
+                int i = Integer.numberOfTrailingZeros(groups);
+                CellEntry[] cells = owner.boundCells[i];
+                if (owner.fallbackBounds[i] == null) owner.fallbackBounds[i] = fallbackBounds(cells);
+                if (!camera.isBoundingBoxInFrustum(owner.fallbackBounds[i])) continue;
+                for (CellEntry cell : cells) {
+                    if (!cell.uploadedHidden || CELLS.get(cell.key) != cell) continue;
+                    if (mc.theWorld.getBlock(cell.x, cell.y, cell.z) != cell.block
+                        || mc.theWorld.getBlockMetadata(cell.x, cell.y, cell.z) != cell.metadata) continue;
+                    if (targets == null) targets = new java.util.ArrayList<>();
+                    targets.add(cell);
+                }
+            }
+        }
+        if (targets == null) return;
         mc.getTextureManager()
             .bindTexture(TextureMap.locationBlocksTexture);
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LIGHTING_BIT);

@@ -440,7 +440,7 @@ public final class OreIntegrationCenterRecipes {
             item(GregtechItemList.Casing_MacerationStack, 32),
             item(ItemList.Electric_Piston_IV, 16),
             ore(gearGt, TungstenSteel, 16),
-            ore(circuit, IV, 16),
+            oreAlternatives(circuit, IV, 16),
             singularity(8));
 
         researchModule(
@@ -451,7 +451,7 @@ public final class OreIntegrationCenterRecipes {
             item(GregtechItemList.Casing_WashPlant, 32),
             item(ItemList.Electric_Pump_IV, 16),
             ore(pipeLarge, Titanium, 16),
-            ore(circuit, IV, 16),
+            oreAlternatives(circuit, IV, 16),
             singularity(8));
 
         researchModule(
@@ -462,7 +462,7 @@ public final class OreIntegrationCenterRecipes {
             item(GregtechItemList.Casing_Sifter, 16),
             item(GregtechItemList.Casing_SifterGrate, 16),
             item(ItemList.Electric_Motor_IV, 16),
-            ore(circuit, IV, 16),
+            oreAlternatives(circuit, IV, 16),
             singularity(8));
 
         researchModule(
@@ -473,7 +473,7 @@ public final class OreIntegrationCenterRecipes {
             item(GregtechItemList.Casing_Centrifuge1, 32),
             item(ItemList.Electric_Motor_IV, 16),
             ore(rotor, TungstenSteel, 16),
-            ore(circuit, IV, 16),
+            oreAlternatives(circuit, IV, 16),
             singularity(8));
 
         researchModule(
@@ -483,7 +483,7 @@ public final class OreIntegrationCenterRecipes {
             item(ItemList.IndustrialElectrolyzer, 2),
             item(GregtechItemList.Casing_Electrolyzer, 32),
             item(ItemList.Electric_Pump_IV, 16),
-            ore(circuit, IV, 16),
+            oreAlternatives(circuit, IV, 16),
             singularity(64),
             singularity(64),
             singularity(64),
@@ -498,7 +498,7 @@ public final class OreIntegrationCenterRecipes {
             item(GregtechItemList.Casing_Vacuum_Furnace, 32),
             item(ItemList.Electric_Pump_LuV, 16),
             item(ItemList.Casing_Coil_Nichrome, 16),
-            ore(circuit, LuV, 16),
+            oreAlternatives(circuit, LuV, 16),
             singularity(64),
             singularity(64),
             singularity(64),
@@ -513,7 +513,7 @@ public final class OreIntegrationCenterRecipes {
             item(GregtechItemList.Casing_Adv_BlastFurnace, 32),
             item(ItemList.Casing_Coil_Nichrome, 16),
             item(ItemList.Electric_Piston_IV, 16),
-            ore(circuit, IV, 16),
+            oreAlternatives(circuit, IV, 16),
             singularity(64),
             singularity(64),
             singularity(64),
@@ -528,7 +528,7 @@ public final class OreIntegrationCenterRecipes {
             item(ItemList.Casing_Chemically_Inert, 32),
             ore(pipeLarge, Polytetrafluoroethylene, 16),
             item(ItemList.Electric_Pump_IV, 16),
-            ore(circuit, IV, 16),
+            oreAlternatives(circuit, IV, 16),
             singularity(64),
             singularity(64),
             singularity(64),
@@ -543,7 +543,7 @@ public final class OreIntegrationCenterRecipes {
             item(ItemList.Casing_RobustTungstenSteel, 32),
             ore(stick, NeodymiumMagnetic, 16),
             item(ItemList.Sensor_IV, 16),
-            ore(circuit, IV, 16),
+            oreAlternatives(circuit, IV, 16),
             singularity(64),
             singularity(64),
             singularity(64),
@@ -557,7 +557,7 @@ public final class OreIntegrationCenterRecipes {
             item(ItemList.Machine_IV_FluidExtractor, 8),
             item(ItemList.Casing_RobustTungstenSteel, 32),
             item(ItemList.Electric_Pump_IV, 16),
-            ore(circuit, IV, 16),
+            oreAlternatives(circuit, IV, 16),
             singularity(64),
             singularity(64),
             singularity(64),
@@ -571,7 +571,7 @@ public final class OreIntegrationCenterRecipes {
             item(GregtechItemList.Casing_ThermalCentrifuge, 32),
             item(ItemList.Casing_Coil_Nichrome, 16),
             item(ItemList.Electric_Motor_IV, 16),
-            ore(circuit, IV, 16),
+            oreAlternatives(circuit, IV, 16),
             singularity(64),
             singularity(64),
             singularity(64),
@@ -585,7 +585,7 @@ public final class OreIntegrationCenterRecipes {
             item(ItemList.Casing_HeatProof, 32),
             item(ItemList.Casing_Coil_Nichrome, 16),
             item(ItemList.Electric_Piston_IV, 16),
-            ore(circuit, IV, 16),
+            oreAlternatives(circuit, IV, 16),
             singularity(8));
 
         researchModule(
@@ -596,7 +596,7 @@ public final class OreIntegrationCenterRecipes {
             ore(rotor, TungstenSteel, 16),
             item(ItemList.Conveyor_Module_IV, 16),
             item(ItemList.Electric_Motor_IV, 16),
-            ore(circuit, IV, 16),
+            oreAlternatives(circuit, IV, 16),
             singularity(8));
 
         researchModule(
@@ -607,7 +607,7 @@ public final class OreIntegrationCenterRecipes {
             ore(frameGt, TungstenSteel, 16),
             item(ItemList.Robot_Arm_IV, 16),
             item(ItemList.Conveyor_Module_IV, 16),
-            ore(circuit, IV, 16),
+            oreAlternatives(circuit, IV, 16),
             singularity(8));
 
         researchModule(
@@ -618,7 +618,7 @@ public final class OreIntegrationCenterRecipes {
             ore(rotor, TungstenSteel, 16),
             item(ItemList.Sensor_IV, 16),
             item(ItemList.Robot_Arm_IV, 16),
-            ore(circuit, IV, 16),
+            oreAlternatives(circuit, IV, 16),
             singularity(16));
 
         researchModule(
@@ -629,7 +629,7 @@ public final class OreIntegrationCenterRecipes {
             ore(ring, TungstenSteel, 32),
             item(ItemList.Sensor_IV, 16),
             item(ItemList.Electric_Pump_IV, 16),
-            ore(circuit, IV, 16),
+            oreAlternatives(circuit, IV, 16),
             singularity(16));
 
         researchModule(
@@ -640,12 +640,18 @@ public final class OreIntegrationCenterRecipes {
             item(ItemList.Robot_Arm_IV, 16),
             item(ItemList.Conveyor_Module_IV, 16),
             item(ItemList.Electric_Pump_IV, 16),
-            ore(circuit, IV, 16),
+            oreAlternatives(circuit, IV, 16),
             singularity(8));
     }
 
     private static ItemStack ore(OrePrefixes prefix, Materials material, int amount) {
         return requiredItem(GTOreDictUnificator.get(prefix, material, amount), prefix + material.mName, amount);
+    }
+
+    private static Object[] oreAlternatives(OrePrefixes prefix, Materials material, int amount) {
+        Object key = prefix.get(material);
+        requiredItem(GTOreDictUnificator.getFirstOre(key, amount), key.toString(), amount);
+        return new Object[] { key, amount };
     }
 
     private static ItemStack item(ItemList item, int amount) {
@@ -718,17 +724,16 @@ public final class OreIntegrationCenterRecipes {
         recipe(CenterModuleItems.stack(module, level), eut, duration, inputs);
     }
 
-    private static void researchModule(CenterModule module, int eut, int duration, ItemStack... components) {
-        ItemStack[] inputs = new ItemStack[2 + components.length];
-        inputs[0] = CenterModuleItems.shell(3);
-        inputs[1] = CenterModuleItems.stack(module, 2);
+    private static void researchModule(CenterModule module, int eut, int duration, Object... components) {
+        Object[] inputs = new Object[2 + components.length];
+        inputs[0] = requiredItem(CenterModuleItems.shell(3), "shell III", 1);
+        inputs[1] = requiredItem(CenterModuleItems.stack(module, 2), "module II " + module, 1);
         System.arraycopy(components, 0, inputs, 2, components.length);
 
         // Native scanning writes the assembly-line data stick for this exact grade-II research item.
         // The line itself needs LuV infrastructure; ordinary recipes draw IV, the dryer draws LuV.
         int researchEut = module == CenterModule.DRYER ? 30720 : 7680;
         int researchTicks = module == CenterModule.DRYER ? 3600 : 2400;
-        requiredInputs(inputs);
         boolean added = !GTValues.RA.stdBuilder()
             .metadata(RESEARCH_ITEM, requiredItem(CenterModuleItems.stack(module, 2), "research " + module, 1))
             .metadata(SCANNING, new Scanning(researchTicks, researchEut))

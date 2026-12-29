@@ -4,10 +4,13 @@ package com.miaokatze.gtsr.client.machinevisual;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Consumer;
+
+import net.minecraft.world.IBlockAccess;
 
 import com.miaokatze.gtsr.client.render.ClientMesh;
 
-/** Native GT geometry is compiled on admission; only its motion matrix changes while the group is published. */
+/** Reuse native GT geometry until its binding, AO setting or sampled local light changes. */
 final class MachineVisualMeshCache {
 
     enum Result {
@@ -50,16 +53,20 @@ final class MachineVisualMeshCache {
 
     private final Driver driver;
     private final Map<Long, Mesh> groups = new HashMap<>();
+    private final int[] dirtyLight = new int[2];
     private int pass, ambientOcclusion = Integer.MIN_VALUE;
 
     private static final class Mesh {
 
         final Object list;
         final long revision;
+        final MachineVisualRenderAccess light;
+        boolean relight;
 
-        Mesh(Object list, long revision) {
+        Mesh(Object list, long revision, MachineVisualRenderAccess light) {
             this.list = list;
             this.revision = revision;
+            this.light = light;
         }
     }
 
@@ -92,18 +99,41 @@ final class MachineVisualMeshCache {
             && ((layers & 2) == 0 || ready(1, group, revision));
     }
 
-    Result prepare(int group, long revision, Runnable commands) {
+    void lightChanged(int bit) {
+        dirtyLight[0] |= bit;
+        dirtyLight[1] |= bit;
+    }
+
+    boolean needsCapture(int group, long revision) {
+        Mesh mesh = groups.get(key(pass, group));
+        return mesh == null || mesh.revision != revision || mesh.relight || (dirtyLight[pass] & 1 << group) != 0;
+    }
+
+    Result prepare(int group, long revision, IBlockAccess world, Consumer<MachineVisualRenderAccess> commands) {
         long key = key(pass, group);
         Mesh mesh = groups.get(key);
-        if (mesh != null) {
-            if (mesh.revision == revision) return Result.HIT;
+        int bit = 1 << group;
+        if (mesh != null && mesh.revision != revision) {
             groups.remove(key);
             driver.delete(mesh.list);
+            mesh = null;
         }
+        if (mesh != null && (dirtyLight[pass] & bit) != 0) mesh.relight = mesh.light.changed(world);
+        dirtyLight[pass] &= ~bit;
+        if (mesh != null && !mesh.relight) return Result.HIT;
+        // A light-only refresh may be deferred without dropping the last usable geometry.
         if (!driver.tryBuild()) return Result.DEFERRED;
-        Object list = driver.compile(commands);
+        MachineVisualRenderAccess light = new MachineVisualRenderAccess();
+        light.begin(world);
+        Object list;
+        try {
+            list = driver.compile(() -> commands.accept(light));
+        } finally {
+            light.end();
+        }
         if (list == null) return Result.EMPTY;
-        groups.put(key, new Mesh(list, revision));
+        groups.put(key, new Mesh(list, revision, light));
+        if (mesh != null) driver.delete(mesh.list);
         return Result.BUILT;
     }
 

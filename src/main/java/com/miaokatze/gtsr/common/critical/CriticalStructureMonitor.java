@@ -44,9 +44,15 @@ public final class CriticalStructureMonitor {
 
     private boolean initialSweep = true;
     private Status status = Status.PENDING;
+    private Sample loom = Sample.MATCH;
     private long completedRounds;
 
     public void reset() {
+        loom = Sample.MATCH;
+        resetSamples();
+    }
+
+    private void resetSamples() {
         cursor = count = lastChecks = 0;
         revision++;
         valid = false;
@@ -71,6 +77,12 @@ public final class CriticalStructureMonitor {
     public void restoreValidation(int total) {
         primeConstruction(total);
         requestFastSweep();
+    }
+
+    /** A manual loom verdict gates operation independently of indexed cells and paid placement losses. */
+    void observeLoom(boolean geometryValid, boolean pending) {
+        if (!pending) loom = geometryValid ? Sample.MATCH : Sample.BROKEN;
+        else if (loom != Sample.BROKEN) loom = Sample.UNLOADED;
     }
 
     /** Revokes the cached result without restarting the sweep at its first voxel. */
@@ -163,11 +175,11 @@ public final class CriticalStructureMonitor {
             return false;
         }
         if (count != total) {
-            reset();
+            resetSamples();
             count = total;
         }
         // Stable verdicts are invalidated by indexed world/native lifecycle events, not a periodic full sweep.
-        if (!initialSweep) return valid;
+        if (!initialSweep) return valid && loom == Sample.MATCH;
         status = knownBroken ? Status.BROKEN
             : !unavailable.isEmpty() ? Status.UNLOADED : valid ? Status.VALID : Status.PENDING;
         int budget = Math.min(MAX_INITIAL_CHECKS_PER_TICK, Math.max(0, maxChecks));
@@ -203,10 +215,12 @@ public final class CriticalStructureMonitor {
             if (fullRound) completedRounds++;
             initialSweep = false;
         }
-        return valid;
+        return valid && loom == Sample.MATCH;
     }
 
     public Status getStatus() {
+        if (loom == Sample.BROKEN) return Status.BROKEN;
+        if (loom == Sample.UNLOADED && !knownBroken) return Status.UNLOADED;
         return status;
     }
 
@@ -215,7 +229,12 @@ public final class CriticalStructureMonitor {
     }
 
     public boolean hasKnownDamage() {
-        return knownBroken;
+        return knownBroken || loom == Sample.BROKEN;
+    }
+
+    /** Optional work ports follow the structure in the sample order. Ignore stale layouts. */
+    BitSet damagedPorts(int geometrySize, int ports) {
+        return ports > 0 && count == geometrySize + ports ? missing.get(geometrySize, count) : new BitSet();
     }
 
     public int getLastChecks() {

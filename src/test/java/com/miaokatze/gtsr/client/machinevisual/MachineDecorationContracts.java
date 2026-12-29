@@ -10,6 +10,8 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 
+import net.minecraft.util.AxisAlignedBB;
+
 import org.spongepowered.asm.lib.ClassReader;
 import org.spongepowered.asm.lib.tree.AbstractInsnNode;
 import org.spongepowered.asm.lib.tree.ClassNode;
@@ -36,6 +38,7 @@ public final class MachineDecorationContracts {
 
     public static void main(String[] args) throws Exception {
         authorityContracts();
+        fallbackContracts();
         budgetContracts();
         geometryContracts();
         bytecodeContracts();
@@ -43,9 +46,16 @@ public final class MachineDecorationContracts {
     }
 
     private static MachineVisualSnapshot snapshot(int flags) {
+        return snapshot(flags, 0, 100);
+    }
+
+    private static MachineVisualSnapshot snapshot(int flags, int progress, int duration) {
         ByteBuf bytes = Unpooled.buffer(MachineVisualSnapshot.BYTES);
         try {
-            for (int i = 0; i < 9; i++) bytes.writeInt(i == 6 ? flags : i == 8 ? 100 : 0);
+            for (int i = 0; i < 6; i++) bytes.writeInt(0);
+            bytes.writeInt(flags)
+                .writeInt(progress)
+                .writeInt(duration);
             for (int i = 0; i < 8; i++) bytes.writeLong(1);
             return MachineVisualSnapshot.read(bytes);
         } finally {
@@ -55,6 +65,14 @@ public final class MachineDecorationContracts {
 
     private static void authorityContracts() {
         MachineVisualSnapshot working = snapshot(7);
+        // The next heartbeat can arrive after a projected recipe end while the machine keeps working.
+        for (int duration : new int[] { 1, 3, 5, 8, 12, 20, 100 }) {
+            MachineVisualSnapshot endpoint = snapshot(7, duration, duration);
+            check(MachineVisualClient.decorating(true, endpoint), "a cycle boundary preserves phase: " + duration);
+            check(!MachineVisualClient.decorating(false, endpoint), "stale or OFF stops decoration: " + duration);
+        }
+        check(!MachineVisualClient.decorating(true, snapshot(3)), "explicit idle stops decoration immediately");
+        check(!MachineVisualClient.decorating(true, snapshot(15)), "stop intent wins over a final working tick");
         check(MachineVisualClient.decorationMask(true, null, 2, 0) == 0, "no snapshot cannot claim decoration");
         check(
             MachineVisualClient.decorationMask(false, working, 2, 0) == 0,
@@ -81,6 +99,22 @@ public final class MachineDecorationContracts {
         check(
             MachineVisualClient.restorationAcknowledged(4, 4, false),
             "current visible static upload releases restoration");
+    }
+
+    private static void fallbackContracts() {
+        var left = new MachineVisualVisibility.CellEntry(null, 1, -6, 9, 15, null, 0);
+        var right = new MachineVisualVisibility.CellEntry(null, 1, 4, 5, -3, null, 0);
+        AxisAlignedBB bounds = MachineVisualVisibility
+            .fallbackBounds(new MachineVisualVisibility.CellEntry[] { left, right });
+        check(
+            bounds.intersectsWith(AxisAlignedBB.getBoundingBox(4.95, 5, -3, 8, 6, -2)),
+            "even a sliver of the final cube keeps the group eligible for restoration");
+        check(
+            bounds.intersectsWith(AxisAlignedBB.getBoundingBox(-7, 9.9, 15.9, -5.9, 12, 17)),
+            "negative coordinates and the opposite corner remain visible");
+        check(
+            !bounds.intersectsWith(AxisAlignedBB.getBoundingBox(5.01, 0, -20, 10, 20, 20)),
+            "the entire offscreen group can skip fallback drawing");
     }
 
     private static boolean admitted(int quality, int members, int groups, int heldMembers, int heldGroups) {

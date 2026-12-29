@@ -13,13 +13,18 @@ import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.List;
 
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.inventory.Container;
+import net.minecraft.inventory.InventoryCrafting;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.crafting.CraftingManager;
 import net.minecraft.item.crafting.IRecipe;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.oredict.ShapedOreRecipe;
 
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.items.CenterModuleItems;
@@ -30,12 +35,14 @@ import gregtech.api.enums.ItemList;
 import gregtech.api.enums.Materials;
 import gregtech.api.enums.OrePrefixes;
 import gregtech.api.recipe.RecipeMaps;
+import gregtech.api.util.AssemblyLineUtils;
 import gregtech.api.util.GTOreDictUnificator;
 import gregtech.api.util.GTRecipe;
+import gregtech.api.util.GTShapedRecipe;
 import gregtech.api.util.GTUtility;
 import gtPlusPlus.xmod.gregtech.api.enums.GregtechItemList;
 
-/** Native GT .277 recipe APIs with isolated ingredient identities, not full mod initialization or a running game. */
+/** Native GT recipe APIs with isolated ingredient identities. */
 public final class OreIntegrationCenterRecipeContracts {
 
     private OreIntegrationCenterRecipeContracts() {}
@@ -61,6 +68,7 @@ public final class OreIntegrationCenterRecipeContracts {
             prepareIngredients();
             check(!obsoleteSeparator.hasBeenSet(), "obsolete GT++ separator is absent from ingredient fixtures");
             verifyRecipes();
+            workbenchCircuits();
             requiredIngredientGuards();
             check(!obsoleteSeparator.hasBeenSet(), "full recipe registration never initializes the obsolete separator");
         } finally {
@@ -131,6 +139,48 @@ public final class OreIntegrationCenterRecipeContracts {
                 if (same(recipe.mOutputs[0], output)) routes++;
             check(routes == 1, "exactly one recipe for shell " + grade);
         }
+    }
+
+    private static void workbenchCircuits() {
+        ItemStack plate = ItemList.Casing_BronzePlatedBricks.get(1);
+        ItemStack singularity = GTSRItemList.SteamEntangledSingularity.get(1);
+        ItemStack output = CenterModuleItems.shell(1);
+        IRecipe hub = new ShapedOreRecipe(output, ProcessingMachineRecipes.hubChipInputs(plate, singularity));
+        IRecipe planet = new GTShapedRecipe(
+            output,
+            true,
+            false,
+            null,
+            null,
+            NodeAndHubRecipes.tinyPlanetInputs(singularity));
+        InventoryCrafting grid = new InventoryCrafting(new Container() {
+
+            @Override
+            public boolean canInteractWith(EntityPlayer player) {
+                return false;
+            }
+        }, 3, 3);
+        List<ItemStack> lv = GTOreDictUnificator.getOres(OrePrefixes.circuit, Materials.LV);
+        check(lv.size() >= 2, "two independent LV options");
+        ItemStack mv = GTOreDictUnificator.get(OrePrefixes.circuit, Materials.MV, 1);
+        for (int slot = 0; slot < 9; slot++) grid.setInventorySlotContents(slot, plate.copy());
+        grid.setInventorySlotContents(4, singularity);
+        for (ItemStack left : lv) {
+            grid.setInventorySlotContents(3, left);
+            for (ItemStack right : lv) {
+                grid.setInventorySlotContents(5, right);
+                check(hub.matches(grid, null), "hub accepts each pair of LV circuits");
+            }
+            grid.setInventorySlotContents(5, mv);
+            check(!hub.matches(grid, null), "hub rejects a mixed LV/MV pair");
+        }
+        for (int slot = 0; slot < 9; slot++) grid.setInventorySlotContents(slot, singularity.copy());
+        for (ItemStack center : lv) {
+            grid.setInventorySlotContents(4, center);
+            check(planet.matches(grid, null), "tiny planet accepts every LV circuit");
+        }
+        grid.setInventorySlotContents(4, mv);
+        check(!planet.matches(grid, null), "tiny planet rejects MV");
     }
 
     private static void assembler(CenterModule module, int grade, GTRecipe recipe) {
@@ -219,6 +269,32 @@ public final class OreIntegrationCenterRecipeContracts {
         check(recipe.mInputs.length >= 4 && recipe.mInputs.length <= 16, "native line item slot bounds");
         check(recipe.mFluidInputs.length >= 1 && recipe.mFluidInputs.length <= 4, "native line fluid slot bounds");
         boolean dryer = module == CenterModule.DRYER;
+        int slot = module == CenterModule.ELECTROLYZER ? 5 : 6;
+        ItemStack[] alternatives = recipe.mOreDictAlt[slot];
+        Materials tier = dryer ? Materials.LuV : Materials.IV;
+        List<ItemStack> circuits = GTOreDictUnificator.getOres(OrePrefixes.circuit, tier);
+        check(circuits.size() >= 2, "line fixture has distinct alternatives");
+        ItemStack required = recipe.mInputs[slot];
+        for (ItemStack circuit : circuits) {
+            check(
+                GTRecipe.RecipeAssemblyLine.getMatchedIngredientAmount(circuit, required, alternatives) == 16,
+                "line accepts sixteen of each matching circuit: " + module);
+        }
+        ItemStack wrongTier = GTOreDictUnificator.get(OrePrefixes.circuit, dryer ? Materials.IV : Materials.LuV, 16);
+        check(
+            GTRecipe.RecipeAssemblyLine.getMatchedIngredientAmount(wrongTier, required, alternatives) < 0,
+            "line rejects the other tier: " + module);
+        ItemStack stick = ItemList.Tool_DataStick.get(1);
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setTag(
+            "output",
+            CenterModuleItems.stack(module, 3)
+                .writeToNBT(new NBTTagCompound()));
+        stick.setTagCompound(tag);
+        check(
+            AssemblyLineUtils.findALRecipeFromDataStick(stick)
+                .contains(recipe),
+            "existing output-only data stick finds the line: " + module);
         check(recipe.mEUt == (dryer ? 30720 : 7680), "recipe power is independent of LuV line infrastructure");
         check(recipe.mResearchVoltage == (dryer ? 30720 : 7680), "native scanner voltage is explicit");
         check(recipe.mResearchTime >= (dryer ? 3600 : 2400), "research duration is enforced");
@@ -294,11 +370,18 @@ public final class OreIntegrationCenterRecipeContracts {
             components,
             metadata,
             OrePrefixes.circuit,
+            Materials.LV,
             Materials.MV,
             Materials.HV,
             Materials.EV,
             Materials.IV,
             Materials.LuV);
+        for (Materials tier : Arrays.asList(Materials.LV, Materials.IV, Materials.LuV)) {
+            ItemStack alternative = new ItemStack(components, 1, metadata++);
+            check(
+                GTOreDictUnificator.registerOre(OrePrefixes.circuit.get(tier), alternative),
+                "register a second circuit for " + tier);
+        }
         metadata = ores(
             components,
             metadata,

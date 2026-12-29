@@ -22,6 +22,7 @@ import static gregtech.api.util.GTRecipeBuilder.SECONDS;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.oredict.OreDictionary;
+import net.minecraftforge.oredict.ShapedOreRecipe;
 
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 
@@ -230,6 +231,11 @@ public final class ProcessingMachineRecipes {
         }
     }
 
+    static Object[] hubChipInputs(ItemStack plate, ItemStack singularity) {
+        return new Object[] { "AAA", "BCB", "AAA", 'A', plate, 'B', OrePrefixes.circuit.get(Materials.LV)
+            .toString(), 'C', singularity };
+    }
+
     public static void registerChipRecipes() {
         log("Registering chip recipes...");
 
@@ -319,12 +325,9 @@ public final class ProcessingMachineRecipes {
 
         if (!hasNull(hubOut)) {
             ItemStack hubBoard = new ItemStack(GameRegistry.findItem("gregtech", "gt.metaitem.01"), 1, 19305);
-            ItemStack hubCircuit = get(OrePrefixes.circuit, Materials.LV, 2); // 任意 LV 电路（OreDict，模板 dreamcraft
-                                                                              // CircuitLV 的替代）
             ItemStack hubSingularity = GTSRItemList.SteamEntangledSingularity.get(1);
-            if (!hasNull(hubBoard, hubCircuit, hubSingularity)) {
-                GameRegistry
-                    .addShapedRecipe(hubOut, "AAA", "BCB", "AAA", 'A', hubBoard, 'B', hubCircuit, 'C', hubSingularity);
+            if (!hasNull(hubBoard, get(OrePrefixes.circuit, Materials.LV, 1), hubSingularity)) {
+                GameRegistry.addRecipe(new ShapedOreRecipe(hubOut, hubChipInputs(hubBoard, hubSingularity)));
             } else {
                 warn("Skipped HubSingularityChip crafting recipe - inputs contain null");
             }
