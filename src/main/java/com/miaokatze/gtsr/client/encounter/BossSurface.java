@@ -6,20 +6,23 @@ package com.miaokatze.gtsr.client.encounter;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
 
 import javax.imageio.ImageIO;
 
 import net.minecraft.util.ResourceLocation;
 
-import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL13;
 
 /** ToolGT hemisphere visibility follows the rig corners, including faces that share the same paint UVs. */
 final class BossSurface {
 
-    private static final FloatBuffer FADE = BufferUtils.createFloatBuffer(4)
+    private static final FloatBuffer FADE = ByteBuffer.allocateDirect(4 * Float.BYTES)
+        .order(ByteOrder.nativeOrder())
+        .asFloatBuffer()
         .put(0, 1)
         .put(1, 1)
         .put(2, 1);
