@@ -297,8 +297,8 @@ public final class SpacetimeTravel {
     private static WorldServer prosperityDestination() {
         int id = Config.prosperityDimId;
         GTSRDimensionDef def = DimensionRegistrar.defForDimension(id);
-        if (def == null || def.getProviderClass() != WorldProviderProsperityRuins.class
-            || !def.isMasterSwitchEnabled()) return null;
+        if (def == null || def.getProviderClass() != WorldProviderProsperityRuins.class || !def.isMasterSwitchEnabled())
+            return null;
         WorldServer world = destination(id);
         return WorldProviderProsperityRuins.owns(world) ? world : null;
     }

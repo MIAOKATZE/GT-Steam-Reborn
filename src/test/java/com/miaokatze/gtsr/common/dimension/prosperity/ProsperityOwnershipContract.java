@@ -56,11 +56,8 @@ public final class ProsperityOwnershipContract {
         set(Loader.instance(), "namedMods", Collections.emptyMap());
         BlocksGTSR.abyssalFluid = Blocks.lava;
         set(AbyssalFluidConversionHandler.class, "abyssalBucket", Items.lava_bucket);
-        GTSRBiomeAuthority.recordAllocation(
-            GTSRBiomeAuthority.BiomeId.WITHERED_RIVERBED,
-            199,
-            200,
-            new BiomeGenBase(200, false) {});
+        GTSRBiomeAuthority
+            .recordAllocation(GTSRBiomeAuthority.BiomeId.WITHERED_RIVERBED, 199, 200, new BiomeGenBase(200, false) {});
 
         register(0, 178, true, false);
         verify(DimensionManager.createProviderFor(0), false);
@@ -129,13 +126,17 @@ public final class ProsperityOwnershipContract {
                     && !place.isCanceled()
                     && place.getResult() == (owned ? Event.Result.ALLOW : Event.Result.DEFAULT)
                     && (owned ? place.result.getItem() == Items.bucket : place.result == null),
-                "dim=" + provider.dimensionId + " population=" + populated + " biome=" + biome + " placement="
+                "dim=" + provider.dimensionId
+                    + " population="
+                    + populated
+                    + " biome="
+                    + biome
+                    + " placement="
                     + place.getResult());
         }
         FillBucketEvent scoop = world.bucket(Items.bucket);
         check(
-            scoop.getResult() == Event.Result.ALLOW && scoop.result.getItem() == Items.lava_bucket
-                && world.writes == 1,
+            scoop.getResult() == Event.Result.ALLOW && scoop.result.getItem() == Items.lava_bucket && world.writes == 1,
             "existing source remains collectible across dimensions");
         if (!owned) rejectForeignLanding(provider);
     }
@@ -162,7 +163,8 @@ public final class ProsperityOwnershipContract {
     }
 
     // Stop after the first concrete population write, before structure planning or terrain access.
-    private static final class PopulationWrite extends RuntimeException {}
+    private static final class PopulationWrite extends RuntimeException {
+    }
 
     private static final class Fixture extends BaseSparseWorld {
 
