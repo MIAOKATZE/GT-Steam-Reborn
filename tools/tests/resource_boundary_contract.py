@@ -3,6 +3,7 @@ from pathlib import Path
 import argparse
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 from hub_pending_output_contract import ROOT, SOURCES, method
@@ -11,9 +12,11 @@ OUT = ROOT / "build/machine-audit/resource-boundaries"
 BASE = ROOT / "src/main/java/com/miaokatze/gtsr"
 
 
-def methods(path, required, optional=()):
+def methods(path, required, optional=(), constants=()):
     text = (BASE / path).read_text(encoding="utf-8")
-    return "\n".join(method(text, sig) for sig in [*required, *(s for s in optional if s in text)])
+    members = [re.search(r"private static final \w+ " + name + r"\s*=.*?;", text).group() for name in constants]
+    members.extend(method(text, sig) for sig in [*required, *(s for s in optional if s in text)])
+    return "\n".join(members)
 
 
 def main():
@@ -25,7 +28,8 @@ def main():
     sources["net/minecraft/nbt/NBTTagCompound.java"] = sources["net/minecraft/nbt/NBTTagCompound.java"].replace(
         ' public void removeTag(',
         ' public Object getTag(String k){return data.get(k);}'
-        ' public boolean hasKey(String k,int type){Object v=data.get(k);return type==9?v instanceof NBTTagList:type==10?v instanceof NBTTagCompound:data.containsKey(k);}'
+        ' public void setLong(String k,long v){data.put(k,v);} public long getLong(String k){return ((Number)data.getOrDefault(k,0L)).longValue();}'
+        ' public boolean hasKey(String k,int type){Object v=data.get(k);return type==4?v instanceof Long:type==9?v instanceof NBTTagList:type==10?v instanceof NBTTagCompound:data.containsKey(k);}'
         ' public NBTTagCompound copy(){NBTTagCompound n=new NBTTagCompound();for(Map.Entry<String,Object> e:data.entrySet()){Object v=e.getValue();n.setTag(e.getKey(),v instanceof NBTTagCompound?((NBTTagCompound)v).copy():v instanceof NBTTagList?((NBTTagList)v).copy():v);}return n;}'
         ' public void removeTag(')
     sources["net/minecraft/nbt/NBTTagList.java"] = sources["net/minecraft/nbt/NBTTagList.java"].replace(
@@ -64,13 +68,15 @@ public enum GTSRItemList {CriticalSteamEntangledSingularity,SteamEntangledSingul
             "public boolean acquire(String id, String owner, int x, int y, int z, int size", "public void release(String id)"],
             ["private boolean referencedByOtherRegion("]),
         "MinerBoundary": lambda: methods(paths["MinerBoundary"], [
-            "public void saveNBTData(", "public void setItemNBT(", "public void loadNBTData("], ["private void savePendingItems("]),
+            "public static final class MinerQueueCursor", "private void clearOreQueue(",
+            "public void saveNBTData(", "public void setItemNBT(", "public void loadNBTData("],
+            ["private void savePendingItems("], constants=("MINED_BLOCKS_NBT", "UNKNOWN_MINED_BLOCKS")),
         "BucketBoundary": lambda: methods(paths["BucketBoundary"], [
             "public void onFillBucket(", "private static int offset(", "private static boolean playerCanEdit("]),
         "WeaponBoundary": lambda: methods(paths["WeaponBoundary"], [
             "public static NBTTagCompound data(", "private static String packId(", "private static boolean samePack(",
             "static ItemStack findPack(", "private static void rememberPayment(", "private boolean refundMagazine(",
-            "private static int returnAmmo(", "private static NBTTagList magazinePayments(",
+            "private boolean refundTo(", "private static int returnAmmo(", "private static NBTTagList magazinePayments(",
             "private static boolean readablePayments("]),
     }
     if weapon_only:
@@ -79,7 +85,7 @@ public enum GTSRItemList {CriticalSteamEntangledSingularity,SteamEntangledSingul
         snippet = snippets[fixture]()
         template = Path(__file__).with_name("resource-boundaries").joinpath(fixture + ".java").read_text(encoding="utf-8")
         # Keep the old caller usable for the pre-fix red run; method bodies are copied unchanged.
-        discard = 'discardIncompleteFoundations("a", chunks)' if "String retiringId" in snippet else "discardIncompleteFoundations(chunks)"
+        discard = "discardIncompleteFoundations(id, chunks)" if "String retiringId" in snippet else "discardIncompleteFoundations(chunks)"
         sources[fixture + ".java"] = template.replace("__METHODS__", snippet).replace("__DISCARD__", discard)
     out.mkdir(parents=True, exist_ok=True)
     files = []
