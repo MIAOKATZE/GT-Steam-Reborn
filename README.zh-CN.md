@@ -37,11 +37,11 @@
 
 <p align="center">
   <a href="#prosperity"><img src="README/prosperity/Observatory.webp" width="49%" alt="繁荣遗迹 · 观测环"></a>
-  <a href="#five"><img src="README/prosperity/Eclipse.webp" width="49%" alt="因果观测者 · 观测终止"></a>
+  <a href="#five"><img src="README/prosperity/Observer.webp" width="49%" alt="因果观测者 · 观测终止"></a>
 </p>
 
 <p align="center">
-  <a href="#critical"><img src="README/ui/fusion-zh.png" width="49%" alt="人工恒星 · 聚变调度"></a>
+  <a href="#aggregator"><img src="README/ui/aggregator-zh.png" width="49%" alt="地壳物质聚合器 · 矿池"></a>
   <a href="#critical"><img src="README/ui/blend-zh.png" width="49%" alt="多相热化学 · 燃料配比"></a>
 </p>
 
@@ -49,7 +49,7 @@
 
 | 项目 | 说明 |
 | --- | --- |
-| **源码版本** | [`v2.3.2`](https://github.com/MIAOKATZE/GT-Steam-Reborn/tree/v2.3.2) |
+| **源码版本** | [`v2.3.3`](https://github.com/MIAOKATZE/GT-Steam-Reborn/tree/v2.3.3) |
 | **目标整包** | GTNH **2.9.0–2.9.3**（主测 **2.9.3**） |
 | **游戏与加载器** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **运行环境** | 客户端与服务端 |
@@ -281,6 +281,12 @@
   <em>远程作业监控 · 一键启停、调档、回传钻管与状态追踪</em>
 </p>
 
+<p align="center">
+  <a href="README/ui/miner-zh.png"><img src="README/ui/miner-zh.png" width="49%" alt="采矿节点"></a>
+  <a href="README/ui/driller-zh.png"><img src="README/ui/driller-zh.png" width="49%" alt="钻井节点"></a><br>
+  <em>采矿节点 · 钻井节点</em>
+</p>
+
 以过热蒸汽驱动的跨维度远程采矿/钻井中枢：通过**奇点采矿节点（5 级升级）** 与**奇点钻井节点（4 级升级）** 自带远程区块加载，将散落各维度的矿石与地下流体直接回传主基地枢纽输出口。
 
 ---
@@ -300,6 +306,7 @@
   <a href="README/renders/MTECrustSteamBorer-T6.png"><img src="README/renders/MTECrustSteamBorer-T6.png" width="15%" alt="钨钢级地壳蒸汽掘进机"></a><br>
   <em>地壳蒸汽掘进机 · 青铜、钢、铝、不锈钢、钛、钨钢</em>
 </p>
+<a id="aggregator"></a>
 
 <p align="center">
   <a href="README/renders/MTECrustMatterAggregator.webp"><img src="README/renders/MTECrustMatterAggregator.webp" width="18%" alt="钢级地壳物质聚合器"></a>
@@ -308,6 +315,12 @@
   <a href="README/renders/MTECrustMatterAggregator-T4.png"><img src="README/renders/MTECrustMatterAggregator-T4.png" width="18%" alt="钛级地壳物质聚合器"></a>
   <a href="README/renders/MTECrustMatterAggregator-T5.png"><img src="README/renders/MTECrustMatterAggregator-T5.png" width="18%" alt="钨钢级地壳物质聚合器"></a><br>
   <em>地壳物质聚合器 · 钢、铝、不锈钢、钛、钨钢</em>
+</p>
+
+<p align="center">
+  <a href="README/ui/aggregator-zh.png"><img src="README/ui/aggregator-zh.png" width="49%" alt="聚合器矿池"></a>
+  <a href="README/ui/aggregator-costs-zh.png"><img src="README/ui/aggregator-costs-zh.png" width="49%" alt="原矿成本"></a><br>
+  <em>聚合器矿池 · 原矿成本</em>
 </p>
 
 <p align="center">
@@ -408,9 +421,21 @@
 </p>
 
 <p align="center">
+  <a href="README/ui/neutron-zh.png"><img src="README/ui/neutron-zh.png" width="49%" alt="中子源束流"></a>
+  <a href="README/ui/proton-zh.png"><img src="README/ui/proton-zh.png" width="49%" alt="质子源束流"></a><br>
+  <em>中子源束流 · 质子源束流</em>
+</p>
+
+<p align="center">
   <a href="README/renders/MTEFluidFuelReactor.webp"><img src="README/renders/MTEFluidFuelReactor.webp" width="35%" alt="奇点约束流态燃料反应堆"></a>
   <a href="README/renders/MTEDecayWarehouse.webp"><img src="README/renders/MTEDecayWarehouse.webp" width="35%" alt="奇点异化放射性物质衰变仓库"></a><br>
   <em>奇点约束流态燃料反应堆 · 奇点异化放射性物质衰变仓库</em>
+</p>
+
+<p align="center">
+  <a href="README/ui/reactor-zh.png"><img src="README/ui/reactor-zh.png" width="49%" alt="流态燃料反应堆"></a>
+  <a href="README/ui/decay-stock-zh.png"><img src="README/ui/decay-stock-zh.png" width="49%" alt="衰变仓库库存"></a><br>
+  <em>流态燃料反应堆 · 衰变仓库库存</em>
 </p>
 
 <p align="center">
@@ -485,6 +510,11 @@
 
 **时空奇点校准工程**也可切换到群系产液，同时供应最多六种原液，每种起步 **50,000 L/s**。
 
+<p align="center">
+  <a href="README/ui/calibration-zh.png"><img src="README/ui/calibration-zh.png" width="680" alt="时空奇点校准工程 · 群系产液"></a><br>
+  <em>时空奇点校准工程 · 群系产液</em>
+</p>
+
 ### 六条流体工业线
 
 - **荒原叹息**：冷凝、蒸馏与矿物母液，主产工业酸类与酸气伴生矿物。
@@ -534,6 +564,12 @@
 **多相热化学反应核心**可保存三组燃料预设，每组混合 2～7 种燃料。**人工恒星约束核心**可同时运行多条聚变配方，共用 65,536 并行。
 
 <p align="center">
+  <a href="README/ui/solar-active-zh.png"><img src="README/ui/solar-active-zh.png" width="49%" alt="辐照锅炉产汽"></a>
+  <a href="README/ui/turbine-trend-zh.png"><img src="README/ui/turbine-trend-zh.png" width="49%" alt="脉冲动力核心输出"></a><br>
+  <em>辐照锅炉产汽 · 脉冲动力核心输出</em>
+</p>
+
+<p align="center">
   <a href="README/ui/fusion-zh.png"><img src="README/ui/fusion-zh.png" width="49%" alt="聚变配方"></a>
   <a href="README/ui/blend-zh.png"><img src="README/ui/blend-zh.png" width="49%" alt="燃料调配"></a><br>
   <em>机器终端 · 聚变并行与燃料配比</em>
@@ -566,6 +602,11 @@
   <a href="README/renders/SteamCacheNodes.png"><img src="README/renders/SteamCacheNodes.png" height="130" alt="三档蒸汽缓存节点"></a>&nbsp;&nbsp;&nbsp;
   <a href="README/renders/WaterCacheNodes.png"><img src="README/renders/WaterCacheNodes.png" height="130" alt="三档通用流体缓存节点"></a><br>
   <em>蒸汽缓存节点 · 通用流体缓存节点</em>
+</p>
+
+<p align="center">
+  <a href="README/ui/cache-zh.png"><img src="README/ui/cache-zh.png" width="680" alt="缓存节点 · 库存与容量"></a><br>
+  <em>缓存节点 · 库存与容量</em>
 </p>
 
 <p align="center">
@@ -616,6 +657,11 @@
 </p>
 
 **机器终端**记忆最近访问的 **32 台机器**，支持跨维度远程查看与调控枢纽、节点及各类专用终端；**枢纽奇点芯片**与**强化奇点芯片**解锁枢纽跨维度节点绑定与容量倍率。
+
+<p align="center">
+  <a href="README/ui/history-zh.png"><img src="README/ui/history-zh.png" width="680" alt="机器终端 · 最近访问"></a><br>
+  <em>机器终端 · 最近访问</em>
+</p>
 
 <p align="center">
   <a href="README/items/SteamTurbineCycleOverlimitChip.webp"><img src="README/items/SteamTurbineCycleOverlimitChip.webp" height="60" alt="蒸汽轮机循环超限芯片"></a>&nbsp;&nbsp;

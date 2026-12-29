@@ -29,19 +29,19 @@ English · [简体中文](./README.zh-CN.md)
 </p>
 
 <p align="center">
-  <a href="#critical"><img src="README/renders/critical-solar.webp" width="21%" alt="Dimensional Irradiation Coupled Boiler"></a>
+  <a href="#critical"><img src="README/renders/critical-solar.webp" width="21%" alt="Dimensional Irradiance Coupling Boiler"></a>
   <a href="#critical"><img src="README/renders/critical-turbine.webp" width="21%" alt="Supercritical Steam Pulse Power Core"></a>
   <a href="#critical"><img src="README/renders/critical-battery.webp" width="21%" alt="Multiphase Thermochemical Reaction Core"></a>
-  <a href="#critical"><img src="README/renders/critical-sun.webp" width="21%" alt="Artificial Star Confinement Core"></a>
+  <a href="#critical"><img src="README/renders/critical-sun.webp" width="21%" alt="Artificial Stellar Confinement Core"></a>
 </p>
 
 <p align="center">
   <a href="#prosperity"><img src="README/prosperity/Observatory.webp" width="49%" alt="Prosperity Ruins · Observation Ring"></a>
-  <a href="#five"><img src="README/prosperity/Eclipse.webp" width="49%" alt="Causal Observer · End of Observation"></a>
+  <a href="#five"><img src="README/prosperity/Observer.webp" width="49%" alt="Causal Observer · End of Observation"></a>
 </p>
 
 <p align="center">
-  <a href="#critical"><img src="README/ui/fusion-en.png" width="49%" alt="Artificial Star · Fusion controls"></a>
+  <a href="#aggregator"><img src="README/ui/aggregator-en.png" width="49%" alt="Crust Matter Aggregator · Ore pool"></a>
   <a href="#critical"><img src="README/ui/blend-en.png" width="49%" alt="Multiphase reactor · Fuel blend"></a>
 </p>
 
@@ -49,7 +49,7 @@ English · [简体中文](./README.zh-CN.md)
 
 | Item | Details |
 | --- | --- |
-| **Source version** | [`v2.3.2`](https://github.com/MIAOKATZE/GT-Steam-Reborn/tree/v2.3.2) |
+| **Source version** | [`v2.3.3`](https://github.com/MIAOKATZE/GT-Steam-Reborn/tree/v2.3.3) |
 | **Target Modpack** | GTNH **2.9.0–2.9.3** (tested on **2.9.3**) |
 | **Minecraft / Forge** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **Environment** | Client and server |
@@ -281,6 +281,12 @@ Steam and water hubs share six tiers of storage units, from bronze to tungstenst
   <em>Remote Worker Control · Start/Stop, Tier Upgrades &amp; Pipe Recovery</em>
 </p>
 
+<p align="center">
+  <a href="README/ui/miner-en.png"><img src="README/ui/miner-en.png" width="49%" alt="Mining node"></a>
+  <a href="README/ui/driller-en.png"><img src="README/ui/driller-en.png" width="49%" alt="Drilling node"></a><br>
+  <em>Mining node · Drilling node</em>
+</p>
+
 Superheated-steam cross-dimensional resource harvesting center pairing **Singularity Mining Nodes (5 upgrade tiers)** and **Singularity Drilling Nodes (4 upgrade tiers)** with built-in remote chunk loading.
 
 ---
@@ -300,6 +306,7 @@ Superheated-steam cross-dimensional resource harvesting center pairing **Singula
   <a href="README/renders/MTECrustSteamBorer-T6.png"><img src="README/renders/MTECrustSteamBorer-T6.png" width="15%" alt="Tungstensteel Crust Steam Borer"></a><br>
   <em>Crust Steam Borer · Bronze, Steel, Aluminium, Stainless Steel, Titanium, Tungstensteel</em>
 </p>
+<a id="aggregator"></a>
 
 <p align="center">
   <a href="README/renders/MTECrustMatterAggregator.webp"><img src="README/renders/MTECrustMatterAggregator.webp" width="18%" alt="Steel Crust Matter Aggregator"></a>
@@ -308,6 +315,12 @@ Superheated-steam cross-dimensional resource harvesting center pairing **Singula
   <a href="README/renders/MTECrustMatterAggregator-T4.png"><img src="README/renders/MTECrustMatterAggregator-T4.png" width="18%" alt="Titanium Crust Matter Aggregator"></a>
   <a href="README/renders/MTECrustMatterAggregator-T5.png"><img src="README/renders/MTECrustMatterAggregator-T5.png" width="18%" alt="Tungstensteel Crust Matter Aggregator"></a><br>
   <em>Crust Matter Aggregator · Steel, Aluminium, Stainless Steel, Titanium, Tungstensteel</em>
+</p>
+
+<p align="center">
+  <a href="README/ui/aggregator-en.png"><img src="README/ui/aggregator-en.png" width="49%" alt="Aggregator ore pool"></a>
+  <a href="README/ui/aggregator-costs-en.png"><img src="README/ui/aggregator-costs-en.png" width="49%" alt="Ore costs"></a><br>
+  <em>Aggregator ore pool · Ore costs</em>
 </p>
 
 <p align="center">
@@ -322,7 +335,7 @@ Superheated-steam cross-dimensional resource harvesting center pairing **Singula
 
 **Crust Steam Borers (T1–T6)** extract dimension-specific ores; **Crust Matter Aggregators (T1–T5)** target cross-dimensional veins; **Vein Steam Pyrolyzers (T1–T6)** re-inject fluids underground to replenish existing fluid veins with T1–T3 upgrade chips.
 
-### Joint Link Integration Center
+### Integrated Process Center
 
 <p align="center">
   <a href="README/renders/mineral-integration-center.webp"><img src="README/renders/mineral-integration-center.webp" width="580" alt="Bronze Tower and First Sector"></a><br>
@@ -372,12 +385,12 @@ Modular ring megastructure spanning Bronze, Steel, Titanium, and Tungstensteel t
 
 **Thermochemical Dense Steam Generator (TCDS)** co-fires gas and liquid fuels with a live flow-efficiency terminal and direct 1000:1 dense steam output; **Dense State Manipulator** compresses and decompresses standard, superheated, and supercritical steam at 1000:1 using entangled or critical singularities.
 
-### Steam Singularity Entangler &amp; Critical Singularity Stabilizer
+### Steam Singularity Entangler &amp; Critical Entangled Singularity Stabilizer
 
 <p align="center">
   <a href="README/renders/MTESteamSingularityEntangler.webp"><img src="README/renders/MTESteamSingularityEntangler.webp" height="280" alt="Steam Singularity Entangler"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="README/renders/MTECriticalSingularityCompressor.webp"><img src="README/renders/MTECriticalSingularityCompressor.webp" height="280" alt="Critical Singularity Stabilizer"></a><br>
-  <em>Steam Singularity Entangler · Critical Singularity Stabilizer</em>
+  <a href="README/renders/MTECriticalSingularityCompressor.webp"><img src="README/renders/MTECriticalSingularityCompressor.webp" height="280" alt="Critical Entangled Singularity Stabilizer"></a><br>
+  <em>Steam Singularity Entangler · Critical Entangled Singularity Stabilizer</em>
 </p>
 
 <p align="center">
@@ -386,11 +399,11 @@ Modular ring megastructure spanning Bronze, Steel, Titanium, and Tungstensteel t
 </p>
 
 <p align="center">
-  <a href="README/ui/stabilizer-en.png"><img src="README/ui/stabilizer-en.png" width="680" alt="Critical Singularity Stabilizer Status UI"></a><br>
-  <em>Critical Singularity Stabilizer · Four-Axis Telemetry Including Dimensional Tearing</em>
+  <a href="README/ui/stabilizer-en.png"><img src="README/ui/stabilizer-en.png" width="680" alt="Critical Entangled Singularity Stabilizer Status UI"></a><br>
+  <em>Critical Entangled Singularity Stabilizer · Four-Axis Telemetry Including Dimensional Tearing</em>
 </p>
 
-**Steam Singularity Entangler** condenses non-dense steam into **Steam Entangled Singularities** with up to 500% overlimit tuning; **Critical Singularity Stabilizer** condenses dense steam variants into **Critical Steam Entangled Singularities** while balancing instability and dimensional tearing.
+**Steam Singularity Entangler** condenses non-dense steam into **Steam Entangled Singularities** with up to 500% overlimit tuning; **Critical Entangled Singularity Stabilizer** condenses dense steam variants into **Critical Steam Entangled Singularities** while balancing instability and dimensional tearing.
 
 ### Nuclear Industry and Isotopes
 
@@ -408,9 +421,21 @@ The fluid fuel reactor generates steam, spent fuel yields recoverable isotopes, 
 </p>
 
 <p align="center">
+  <a href="README/ui/neutron-en.png"><img src="README/ui/neutron-en.png" width="49%" alt="Neutron beam"></a>
+  <a href="README/ui/proton-en.png"><img src="README/ui/proton-en.png" width="49%" alt="Proton beam"></a><br>
+  <em>Neutron beam · Proton beam</em>
+</p>
+
+<p align="center">
   <a href="README/renders/MTEFluidFuelReactor.webp"><img src="README/renders/MTEFluidFuelReactor.webp" width="35%" alt="Singularity-Confined Fluid Fuel Reactor"></a>
   <a href="README/renders/MTEDecayWarehouse.webp"><img src="README/renders/MTEDecayWarehouse.webp" width="35%" alt="Singularity-Altered Radioactive Decay Warehouse"></a><br>
   <em>Singularity-Confined Fluid Fuel Reactor · Singularity-Altered Radioactive Decay Warehouse</em>
+</p>
+
+<p align="center">
+  <a href="README/ui/reactor-en.png"><img src="README/ui/reactor-en.png" width="49%" alt="Fluid fuel reactor"></a>
+  <a href="README/ui/decay-stock-en.png"><img src="README/ui/decay-stock-en.png" width="49%" alt="Decay warehouse inventory"></a><br>
+  <em>Fluid fuel reactor · Decay warehouse inventory</em>
 </p>
 
 <p align="center">
@@ -485,6 +510,11 @@ NEI lists drops for **24 echoes**. Soul Vials can capture **11 ordinary species*
 
 **Spacetime Singularity Calibration Engineering** can switch to biome fluid production, supplying up to six fluids at a base rate of **50,000 L/s each**.
 
+<p align="center">
+  <a href="README/ui/calibration-en.png"><img src="README/ui/calibration-en.png" width="680" alt="Spacetime Singularity Calibration Engineering · Biome fluids"></a><br>
+  <em>Spacetime Singularity Calibration Engineering · Biome fluids</em>
+</p>
+
 ### Six Fluid Processing Lines
 
 - **Waste Sigh**: Acid synthesis and acid-associated mineral liquors.
@@ -518,20 +548,26 @@ All five weapons accept **Looting**. The first three support Ammo Conservation a
 ## Critical Engineering &amp; Mimetic Loom
 
 <p align="center">
-  <a href="README/renders/critical-solar.webp"><img src="README/renders/critical-solar.webp" height="380" alt="Dimensional Irradiation Coupled Boiler"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="README/renders/critical-solar.webp"><img src="README/renders/critical-solar.webp" height="380" alt="Dimensional Irradiance Coupling Boiler"></a>&nbsp;&nbsp;&nbsp;&nbsp;
   <a href="README/renders/critical-turbine.webp"><img src="README/renders/critical-turbine.webp" height="380" alt="Supercritical Steam Pulse Power Core"></a><br>
-  <em>Dimensional Irradiation Coupled Boiler · Supercritical Steam Pulse Power Core</em>
+  <em>Dimensional Irradiance Coupling Boiler · Supercritical Steam Pulse Power Core</em>
 </p>
 
 <p align="center">
   <a href="README/renders/critical-battery.webp"><img src="README/renders/critical-battery.webp" height="380" alt="Multiphase Thermochemical Reaction Core"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="README/renders/critical-sun.webp"><img src="README/renders/critical-sun.webp" height="380" alt="Artificial Star Confinement Core"></a><br>
-  <em>Multiphase Thermochemical Reaction Core · Artificial Star Confinement Core</em>
+  <a href="README/renders/critical-sun.webp"><img src="README/renders/critical-sun.webp" height="380" alt="Artificial Stellar Confinement Core"></a><br>
+  <em>Multiphase Thermochemical Reaction Core · Artificial Stellar Confinement Core</em>
 </p>
 
-The **Dimensional Irradiation Coupled Boiler** irradiates items and fluids together. The **Supercritical Steam Pulse Power Core** mixes six steam types to feed the team wireless EU grid.
+The **Dimensional Irradiance Coupling Boiler** irradiates items and fluids together. The **Supercritical Steam Pulse Power Core** mixes six steam types to feed the team wireless EU grid.
 
-The **Multiphase Thermochemical Reaction Core** stores three blends of two to seven fuels. The **Artificial Star Confinement Core** splits 65,536 parallel operations across simultaneous fusion recipes.
+The **Multiphase Thermochemical Reaction Core** stores three blends of two to seven fuels. The **Artificial Stellar Confinement Core** splits 65,536 parallel operations across simultaneous fusion recipes.
+
+<p align="center">
+  <a href="README/ui/solar-active-en.png"><img src="README/ui/solar-active-en.png" width="49%" alt="Steam production"></a>
+  <a href="README/ui/turbine-trend-en.png"><img src="README/ui/turbine-trend-en.png" width="49%" alt="Pulse core output"></a><br>
+  <em>Steam production · Pulse core output</em>
+</p>
 
 <p align="center">
   <a href="README/ui/fusion-en.png"><img src="README/ui/fusion-en.png" width="49%" alt="Fusion recipes"></a>
@@ -566,6 +602,11 @@ The **Mimetic Loom** automates foundation pouring, staged assembly, structural r
   <a href="README/renders/SteamCacheNodes.png"><img src="README/renders/SteamCacheNodes.png" height="130" alt="Steam Cache Nodes"></a>&nbsp;&nbsp;&nbsp;
   <a href="README/renders/WaterCacheNodes.png"><img src="README/renders/WaterCacheNodes.png" height="130" alt="Universal Fluid Cache Nodes"></a><br>
   <em>Steam Cache Nodes · Universal Fluid Cache Nodes</em>
+</p>
+
+<p align="center">
+  <a href="README/ui/cache-en.png"><img src="README/ui/cache-en.png" width="680" alt="Cache node · Contents and capacity"></a><br>
+  <em>Cache node · Contents and capacity</em>
 </p>
 
 <p align="center">
@@ -616,6 +657,11 @@ Steam/Hub hatches, Pressure Steam hatches, Cooling &amp; Pressure Cooling hatche
 </p>
 
 **Machine Terminal** tracks your 32 most recently visited machines for cross-dimensional monitoring and hub control; **Hub Singularity Chips** unlock cross-dimensional node linking and capacity multipliers.
+
+<p align="center">
+  <a href="README/ui/history-en.png"><img src="README/ui/history-en.png" width="680" alt="Machine Terminal · Recent machines"></a><br>
+  <em>Machine Terminal · Recent machines</em>
+</p>
 
 <p align="center">
   <a href="README/items/SteamTurbineCycleOverlimitChip.webp"><img src="README/items/SteamTurbineCycleOverlimitChip.webp" height="60" alt="Turbine Overlimit Chip"></a>&nbsp;&nbsp;
