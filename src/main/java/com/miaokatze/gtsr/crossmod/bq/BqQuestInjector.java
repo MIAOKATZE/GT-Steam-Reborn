@@ -15,6 +15,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
+import java.io.StringReader;
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -118,7 +120,7 @@ public final class BqQuestInjector {
     private static final String STAMP_FILE_NAME = "gtsr-injected.json";
 
     /** Refresh bundled definitions even when the Mod version matches. */
-    private static final int DEFINITION_REVISION = 13;
+    private static final int DEFINITION_REVISION = 14;
     private static final long MAX_DATABASE_BYTES = 64L * 1024 * 1024;
 
     /**
@@ -277,9 +279,7 @@ public final class BqQuestInjector {
                     .anyMatch(line -> line.get(id) != null);
                 if (!referenced) QuestDatabase.INSTANCE.remove(id);
             }
-            QuestProgressRecovery.Summary recovery = QuestProgressRecovery
-                .restore(BQ_Settings.curWorldDir, progressTargets);
-            GTSteamReborn.LOG.info("[BQ] Progress recovery: {}", recovery);
+            restoreProgress(progressTargets);
             // Keep native task types during recovery. Reinstall the transient matcher even on a stamped restart.
             for (NBTTagCompound definition : resources.values()) {
                 if (definition.getLong("questIDHigh") != MANAGED_QUEST_HIGH || !definition.hasKey("tasks", 9)) continue;
@@ -436,7 +436,7 @@ public final class BqQuestInjector {
                 // resets/claims made by earlier startup handlers). Never replay older disk
                 // records over that state, even when the UUID belongs to this pack.
                 if (questId.getMostSignificantBits() == MANAGED_QUEST_HIGH) progressTargets.add(questId);
-                IQuest quest = new QuestInstance();
+                IQuest quest = hadFluidTasks(questId) ? new CellProgressQuest(questTag) : new QuestInstance();
                 quest.readFromNBT(questTag);
                 QuestDatabase.INSTANCE.put(questId, quest);
                 created++;
@@ -514,10 +514,165 @@ public final class BqQuestInjector {
      * 若新版定义的任务数量/顺序变化，超出部分的子任务细粒度进度被丢弃
      * （任务级完成与奖励领取不受影响）。
      */
-    private static void refreshDefinition(IQuest quest, NBTTagCompound defTag) {
+    static void refreshDefinition(IQuest quest, NBTTagCompound defTag) {
         NBTTagCompound progress = quest.writeProgressToNBT(new NBTTagCompound(), null);
+        if (hadFluidTasks(NBTConverter.UuidValueType.QUEST.readId(defTag))) {
+            migrateCellProgress(progress, defTag.getTagList("tasks", 10));
+        }
         quest.readFromNBT(defTag);
         quest.readProgressFromNBT(progress, true);
+    }
+
+    private static boolean hadFluidTasks(UUID id) {
+        long low = id.getLeastSignificantBits();
+        if (id.getMostSignificantBits() != MANAGED_QUEST_HIGH || low != (int) low) return false;
+        return switch ((int) low) {
+            case 13, 14, 28, 30, 32, 58, 63, 96, 98, 402, 403, 404, 428, 477 -> true;
+            default -> false;
+        };
+    }
+
+    /** BQ restores counters only for matching (index, factory). Both factories use the same int[] envelope. */
+    private static void migrateCellProgress(NBTTagCompound progress, NBTTagList tasks) {
+        NBTTagList saved = progress.getTagList("tasks", 10);
+        for (int i = 0; i < saved.tagCount(); i++) {
+            NBTTagCompound old = saved.getCompoundTagAt(i);
+            if (!"bq_standard:fluid".equals(old.getString("taskID")) || !old.hasKey("index", 3)) continue;
+            for (int j = 0; j < tasks.tagCount(); j++) {
+                NBTTagCompound target = tasks.getCompoundTagAt(j);
+                if (!target.getBoolean("gtsrCellDetection") || target.getBoolean("consume")
+                    || target.getBoolean("autoConsume")
+                    || !target.hasKey("index", 3)
+                    || target.getInteger("index") != old.getInteger("index")) continue;
+                NBTTagList items = target.getTagList("requiredItems", 10);
+                NBTTagList users = old.getTagList("userProgress", 10);
+                markTaskOwners(old);
+                for (int u = 0; u < users.tagCount(); u++) {
+                    NBTTagCompound user = users.getCompoundTagAt(u);
+                    int[] amounts = user.getIntArray("data");
+                    // A native snapshot may share its int[] with the old task. Never mutate that array.
+                    int[] cells = new int[items.tagCount()];
+                    for (int k = 0; k < Math.min(amounts.length, cells.length); k++) {
+                        int count = items.getCompoundTagAt(k)
+                            .getInteger("Count");
+                        cells[k] = Math.max(0, Math.min(count, amounts[k] / 1000));
+                    }
+                    user.setIntArray("data", cells);
+                }
+                old.setString("taskID", "bq_standard:retrieval");
+                break;
+            }
+        }
+    }
+
+    private static void markTaskOwners(NBTTagCompound task) {
+        NBTTagList completed = task.getTagList("completeUsers", 8);
+        for (int u = 0; u < completed.tagCount(); u++) markConverted(completed.getStringTagAt(u));
+        markUsers(task.getTagList("userProgress", 10));
+    }
+
+    private static void markUsers(NBTTagList users) {
+        for (int u = 0; u < users.tagCount(); u++) markConverted(
+            users.getCompoundTagAt(u)
+                .getString("uuid"));
+    }
+
+    private static void markConverted(String player) {
+        try {
+            SaveLoadHandler.INSTANCE.addDirtyPlayers(UUID.fromString(player));
+        } catch (IllegalArgumentException ignored) {
+            // As in BQ's TaskBase, one invalid player must not prevent other players loading.
+        }
+    }
+
+    /** Only for recreated definitions. Both BQ and Core replay recovered tags through this method. */
+    static final class CellProgressQuest extends QuestInstance {
+
+        private final NBTTagList targets;
+
+        CellProgressQuest(NBTTagCompound definition) {
+            targets = definition.getTagList("tasks", 10);
+        }
+
+        @Override
+        public void readProgressFromNBT(NBTTagCompound progress, boolean merge) {
+            migrateCellProgress(progress, targets);
+            super.readProgressFromNBT(progress, merge);
+        }
+    }
+
+    /** Use BQ's native reader for both typed and compact player records when rebuilding cell quests. */
+    static void restoreProgress(Set<UUID> rebuilt) {
+        if (rebuilt.isEmpty()) return;
+        if (rebuilt.stream()
+            .anyMatch(BqQuestInjector::hadFluidTasks)) {
+            try {
+                Method read = Class.forName("betterquesting.storage.PlayerProgressJson")
+                    .getMethod("readRecord", Reader.class, UUID.class);
+                restorePlayerFiles(
+                    rebuilt,
+                    read,
+                    read.getReturnType()
+                        .getMethod("progress"));
+                return;
+            } catch (ClassNotFoundException legacy) {
+                // GTNH 2.9.0–2.9.2 only support typed NBT.
+            } catch (ReflectiveOperationException failure) {
+                GTSteamReborn.LOG.warn("[BQ] Cannot load native player progress reader", failure);
+            }
+        }
+        GTSteamReborn.LOG
+            .info("[BQ] Progress recovery: {}", QuestProgressRecovery.restore(BQ_Settings.curWorldDir, rebuilt));
+    }
+
+    private static void restorePlayerFiles(Set<UUID> rebuilt, Method read, Method progress) {
+        // Legacy aggregate first, then merge each player's newer record.
+        File aggregate = new File(BQ_Settings.curWorldDir, "QuestProgress.json");
+        List<File> sources = new ArrayList<>();
+        if (aggregate.isFile()) sources.add(aggregate);
+        File[] files = new File(BQ_Settings.curWorldDir, "QuestProgress").listFiles();
+        if (files != null) for (File file : files) {
+            if (file.isFile() && file.getName()
+                .endsWith(".json")) sources.add(file);
+        }
+        for (File file : sources) {
+            String name = file.getName();
+            try {
+                UUID owner = null;
+                try {
+                    owner = UUID.fromString(name.substring(0, name.length() - 5));
+                } catch (IllegalArgumentException legacy) {
+                    // Typed records carry their own UUIDs. Compact records require a valid filename.
+                }
+                String json = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+                if (json.contains("questProgress") || json.contains("questIDHigh")) {
+                    JsonObject root = new JsonParser().parse(json)
+                        .getAsJsonObject();
+                    validateResourceIds(root);
+                }
+                NBTTagList entries = (NBTTagList) progress.invoke(read.invoke(null, new StringReader(json), owner));
+                NBTTagList selected = new NBTTagList();
+                for (int i = 0; i < entries.tagCount(); i++) {
+                    NBTTagCompound entry = entries.getCompoundTagAt(i);
+                    if (!entry.hasKey("questIDHigh", 4) || !entry.hasKey("questIDLow", 4))
+                        throw new IOException("Invalid BQ progress identity");
+                    UUID id = NBTConverter.UuidValueType.QUEST.readId(entry);
+                    if (rebuilt.contains(id)) selected.appendTag(entry);
+                }
+                if (selected.tagCount() > 0) {
+                    QuestDatabase.INSTANCE.readProgressFromNBT(selected, !file.equals(aggregate));
+                    if (owner != null) SaveLoadHandler.INSTANCE.addDirtyPlayers(owner);
+                    else for (int i = 0; i < selected.tagCount(); i++) {
+                        NBTTagCompound record = selected.getCompoundTagAt(i);
+                        markUsers(record.getTagList("completed", 10));
+                        NBTTagList tasks = record.getTagList("tasks", 10);
+                        for (int j = 0; j < tasks.tagCount(); j++) markTaskOwners(tasks.getCompoundTagAt(j));
+                    }
+                }
+            } catch (IOException | ReflectiveOperationException | RuntimeException failure) {
+                GTSteamReborn.LOG.warn("[BQ] Cannot recover player progress from {}", name, failure);
+            }
+        }
     }
 
     private static void installCellDetections(IQuest quest, NBTTagCompound definition) {

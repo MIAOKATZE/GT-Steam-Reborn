@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Before lighting the open hearth, build your §3Air Compressor§r in the Overworld on steam and §6fill a dedicated buffer tank§r with §2regular air§r, then branch it out to both the furnace and centrifuge.\n\n§oSteam flowing in with no air coming out? Check whether the fluid outlet is blocked or missing an empty tank.§r",
+      "desc:8": "Fill one §3Universal Fluid Cell§r with §2regular air§r.\n\nBefore lighting the open hearth, power an §3Air Compressor§r with steam in the Overworld. Fill a buffer tank with air, then run a line to the furnace and another to the atmospheric centrifuge.\n\n§oSteam flowing in with no air coming out? Check whether the fluid outlet is blocked or missing an empty tank.§r",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -72,13 +72,23 @@
       "groupDetect:1": 0,
       "ignoreNBT:1": 0,
       "index:3": 0,
-      "requiredFluids:9": {
+      "partialMatch:1": 1,
+      "requireOnlyOneItem:1": 0,
+      "requiredItems:9": {
         "0:10": {
-          "Amount:3": 1000,
-          "FluidName:8": "air"
+          "Count:3": 1,
+          "Damage:2": 0,
+          "OreDict:8": "",
+          "id:8": "IC2:itemFluidCell",
+          "tag:10": {
+            "Fluid:10": {
+              "Amount:3": 1000,
+              "FluidName:8": "air"
+            }
+          }
         }
       },
-      "taskID:8": "bq_standard:fluid"
+      "taskID:8": "bq_standard:retrieval"
     }
   }
 }

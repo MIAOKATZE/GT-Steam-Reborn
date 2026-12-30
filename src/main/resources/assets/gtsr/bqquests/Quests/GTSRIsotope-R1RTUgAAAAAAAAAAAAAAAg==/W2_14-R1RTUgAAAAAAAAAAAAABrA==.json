@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "The reactor supplies several grades of steam. §3Heat capacity§r sets the grade, while pressure affects steam density.",
+      "desc:8": "Fill one cell with §6any of the six steam types§r. The entry marked “Universal Fluid Cell” calls for §3supercritical steam§r.\n\nThe reactor supplies several grades of steam. §3Heat capacity§r sets the grade, while pressure affects steam density.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -78,13 +78,23 @@
       "groupDetect:1": 0,
       "ignoreNBT:1": 0,
       "index:3": 0,
-      "requiredFluids:9": {
+      "partialMatch:1": 1,
+      "requireOnlyOneItem:1": 0,
+      "requiredItems:9": {
         "0:10": {
-          "Amount:3": 1000,
-          "FluidName:8": "steam"
+          "Count:3": 1,
+          "Damage:2": 0,
+          "OreDict:8": "",
+          "id:8": "IC2:itemFluidCell",
+          "tag:10": {
+            "Fluid:10": {
+              "Amount:3": 1000,
+              "FluidName:8": "steam"
+            }
+          }
         }
       },
-      "taskID:8": "bq_standard:fluid"
+      "taskID:8": "bq_standard:retrieval"
     },
     "1:10": {
       "autoConsume:1": 0,
@@ -92,13 +102,23 @@
       "groupDetect:1": 0,
       "ignoreNBT:1": 0,
       "index:3": 1,
-      "requiredFluids:9": {
+      "partialMatch:1": 1,
+      "requireOnlyOneItem:1": 0,
+      "requiredItems:9": {
         "0:10": {
-          "Amount:3": 1000,
-          "FluidName:8": "ic2superheatedsteam"
+          "Count:3": 1,
+          "Damage:2": 0,
+          "OreDict:8": "",
+          "id:8": "IC2:itemFluidCell",
+          "tag:10": {
+            "Fluid:10": {
+              "Amount:3": 1000,
+              "FluidName:8": "ic2superheatedsteam"
+            }
+          }
         }
       },
-      "taskID:8": "bq_standard:fluid"
+      "taskID:8": "bq_standard:retrieval"
     },
     "2:10": {
       "autoConsume:1": 0,
@@ -106,13 +126,23 @@
       "groupDetect:1": 0,
       "ignoreNBT:1": 0,
       "index:3": 2,
-      "requiredFluids:9": {
+      "partialMatch:1": 1,
+      "requireOnlyOneItem:1": 0,
+      "requiredItems:9": {
         "0:10": {
-          "Amount:3": 1000,
-          "FluidName:8": "supercriticalsteam"
+          "Count:3": 1,
+          "Damage:2": 0,
+          "OreDict:8": "",
+          "id:8": "IC2:itemFluidCell",
+          "tag:10": {
+            "Fluid:10": {
+              "Amount:3": 1000,
+              "FluidName:8": "supercriticalsteam"
+            }
+          }
         }
       },
-      "taskID:8": "bq_standard:fluid"
+      "taskID:8": "bq_standard:retrieval"
     },
     "3:10": {
       "autoConsume:1": 0,
@@ -120,13 +150,23 @@
       "groupDetect:1": 0,
       "ignoreNBT:1": 0,
       "index:3": 3,
-      "requiredFluids:9": {
+      "partialMatch:1": 1,
+      "requireOnlyOneItem:1": 0,
+      "requiredItems:9": {
         "0:10": {
-          "Amount:3": 1000,
-          "FluidName:8": "densesteam"
+          "Count:3": 1,
+          "Damage:2": 0,
+          "OreDict:8": "",
+          "id:8": "IC2:itemFluidCell",
+          "tag:10": {
+            "Fluid:10": {
+              "Amount:3": 1000,
+              "FluidName:8": "densesteam"
+            }
+          }
         }
       },
-      "taskID:8": "bq_standard:fluid"
+      "taskID:8": "bq_standard:retrieval"
     },
     "4:10": {
       "autoConsume:1": 0,
@@ -134,13 +174,23 @@
       "groupDetect:1": 0,
       "ignoreNBT:1": 0,
       "index:3": 4,
-      "requiredFluids:9": {
+      "partialMatch:1": 1,
+      "requireOnlyOneItem:1": 0,
+      "requiredItems:9": {
         "0:10": {
-          "Amount:3": 1000,
-          "FluidName:8": "densesuperheatedsteam"
+          "Count:3": 1,
+          "Damage:2": 0,
+          "OreDict:8": "",
+          "id:8": "IC2:itemFluidCell",
+          "tag:10": {
+            "Fluid:10": {
+              "Amount:3": 1000,
+              "FluidName:8": "densesuperheatedsteam"
+            }
+          }
         }
       },
-      "taskID:8": "bq_standard:fluid"
+      "taskID:8": "bq_standard:retrieval"
     },
     "5:10": {
       "autoConsume:1": 0,
@@ -148,13 +198,23 @@
       "groupDetect:1": 0,
       "ignoreNBT:1": 0,
       "index:3": 5,
-      "requiredFluids:9": {
+      "partialMatch:1": 1,
+      "requireOnlyOneItem:1": 0,
+      "requiredItems:9": {
         "0:10": {
-          "Amount:3": 1000,
-          "FluidName:8": "densesupercriticalsteam"
+          "Count:3": 1,
+          "Damage:2": 0,
+          "OreDict:8": "",
+          "id:8": "IC2:itemFluidCell",
+          "tag:10": {
+            "Fluid:10": {
+              "Amount:3": 1000,
+              "FluidName:8": "densesupercriticalsteam"
+            }
+          }
         }
       },
-      "taskID:8": "bq_standard:fluid"
+      "taskID:8": "bq_standard:retrieval"
     }
   }
 }

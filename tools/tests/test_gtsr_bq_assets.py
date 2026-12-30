@@ -77,10 +77,11 @@ class ReviewedPackTests(unittest.TestCase):
                 for task in tasks.values():
                     kind = task["taskID:8"]
                     self.assertEqual(seq in guides, kind == "bq_standard:checkbox", seq)
-                    if kind in ("bq_standard:fluid", "bq_standard:retrieval"):
+                    self.assertNotEqual("bq_standard:fluid", kind, seq)
+                    self.assertNotIn("requiredFluids:9", task, seq)
+                    if kind == "bq_standard:retrieval":
                         self.assertEqual((0, 0), (task["consume:1"], task["autoConsume:1"]), seq)
-                        key = "requiredFluids:9" if kind == "bq_standard:fluid" else "requiredItems:9"
-                        self.assertTrue(task[key], seq)
+                        self.assertTrue(task["requiredItems:9"], seq)
                 rewards = quest["rewards:9"]
                 self.assertEqual(seq not in unpaid, bool(rewards), seq)
                 self.assertEqual(list(range(len(rewards))), sorted(r["index:3"] for r in rewards.values()))
@@ -225,7 +226,7 @@ class ReviewedPackTests(unittest.TestCase):
         for seq in (21, 27, 29, 37, 45, 46, 51, 58, 59, 62, 64, 65):
             expected = [("bq_standard:retrieval", 1)]
             if seq == 58:
-                expected.append(("bq_standard:fluid", 2))
+                expected.append(("bq_standard:retrieval", 2))
             tasks = self.quest(seq)["tasks:9"]
             self.assertEqual(expected, [(t["taskID:8"], t["index:3"]) for t in tasks.values()], seq)
 
@@ -238,16 +239,40 @@ class ReviewedPackTests(unittest.TestCase):
             self.assertEqual(("gregtech:gt.blockmachines", meta, 1), self.single_target(seq))
             parent, = self.quest(follow_up)["preRequisites:9"].values()
             self.assertEqual((adapter.LINE_HIGH, seq), (parent["questIDHigh:4"], parent["questIDLow:4"]))
-        steam = self.quest(63)
-        self.assertEqual("OR", steam["properties:10"]["betterquesting:10"]["taskLogic:8"])
-        grades = []
-        for task in steam["tasks:9"].values():
-            self.assertEqual("bq_standard:fluid", task["taskID:8"])
-            fluid, = task["requiredFluids:9"].values()
-            self.assertEqual(1000, fluid["Amount:3"])
-            grades.append(fluid["FluidName:8"])
-        self.assertCountEqual(["densesteam", "densesuperheatedsteam", "densesupercriticalsteam"], grades)
         self.assertEqual(("gtsr:CriticalSteamEntangledSingularity", 0, 1), self.single_target(64))
+
+    def test_cell_targets_preserve_legacy_fluid_order_volume_and_progress_slots(self):
+        dense = ["densesteam", "densesuperheatedsteam", "densesupercriticalsteam"]
+        targets = {
+            13: ["ic2distilledwater"], 14: ["ic2superheatedsteam"], 28: ["air"], 30: ["lava"],
+            32: ["ic2superheatedsteam", "air"], 58: ["ic2superheatedsteam"], 63: dense,
+            96: ["combustionpromotor"], 98: ["plasma.helium"], 402: ["ic2distilledwater"],
+            403: ["gtsr_industrial_dry_hydrogen"], 404: ["gtsr_industrial_msr_lif_nakf_blend"],
+            428: ["steam", "ic2superheatedsteam", "supercriticalsteam"] + dense,
+            477: ["supercoolant", "cryotheum", "temporalfluid"],
+        }
+        for seq, names in targets.items():
+            quest = self.quest(seq)
+            alternatives = seq in (63, 428, 477)
+            self.assertEqual("OR" if alternatives else "AND",
+                             quest["properties:10"]["betterquesting:10"]["taskLogic:8"], seq)
+            tasks = list(quest["tasks:9"].values())
+            if seq == 58:
+                self.assertEqual("gtsr:SteamEntangledSingularity",
+                                 tasks.pop(0)["requiredItems:9"]["0:10"]["id:8"])
+            expected = [[name] for name in names] if alternatives else [names]
+            self.assertEqual(len(expected), len(tasks), seq)
+            for index, (task, group) in enumerate(zip(tasks, expected), start=2 if seq == 58 else 0):
+                self.assertEqual(("bq_standard:retrieval", index, 0, 1, 0),
+                                 (task["taskID:8"], task["index:3"], task["ignoreNBT:1"],
+                                  task["partialMatch:1"], task["requireOnlyOneItem:1"]), seq)
+                items = task["requiredItems:9"]
+                self.assertEqual(len(group), len(items), seq)
+                for i, name in enumerate(group):
+                    self.assertEqual({"id:8": "IC2:itemFluidCell", "Damage:2": 0, "OreDict:8": "",
+                                      "Count:3": 4 if seq == 30 else 1,
+                                      "tag:10": {"Fluid:10": {"Amount:3": 1000, "FluidName:8": name}}},
+                                     items[f"{i}:10"], seq)
 
     def test_ruins_witnesses_and_spawners(self):
         self.assertEqual([70], [p["questIDLow:4"] for p in self.quest(702)["preRequisites:9"].values()])

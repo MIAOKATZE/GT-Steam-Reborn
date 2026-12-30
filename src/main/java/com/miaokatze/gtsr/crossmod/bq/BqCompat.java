@@ -3,14 +3,12 @@
 
 package com.miaokatze.gtsr.crossmod.bq;
 
-import java.util.UUID;
-
 import com.miaokatze.gtsr.main.GTSteamReborn;
 
 /**
  * BetterQuesting 可选集成探测类（任务注入）。
  * <p>
- * BQ 缺席时也必须能加载。实际 BQ 类型只在注入器和可选客户端集成中使用。
+ * BQ 缺席时也必须能加载。实际 BQ 类型只在注入器中使用。
  */
 public final class BqCompat {
 
@@ -20,14 +18,6 @@ public final class BqCompat {
     private static boolean bqLoaded = false;
 
     private BqCompat() {}
-
-    public static boolean showCellIcons(UUID quest, boolean consume, boolean autoConsume) {
-        return quest != null && quest.getMostSignificantBits() == MANAGED_QUEST_HIGH && !consume && !autoConsume;
-    }
-
-    static int fullCells(int amount) {
-        return amount > 0 && amount % 1000 == 0 ? amount / 1000 : 0;
-    }
 
     /**
      * preInit 探测 BQ 是否存在。

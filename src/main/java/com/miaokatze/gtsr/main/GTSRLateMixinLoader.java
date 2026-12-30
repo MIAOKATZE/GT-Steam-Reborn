@@ -7,8 +7,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-import org.spongepowered.asm.mixin.MixinEnvironment;
-
 import com.gtnewhorizon.gtnhmixins.ILateMixinLoader;
 import com.gtnewhorizon.gtnhmixins.LateMixin;
 
@@ -31,8 +29,6 @@ public final class GTSRLateMixinLoader implements ILateMixinLoader {
             mixins.add("Ic2RuinsReactorMixin");
         }
         if (loadedMods.contains("Avaritia")) mixins.add("InfinitySwordEncounterMixin");
-        if (loadedMods.contains("betterquesting") && MixinEnvironment.getCurrentEnvironment()
-            .getSide() == MixinEnvironment.Side.CLIENT) mixins.add("BqFluidTaskMixin");
         return mixins;
     }
 }

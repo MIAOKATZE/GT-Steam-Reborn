@@ -303,6 +303,7 @@ public final class BqInjectionSafetyRegression {
 
         checkNativeParserFamilies();
         replacementRetrievalProgress();
+        cellProgressRegression();
         migrationPersistence(null);
         for (String family : new String[] { "checkbox", "retrieval", "crafting", "location" }) migrationPersistence(family);
 
@@ -396,7 +397,7 @@ public final class BqInjectionSafetyRegression {
         reset();
         var world = BQ_Settings.curWorldDir.toPath();
         Path stampFile = world.resolve("gtsr-injected.json");
-        String previousStamp = "{\"version\":\"test-new\",\"definitionRevision\":12,\"metaIdOffset\":37}";
+        String previousStamp = "{\"version\":\"test-new\",\"definitionRevision\":13,\"metaIdOffset\":37}";
         Files.writeString(stampFile, previousStamp);
         line.setProperty(NativeProps.NAME, "old chapter");
         line.setProperty(NativeProps.DESC, "old description");
@@ -466,7 +467,7 @@ public final class BqInjectionSafetyRegression {
         BqQuestInjector.verifyDefinitionCommit();
         JsonObject published = new JsonParser().parse(Files.readString(stampFile)).getAsJsonObject();
         check("exact native database readback publishes version, definition revision and controller offset",
-            published.get("definitionRevision").getAsInt() == 13 && "test-new".equals(published.get("version").getAsString())
+            published.get("definitionRevision").getAsInt() == 14 && "test-new".equals(published.get("version").getAsString())
                 && published.get("metaIdOffset").getAsInt() == 37);
         Files.delete(stampFile);
         BqQuestInjector.verifyDefinitionCommit();
@@ -560,6 +561,140 @@ public final class BqInjectionSafetyRegression {
                     && detected.getUsersProgress(partialPlayer)[0] == 0 && !current.isComplete(partialPlayer));
             check("replacing target preserves completion and claim on reload=" + reload,
                 current.isComplete(PLAYER) && claimed(current));
+        }
+    }
+
+    private static final UUID PARTIAL = new UUID(123, 789);
+
+    /** Real BQ envelopes with stand-in item stacks. Only the game test boots the GT fluid registry. */
+    private static NBTTagCompound cells(UUID questId, int index, int... counts) {
+        QuestInstance quest = new QuestInstance();
+        var task = new bq_standard.tasks.TaskRetrieval();
+        for (int count : counts) task.requiredItems.add(new betterquesting.api.utils.BigItemStack(net.minecraft.init.Items.apple, count));
+        quest.getTasks().add(index, task);
+        NBTTagCompound definition = quest.writeToNBT(new NBTTagCompound());
+        definition.getTagList("tasks", 10).getCompoundTagAt(0).setBoolean("gtsrCellDetection", true);
+        NBTConverter.UuidValueType.QUEST.writeId(questId, definition);
+        return definition;
+    }
+
+    private static QuestInstance withFluid(int index, int... amounts) {
+        QuestInstance old = new QuestInstance();
+        old.setComplete(PLAYER, 123);
+        old.setClaimed(PLAYER, 124);
+        var task = new bq_standard.tasks.TaskFluid();
+        task.consume = false;
+        for (int ignored : amounts) task.requiredFluids.add(null); // BQ sizes its native progress array from this list.
+        old.getTasks().add(index, task);
+        task.setComplete(PLAYER);
+        NBTTagCompound user = new NBTTagCompound();
+        user.setString("uuid", PARTIAL.toString());
+        user.setIntArray("data", amounts);
+        NBTTagList users = new NBTTagList();
+        users.appendTag(user);
+        NBTTagCompound progress = new NBTTagCompound();
+        progress.setTag("userProgress", users);
+        task.readProgressFromNBT(progress, true);
+        return old;
+    }
+
+    private static int[] counts(QuestInstance quest, int index) {
+        return ((bq_standard.tasks.TaskRetrieval) quest.getTasks().getValue(index)).getUsersProgress(PARTIAL);
+    }
+
+    private static void cellProgressRegression() throws Exception {
+        reset();
+        UUID lava = new UUID(HIGH, 30);
+        NBTTagCompound definition = cells(lava, 0, 4);
+        for (int amount : new int[] { -1, 0, 999, 1000, 2500, 3999, 4000, Integer.MAX_VALUE }) {
+            QuestInstance quest = withFluid(0, amount);
+            var old = (bq_standard.tasks.TaskFluid) quest.getTasks().getValue(0);
+            BqQuestInjector.refreshDefinition(quest, definition);
+            BqQuestInjector.refreshDefinition(quest, definition);
+            check("cell migration floors once and caps " + amount, counts(quest, 0)[0] == Math.max(0, Math.min(4, amount / 1000))
+                && old.getUsersProgress(PARTIAL)[0] == amount && !quest.isComplete(PARTIAL)
+                && quest.getTasks().getValue(0).isComplete(PLAYER) && claimed(quest));
+        }
+        QuestInstance pair = withFluid(0, 999, 1000);
+        BqQuestInjector.refreshDefinition(pair, cells(new UUID(HIGH, 32), 0, 1, 1));
+        check("cell migration keeps two fluid counters independent", Arrays.equals(counts(pair, 0), new int[] {0, 1}));
+        for (UUID id : List.of(new UUID(HIGH, 4), new UUID(123, 30), new UUID(HIGH, 30 + (1L << 32)))) {
+            QuestInstance quest = withFluid(0, 4000);
+            BqQuestInjector.refreshDefinition(quest, cells(id, 0, 4));
+            check("cell migration rejects unrelated identity " + id, counts(quest, 0)[0] == 0);
+        }
+        QuestInstance moved = withFluid(0, 1000);
+        BqQuestInjector.refreshDefinition(moved, cells(new UUID(HIGH, 58), 2, 1));
+        check("cell migration rejects a different task index", counts(moved, 2)[0] == 0);
+        for (int low : new int[] { 13, 14, 28, 30, 32, 58, 63, 96, 98, 402, 403, 404, 428, 477 }) {
+            int first = low == 58 ? 2 : 0;
+            int slots = low == 428 ? 6 : low == 63 || low == 477 ? 3 : 1;
+            for (int index = first; index < first + slots; index++) {
+                QuestInstance quest = withFluid(index, 1000);
+                BqQuestInjector.refreshDefinition(quest, cells(new UUID(HIGH, low), index, 1));
+                check("cell migration carries original slot " + low + "/" + index,
+                    counts(quest, index)[0] == 1 && quest.getTasks().getValue(index).isComplete(PLAYER));
+            }
+        }
+        for (String format : List.of("aggregate", "typed", "named", "compact", "mixed")) {
+            reset();
+            QuestDatabase.INSTANCE.clear();
+            QuestDatabase.INSTANCE.put(lava, withFluid(0, 2999));
+            QuestDatabase.INSTANCE.put(QUEST, withFluid(0, 999));
+            UUID untouched = new UUID(HIGH, 13);
+            QuestDatabase.INSTANCE.put(untouched, withFluid(0, 1000));
+            var handler = nativeHandler();
+            if (format.equals("mixed") || format.equals("compact")) {
+                for (UUID player : List.of(PLAYER, PARTIAL)) handler.savePlayerProgress(player).get();
+                // Older aggregate data must not win over newer compact counters.
+                QuestDatabase.INSTANCE.put(lava, withFluid(0, 1000));
+            }
+            NBTTagCompound root = new NBTTagCompound();
+            root.setTag("questProgress", QuestDatabase.INSTANCE.writeProgressToNBT(new NBTTagList(), null));
+            if (format.equals("typed")) writeProgressFile("QuestProgress/" + PLAYER + ".json", root);
+            else if (format.equals("named")) writeProgressFile("QuestProgress/legacy.json", root);
+            else if (!format.equals("compact")) writeProgressFile("QuestProgress.json", root);
+            QuestDatabase.INSTANCE.clear();
+            handler = nativeHandler();
+            handler.ensurePlayerProgressLoaded(PARTIAL);
+            handler.ensurePlayerProgressLoaded(PLAYER);
+            QuestInstance resetByAdmin = new QuestInstance();
+            QuestDatabase.INSTANCE.put(untouched, resetByAdmin);
+            QuestInstance rebuilt = new BqQuestInjector.CellProgressQuest(definition);
+            rebuilt.readFromNBT(definition);
+            QuestDatabase.INSTANCE.put(lava, rebuilt);
+            QuestInstance other = new QuestInstance();
+            QuestDatabase.INSTANCE.put(QUEST, other);
+            BqQuestInjector.restoreProgress(Set.of(lava, QUEST));
+            check("cell migration recovers rebuilt quest " + format, counts(rebuilt, 0)[0] == 2
+                && !rebuilt.isComplete(PARTIAL) && rebuilt.getTasks().getValue(0).isComplete(PLAYER) && claimed(rebuilt));
+            check("cell migration recovers other missing quests " + format, claimed(other));
+            check("cell migration never replays a retained quest " + format, !resetByAdmin.isComplete(PLAYER));
+            var save = handler.getClass().getDeclaredMethod("saveProgress");
+            save.setAccessible(true);
+            for (Object f : (List<?>) save.invoke(handler)) ((java.util.concurrent.Future<?>) f).get();
+            QuestDatabase.INSTANCE.clear();
+            QuestInstance next = new QuestInstance();
+            next.readFromNBT(definition);
+            QuestDatabase.INSTANCE.put(lava, next);
+            handler = nativeHandler();
+            handler.ensurePlayerProgressLoaded(PARTIAL);
+            handler.ensurePlayerProgressLoaded(PLAYER);
+            check("cell migration persists offline task and claim " + format, counts(next, 0)[0] == 2
+                && !next.isComplete(PARTIAL) && next.getTasks().getValue(0).isComplete(PLAYER) && claimed(next));
+        }
+        reset();
+        nativeHandler().ensurePlayerProgressLoaded(PLAYER);
+        for (String bad : List.of("questIDLow:3", "questIDLow:4", "questIDLow")) {
+            JsonObject malformed = NBTConverter.NBTtoJSON_Compound(savedProgress(lava, true), new JsonObject(), true);
+            JsonObject entry = malformed.getAsJsonObject("questProgress:9").getAsJsonObject("0:10");
+            entry.remove("questIDLow:4");
+            entry.addProperty(bad, bad.equals("questIDLow:4") ? 30.1 : 30);
+            writeWorld("QuestProgress/" + PLAYER + ".json", malformed);
+            QuestInstance empty = new QuestInstance();
+            QuestDatabase.INSTANCE.put(lava, empty);
+            BqQuestInjector.restoreProgress(Set.of(lava));
+            check("cell migration rejects malformed typed identity " + bad, !empty.isComplete(PLAYER));
         }
     }
 
