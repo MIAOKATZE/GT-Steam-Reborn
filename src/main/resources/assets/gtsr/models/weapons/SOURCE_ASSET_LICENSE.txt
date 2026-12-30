@@ -3,6 +3,6 @@ GT-Steam-Reborn weapon artwork
 Current LM12, T20, QLZ04, Project 1017 (singularity) and Project 1225 (containment) bodies, including OBJ, weaponmesh and associated textures: original GT-Steam-Reborn artwork.
 Original port, other weapon models and retained supporting assets: MIAOKATZE, GT-Outpost, https://github.com/MIAOKATZE/GT-Outpost
 Current grant from GT-Steam-Reborn v2.1.37: CC BY-NC-ND 4.0.
-This covers the author-owned weapon OBJ models, their compiled weaponmesh representations, and associated project weapon artwork designated in LICENSES/asset-scope.json.
-See ASSET-LICENSE.md, NOTICE.md and LICENSES/CC-BY-NC-ND-4.0.txt at the distribution root.
+This covers the author-owned weapon OBJ models, their compiled weaponmesh representations, and associated project weapon artwork designated in legal/asset-scope.json.
+See legal/asset-notice.md, NOTICE.md and LICENSE-CC-BY-NC-ND.txt at the distribution root.
 This is not a license for Java rendering or effect code. Valid historical grants are not withdrawn.

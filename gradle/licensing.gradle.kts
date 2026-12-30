@@ -1,37 +1,52 @@
+import java.util.zip.ZipFile
+
+import org.gradle.api.tasks.bundling.AbstractArchiveTask
 import org.gradle.api.tasks.bundling.Jar
 
 val legalFiles = listOf(
-    "LICENSE", "AGPL-ADDITIONAL-TERMS.md", "AGPL-ADDITIONAL-TERMS.zh-CN.md",
-    "ASSET-LICENSE.md", "ASSET-LICENSE.zh-CN.md", "NOTICE.md", "NOTICE.zh-CN.md"
+    "LICENSE", "LICENSE-CC-BY-NC-ND.txt",
+    "AGPL-ADDITIONAL-TERMS.md", "AGPL-ADDITIONAL-TERMS.zh-CN.md", "NOTICE.md", "NOTICE.zh-CN.md",
+    "legal/asset-notice.md", "legal/asset-notice.zh-CN.md", "legal/asset-scope.json"
+)
+val resourceNotices = listOf(
+    "assets/gtsr/textures/COPYRIGHT.txt",
+    "assets/gtsr/critical/COPYRIGHT.txt",
+    "assets/gtsr/liminal/COPYRIGHT.txt",
+    "assets/gtsr/remaster/COPYRIGHT.txt",
+    "assets/gtsr/workeffects/COPYRIGHT.txt",
+    "assets/gtsr/machinevisual/COPYRIGHT.txt",
+    "assets/gtsr/structures/COPYRIGHT.txt",
+    "assets/gtsr/models/weapons/SOURCE_ASSET_LICENSE.txt",
+    "assets/gtsr/models/weapons/SOURCE_LICENSE.txt",
+    "assets/gtsr/models/weapons/SOURCE_PORTS.md",
+    "assets/gtsr/sounds/CREDITS.txt"
 )
 
 tasks.withType<Jar>().configureEach {
-    from(rootProject.projectDir) {
-        include(legalFiles)
-        include("LICENSES/**")
-    }
+    from(rootProject.projectDir) { include(legalFiles) }
 }
 
-val ordinaryJar = tasks.named<Jar>("jar")
+// RFG's jar task builds the dev JAR. reobfJar produces the ordinary JAR.
 val verifyLicenseBundle = tasks.register("verifyLicenseBundle") {
     group = "verification"
-    description = "Verify exact project license bytes and asset designations in the ordinary JAR."
-    val root = rootProject.projectDir
-    val licenses = files(legalFiles.map { root.resolve(it) }, rootProject.fileTree("LICENSES"))
-    val jarFile = ordinaryJar.flatMap { it.archiveFile }
-    inputs.files(licenses)
-    inputs.dir(root.resolve("LICENSES"))
-    inputs.file(jarFile)
+    description = "Verify licenses and resource notices in ordinary, dev and sources JARs."
+    val root = rootProject.layout.projectDirectory
+    val expected = legalFiles.associateWith { root.file(it).asFile } +
+        resourceNotices.associateWith { root.file("src/main/resources/$it").asFile }
+    val packaged = listOf("jar", "reobfJar", "sourcesJar").associateWith { name ->
+        tasks.named<AbstractArchiveTask>(name).flatMap { it.archiveFile }
+    }
+    inputs.files(expected.values).withPropertyName("projectLicenses")
+    packaged.forEach { (name, file) -> inputs.file(file).withPropertyName(name) }
     doLast {
-        java.util.zip.ZipFile(jarFile.get().asFile).use { archive ->
-            licenses.files.sortedBy { it.path }.forEach { source ->
-                check(source.isFile) { "Missing license source: $source" }
-                val name = source.relativeTo(root).invariantSeparatorsPath
-                val entry = archive.getEntry(name) ?: error("Missing packaged license: $name")
-                val actual = archive.getInputStream(entry).use { it.readBytes() }
-                check(actual.contentEquals(source.readBytes())) { "Stale packaged license: $name" }
-                check(archive.entries().asSequence().count { it.name == name } == 1) {
-                    "Duplicate packaged license: $name"
+        packaged.forEach { (taskName, file) ->
+            ZipFile(file.get().asFile).use { archive ->
+                val counts = archive.entries().asSequence().groupingBy { it.name }.eachCount()
+                expected.forEach { (name, source) ->
+                    check(source.isFile && source.length() > 0) { "Missing or empty license input: $name" }
+                    check(counts[name] == 1) { "$taskName missing or duplicate file: $name" }
+                    val actual = archive.getInputStream(archive.getEntry(name)).use { it.readBytes() }
+                    check(actual.contentEquals(source.readBytes())) { "$taskName stale file: $name" }
                 }
             }
         }

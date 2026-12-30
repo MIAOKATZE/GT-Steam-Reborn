@@ -30,7 +30,7 @@ class ModelPackContracts(unittest.TestCase):
 
     def test_published_artwork(self):
         active = set((RESOURCES / "assets/gtsr/liminal/active-models.txt").read_text().split())
-        rules = json.loads((ROOT / "LICENSES/asset-scope.json").read_bytes())["rules"]
+        rules = json.loads((ROOT / "legal/asset-scope.json").read_bytes())["rules"]
         expected = set()
         for source in MODELS.rglob("*"):
             if not source.is_file():

@@ -1,0 +1,7 @@
+GT-Steam-Reborn | Copyright (c) MIAOKATZE and the respective creators.
+CC BY-NC-ND 4.0 covers only the designated original effect artwork.
+Functional data, game logic and upstream textures are excluded.
+Earlier grants and third-party rights remain in effect.
+See NOTICE.md, legal/asset-scope.json and LICENSE-CC-BY-NC-ND.txt at the root.
+https://github.com/MIAOKATZE/GT-Steam-Reborn
+https://creativecommons.org/licenses/by-nc-nd/4.0/

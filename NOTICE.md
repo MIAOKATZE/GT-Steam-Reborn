@@ -6,14 +6,14 @@
 - Author/publisher: **MIAOKATZE**, subject to the actual authorship and upstream records.
 - Canonical source: https://github.com/MIAOKATZE/GT-Steam-Reborn
 - This licensing arrangement is adopted from **v2.1.37**. No earlier effective grant is withdrawn.
-- Exact resource designations: [LICENSES/asset-scope.json](LICENSES/asset-scope.json). Later matching rules override earlier rules.
+- Exact resource designations: [legal/asset-scope.json](legal/asset-scope.json). Later matching rules override earlier rules.
 - Code and otherwise undesignated functional project material: AGPL-3.0-only; code additionally points to AGPL-ADDITIONAL-TERMS.md. Standard licenses and third-party notices retain their own terms.
 
 | Resource path | License | Scope / notice |
 | --- | --- | --- |
-| `assets/gtsr/textures/**` | CC-BY-NC-ND-4.0 | independent project artwork |
+| `assets/gtsr/textures/**/*.png` | CC-BY-NC-ND-4.0 | independent project artwork |
 | `assets/gtsr/sounds/**/*.ogg` | CC-BY-NC-ND-4.0 | project sound-effect and music production |
-| `assets/gtsr/models/weapons/*.obj` | CC-BY-NC-ND-4.0 | GT-Outpost weapon artwork and original GT-Steam-Reborn models for Projects 1017 (singularity.obj) and 1225 (containment.obj) |
+| `assets/gtsr/models/weapons/*.obj` | CC-BY-NC-ND-4.0 | original GTSR weapon bodies and heat meshes, plus GT-Outpost projectile and casing artwork |
 | `assets/gtsr/models/weapons/*.weaponmesh` | CC-BY-NC-ND-4.0 | compiled representation of the same weapon artwork |
 | `assets/gtsr/liminal/**/*.obj` | CC-BY-NC-ND-4.0 | creature and encounter artwork |
 | `assets/gtsr/liminal/**/*.mtl` | CC-BY-NC-ND-4.0 | artistic model material definitions |
@@ -27,6 +27,10 @@
 | `assets/gtsr/liminal/**/models/rig_animation.json` | CC-BY-NC-ND-4.0 | independent authored creature animation data |
 | `assets/gtsr/machinevisual/motions.json` | CC-BY-NC-ND-4.0 | independent authored machine animation motion data |
 | `assets/gtsr/structures/**/*.json` | CC-BY-NC-ND-4.0 | independent artistic structure layout; unprotectable facts and program logic are excluded |
+| `assets/gtsr/machinevisual/reviewed/rotor-*.bin.gz` | CC-BY-NC-ND-4.0 | original artistic rotor geometry only |
+| `assets/gtsr/structures/reviewed/*.json.gz` | CC-BY-NC-ND-4.0 | original artistic layout only |
+
+The rotor and compressed structure designations cover only original artistic contributions in distributions carrying this notice. Functional data, block IDs and upstream textures remain outside this grant. The source archive uses the same model paths as the runtime JAR relative to the model root. See assets/gtsr/models/weapons/SOURCE_PORTS.md for GT-Outpost credits, including the retained heat ramp.
 
 GT-Outpost weapon models are the same author's assets. Their designation in this version is CC BY-NC-ND 4.0; historical effective grants are not withdrawn.
 
@@ -34,13 +38,12 @@ CC0 source recordings identified in assets/gtsr/sounds/CREDITS.txt remain CC0. T
 
 The NC-ND designation covers protectable artistic expression, not program code, functional configuration, block identifiers, unprotectable facts, or an independent replacement implementation.
 
-
 The adapted Java effect code in `src/main/java/com/miaokatze/gtsr/client/weapons/outpost/` retains its recorded AGPL-3.0-or-later grant; this code exception does not change the CC BY-NC-ND designation of independent weapon artwork.
 
 ## 1. Licensing Structure
 
 1. Project code that the rights holders are authorized to license under this scheme is licensed under the GNU Affero General Public License, version 3 (AGPL-3.0-only), with the reasonable additional terms in AGPL-ADDITIONAL-TERMS.md. Preserve the standard AGPLv3 text unchanged.
-2. Independent artwork, models, animation, artistic interface elements, icons, sound effects, and music expressly designated as covered assets are licensed under CC BY-NC-ND 4.0. See ASSET-LICENSE.md and the official CC legal code.
+2. Independent artwork, models, animation, artistic interface elements, icons, sound effects, and music expressly designated as covered assets are licensed under CC BY-NC-ND 4.0. See the [asset notice](legal/asset-notice.md) and [CC legal code](LICENSE-CC-BY-NC-ND.txt).
 3. Third-party material remains under its applicable licenses. This scheme does not relicense another rights holder's material or change the licenses of external dependencies or Minecraft.
 4. Material not expressly included in a new grant, and previous versions, retain their effective existing permissions. A suffix, directory location, or Git author name does not by itself establish ownership.
 

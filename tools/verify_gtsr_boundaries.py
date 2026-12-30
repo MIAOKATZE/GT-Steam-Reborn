@@ -14,15 +14,24 @@ import zipfile
 
 REQUIRED_LEGAL_FILES = (
     "LICENSE",
+    "LICENSE-CC-BY-NC-ND.txt",
     "AGPL-ADDITIONAL-TERMS.md",
     "AGPL-ADDITIONAL-TERMS.zh-CN.md",
-    "ASSET-LICENSE.md",
-    "ASSET-LICENSE.zh-CN.md",
     "NOTICE.md",
     "NOTICE.zh-CN.md",
-    "LICENSES/CC-BY-NC-ND-4.0.txt",
+    "legal/asset-notice.md",
+    "legal/asset-notice.zh-CN.md",
+    "legal/asset-scope.json",
+    "src/main/resources/assets/gtsr/textures/COPYRIGHT.txt",
+    "src/main/resources/assets/gtsr/critical/COPYRIGHT.txt",
+    "src/main/resources/assets/gtsr/liminal/COPYRIGHT.txt",
+    "src/main/resources/assets/gtsr/remaster/COPYRIGHT.txt",
+    "src/main/resources/assets/gtsr/workeffects/COPYRIGHT.txt",
+    "src/main/resources/assets/gtsr/machinevisual/COPYRIGHT.txt",
+    "src/main/resources/assets/gtsr/structures/COPYRIGHT.txt",
     "src/main/resources/assets/gtsr/models/weapons/SOURCE_ASSET_LICENSE.txt",
     "src/main/resources/assets/gtsr/models/weapons/SOURCE_LICENSE.txt",
+    "src/main/resources/assets/gtsr/models/weapons/SOURCE_PORTS.md",
     "src/main/resources/assets/gtsr/sounds/CREDITS.txt",
 )
 
