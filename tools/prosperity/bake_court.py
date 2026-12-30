@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: LicenseRef-MIAOKATZE-BSD-3-Clause-Additional-Terms
 """Rebuild only DO-01 corner AO. Its three independently rotating rings keep their acae5115 UVs."""
 import argparse
 import hashlib

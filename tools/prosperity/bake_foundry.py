@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: LicenseRef-MIAOKATZE-BSD-3-Clause-Additional-Terms
 """Rebuild DC-02's pressed and heat-tempered steel. Follow --write with MiaoModel updateModelPack."""
 import argparse
 

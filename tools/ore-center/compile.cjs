@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-MIAOKATZE-BSD-3-Clause-Additional-Terms
 // Compile the checked-in preview sources to compact, registry-name keyed sparse block lists.
 const fs = require('node:fs');
 const path = require('node:path');

@@ -5,8 +5,8 @@
   "effectiveFrom": "v2.1.37",
   "canonicalSource": "https://github.com/MIAOKATZE/GT-Steam-Reborn",
   "rightsHolder": "MIAOKATZE; other applicable rights holders retain their existing notices",
-  "defaultLicense": "AGPL-3.0-only",
-  "codeAdditionalTerms": "AGPL-ADDITIONAL-TERMS.md",
+  "defaultLicense": "LicenseRef-MIAOKATZE-BSD-3-Clause-Additional-Terms",
+  "codeAdditionalTerms": "LICENSE",
   "ruleOrder": "last matching rule wins; paths are relative to src/main/resources or the JAR root; ** also matches zero directories",
   "rules": [
     {
@@ -106,12 +106,5 @@
     "The NC-ND designation covers protectable artistic expression, not program code, functional configuration, block identifiers, unprotectable facts, or an independent replacement implementation."
   ],
   "existingGrants": "No valid existing grant is revoked or narrowed. Existing third-party terms and statutory rights remain applicable.",
-  "codeExceptions": [
-    {
-      "sourcePattern": "src/main/java/com/miaokatze/gtsr/client/weapons/outpost/**",
-      "runtimePattern": "com/miaokatze/gtsr/client/weapons/outpost/**",
-      "license": "AGPL-3.0-or-later",
-      "reason": "Preserve the broader grant recorded for adapted GT-Outpost effect code; weapon artwork has a separate designation."
-    }
-  ]
+  "codeEffectiveFrom": "v2.3.10"
 }

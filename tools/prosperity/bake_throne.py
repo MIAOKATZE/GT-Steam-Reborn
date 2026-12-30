@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: LicenseRef-MIAOKATZE-BSD-3-Clause-Additional-Terms
 """Offline, reproducible ToolGT material bake for DC-10.
 
 python -B -X utf8 tools/prosperity/bake_throne.py [--write]

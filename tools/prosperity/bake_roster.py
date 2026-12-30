@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: LicenseRef-MIAOKATZE-BSD-3-Clause-Additional-Terms
 """Rebind the field rigs to their MiaoModel meshes. Finish runs belong to the OBJ, never the previous PNG."""
 import argparse
 

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-MIAOKATZE-BSD-3-Clause-Additional-Terms
 // Export ore rules and routed graphs; the native controller resolves recipes at runtime.
 const fs = require('node:fs'), vm = require('node:vm'), path = require('node:path');
 const root = process.cwd();

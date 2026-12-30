@@ -1,5 +1,5 @@
-# SPDX-License-Identifier: AGPL-3.0-only
-# Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.
+# SPDX-License-Identifier: LicenseRef-MIAOKATZE-BSD-3-Clause-Additional-Terms
+# See LICENSE in the project root for all seven terms.
 """Compile the production lookup against small native-API models; no Minecraft/performance claim."""
 import json
 import subprocess
