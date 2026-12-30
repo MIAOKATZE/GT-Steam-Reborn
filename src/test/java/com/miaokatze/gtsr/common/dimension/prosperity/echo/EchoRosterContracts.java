@@ -123,9 +123,6 @@ public final class EchoRosterContracts {
         }
         verifyBossHud(resources.resolve("assets/gtsr"));
         String sounds = text(resources.resolve("assets/gtsr/sounds.json"));
-        Set<String> inactive = lines(resources.resolve("assets/gtsr/sounds/inactive-sounds.txt"));
-        Set<String> expectedInactive = new HashSet<>();
-        expectedInactive.add("assets/gtsr/sounds/combat/king_throne_lift_1.ogg");
         check(!sounds.contains("\"creature.") && !sounds.contains("combat/creature_"), "Retired creature audio");
         for (String[] pair : retired) for (String event : Arrays.asList("attack", "death", "hurt", "idle")) {
             String key = "entity." + pair[0] + "." + event;
@@ -138,9 +135,7 @@ public final class EchoRosterContracts {
                 found.group(1)
                     .equals("gtsr:combat/entity_" + pair[1] + "_" + event),
                 "Sound event alias " + key);
-            expectedInactive.add("assets/gtsr/sounds/combat/entity_" + pair[0] + "_" + event + ".ogg");
         }
-        check(inactive.equals(expectedInactive), "Exact inactive OGG paths");
         Set<String> referenced = new HashSet<>();
         // Sound payloads may be shorthand strings or objects with a name field.
         Matcher names = Pattern.compile("\\\"((?:gtsr:)?(?:combat|music|weapons)/[^\\\"]+)\\\"")
@@ -160,7 +155,6 @@ public final class EchoRosterContracts {
                             .toString()
                             .replace('\\', '/')));
         }
-        bank.removeAll(inactive);
         check(referenced.equals(bank), "Active sound payload closure");
         for (String code : active) {
             if (code.startsWith("di-") || code.startsWith("dr-")) {
@@ -177,10 +171,8 @@ public final class EchoRosterContracts {
                 "Missing boss contact or awakening " + key);
         }
         for (String name : referenced) {
-            check(!inactive.contains(name), "No event consumes retired OGG " + name);
             check(Files.isRegularFile(resources.resolve(name)), "Referenced OGG exists " + name);
         }
-        for (String name : inactive) check(Files.isRegularFile(resources.resolve(name)), "Retired author OGG retained");
         System.out.println(
             "ECHO_ROSTER PASS checks=" + checks()
                 + " wireSlots=39 activeMinor=21 models=26 retiredEventAliases=56 sharedEvents=5 ogg="

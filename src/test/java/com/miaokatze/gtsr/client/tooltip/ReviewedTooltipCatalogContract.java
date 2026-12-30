@@ -196,7 +196,9 @@ public final class ReviewedTooltipCatalogContract {
         verifySteamUpdatePages("zh_CN");
         verifySteamUpdatePages("en_US");
         verifyFullEnglishCatalogParity(zhItems);
-        check(ids.contains("machine.SteamSingularityEntangler"), "Missing component page for entangler");
+        check(
+            ids.contains("machine.SteamSingularityEntangler") && ids.contains("machine.CriticalSingularityCompressor"),
+            "Missing entanglement machine component page");
         var stack = new net.minecraft.item.ItemStack(new net.minecraft.item.Item());
         check(
             GTSRReviewedState.binding(stack, null) == null && !stack.hasTagCompound(),
@@ -477,6 +479,12 @@ public final class ReviewedTooltipCatalogContract {
                 check(owner.equals(zhItem.getAsJsonObject("owner")), "en_US owner mismatch for " + id);
                 JsonObject tiers = item.getAsJsonObject("tiers");
                 JsonObject zhTiers = zhItem.getAsJsonObject("tiers");
+                if (id.equals("machine.SteamSingularityEntangler")
+                    || id.equals("machine.CriticalSingularityCompressor")) {
+                    check(owner.has("machine"), id + " must bind to a registered controller");
+                    verifyEntanglementTiers("zh_CN " + id, zhTiers);
+                    verifyEntanglementTiers("en_US " + id, tiers);
+                }
                 Set<String> enTierKeys = tierKeys(tiers);
                 Set<String> zhTierKeys = tierKeys(zhTiers);
                 check(
@@ -581,6 +589,24 @@ public final class ReviewedTooltipCatalogContract {
             enIds.equals(zhIds),
             "en_US/zh_CN catalog parity mismatch; missing=" + missingInEn + ", extra=" + extraInEn);
         check(enCurves == 32 && enMatrices == 2, "en_US total curve/matrix coverage: " + enCurves + "/" + enMatrices);
+    }
+
+    private static void verifyEntanglementTiers(String id, JsonObject tiers) {
+        check(tiers.has("quick") && tiers.has("common") && tiers.has("detail"), id + " missing tier");
+        for (String tier : Arrays.asList("common", "detail")) {
+            int curves = 0, tables = 0;
+            for (JsonElement block : tiers.getAsJsonArray(tier)) {
+                String type = block.getAsJsonObject()
+                    .get("type")
+                    .getAsString();
+                if ("curve".equals(type)) curves++;
+                if ("table".equals(type)) tables++;
+            }
+            boolean detail = "detail".equals(tier);
+            check(
+                curves >= (detail ? 2 : 1) && tables >= (detail ? 1 : 2),
+                id + " missing charts or tables in " + tier);
+        }
     }
 
     private static Set<String> tierKeys(JsonObject tiers) {

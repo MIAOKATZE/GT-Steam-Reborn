@@ -78,19 +78,14 @@ extra["miaoMode"] = modelMode
 extra["miaoCompilerVersion"] = "1"
 
 val activeModelManifest = layout.projectDirectory.file("src/main/resources/assets/gtsr/liminal/active-models.txt")
-val inactiveSoundManifest = layout.projectDirectory.file("src/main/resources/assets/gtsr/sounds/inactive-sounds.txt")
 fun manifestLines(text: String): List<String> = text.lineSequence()
     .map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }.toList()
 val activeModelCodes = manifestLines(providers.fileContents(activeModelManifest).asText.get()).toSet()
-val inactiveSoundPaths = manifestLines(providers.fileContents(inactiveSoundManifest).asText.get())
 require(activeModelCodes.isNotEmpty() && activeModelCodes.all { it.matches(Regex("[a-z0-9_-]+")) }) {
     "Invalid active encounter model manifest"
 }
 val retiredModelPaths = file("src/main/resources/assets/gtsr/liminal").listFiles().orEmpty()
     .filter { it.isDirectory && it.name !in activeModelCodes }.map { "assets/gtsr/liminal/${it.name}/**" }
-require(inactiveSoundPaths.all { it.startsWith("assets/gtsr/sounds/combat/") && it.endsWith(".ogg") && !it.contains("..") }) {
-    "Invalid retired sound path"
-}
 
 val encounterModels = fileTree(modelSource) { include("assets/gtsr/liminal/*/models/*.obj") }
 val criticalModels = fileTree(modelSource) { include("assets/gtsr/critical/models/*.geometry.json") }
@@ -204,8 +199,6 @@ tasks.named<ProcessResources>("processResources") {
     exclude("assets/gtsr/remaster/prefabs/**/*.json.gz")
     exclude("assets/gtsr/models/weapons/*.obj")
     exclude(retiredModelPaths)
-    exclude(inactiveSoundPaths)
-    exclude("assets/gtsr/sounds/inactive-sounds.txt")
     exclude(retiredCenterPreviewResources)
     modelGroups.forEach { from(runtimeModels.resolve(it)) }
     from(compiledRemasterJson)

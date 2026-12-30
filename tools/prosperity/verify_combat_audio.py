@@ -297,9 +297,8 @@ def verify_squads(cues):
 def verify(jar=None):
     entries = json.loads((RESOURCES / REGISTRY).read_bytes())
     files = read_bank(entries)
-    inactive = (RESOURCES / BANK / 'inactive-sounds.txt').read_text(encoding='utf8').splitlines()
     author = {p.relative_to(RESOURCES).as_posix() for p in (RESOURCES / BANK).rglob('*.ogg')}
-    check(author == files.keys() | set(inactive) and not files.keys() & set(inactive), 'Source bank mismatch')
+    check(author == files.keys(), 'Source bank mismatch')
     king, foundry, hive, aperture, court, squads = {}, {}, {}, {}, {}, {}
     for name, events in files.items():
         pcm = decode(name, events)
@@ -342,7 +341,7 @@ def verify(jar=None):
             check(sorted(shipped) == sorted(files), 'Runtime bank mismatch')
             for name in shipped:
                 check(archive.read(name) == (RESOURCES / name).read_bytes(), 'Changed payload ' + name)
-    print(f'PASS events={len(entries)} payloads={len(files)} inactive={len(inactive)} jar={jar or "not checked"}')
+    print(f'PASS events={len(entries)} payloads={len(files)} jar={jar or "not checked"}')
 
 
 if __name__ == '__main__':
