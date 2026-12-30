@@ -12,10 +12,8 @@ import com.miaokatze.gtsr.client.HubBindClientHandler;
 import com.miaokatze.gtsr.client.gui.terminal.GuiAggregatorConfigScreen;
 import com.miaokatze.gtsr.client.travel.SpacetimeClient;
 import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
-import com.miaokatze.gtsr.common.fx.GTSRFXEngine;
 import com.miaokatze.gtsr.common.gui.terminal.ContainerAggregatorConfig;
 import com.miaokatze.gtsr.common.machine.MTECrustMatterAggregator;
-import com.miaokatze.gtsr.common.tick.SingularityClientFXHandler;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
@@ -216,11 +214,6 @@ public class ClientProxy extends CommonProxy {
         return com.miaokatze.gtsr.client.nei.AirCompressorSourceInfo.wrap(source, width);
     }
 
-    @Override
-    protected void registerCreatureRenderers() {
-        com.miaokatze.gtsr.common.dimension.prosperity.entity.GTSRCreatureRenderers.registerAll();
-    }
-
     /**
      * 初始化阶段 (Init)
      * 在此阶段注册客户端特定的事件处理器，如 HUD 渲染器。
@@ -263,15 +256,7 @@ public class ClientProxy extends CommonProxy {
         com.miaokatze.gtsr.client.encounter.CourtStasisView.register();
         com.miaokatze.gtsr.client.singularity.SingularityRenderer.register();
 
-        FMLCommonHandler.instance()
-            .bus()
-            .register(new SingularityClientFXHandler());
-
-        MinecraftForge.EVENT_BUS.register(GTSRFXEngine.instance());
         MinecraftForge.EVENT_BUS.register(new HubBindClientHandler());
-        FMLCommonHandler.instance()
-            .bus()
-            .register(GTSRFXEngine.instance());
 
         GTSteamReborn.LOG.info("[2/3] 客户端初始化完成");
     }

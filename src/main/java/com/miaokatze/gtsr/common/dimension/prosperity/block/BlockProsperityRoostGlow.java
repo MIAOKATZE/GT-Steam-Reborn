@@ -55,9 +55,7 @@ import cpw.mods.fml.relauncher.SideOnly;
  * 无需 client tick handler、无需维护光点位置表，方块位置由世界自身提供，正是「静态光源」的最简载体
  * （与奇点需 TE 承载业务参数不同，本方块无任何运行期参数）。<b>代价（如实申报）</b>：spawn 域 =
  * 玩家 ±15 格，更远处的光点只贡献 lightValue 光照、不出现光点 sprite（原版火把同样只在近处冒焰）；
- * 粒子渲染距离另由 {@link GTSRGlowFX} 自带的 64 格裁剪兜底。若日后要求「百格外的光点可见」，
- * 须改仿 {@code SingularityClientFXHandler} 的 ClientTickEvent 处理器 + 独立光点位置表
- * （本仓零 TESR/TE 方块先例下须自建 chunk 扫描索引），本片不预先引入。
+ * 粒子渲染距离另由 {@link GTSRGlowFX} 自带的 64 格裁剪兜底。
  * <p>
  * <b>密度控制</b>：animateTick 箱内单格每 tick 被抽中概率 ≈ 1000/31³ ≈ 3.4%；本类再叠 1/2 门限
  * ⇒ 单光点平均每 ≈60 tick 生成 1 枚寿命 60 tick 的辉光（同时可见 ≈1 枚），慢速闪烁而非高频刷屏；

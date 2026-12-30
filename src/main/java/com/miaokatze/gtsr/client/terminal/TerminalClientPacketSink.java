@@ -38,7 +38,7 @@ import gregtech.api.metatileentity.MetaTileEntity;
  * 终端 S2C 唯一落地类（terminal-native-ui N19，PLAN §4.1 轨 A / §4.7）。
  * <p>
  * 类级 @SideOnly(CLIENT)：服务端永不加载；common 侧 handler 仅允许
- * 「本类静态方法直调」一种形态引用（GTSRFXNet → GTSRSingularityFX 生产先例）。
+ * 「本类静态方法直调」一种形态引用（GTSRFXNet → BlockAbsorptionFX 生产先例）。
  * <ul>
  * <li><b>open 包</b>：func_152344_a 切客户端主线程 → 双校验（玩家 dim 匹配 +
  * pos 处 TE 为目标机器类）不符静默忽略（防伪造/竞态钓鱼，PLAN R3）→

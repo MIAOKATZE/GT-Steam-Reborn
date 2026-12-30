@@ -158,8 +158,6 @@ public class CommonProxy {
         return java.util.Collections.singletonList(source);
     }
 
-    protected void registerCreatureRenderers() {}
-
     /**
      * 预初始化阶段 (PreInit)
      * 在此阶段读取配置文件，并将机器注册任务添加到 GregTech 的处理队列中。
@@ -204,16 +202,10 @@ public class CommonProxy {
             GTSteamReborn.LOG.info("[0/3] 方块注册完成。");
         });
 
-        // ═══ P9 / L7 生物层注册（plan §5 P9；本片在此段只<b>新增</b>调用，不改任何既有顺序）═══
-        // 必须在下面的群系挂接之前：GTSRBiomeBase 的填充是"第一次读 spawn 列表时"惰性发生的，
-        // 但策略注入要在那之前就位，否则空跑的注册链会让群系带着清空态被后续读取（详见基类注释）。
-        // 旧实体注册保留以读取存档，自然名册已退役；结构 encounter 实体独立注册。
-        // 渲染器只在 client 分支加载（专用服不触碰 net.minecraft.client.*；本仓 common 侧跨侧
-        // 引用已有先例 MTECrustMatterAggregator:1743 的 GTMod.clientProxy()）。
+        // Install the biome spawn policy before biome setup. Encounter entities have a separate registry.
         try {
             GTSRCreatureRegistry.preInit();
             com.miaokatze.gtsr.common.dimension.prosperity.encounter.ForgottenLakeEncounterRegistry.preInit();
-            registerCreatureRenderers();
         } catch (Throwable t) {
             GTSteamReborn.LOG.error("[GTSR] 生物层（L7）注册过程中发生严重错误，本维刷怪表保持清空态", t);
         }

@@ -279,7 +279,7 @@ public final class SingularityRenderer extends TileEntitySpecialRenderer impleme
     @Override
     public void renderTileEntityAt(TileEntity tile, double x, double y, double z, float partialTick) {
         if (SingularityShaderCompat.isRenderingShadowPass()) return;
-        if (!(tile instanceof TileRunawaySingularity node) || node.usesLegacyVisual()) return;
+        if (!(tile instanceof TileRunawaySingularity node)) return;
         SingularityVisual visual = node.visual();
         boolean working = node.isVisualWorking();
         float seconds = working ? node.visualSeconds(partialTick) : 0;

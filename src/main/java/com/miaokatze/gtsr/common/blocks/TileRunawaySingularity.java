@@ -28,7 +28,6 @@ import net.minecraftforge.common.util.ForgeDirection;
 import com.gtnewhorizon.structurelib.util.Vec3Impl;
 import com.miaokatze.gtsr.common.machine.base.MTESingularityMachineBase;
 import com.miaokatze.gtsr.common.network.GTSRFXNet;
-import com.miaokatze.gtsr.common.tick.SingularityFxIndex;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -138,7 +137,6 @@ public class TileRunawaySingularity extends TileEntity {
     private long[] absorbTargets = SingularityScanOrder.EMPTY;
     private NBTTagCompound visualTag;
     private SingularityVisual cachedVisual;
-    private SingularityFxIndex clientFx;
     private SingularityPreset machineSeat;
     private int ownerX, ownerY, ownerZ, ownerMetaId, peerX, peerY, peerZ;
     private ForgeDirection visualFacing = ForgeDirection.SOUTH;
@@ -244,44 +242,6 @@ public class TileRunawaySingularity extends TileEntity {
     @Override
     public void onDataPacket(NetworkManager net, S35PacketUpdateTileEntity pkt) {
         readFromNBT(pkt.func_148857_g());
-        refreshClientFx();
-    }
-
-    /** Chunk.onChunkLoad can re-enrol a retained tile through World.func_147448_a without another validate. */
-    @Override
-    public boolean canUpdate() {
-        if (worldObj != null && worldObj.isRemote) refreshClientFx();
-        return super.canUpdate();
-    }
-
-    @Override
-    public void validate() {
-        super.validate();
-        refreshClientFx();
-    }
-
-    @Override
-    public void invalidate() {
-        detachClientFx();
-        super.invalidate();
-    }
-
-    @Override
-    public void onChunkUnload() {
-        detachClientFx();
-        super.onChunkUnload();
-    }
-
-    protected final void refreshClientFx() {
-        boolean eligible = worldObj != null && worldObj.isRemote && !isInvalid() && usesLegacyVisual();
-        if (clientFx != null && (!eligible || !clientFx.owns(worldObj))) detachClientFx();
-        if (eligible && clientFx == null) clientFx = SingularityFxIndex.attach(this);
-    }
-
-    private void detachClientFx() {
-        if (clientFx == null) return;
-        clientFx.detach(this);
-        clientFx = null;
     }
 
     public double getRange() {
@@ -379,14 +339,6 @@ public class TileRunawaySingularity extends TileEntity {
     public SingularityVisual visual() {
         if (cachedVisual == null) cachedVisual = SingularityVisual.read(this, visualTag, defaultVisual());
         return cachedVisual;
-    }
-
-    protected final boolean hasExplicitVisual() {
-        return visualTag != null;
-    }
-
-    public boolean usesLegacyVisual() {
-        return false;
     }
 
     public double getVisualZOffset() {

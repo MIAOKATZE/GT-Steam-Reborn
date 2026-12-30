@@ -107,11 +107,6 @@ public final class TileSpacetimeSingularity extends TileRunawaySingularity {
     }
 
     @Override
-    public boolean usesLegacyVisual() {
-        return !hasExplicitVisual();
-    }
-
-    @Override
     public int getAttributeId() {
         return ATTRIBUTE_NULL_PLUS;
     }
@@ -129,11 +124,7 @@ public final class TileSpacetimeSingularity extends TileRunawaySingularity {
     @Override
     public void updateEntity() {
         // Deliberately do not enter the parent's expiry, absorption, damage or pull paths.
-        if (worldObj == null) return;
-        if (worldObj.isRemote) {
-            refreshClientFx();
-            return;
-        }
+        if (worldObj == null || worldObj.isRemote) return;
         long now = worldObj.getTotalWorldTime();
         if (!leased) {
             // A persisted identity survives its lease. Retire orphan cores only after the owner chunk loads.

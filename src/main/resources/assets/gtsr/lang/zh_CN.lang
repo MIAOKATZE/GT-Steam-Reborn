@@ -1837,9 +1837,6 @@ entity.gtsr.EchoDR20.name=喑铃
 entity.gtsr.SilentKing.name=缄王
 entity.gtsr.ResidualOathguard.name=残誓兵
 echo.name.throne=旧日王座
-entity.gtsr.gear_pigeon.name=齿轮鸽
-entity.gtsr.steam_firefly.name=汽雾萤
-entity.gtsr.slag_ridge_hunter.name=渣脊猎手
 tile.sealedChest.name=封印的宝箱
 
 # v1.20.58 · 失落纪年 / Lost Almanac

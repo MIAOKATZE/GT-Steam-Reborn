@@ -80,11 +80,6 @@ public final class TileSpacetimeAltar extends TileRunawaySingularity {
     }
 
     @Override
-    public boolean usesLegacyVisual() {
-        return !newLayout && !hasExplicitVisual();
-    }
-
-    @Override
     public boolean isVisualWorking() {
         return paid;
     }
@@ -152,11 +147,7 @@ public final class TileSpacetimeAltar extends TileRunawaySingularity {
 
     @Override
     public void updateEntity() {
-        if (worldObj == null) return;
-        if (worldObj.isRemote) {
-            refreshClientFx();
-            return;
-        }
+        if (worldObj == null || worldObj.isRemote) return;
         if (instance.isEmpty()) return;
         if (paid && activationTicks < ACTIVATION_TICKS) {
             activationTicks++;

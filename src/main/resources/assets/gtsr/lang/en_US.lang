@@ -1842,9 +1842,6 @@ entity.gtsr.EchoDR20.name=Muted Bell
 entity.gtsr.SilentKing.name=Silent King
 entity.gtsr.ResidualOathguard.name=Residual Oathguard
 echo.name.throne=Old Throne
-entity.gtsr.gear_pigeon.name=Gear Pigeon
-entity.gtsr.steam_firefly.name=Steam Fog Firefly
-entity.gtsr.slag_ridge_hunter.name=Slag Ridge Hunter
 tile.sealedChest.name=Sealed Treasure Chest
 
 # v1.20.58 · 失落纪年 / Lost Almanac

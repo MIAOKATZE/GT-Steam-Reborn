@@ -10,7 +10,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
-import com.miaokatze.gtsr.common.blocks.GTSRSingularityFX;
+import com.miaokatze.gtsr.client.singularity.BlockAbsorptionFX;
 import com.miaokatze.gtsr.common.client.AbyssalTintField;
 import com.miaokatze.gtsr.common.dimension.prosperity.WorldProviderProsperityRuins;
 import com.miaokatze.gtsr.common.machine.MTESingularityDrillingHub;
@@ -183,10 +183,10 @@ public class GTSRFXNet {
         @Override
         @SideOnly(Side.CLIENT)
         public IMessage onMessage(AbsorbMessage msg, MessageContext ctx) {
-            // Netty 线程执行：调度回客户端主线程生成粒子（实现见 GTSRSingularityFX.spawnAbsorbScheduled，
+            // Netty 线程执行：调度回客户端主线程生成粒子（实现见 BlockAbsorptionFX.spawnAbsorbScheduled，
             // 该类级 @SideOnly 辅助类服务端永不加载；本 handler 不得出现 lambda/客户端类引用，
             // 否则合成方法会在服务端类链接时解析 Minecraft/WorldClient 导致 SideTransformer 崩溃）
-            GTSRSingularityFX.spawnAbsorbScheduled(msg.fx, msg.fy, msg.fz, msg.tx, msg.ty, msg.tz);
+            BlockAbsorptionFX.spawnAbsorbScheduled(msg.fx, msg.fy, msg.fz, msg.tx, msg.ty, msg.tz);
             return null;
         }
     }
