@@ -3,10 +3,8 @@
 
 package com.miaokatze.gtsr.client.critical;
 
-import java.nio.DoubleBuffer;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -14,7 +12,6 @@ import java.util.Set;
 import java.util.WeakHashMap;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
 import net.minecraft.client.resources.IReloadableResourceManager;
@@ -22,7 +19,8 @@ import net.minecraft.client.resources.IResourceManager;
 import net.minecraft.client.resources.IResourceManagerReloadListener;
 import net.minecraft.tileentity.TileEntity;
 
-import org.lwjgl.BufferUtils;
+import org.joml.Matrix4d;
+import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
 
 import com.google.gson.JsonObject;
@@ -31,6 +29,8 @@ import com.miaokatze.gtsr.common.critical.CriticalGeometry;
 import com.miaokatze.gtsr.common.critical.CriticalLoomProxyVisibility;
 import com.miaokatze.gtsr.common.critical.CriticalMachineState;
 import com.miaokatze.gtsr.common.critical.TileEntityCriticalRenderAnchor;
+import com.miaokatze.miaokatzecore.client.miaomodel.MiaoStructureAnimation;
+import com.miaokatze.miaokatzecore.client.miaomodel.MiaoStructureAnimation.Layer;
 
 import cpw.mods.fml.client.registry.ClientRegistry;
 import cpw.mods.fml.relauncher.Side;
@@ -43,18 +43,13 @@ public final class CriticalControllerRenderer extends TileEntitySpecialRenderer
 
     private static CriticalControllerRenderer instance;
     private final CriticalMeshCache nativeMeshes = new CriticalMeshCache();
-    private final Map<TileEntityCriticalRenderAnchor, CriticalLightCache> lightCaches = new WeakHashMap<>();
     private final Map<TileEntityCriticalRenderAnchor, VisualClock> clocks = new WeakHashMap<>();
     private final Map<TileEntityCriticalRenderAnchor, CriticalContinuousMotion.FrameClock> loomClocks = new WeakHashMap<>();
     private final Map<TileEntityCriticalRenderAnchor, CriticalContinuousMotion.Context> motionClocks = new WeakHashMap<>();
     private final List<CriticalMeshCache.Mesh> nativeBlended = new ArrayList<>();
-    private CriticalMachineState renderingController;
-    private CriticalLightCache currentLight;
-    private int anchorLight;
-    private final DoubleBuffer matrix = BufferUtils.createDoubleBuffer(16);
+    private final Matrix4d local = new Matrix4d();
+    private final Matrix4f uniform = new Matrix4f();
     private final Map<TileEntityCriticalRenderAnchor, CriticalGroupVisibility> visibility = new WeakHashMap<>();
-    private final Map<JsonObject, CachedPose> groupMatrices = new IdentityHashMap<>();
-    private Set<String> activeGroups;
     private double constructionPhase;
     private double constructionSeconds;
     private String constructionMode = "idle";
@@ -88,9 +83,8 @@ public final class CriticalControllerRenderer extends TileEntitySpecialRenderer
 
     @Override
     public void onResourceManagerReload(IResourceManager manager) {
-        lightCaches.clear();
+        nativeBlended.clear();
         visibility.clear();
-        groupMatrices.clear();
         for (VisualClock clock : clocks.values()) {
             clock.signature = "";
             clock.motionFrame = Long.MIN_VALUE;
@@ -108,9 +102,6 @@ public final class CriticalControllerRenderer extends TileEntitySpecialRenderer
         try {
             renderAnchor(anchor, controller, x, y, z, partialTicks);
         } finally {
-            activeGroups = null;
-            renderingController = null;
-            currentLight = null;
             CriticalAnimation.endFrame();
         }
     }
@@ -127,6 +118,7 @@ public final class CriticalControllerRenderer extends TileEntitySpecialRenderer
         boolean installation = !controller.getStructureId()
             .isEmpty() && controller.getState() != 0;
         if (!installation && !anchor.isLoomVisible()) return;
+        boolean primary = ClientRenderFrame.primary();
         boolean complete = controller.isStructureComplete();
         CriticalGroupVisibility checked = visibility.get(anchor);
         if (checked == null || !checked.matches(controller)) {
@@ -138,7 +130,7 @@ public final class CriticalControllerRenderer extends TileEntitySpecialRenderer
             Minecraft.getMinecraft().thePlayer.posX,
             Minecraft.getMinecraft().thePlayer.posY,
             Minecraft.getMinecraft().thePlayer.posZ) > 512D * 512D) return;
-        activeGroups = checked.update(controller);
+        Set<String> activeGroups = checked.update(controller);
         boolean geometryReady = controller.getState() != 2 || controller.isGeometryValidated();
         boolean loomReady = anchor.isLoomVisible();
         activeGroups = checked.readyGroups(activeGroups, geometryReady, loomReady);
@@ -156,9 +148,6 @@ public final class CriticalControllerRenderer extends TileEntitySpecialRenderer
         cameraY = Minecraft.getMinecraft().thePlayer.posY - controller.getOriginY();
         cameraZ = controller
             .localPointZ(Minecraft.getMinecraft().thePlayer.posX, Minecraft.getMinecraft().thePlayer.posZ);
-        float previousLightX = OpenGlHelper.lastBrightnessX, previousLightY = OpenGlHelper.lastBrightnessY;
-        renderingController = controller;
-        currentLight = lightCaches.computeIfAbsent(anchor, ignored -> new CriticalLightCache());
         GL11.glPushAttrib(
             GL11.GL_ENABLE_BIT | GL11.GL_DEPTH_BUFFER_BIT
                 | GL11.GL_COLOR_BUFFER_BIT
@@ -175,23 +164,6 @@ public final class CriticalControllerRenderer extends TileEntitySpecialRenderer
                 z + controller.getMeshOriginZ() - tile.zCoord);
             // Every mesh, mechanical pose and FX point stays in the shared canonical scene frame.
             GL11.glRotated(controller.getStructureYawDegrees(), 0, 1, 0);
-            GL11.glDisable(GL11.GL_LIGHTING);
-            GL11.glEnable(GL11.GL_TEXTURE_2D);
-            GL11.glEnable(GL11.GL_ALPHA_TEST);
-            GL11.glAlphaFunc(GL11.GL_GREATER, .01F);
-            GL11.glEnable(GL11.GL_BLEND);
-            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-            GL11.glColor4f(1, 1, 1, 1);
-            anchorLight = currentLight.sample(
-                controller.getWorldObj(),
-                "anchor",
-                new double[][] { { tile.xCoord, tile.yCoord + 1, tile.zCoord } },
-                IDENTITY,
-                0,
-                0,
-                0,
-                0);
-            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, anchorLight & 65535, anchorLight >> 16);
             String slug = CriticalGeometry.visualMachineSlug(controller),
                 loomSlug = CriticalGeometry.visualLoomSlug(controller),
                 baseSlug = CriticalGeometry.visualBaseSlug(controller);
@@ -205,7 +177,6 @@ public final class CriticalControllerRenderer extends TileEntitySpecialRenderer
                 motion.beginFrame(seconds, visualClock.groups(slug, baseSlug, loomSlug), machineMode);
             }
             CriticalAnimation.beginFrame(motion);
-            groupMatrices.clear();
             double buildPhase = Math.min(
                 1,
                 controller.getVisualConstructionTicks(partialTicks)
@@ -216,7 +187,6 @@ public final class CriticalControllerRenderer extends TileEntitySpecialRenderer
             constructionMode = controller.getConstructionVisualMode();
             // Real cells remain in chunk rendering until every material pass of their rigid group
             // has an uploaded replacement. The shared first-upload budget cannot make a group vanish.
-            boolean primary = ClientRenderFrame.primary();
             Set<String> prepared = new java.util.HashSet<>(), pending = new java.util.HashSet<>();
             if (loomReady) prepareGroups(nativeMeshes.get(loomSlug), activeGroups, prepared, pending, primary);
             if (installation) {
@@ -229,15 +199,34 @@ public final class CriticalControllerRenderer extends TileEntitySpecialRenderer
             if (primary) CriticalLoomProxyVisibility.publishVisibleGroups(anchor, prepared);
             prepared.retainAll(CriticalLoomProxyVisibility.ready(anchor));
             activeGroups = prepared;
-            if (loomReady) renderModel(loomSlug, buildPhase, constructionSeconds, constructionMode);
-            if (installation) {
-                renderModel(baseSlug, phase, seconds, design ? machineMode : hasBatch ? "build" : "idle");
-                renderModel(slug, phase, seconds, machineMode);
+            try (MiaoStructureAnimation batch = MiaoStructureAnimation.begin()) {
+                if (loomReady) renderModel(
+                    batch,
+                    nativeMeshes.get(loomSlug),
+                    activeGroups,
+                    buildPhase,
+                    constructionSeconds,
+                    constructionMode);
+                if (installation) {
+                    renderModel(
+                        batch,
+                        nativeMeshes.get(baseSlug),
+                        activeGroups,
+                        phase,
+                        seconds,
+                        design ? machineMode : hasBatch ? "build" : "idle");
+                    renderModel(batch, nativeMeshes.get(slug), activeGroups, phase, seconds, machineMode);
+                    if (geometryReady && controller.hasInstalledPlugins())
+                        renderPlugins(batch, controller, activeGroups, phase, seconds);
+                }
             }
-            if (installation && geometryReady && controller.hasInstalledPlugins())
-                renderPlugins(controller, phase, seconds);
             if (primary) CriticalLoomProxyVisibility.drawn(anchor, activeGroups, ClientRenderFrame.id());
             if (installation && complete && controller.isGeometryValidated() && primary) {
+                GL11.glDisable(GL11.GL_LIGHTING);
+                GL11.glEnable(GL11.GL_ALPHA_TEST);
+                GL11.glAlphaFunc(GL11.GL_GREATER, .01F);
+                GL11.glEnable(GL11.GL_BLEND);
+                GL11.glColor4f(1, 1, 1, 1);
                 double dx = cameraX - controller.getRegionSize() * .5,
                     dy = cameraY - controller.getRegionHeight() * .55, dz = cameraZ - controller.getRegionSize() * .5;
                 double distanceSquared = dx * dx + dy * dy + dz * dz;
@@ -261,7 +250,6 @@ public final class CriticalControllerRenderer extends TileEntitySpecialRenderer
             GL11.glMatrixMode(GL11.GL_MODELVIEW);
             GL11.glPopMatrix();
             GL11.glPopAttrib();
-            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, previousLightX, previousLightY);
         }
     }
 
@@ -317,11 +305,12 @@ public final class CriticalControllerRenderer extends TileEntitySpecialRenderer
         return "build";
     }
 
-    private void renderPlugins(CriticalMachineState controller, double phase, double seconds) {
+    private void renderPlugins(MiaoStructureAnimation batch, CriticalMachineState controller, Set<String> groups,
+        double phase, double seconds) {
         // V2 generic contacts are actual fixed blocks; chunk rendering owns them, never a duplicate TESR mesh.
         if (controller.hasPhysicalPlugins()) {
             List<CriticalMeshCache.Mesh> plugins = nativeMeshes.getPlugins(controller);
-            if (!plugins.isEmpty()) renderNativeMeshes(plugins, phase, seconds, "idle");
+            if (!plugins.isEmpty()) renderModel(batch, plugins, groups, phase, seconds, "idle");
             return;
         }
         String tier = controller.getTier()
@@ -337,31 +326,21 @@ public final class CriticalControllerRenderer extends TileEntitySpecialRenderer
             com.google.gson.JsonArray location = slots.get(slot)
                 .getAsJsonArray();
             double height = CriticalAnimation.number(CriticalGeometry.getModel(model).meta, "installOffsetY", 12);
-            GL11.glPushMatrix();
-            GL11.glTranslated(
-                location.get(0)
-                    .getAsDouble(),
+            double dx = location.get(0)
+                .getAsDouble();
+            double dz = location.get(1)
+                .getAsDouble();
+            renderModel(
+                batch,
+                nativeMeshes.get(model),
+                null,
+                phase,
+                seconds,
+                controller.hasVisualBatch() ? "build" : "idle",
+                dx,
                 height,
-                location.get(1)
-                    .getAsDouble());
-            renderModel(model, phase, seconds, controller.hasVisualBatch() ? "build" : "idle");
-            GL11.glPopMatrix();
+                dz);
         }
-    }
-
-    private void renderModel(String slug, double phase, double seconds, String mode) {
-        Set<String> groups = activeGroups;
-        if (slug.startsWith("plugin_")) activeGroups = null;
-        try {
-            renderNativeModel(slug, phase, seconds, mode);
-        } finally {
-            activeGroups = groups;
-        }
-    }
-
-    private void renderNativeModel(String slug, double phase, double seconds, String mode) {
-        List<CriticalMeshCache.Mesh> model = nativeMeshes.get(slug);
-        renderNativeMeshes(model, phase, seconds, mode);
     }
 
     static void prepareGroups(List<CriticalMeshCache.Mesh> model, Set<String> candidates, Set<String> prepared,
@@ -373,72 +352,50 @@ public final class CriticalControllerRenderer extends TileEntitySpecialRenderer
         }
     }
 
-    private void renderNativeMeshes(List<CriticalMeshCache.Mesh> model, double phase, double seconds, String mode) {
+    private void renderModel(MiaoStructureAnimation batch, List<CriticalMeshCache.Mesh> model, Set<String> groups,
+        double phase, double seconds, String mode) {
+        renderModel(batch, model, groups, phase, seconds, mode, 0, 0, 0);
+    }
+
+    private void renderModel(MiaoStructureAnimation batch, List<CriticalMeshCache.Mesh> model, Set<String> groups,
+        double phase, double seconds, String mode, double x, double y, double z) {
         nativeBlended.clear();
-        for (CriticalMeshCache.Mesh mesh : model)
-            if (mesh.pass == 2 && (activeGroups == null || activeGroups.contains(mesh.visibilityKey)))
-                nativeBlended.add(mesh);
+        for (CriticalMeshCache.Mesh mesh : model) {
+            if (groups != null && !groups.contains(mesh.visibilityKey)) continue;
+            // Virtual plug-ins have no source cells to admit or hide.
+            if (mesh.albedo == null && (!ClientRenderFrame.primary() || !mesh.prepare())) continue;
+            if (mesh.layer == Layer.TRANSLUCENT) nativeBlended.add(mesh);
+            else draw(batch, mesh, nativePose(mesh, phase, seconds, mode), x, y, z);
+        }
+        if (nativeBlended.isEmpty()) return;
         nativeBlended.sort(Comparator.comparingDouble((CriticalMeshCache.Mesh mesh) -> {
-            double[] matrix = nativePose(mesh, phase, seconds, mode), p = mesh.center;
-            double dx = matrix[0] * p[0] + matrix[4] * p[1] + matrix[8] * p[2] + matrix[12] - cameraX,
-                dy = matrix[1] * p[0] + matrix[5] * p[1] + matrix[9] * p[2] + matrix[13] - cameraY,
-                dz = matrix[2] * p[0] + matrix[6] * p[1] + matrix[10] * p[2] + matrix[14] - cameraZ;
+            double[] m = nativePose(mesh, phase, seconds, mode), p = mesh.center;
+            double dx = m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12] + x - cameraX,
+                dy = m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13] + y - cameraY,
+                dz = m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14] + z - cameraZ;
             return dx * dx + dy * dy + dz * dz;
         })
             .reversed());
-        bindTexture(TextureMap.locationBlocksTexture);
-        for (int pass = 0; pass < 3; pass++) {
-            GL11.glDepthMask(pass != 2);
-            if (pass == 2) GL11.glEnable(GL11.GL_BLEND);
-            else GL11.glDisable(GL11.GL_BLEND);
-            GL11.glAlphaFunc(GL11.GL_GREATER, pass == 1 ? .5F : .01F);
-            for (CriticalMeshCache.Mesh mesh : pass == 2 ? nativeBlended : model) {
-                if (mesh.pass != pass || activeGroups != null && !activeGroups.contains(mesh.visibilityKey)) continue;
-                if (mesh.albedo == null && (!ClientRenderFrame.primary() || !mesh.prepare())) continue;
-                GL11.glPushMatrix();
-                try {
-                    double[] transform = nativePose(mesh, phase, seconds, mode);
-                    int light = currentLight.sample(
-                        renderingController.getWorldObj(),
-                        mesh.visibilityKey,
-                        mesh.lightSamples,
-                        transform,
-                        renderingController.getMeshOriginX(),
-                        renderingController.getOriginY(),
-                        renderingController.getMeshOriginZ(),
-                        renderingController.getStructureFacing(),
-                        anchorLight);
-                    OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, light & 65535, light >>> 16);
-                    if (transform != IDENTITY) {
-                        matrix.clear();
-                        matrix.put(transform)
-                            .flip();
-                        GL11.glMultMatrix(matrix);
-                    }
-                    mesh.albedo.draw();
-                    CriticalRenderMetrics.displayListDraws++;
-                    if (mesh.emission != null) {
-                        OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240, 240);
-                        GL11.glEnable(GL11.GL_BLEND);
-                        GL11.glDepthMask(false);
-                        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE);
-                        GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
-                        GL11.glPolygonOffset(-1, -1);
-                        mesh.emission.draw();
-                        CriticalRenderMetrics.displayListDraws++;
-                        GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL);
-                        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-                        GL11.glDepthMask(pass != 2);
-                        if (pass != 2) GL11.glDisable(GL11.GL_BLEND);
-                        OpenGlHelper
-                            .setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, light & 65535, light >>> 16);
-                    }
-                } finally {
-                    GL11.glPopMatrix();
-                }
-            }
+        for (CriticalMeshCache.Mesh mesh : nativeBlended)
+            draw(batch, mesh, nativePose(mesh, phase, seconds, mode), x, y, z);
+    }
+
+    private void draw(MiaoStructureAnimation batch, CriticalMeshCache.Mesh mesh, double[] transform, double x, double y,
+        double z) {
+        Matrix4f pose = modelPose(transform, x, y, z);
+        batch.render(mesh.albedo, pose, mesh.layer);
+        CriticalRenderMetrics.displayListDraws++;
+        if (mesh.emission != null) {
+            batch.render(mesh.emission, pose, Layer.ADDITIVE);
+            CriticalRenderMetrics.displayListDraws++;
         }
-        GL11.glDepthMask(true);
+    }
+
+    // Legacy slot translation is applied after the local mechanical pose, before the installation yaw.
+    Matrix4f modelPose(double[] transform, double x, double y, double z) {
+        return uniform.set(
+            local.set(transform)
+                .translateLocal(x, y, z));
     }
 
     private double[] nativePose(CriticalMeshCache.Mesh mesh, double phase, double seconds, String mode) {
@@ -453,12 +410,7 @@ public final class CriticalControllerRenderer extends TileEntitySpecialRenderer
 
     private double[] pose(JsonObject animation, double phase, double seconds, String mode) {
         if (idleIdentity(animation, mode)) return IDENTITY;
-        CachedPose cached = groupMatrices.get(animation);
-        if (cached != null && cached.phase == phase && cached.seconds == seconds && cached.mode.equals(mode))
-            return cached.matrix;
-        double[] transformed = CriticalMechanicalPose.matrix(animation, phase, seconds, mode);
-        groupMatrices.put(animation, new CachedPose(phase, seconds, mode, transformed));
-        return transformed;
+        return CriticalMechanicalPose.matrix(animation, phase, seconds, mode);
     }
 
     private static boolean idleIdentity(JsonObject animation, String mode) {
@@ -493,19 +445,4 @@ public final class CriticalControllerRenderer extends TileEntitySpecialRenderer
             return continuousGroups;
         }
     }
-
-    private static final class CachedPose {
-
-        final double phase, seconds;
-        final String mode;
-        final double[] matrix;
-
-        CachedPose(double phase, double seconds, String mode, double[] matrix) {
-            this.phase = phase;
-            this.seconds = seconds;
-            this.mode = mode;
-            this.matrix = matrix;
-        }
-    }
-
 }

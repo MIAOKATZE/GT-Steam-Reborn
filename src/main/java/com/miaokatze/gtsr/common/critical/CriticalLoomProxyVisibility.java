@@ -17,6 +17,8 @@ import net.minecraft.block.Block;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+
 /** Only section capture crosses threads. A requested mask and an installed omission have different lifetimes. */
 public final class CriticalLoomProxyVisibility {
 
@@ -25,6 +27,7 @@ public final class CriticalLoomProxyVisibility {
     private static final Map<String, List<CriticalGeometry.Voxel>> PROXIES = new HashMap<>();
     private static final ThreadLocal<Build> BUILD = new ThreadLocal<>();
     private static volatile int sections;
+    private static volatile int pendingSections;
     // Never shrink while a deferred build can still be using an older section snapshot.
     private static volatile int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE;
     private static volatile int maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
@@ -33,12 +36,23 @@ public final class CriticalLoomProxyVisibility {
 
     private static final class Index {
 
+        final Long2IntOpenHashMap anchors = new Long2IntOpenHashMap();
+        // A pre-registration terrain upload must not acknowledge the first build containing the TESR.
+        final Set<Long> firstBuilds = new java.util.LinkedHashSet<>();
         final Map<Long, Map<Long, Cell>> requested = new HashMap<>();
         final Map<Long, Build> installed = new HashMap<>();
         final Map<Object, Long> keys = new java.util.IdentityHashMap<>();
         final Set<Group> held = new HashSet<>();
         final Set<Long> pending = new java.util.LinkedHashSet<>();
         final Set<Long> staticRetries = new HashSet<>();
+
+        void queueAnchor(long key) {
+            if (firstBuilds.add(key)) pendingSections++;
+        }
+
+        void acknowledge(long key) {
+            if (pending.remove(key)) pendingSections--;
+        }
     }
 
     /** Identity is the mask generation. A withdrawal and re-entry never share a Group. */
@@ -89,6 +103,24 @@ public final class CriticalLoomProxyVisibility {
 
     public static boolean hasOwners() {
         return sections != 0;
+    }
+
+    public static boolean needsSectionUpdate() {
+        return pendingSections != 0;
+    }
+
+    /** Client thread. Section coordinates, including the case where the renderer was recreated after the TE. */
+    public static void sectionAdded(World world, int x, int y, int z) {
+        if (ANCHORS.isEmpty()) return;
+        synchronized (CriticalLoomProxyVisibility.class) {
+            Index index = WORLDS.get(world);
+            long key = sectionKey(x << 4, y << 4, z << 4);
+            if (index == null) return;
+            if (index.anchors.containsKey(key)) index.queueAnchor(key);
+            // A reloaded renderer may still need the off-screen half of an already admitted group.
+            if (mayOwn(x << 4, y << 4, z << 4) && index.requested.containsKey(key) && index.pending.add(key))
+                pendingSections++;
+        }
     }
 
     public static boolean mayOwn(int x, int y, int z) {
@@ -156,7 +188,7 @@ public final class CriticalLoomProxyVisibility {
         Index index = WORLDS.get(world);
         if (index == null) return;
         retire(index, build.key);
-        index.pending.remove(build.key);
+        index.acknowledge(build.key);
         index.staticRetries.remove(build.key);
         if (build.mask.isEmpty()) {
             if (index.requested.containsKey(build.key)) redraw(world, build.key);
@@ -179,7 +211,7 @@ public final class CriticalLoomProxyVisibility {
         if (index == null) return;
         long key = sectionKey(x, y, z);
         retire(index, key);
-        index.pending.remove(key);
+        index.acknowledge(key);
         // An empty native section may have no meshing task at all. Retry a racing pre-mask
         // installation once, then wait for a block change, a new mask or a real build.
         if (index.requested.containsKey(key) && index.staticRetries.add(key)) redraw(world, key);
@@ -194,7 +226,10 @@ public final class CriticalLoomProxyVisibility {
 
     public static synchronized void unload(World world) {
         Index index = WORLDS.remove(world);
-        if (index != null) sections -= index.installed.size() + index.requested.size();
+        if (index != null) {
+            sections -= index.installed.size() + index.requested.size();
+            pendingSections -= index.firstBuilds.size() + index.pending.size();
+        }
         if (WORLDS.isEmpty()) {
             minX = minY = minZ = Integer.MAX_VALUE;
             maxX = maxY = maxZ = Integer.MIN_VALUE;
@@ -310,16 +345,21 @@ public final class CriticalLoomProxyVisibility {
     /** A group can straddle the camera edge. Never wait for a camera move to schedule the other half. */
     public static synchronized Long pollRebuild(World world) {
         Index index = WORLDS.get(world);
-        if (index == null || index.pending.isEmpty()) return null;
-        java.util.Iterator<Long> keys = index.pending.iterator();
-        Long next = keys.next();
-        keys.remove();
+        if (index == null) return null;
+        boolean initial = !index.firstBuilds.isEmpty();
+        Set<Long> queue = initial ? index.firstBuilds : index.pending;
+        if (queue.isEmpty()) return null;
+        Long next = queue.iterator()
+            .next();
+        queue.remove(next);
+        pendingSections--;
+        if (initial) index.acknowledge(next);
         return next;
     }
 
     private static void redraw(World world, long key) {
         Index index = WORLDS.get(world);
-        if (index != null) index.pending.add(key);
+        if (index != null && index.pending.add(key)) pendingSections++;
         int x = (int) (key >> 38) << 4, y = (int) (key & 4095) << 4, z = (int) (key << 26 >> 38) << 4;
         // Dependencies are explicit. Mark the interior so vanilla's one-block padding stays in this section.
         world.markBlockRangeForRenderUpdate(x + 8, y + 8, z + 8, x + 8, y + 8, z + 8);
@@ -343,8 +383,10 @@ public final class CriticalLoomProxyVisibility {
             && old.slug.equals(slugs(state))) return;
         remove(anchor);
         if (!visible) return;
+        long key = sectionKey(anchor.xCoord, anchor.yCoord, anchor.zCoord);
         Registration registration = new Registration(
             world,
+            key,
             state.getOriginX(),
             state.getOriginY(),
             state.getOriginZ(),
@@ -354,12 +396,24 @@ public final class CriticalLoomProxyVisibility {
             slugs(state),
             proxies(state));
         ANCHORS.put(anchor, registration);
-        WORLDS.computeIfAbsent(world, ignored -> new Index());
+        // Angelica discovers a global TESR only after meshing the section containing its anchor.
+        // The rotor can be in view while that section has never entered the camera frustum.
+        Index index = WORLDS.computeIfAbsent(world, ignored -> new Index());
+        index.anchors.addTo(key, 1);
+        index.queueAnchor(key);
     }
 
     public static synchronized void remove(TileEntityCriticalRenderAnchor anchor) {
         publishVisibleGroups(anchor, Collections.emptySet());
-        ANCHORS.remove(anchor);
+        Registration old = ANCHORS.remove(anchor);
+        if (old == null) return;
+        Index index = WORLDS.get(old.world.get());
+        if (index == null) return;
+        long key = old.anchorSection;
+        if (index.anchors.addTo(key, -1) == 1) {
+            index.anchors.remove(key);
+            if (index.firstBuilds.remove(key)) pendingSections--;
+        }
     }
 
     private static String slugs(CriticalMachineState state) {
@@ -409,6 +463,7 @@ public final class CriticalLoomProxyVisibility {
     private static final class Registration {
 
         final WeakReference<World> world;
+        final long anchorSection;
         final int x, y, z;
         final int blockOriginX, blockOriginZ;
         final ForgeDirection frame;
@@ -417,9 +472,10 @@ public final class CriticalLoomProxyVisibility {
         final Map<String, Group> active = new HashMap<>();
         final Map<String, Set<Long>> keys = new HashMap<>();
 
-        Registration(World world, int x, int y, int z, int blockOriginX, int blockOriginZ, ForgeDirection frame,
-            String slug, List<CriticalGeometry.Voxel> voxels) {
+        Registration(World world, long anchorSection, int x, int y, int z, int blockOriginX, int blockOriginZ,
+            ForgeDirection frame, String slug, List<CriticalGeometry.Voxel> voxels) {
             this.world = new WeakReference<>(world);
+            this.anchorSection = anchorSection;
             this.x = x;
             this.y = y;
             this.z = z;

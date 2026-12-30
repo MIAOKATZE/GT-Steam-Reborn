@@ -13,24 +13,22 @@ import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.util.IIcon;
 
 import com.google.gson.JsonObject;
-import com.gtnewhorizon.gtnhlib.client.renderer.vertex.DefaultVertexFormat;
-import com.miaokatze.gtsr.client.render.ClientMesh;
 import com.miaokatze.gtsr.common.critical.CriticalGeometry;
 import com.miaokatze.gtsr.common.critical.CriticalGeometry.Voxel;
 import com.miaokatze.gtsr.common.critical.CriticalMachineState;
 import com.miaokatze.gtsr.common.critical.CriticalMaterialDefinitions;
+import com.miaokatze.miaokatzecore.client.miaomodel.MiaoStructureAnimation;
+import com.miaokatze.miaokatzecore.client.miaomodel.MiaoStructureAnimation.Layer;
+import com.miaokatze.miaokatzecore.client.miaomodel.MiaoStructureAnimation.Models;
+import com.miaokatze.miaokatzecore.client.miaomodel.StructureMesh;
 
 /** Shared dynamic terrain-atlas VBOs; real static structure remains in native chunk rendering. */
 final class CriticalMeshCache {
 
-    private final Map<String, List<Mesh>> models = new HashMap<>();
-    private static final double[][][] CORNERS = { { { 0, 0, 1 }, { 0, 0, 0 }, { 1, 0, 0 }, { 1, 0, 1 } },
-        { { 0, 1, 0 }, { 0, 1, 1 }, { 1, 1, 1 }, { 1, 1, 0 } }, { { 1, 1, 0 }, { 1, 0, 0 }, { 0, 0, 0 }, { 0, 1, 0 } },
-        { { 0, 1, 1 }, { 0, 0, 1 }, { 1, 0, 1 }, { 1, 1, 1 } }, { { 0, 1, 0 }, { 0, 0, 0 }, { 0, 0, 1 }, { 0, 1, 1 } },
-        { { 1, 1, 1 }, { 1, 0, 1 }, { 1, 0, 0 }, { 1, 1, 0 } } };
+    private final Models<String, List<Mesh>> models = new Models<>(64, CriticalMeshCache::release);
 
     List<Mesh> get(String slug) {
-        return models.computeIfAbsent(slug, this::compile);
+        return models.getOrLoad(slug, this::compile);
     }
 
     List<Mesh> getPlugins(CriticalMachineState state) {
@@ -41,29 +39,27 @@ final class CriticalMeshCache {
             + state.getSpeedPlugins()
             + ':'
             + state.getEfficiencyPlugins();
-        return models.computeIfAbsent(key, ignored -> {
+        return models.getOrLoad(key, ignored -> {
             List<Voxel> voxels = CriticalGeometry.physicalPlugins(state);
             return compile(key, voxels, CriticalGeometry.getModel(base).animations, true);
         });
     }
 
     void clear() {
-        List<ClientMesh> owned = new ArrayList<>();
-        for (List<Mesh> model : models.values()) collect(model, owned);
         models.clear();
-        close(owned);
     }
 
-    private static void collect(List<Mesh> meshes, List<ClientMesh> owned) {
+    private static void release(List<Mesh> meshes) {
+        List<StructureMesh> owned = new ArrayList<>();
         for (Mesh mesh : meshes) {
-            owned.add(mesh.albedo);
+            if (mesh.albedo != null) owned.add(mesh.albedo);
             if (mesh.emission != null) owned.add(mesh.emission);
+            mesh.albedo = mesh.emission = null;
+            mesh.source = null;
         }
-    }
-
-    private static void close(List<ClientMesh> meshes) {
+        if (owned.isEmpty()) return;
         RuntimeException failure = new IllegalStateException("Failed to release critical meshes");
-        ClientMesh.rollback(meshes, failure);
+        StructureMesh.rollback(owned, failure);
         if (failure.getSuppressed().length != 0) throw failure;
     }
 
@@ -82,7 +78,6 @@ final class CriticalMeshCache {
             // their fixed interface group stays in chunk rendering, never in this moving mesh.
             CriticalMaterialDefinitions.Definition material = CriticalMaterialDefinitions.definition(voxel.material);
             String mode = material.alphaMode;
-            float emissionStrength = (float) material.emissionStrength;
             for (int side = 0; side < 6; side++) {
                 int[] n = CriticalMaterialTextures.NORMALS[side];
                 Voxel neighbor = occupied.get(Voxel.positionKey(voxel.x + n[0], voxel.y + n[1], voxel.z + n[2]));
@@ -96,7 +91,7 @@ final class CriticalMeshCache {
                 boolean atlasMaterial = canonical(voxel.material).startsWith("v2_");
                 IIcon color = atlasMaterial ? CriticalMaterialTextures.icon(voxel.material, side, mask, false, frozen)
                     : voxel.block.getIcon(side, voxel.metadata);
-                IIcon emission = emissionStrength > 0
+                IIcon emission = material.emissionStrength > 0
                     ? atlasMaterial ? CriticalMaterialTextures.icon(voxel.material, side, mask, true, frozen)
                         : side < 2 ? null
                             : net.minecraft.client.Minecraft.getMinecraft()
@@ -104,23 +99,24 @@ final class CriticalMeshCache {
                                 .getAtlasSprite("gtsr:critical/" + canonical(voxel.material) + "_emission")
                     : null;
                 groups.computeIfAbsent(voxel.group + ':' + mode, ignored -> new ArrayList<>())
-                    .add(new Face(voxel, side, color, emission, emissionStrength));
+                    .add(new Face(voxel, side, color, emission));
             }
         }
         List<Mesh> result = new ArrayList<>();
         for (List<Face> faces : groups.values()) {
             Face first = faces.get(0);
             String mode = CriticalMaterialDefinitions.definition(first.voxel.material).alphaMode;
+            String key = (plugins ? first.voxel.model : slug) + ':' + first.voxel.group;
             result.add(
                 new Mesh(
                     faces,
                     animations.has(first.voxel.group) ? animations.getAsJsonObject(first.voxel.group)
                         : new JsonObject(),
-                    "blend".equals(mode) ? 2 : "cutout".equals(mode) ? 1 : 0,
-                    (plugins ? first.voxel.model : slug) + ':' + first.voxel.group,
-                    center(faces),
-                    samples(faces)));
+                    "blend".equals(mode) ? Layer.TRANSLUCENT : "cutout".equals(mode) ? Layer.CUTOUT : Layer.OPAQUE,
+                    key));
         }
+        // Keep depth-writing layers in draw order. Glass is ordered by camera distance at draw time.
+        result.sort(java.util.Comparator.comparingInt(mesh -> mesh.layer == Layer.OPAQUE ? 0 : 1));
         CriticalRenderMetrics.meshCompiles++;
         return result;
     }
@@ -133,7 +129,7 @@ final class CriticalMeshCache {
             && !voxel.material.equals("v2_loom_machine_controller");
     }
 
-    private static ClientMesh compileList(List<Face> faces, boolean emission) {
+    private static StructureMesh compileList(List<Face> faces, boolean emission) {
         if (emission) {
             boolean present = false;
             for (Face face : faces) if (face.emission != null) {
@@ -142,32 +138,14 @@ final class CriticalMeshCache {
             }
             if (!present) return null;
         }
-        return ClientMesh.capture(DefaultVertexFormat.POSITION_TEXTURE_COLOR_NORMAL, () -> {
+        return MiaoStructureAnimation.capture(() -> {
             Tessellator tessellator = Tessellator.instance;
             tessellator.startDrawingQuads();
-            // Only the designed emission mask bypasses world light; moving albedo uses the same light as static blocks.
             for (Face face : faces) {
                 IIcon icon = emission ? face.emission : face.color;
                 if (icon == null) continue;
-                int[] n = CriticalMaterialTextures.NORMALS[face.side], u = CriticalMaterialTextures.U[face.side],
-                    v = CriticalMaterialTextures.V[face.side];
-                tessellator.setNormal(n[0], n[1], n[2]);
-                float shade = face.side == 0 ? .58F : face.side == 1 ? 1 : face.side < 4 ? .78F : .88F;
-                if (emission) shade = face.emissionStrength;
-                tessellator.setColorOpaque_F(shade, shade, shade);
-                for (double[] corner : CORNERS[face.side]) {
-                    double du = .5, dv = .5;
-                    for (int axis = 0; axis < 3; axis++) {
-                        du += (corner[axis] - .5) * u[axis];
-                        dv += (corner[axis] - .5) * v[axis];
-                    }
-                    tessellator.addVertexWithUV(
-                        face.voxel.x + corner[0],
-                        face.voxel.y + corner[1],
-                        face.voxel.z + corner[2],
-                        icon.getInterpolatedU(du * 16),
-                        icon.getInterpolatedV(dv * 16));
-                }
+                CriticalMaterialRenderer
+                    .surface(tessellator, face.voxel.x, face.voxel.y, face.voxel.z, face.side, icon, emission);
             }
             tessellator.draw();
         });
@@ -207,50 +185,35 @@ final class CriticalMeshCache {
         return center;
     }
 
-    private static double[][] samples(List<Face> faces) {
-        double[][] samples = new double[Math.min(4, faces.size())][3];
-        for (int i = 0; i < samples.length; i++) {
-            Face face = faces.get(i * faces.size() / samples.length);
-            int[] n = CriticalMaterialTextures.NORMALS[face.side];
-            samples[i] = new double[] { face.voxel.x + .5 + n[0], face.voxel.y + .5 + n[1], face.voxel.z + .5 + n[2] };
-        }
-        return samples;
-    }
-
     private static final class Face {
 
         final Voxel voxel;
         final int side;
         final IIcon color, emission;
-        final float emissionStrength;
 
-        Face(Voxel voxel, int side, IIcon color, IIcon emission, float emissionStrength) {
+        Face(Voxel voxel, int side, IIcon color, IIcon emission) {
             this.voxel = voxel;
             this.side = side;
             this.color = color;
             this.emission = emission;
-            this.emissionStrength = emissionStrength;
         }
     }
 
     static final class Mesh {
 
-        ClientMesh albedo, emission;
+        StructureMesh albedo, emission;
         private List<Face> source;
-        final int pass;
+        final Layer layer;
         final JsonObject animation;
         final String visibilityKey;
         final double[] center;
-        final double[][] lightSamples;
 
-        Mesh(List<Face> source, JsonObject animation, int pass, String visibilityKey, double[] center,
-            double[][] lightSamples) {
+        Mesh(List<Face> source, JsonObject animation, Layer layer, String visibilityKey) {
             this.source = source;
             this.animation = animation;
-            this.pass = pass;
+            this.layer = layer;
             this.visibilityKey = visibilityKey;
-            this.center = center;
-            this.lightSamples = lightSamples;
+            center = layer == Layer.TRANSLUCENT ? center(source) : null;
         }
 
         boolean prepare() {
@@ -267,23 +230,17 @@ final class CriticalMeshCache {
         }
 
         private boolean upload() {
-            ClientMesh color = compileList(source, false);
+            StructureMesh color = compileList(source, false), glow = null;
             try {
-                ClientMesh glow = compileList(source, true);
-                if (color.empty() || glow != null && glow.empty()) {
-                    if (glow != null) glow.close();
-                    throw new IllegalStateException("Empty critical material layer");
-                }
+                if (color.empty()) throw new IllegalStateException("Empty critical material layer");
+                glow = compileList(source, true);
+                if (glow != null && glow.empty()) throw new IllegalStateException("Empty critical emission layer");
                 albedo = color;
                 emission = glow;
                 source = null;
                 return true;
             } catch (RuntimeException | Error failure) {
-                try {
-                    color.close();
-                } catch (RuntimeException | Error cleanup) {
-                    failure.addSuppressed(cleanup);
-                }
+                StructureMesh.rollback(java.util.Arrays.asList(color, glow), failure);
                 throw failure;
             }
         }

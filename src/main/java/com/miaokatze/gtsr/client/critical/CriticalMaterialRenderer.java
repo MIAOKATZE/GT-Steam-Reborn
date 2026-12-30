@@ -11,6 +11,7 @@ import net.minecraft.world.IBlockAccess;
 
 import com.miaokatze.gtsr.common.critical.CriticalLoomProxyVisibility;
 import com.miaokatze.gtsr.common.critical.CriticalMaterials;
+import com.miaokatze.miaokatzecore.client.miaomodel.MiaoStructureAnimation;
 
 import cpw.mods.fml.client.registry.ISimpleBlockRenderingHandler;
 import cpw.mods.fml.client.registry.RenderingRegistry;
@@ -142,20 +143,24 @@ public final class CriticalMaterialRenderer implements ISimpleBlockRenderingHand
             if (albedo == null) continue;
             // Packed native sky/block light for this exposed face, baked when the chunk mesh is rebuilt.
             tessellator.setBrightness(material.getMixedBrightnessForBlock(world, nx, ny, nz));
-            float shade = side == 0 ? .5F : side == 1 ? 1 : side < 4 ? .8F : .6F;
-            tessellator.setColorOpaque_F(shade, shade, shade);
-            face(tessellator, x, y, z, side, albedo, 0);
+            surface(tessellator, x, y, z, side, albedo, false);
             IIcon emission = CriticalMaterialTextures.icon(material.materialId, side, mask, true, false);
             if (emission != null) {
                 tessellator.setBrightness(0x00f000f0);
-                tessellator.setColorOpaque_F(1, 1, 1);
                 // Chunk rendering uses LEQUAL: identical vertices share exact depth with the albedo.
                 // A tiny world-space offset loses precision at distance and makes the mask peel away.
-                face(tessellator, x, y, z, side, emission, 0);
+                surface(tessellator, x, y, z, side, emission, true);
             }
             rendered = true;
         }
         return rendered;
+    }
+
+    static void surface(Tessellator tessellator, int x, int y, int z, int side, IIcon icon, boolean emission) {
+        int[] n = CriticalMaterialTextures.NORMALS[side];
+        float shade = emission ? 1 : MiaoStructureAnimation.shade(n[0], n[1], n[2]);
+        tessellator.setColorOpaque_F(shade, shade, shade);
+        face(tessellator, x, y, z, side, icon, 0);
     }
 
     private static void face(Tessellator tessellator, double x, double y, double z, int side, IIcon icon,

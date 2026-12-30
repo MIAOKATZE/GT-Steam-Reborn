@@ -26,7 +26,7 @@ import com.miaokatze.gtsr.common.critical.CriticalLoomProxyVisibility;
 import it.unimi.dsi.fastutil.longs.Long2ReferenceMap;
 import it.unimi.dsi.fastutil.objects.ReferenceSet;
 
-/** Mandatory cleanup enters the existing native queue; ordinary world updates keep their original policy. */
+/** Exact missing sections enter the native queue. Cleanup has priority over first installation. */
 @Pseudo
 @Mixin(targets = "org.embeddedt.embeddium.impl.render.chunk.RenderSectionManager", remap = false)
 public abstract class MachineVisualRestorationMixin {
@@ -72,7 +72,18 @@ public abstract class MachineVisualRestorationMixin {
             sectionsRequestingUpdate.add(current);
             MachineVisualVisibility.restorationPromoted(request);
         }
-        if (!CriticalLoomProxyVisibility.hasOwners() || world == null) return;
+        for (Long key; (key = MachineVisualVisibility.pollInstallation(world)) != null;) {
+            int x = (int) (key >> 38), y = (int) (key & 4095), z = (int) (key << 26 >> 38);
+            RenderSection current = sectionByPosition.get(PositionUtil.packSection(x, y, z));
+            if (current == null || current.isDisposed()
+                || current.getPendingUpdate() == ChunkUpdateType.IMPORTANT_REBUILD
+                    && sectionsRequestingUpdate.contains(current))
+                continue;
+            invalidateCachedSectionData(current);
+            current.requestUpdate(ChunkUpdateType.IMPORTANT_REBUILD);
+            sectionsRequestingUpdate.add(current);
+        }
+        if (!CriticalLoomProxyVisibility.needsSectionUpdate() || world == null) return;
         long tick = world.getTotalWorldTime();
         if (gtsr$lastCriticalTick == tick) return;
         gtsr$lastCriticalTick = tick;
@@ -85,6 +96,14 @@ public abstract class MachineVisualRestorationMixin {
             invalidateCachedSectionData(current);
             current.requestUpdate(ChunkUpdateType.IMPORTANT_REBUILD);
             sectionsRequestingUpdate.add(current);
+        }
+    }
+
+    @Inject(method = "onSectionAdded", at = @At("TAIL"), require = 1)
+    private void gtsr$anchorSectionAdded(int x, int y, int z, CallbackInfo callback) {
+        if (this instanceof MachineVisualSectionWorldAccess access) {
+            MachineVisualVisibility.sectionAdded(access.gtsr$sectionWorld(), x, y, z);
+            CriticalLoomProxyVisibility.sectionAdded(access.gtsr$sectionWorld(), x, y, z);
         }
     }
 

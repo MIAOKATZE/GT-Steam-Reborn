@@ -10,6 +10,8 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.culling.Frustrum;
+import net.minecraft.entity.Entity;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.World;
 
@@ -93,7 +95,7 @@ public final class MachineVisualClient {
             if (visible) entry.lastVisibleTick = tick;
             return;
         }
-        if (!near(mc, tile)) return;
+        if (!near(mc, host)) return;
         Observation observation = CANDIDATES.get(host);
         if (observation == null) {
             if (CANDIDATES.size() >= CANDIDATE_LIMIT) {
@@ -157,13 +159,48 @@ public final class MachineVisualClient {
         return com.miaokatze.gtsr.client.render.ClientRenderFrame.id();
     }
 
-    // GT controllers need not receive a translucent TESR callback. Complete that layer only if missing.
+    static void chunkLoaded(World loaded, int x, int z) {
+        if (loaded == world) for (Entry entry : ENTRIES.values()) entry.entrance.chunkLoaded(x, z);
+    }
+
+    // An offscreen controller section may never have been built. Pending meshes need a first callback too.
     static void finishLayers(float partial) {
+        Minecraft mc = Minecraft.getMinecraft();
+        Entity view = mc.renderViewEntity;
+        if (view == null || view.worldObj != world || mc.theWorld != world) return;
+        double x = view.lastTickPosX + (view.posX - view.lastTickPosX) * partial;
+        double y = view.lastTickPosY + (view.posY - view.lastTickPosY) * partial;
+        double z = view.lastTickPosZ + (view.posZ - view.lastTickPosZ) * partial;
+        Frustrum camera = null;
         long current = renderFrame();
         for (Entry entry : ENTRIES.values()) {
-            if (entry.lastRenderFrame == current && entry.translucentFrame != current
-                && (entry.translucentMask & (entry.mask | entry.pendingMask | entry.restoringMask)) != 0)
-                MachineVisualRenderer.finishTranslucent(entry, partial);
+            if (entry.retired) continue;
+            boolean opaque = entry.lastRenderFrame != current;
+            if (opaque) {
+                if ((entry.mask | entry.pendingMask) == 0) continue;
+                if (camera == null) {
+                    camera = new Frustrum();
+                    camera.setPosition(x, y, z);
+                }
+                if (!camera.isBoundingBoxInFrustum(entry.renderBounds)
+                    || ((net.minecraft.tileentity.TileEntity) entry.tile).isInvalid()
+                    || entry.tile.getMetaTileEntity() != entry.host
+                    || entry.facing != entry.host.visualFacing()
+                    || entry.definition != entry.host.renderDefinition()
+                    || !near(mc, entry.host)
+                    || !world.blockExists(entry.originX, entry.originY, entry.originZ)) continue;
+                entry.lastVisibleTick = tick;
+            }
+            boolean translucent = entry.translucentFrame != current
+                && (entry.translucentMask & (entry.mask | entry.pendingMask | entry.restoringMask)) != 0;
+            if (opaque || translucent) MachineVisualRenderer.finishLayers(
+                entry,
+                entry.originX - x,
+                entry.originY - y,
+                entry.originZ - z,
+                partial,
+                opaque,
+                translucent);
         }
     }
 
@@ -182,6 +219,7 @@ public final class MachineVisualClient {
         if (mc.theWorld != world) {
             for (Entry entry : ENTRIES.values()) MachineVisualVisibility.remove(entry);
             for (Entry entry : RETIRING.values()) MachineVisualRenderer.clearMesh(entry);
+            if (world != null) MotionGroupMesh.clearModels();
             ENTRIES.clear();
             CANDIDATES.clear();
             RETIRING.clear();
@@ -277,9 +315,8 @@ public final class MachineVisualClient {
         retiringHosts = RETIRING.size();
     }
 
-    private static boolean near(Minecraft mc, IGregTechTileEntity tile) {
-        return mc.thePlayer != null
-            && mc.thePlayer.getDistanceSq(tile.getXCoord() + .5, tile.getYCoord() + .5, tile.getZCoord() + .5) <= 4096;
+    private static boolean near(Minecraft mc, MachineVisualHost host) {
+        return mc.thePlayer != null && host.withinVisualRange(mc.thePlayer);
     }
 
     private static boolean recentlyVisible(long observedTick) {
@@ -303,7 +340,7 @@ public final class MachineVisualClient {
                 || ((net.minecraft.tileentity.TileEntity) tile).isInvalid()
                 || tile.getMetaTileEntity() != entry.host
                 || entry.world != world
-                || !near(mc, tile)
+                || !near(mc, entry.host)
                 || !world.blockExists(entry.originX, entry.originY, entry.originZ)
                 || world.getTileEntity(entry.originX, entry.originY, entry.originZ) != tile) {
                 retire(entry);
@@ -321,7 +358,7 @@ public final class MachineVisualClient {
                 candidate -> tick - candidate.lastSeenTick > RECENT_VISIBLE_TICKS
                     || candidate.host.getBaseMetaTileEntity()
                         .getWorld() != world
-                    || !near(mc, candidate.host.getBaseMetaTileEntity()));
+                    || !near(mc, candidate.host));
         java.util.List<Observation> waiting = new java.util.ArrayList<>(CANDIDATES.values());
         waiting.sort(
             java.util.Comparator.comparing((Observation item) -> !recentlyVisible(item.lastVisibleTick))
@@ -582,6 +619,7 @@ public final class MachineVisualClient {
         final World world;
         final com.gtnewhorizon.structurelib.alignment.enumerable.ExtendedFacing facing;
         final int originX, originY, originZ;
+        final AxisAlignedBB renderBounds;
         final MachineVisualClearance.Plan geometry;
         final int rotorMask, turningMask;
         final long registeredAt = tick;
@@ -617,6 +655,7 @@ public final class MachineVisualClient {
             originX = tile.getXCoord();
             originY = tile.getYCoord();
             originZ = tile.getZCoord();
+            renderBounds = definition.bounds(facing, originX, originY, originZ);
             geometry = MachineVisualClearance.plan(definition, facing);
         }
 

@@ -169,6 +169,12 @@ public final class MTEMineralIntegrationCenter extends MTEGTSRExtendedPowerMulti
     }
 
     @Override
+    public boolean needsClientTick() {
+        // The crown can enter view before the controller section ever receives its first TESR callback.
+        return true;
+    }
+
+    @Override
     public ExtendedFacing visualFacing() {
         // The sparse structure uses +X when facing north, opposite to StructureLib's default A axis.
         return ExtendedFacing.of(getExtendedFacing().getDirection(), Rotation.NORMAL, Flip.HORIZONTAL);

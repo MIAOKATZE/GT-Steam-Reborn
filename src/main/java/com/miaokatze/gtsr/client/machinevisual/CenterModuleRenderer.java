@@ -2,144 +2,122 @@
 // Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.
 package com.miaokatze.gtsr.client.machinevisual;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.OpenGlHelper;
-import net.minecraft.client.renderer.RenderBlocks;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.client.renderer.culling.ICamera;
 import net.minecraft.init.Blocks;
 import net.minecraft.util.AxisAlignedBB;
-import net.minecraft.util.IIcon;
-import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
 
-import com.gtnewhorizon.gtnhlib.client.renderer.vertex.DefaultVertexFormat;
-import com.miaokatze.gtsr.client.render.ClientMesh;
-import com.miaokatze.gtsr.client.render.ClientMeshCache;
+import com.miaokatze.gtsr.client.render.ClientRenderFrame;
 import com.miaokatze.gtsr.common.critical.CriticalStructureAlignment;
 import com.miaokatze.gtsr.common.machine.orecenter.CenterStructure;
 import com.miaokatze.gtsr.common.machinevisual.VirtualStructureFrame;
+import com.miaokatze.miaokatzecore.client.miaomodel.MiaoStructureAnimation;
+import com.miaokatze.miaokatzecore.client.miaomodel.MiaoStructureAnimation.Layer;
+import com.miaokatze.miaokatzecore.client.miaomodel.ModelInstance;
+import com.miaokatze.miaokatzecore.client.miaomodel.StructureMesh;
+
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import tectech.util.FaceCulledRenderBlocks;
+import tectech.util.FaceVisibility;
 
 /** Installed packages are template instances, never world blocks. Only visible cache misses compile geometry. */
 final class CenterModuleRenderer implements AutoCloseable {
 
-    private static final ClientMeshCache<String> CACHE = new ClientMeshCache<>();
+    private static final MiaoStructureAnimation.Models<String, StructureMesh> CACHE = new MiaoStructureAnimation.Models<>(
+        36 * 2,
+        StructureMesh::close);
     private static final Map<String, int[]> TEMPLATE_BOUNDS = new HashMap<>();
-    private static int compilesRemaining;
-    private final Part[] parts = new Part[36];
-    private final java.util.List<Part> ordered = new java.util.ArrayList<>();
-    private final int x, y, z;
-    private final ForgeDirection facing;
+    private static final Comparator<Part> BACK_TO_FRONT = Comparator.comparingDouble((Part part) -> part.distance)
+        .reversed();
+    private final List<Part> parts = new ArrayList<>();
 
     CenterModuleRenderer(VirtualStructureFrame frame) {
-        x = frame.x;
-        y = frame.y;
-        z = frame.z;
-        facing = ForgeDirection.getOrientation(frame.visual.getInteger("facing"));
+        ForgeDirection facing = ForgeDirection.getOrientation(frame.visual.getInteger("facing"));
         int[] types = frame.visual.getIntArray("types"), grades = frame.visual.getIntArray("grades");
-        for (int i = 0; i < 36; i++) if (grades[i] > 0) {
-            parts[i] = new Part(i, types[i], grades[i]);
-            ordered.add(parts[i]);
-        }
-    }
-
-    static void beginFrame() {
-        compilesRemaining = 1;
+        for (int i = 0; i < grades.length; i++)
+            if (grades[i] > 0) parts.add(new Part(frame, facing, i, types[i], grades[i]));
     }
 
     static void clearCache() {
         CACHE.clear();
     }
 
-    void render(World world, ICamera camera, double cx, double cy, double cz, int pass) {
-        if (pass == 1) ordered.sort(
-            java.util.Comparator.comparingDouble((Part part) -> part.distanceSquared(cx, cy, cz))
-                .reversed());
-        for (Part part : ordered) {
+    void collect(List<Part> visible, ICamera camera, double cx, double cy, double cz) {
+        for (Part part : parts) {
             if (!camera.isBoundingBoxInFrustum(part.bounds)) continue;
-            double dx = (part.bounds.minX + part.bounds.maxX) * .5 - cx;
-            double dy = (part.bounds.minY + part.bounds.maxY) * .5 - cy;
-            double dz = (part.bounds.minZ + part.bounds.maxZ) * .5 - cz;
-            if (dx * dx + dy * dy + dz * dz > 512D * 512D) continue;
-            for (int emission = 0; emission < 2; emission++) {
-                int layer = pass * 2 + emission;
-                if (part.meshes[layer] == null) {
-                    String key = part.key + ':' + layer;
-                    if (!CACHE.contains(key)) {
-                        if (compilesRemaining == 0
-                            || !com.miaokatze.gtsr.client.render.ClientRenderFrame.tryBuild(true)) continue;
-                        compilesRemaining--;
-                    }
-                    final boolean emissive = emission != 0;
-                    part.meshes[layer] = CACHE.acquire(key, () -> compile(part.template, pass, emissive));
-                }
-                GL11.glPushMatrix();
-                try {
-                    GL11.glTranslated(x - cx, y - cy, z - cz);
-                    part.transform.rewind();
-                    GL11.glMultMatrix(part.transform);
-                    int px = (int) ((part.bounds.minX + part.bounds.maxX) * .5);
-                    int pz = (int) ((part.bounds.minZ + part.bounds.maxZ) * .5);
-                    int light = world.getChunkProvider()
-                        .chunkExists(px >> 4, pz >> 4)
-                            ? world.getLightBrightnessForSkyBlocks(px, Math.max(0, Math.min(255, y + 4)), pz, 0)
-                            : 0x00f000f0;
-                    if (emission != 0) {
-                        GL11.glDisable(GL11.GL_LIGHTING);
-                        OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240, 240);
-                    } else {
-                        GL11.glEnable(GL11.GL_LIGHTING);
-                        OpenGlHelper
-                            .setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, light & 65535, light >>> 16);
-                    }
-                    part.meshes[layer].draw();
-                } finally {
-                    GL11.glPopMatrix();
-                }
-            }
+            part.distance = part.distanceSquared(cx, cy, cz);
+            if (part.distance > 512D * 512D) continue;
+            part.pose.setTranslation((float) (part.x - cx), (float) (part.y - cy), (float) (part.z - cz));
+            visible.add(part);
         }
     }
 
-    private static ClientMesh compile(CenterStructure.ModuleTemplate template, int pass, boolean emission) {
+    static void render(List<Part> visible) {
+        // Resolve all item renderers before binding the shader. At most one background capture per frame.
+        boolean built = false;
+        for (int pass = 0; pass < 2; pass++) for (Part part : visible) {
+            ModelInstance<StructureMesh, String> lease = part.meshes[pass];
+            if (lease != null && lease.valid()) continue;
+            if (lease != null) {
+                lease.close();
+                part.meshes[pass] = null;
+            }
+            String key = part.key + ':' + pass;
+            if (!CACHE.contains(key)) {
+                if (built || !ClientRenderFrame.tryBuild(true)) continue;
+                built = true;
+            }
+            int layer = pass;
+            part.meshes[pass] = CACHE.acquire(key, () -> compile(part.template, layer));
+        }
+        try (MiaoStructureAnimation animation = MiaoStructureAnimation.begin()) {
+            for (Part part : visible) part.draw(animation, 0, Layer.OPAQUE);
+            visible.sort(BACK_TO_FRONT);
+            for (Part part : visible) part.draw(animation, 1, Layer.TRANSLUCENT);
+        }
+    }
+
+    private static StructureMesh compile(CenterStructure.ModuleTemplate template, int pass) {
         GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
         GL11.glPushMatrix();
         try {
-            return ClientMesh.capture(DefaultVertexFormat.POSITION_TEXTURE_COLOR_NORMAL, () -> {
-                FaceRenderer renderer = new FaceRenderer();
+            return MiaoStructureAnimation.capture(() -> {
+                FaceCulledRenderBlocks renderer = new FaceCulledRenderBlocks(Minecraft.getMinecraft().theWorld);
                 renderer.enableAO = false;
-                Map<Long, Integer> occupied = new HashMap<>();
+                FaceVisibility faces = new FaceVisibility();
+                renderer.setFaceVisibility(faces);
+                Long2IntOpenHashMap occupied = new Long2IntOpenHashMap(template.count());
+                occupied.defaultReturnValue(-1);
                 for (int i = 0; i < template.count(); i++)
                     occupied.put(cell(template.x(i), template.y(i), template.z(i)), i);
                 Tessellator tess = Tessellator.instance;
                 try {
                     for (int i = 0; i < template.count(); i++) {
                         Block block = template.block(i);
-                        if (block == Blocks.air || !block.canRenderInPass(pass)
-                            || (block.getLightValue() > 0) != emission) continue;
-                        int vx = template.x(i), vy = template.y(i), vz = template.z(i);
-                        renderer.visible = 0;
-                        for (int side = 0; side < 6; side++) {
-                            ForgeDirection dir = ForgeDirection.getOrientation(side);
-                            Integer other = occupied.get(cell(vx + dir.offsetX, vy + dir.offsetY, vz + dir.offsetZ));
-                            boolean hidden = other != null && (template.block(other)
-                                .isOpaqueCube()
-                                || template.block(other) == block && template.meta(other) == template.meta(i));
-                            if (!hidden) renderer.visible |= 1 << side;
-                        }
-                        if (renderer.visible == 0) continue;
-                        tess.setTranslation(vx, vy, vz);
-                        int color = block.getRenderColor(template.meta(i));
-                        tess.setColorOpaque_F(
-                            ((color >> 16) & 255) / 255F,
-                            ((color >> 8) & 255) / 255F,
-                            (color & 255) / 255F);
-                        // Native item renderers can rotate MODELVIEW. Capture stores vertices, not matrix commands.
+                        if (block == Blocks.air || !block.canRenderInPass(pass)) continue;
+                        int x = template.x(i), y = template.y(i), z = template.z(i);
+                        faces.left = exposed(template, i, occupied.get(cell(x - 1, y, z)));
+                        faces.right = exposed(template, i, occupied.get(cell(x + 1, y, z)));
+                        faces.bottom = exposed(template, i, occupied.get(cell(x, y - 1, z)));
+                        faces.top = exposed(template, i, occupied.get(cell(x, y + 1, z)));
+                        faces.back = exposed(template, i, occupied.get(cell(x, y, z - 1)));
+                        faces.front = exposed(template, i, occupied.get(cell(x, y, z + 1)));
+                        if (faces.isEntireObscured()) continue;
+                        tess.setTranslation(x, y, z);
+                        // Item renderers may rotate MODELVIEW, which is outside the captured vertex stream.
                         GL11.glPushMatrix();
                         try {
                             renderer.renderBlockAsItem(block, template.meta(i), 1F);
@@ -157,26 +135,46 @@ final class CenterModuleRenderer implements AutoCloseable {
         }
     }
 
+    private static boolean exposed(CenterStructure.ModuleTemplate template, int index, int other) {
+        if (other < 0) return true;
+        Block neighbor = template.block(other);
+        return !neighbor.isOpaqueCube()
+            && (neighbor != template.block(index) || template.meta(other) != template.meta(index));
+    }
+
     private static long cell(int x, int y, int z) {
         return ((x & 65535L) << 32) | ((y & 65535L) << 16) | (z & 65535L);
     }
 
-    private final class Part {
+    // Rotate around the cell centre so rendered cubes and the server's integer cell positions agree.
+    static Matrix4f placement(CenterStructure.ModulePlacement slot, ForgeDirection facing) {
+        int turns = slot.quarterTurns();
+        int ax = turns == 1 || turns == 3 ? 0 : turns == 2 ? -1 : 1;
+        int az = turns == 1 ? 1 : turns == 3 ? -1 : 0;
+        int xx = CriticalStructureAlignment.rotateX(ax, az, facing);
+        int xz = CriticalStructureAlignment.rotateZ(ax, az, facing);
+        int zx = -xz, zz = xx;
+        float tx = CriticalStructureAlignment.rotateX(slot.offsetX(), slot.offsetZ(), facing) + .5F - .5F * (xx + zx);
+        float tz = CriticalStructureAlignment.rotateZ(slot.offsetX(), slot.offsetZ(), facing) + .5F - .5F * (xz + zz);
+        return new Matrix4f(xx, 0, xz, 0, 0, 1, 0, 0, zx, 0, zz, 0, tx, slot.offsetY(), tz, 1);
+    }
 
-        final String key;
-        final CenterStructure.ModuleTemplate template;
-        final CenterStructure.ModulePlacement placement;
-        final AxisAlignedBB bounds;
-        final java.nio.DoubleBuffer transform;
-        final ClientMeshCache<String>.Lease[] meshes;
+    static final class Part {
+
+        private final String key;
+        private final CenterStructure.ModuleTemplate template;
+        private final AxisAlignedBB bounds;
+        private final Matrix4f pose;
+        private final ModelInstance<StructureMesh, String>[] meshes;
+        private final double x, y, z;
+        private double distance;
 
         @SuppressWarnings("unchecked")
-        Part(int slot, int type, int grade) {
+        Part(VirtualStructureFrame frame, ForgeDirection facing, int slot, int type, int grade) {
             key = slot % 6 + ":" + type + ':' + grade;
             template = CenterStructure.moduleTemplate(slot, type, grade);
             if (template == null) throw new IllegalArgumentException("Missing installed module template " + key);
-            placement = CenterStructure.modulePlacement(slot);
-            meshes = (ClientMeshCache<String>.Lease[]) new ClientMeshCache<?>.Lease[4];
+            meshes = (ModelInstance<StructureMesh, String>[]) new ModelInstance<?, ?>[2];
             int[] box = TEMPLATE_BOUNDS.computeIfAbsent(key, ignored -> {
                 int[] result = { Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE,
                     Integer.MIN_VALUE, Integer.MIN_VALUE };
@@ -190,38 +188,26 @@ final class CenterModuleRenderer implements AutoCloseable {
                 }
                 return result;
             });
-            // The server rotates block coordinates, not cube corners. Rotate about the local cell centre
-            // so every rendered cube occupies exactly the former server cell for all four facings.
-            int turns = placement.quarterTurns();
-            int ax = turns == 1 || turns == 3 ? 0 : turns == 2 ? -1 : 1;
-            int az = turns == 1 ? 1 : turns == 3 ? -1 : 0;
-            double xx = CriticalStructureAlignment.rotateX(ax, az, facing);
-            double xz = CriticalStructureAlignment.rotateZ(ax, az, facing);
-            double zx = CriticalStructureAlignment.rotateX(-az, ax, facing);
-            double zz = CriticalStructureAlignment.rotateZ(-az, ax, facing);
-            double tx = CriticalStructureAlignment.rotateX(placement.offsetX(), placement.offsetZ(), facing) + .5
-                - .5 * (xx + zx);
-            double tz = CriticalStructureAlignment.rotateZ(placement.offsetX(), placement.offsetZ(), facing) + .5
-                - .5 * (xz + zz);
-            double ty = placement.offsetY();
-            transform = org.lwjgl.BufferUtils.createDoubleBuffer(16);
-            transform.put(new double[] { xx, 0, xz, 0, 0, 1, 0, 0, zx, 0, zz, 0, tx, ty, tz, 1 })
-                .flip();
-            double minX = Double.POSITIVE_INFINITY, minY = minX, minZ = minX;
-            double maxX = Double.NEGATIVE_INFINITY, maxY = maxX, maxZ = maxX;
-            for (int corner = 0; corner < 8; corner++) {
-                double vx = box[(corner & 1) == 0 ? 0 : 3];
-                double vy = box[(corner & 2) == 0 ? 1 : 4];
-                double vz = box[(corner & 4) == 0 ? 2 : 5];
-                double wx = x + tx + xx * vx + zx * vz, wz = z + tz + xz * vx + zz * vz, wy = y + ty + vy;
-                minX = Math.min(minX, wx);
-                maxX = Math.max(maxX, wx);
-                minY = Math.min(minY, wy);
-                maxY = Math.max(maxY, wy);
-                minZ = Math.min(minZ, wz);
-                maxZ = Math.max(maxZ, wz);
-            }
-            bounds = AxisAlignedBB.getBoundingBox(minX, minY, minZ, maxX, maxY, maxZ);
+            pose = placement(CenterStructure.modulePlacement(slot), facing);
+            Vector3f min = new Vector3f(), max = new Vector3f();
+            pose.transformAab(box[0], box[1], box[2], box[3], box[4], box[5], min, max);
+            // Keep absolute coordinates in double precision until camera subtraction.
+            x = (double) frame.x + pose.m30();
+            y = (double) frame.y + pose.m31();
+            z = (double) frame.z + pose.m32();
+            bounds = AxisAlignedBB.getBoundingBox(
+                (double) frame.x + min.x,
+                (double) frame.y + min.y,
+                (double) frame.z + min.z,
+                (double) frame.x + max.x,
+                (double) frame.y + max.y,
+                (double) frame.z + max.z);
+        }
+
+        void draw(MiaoStructureAnimation animation, int pass, Layer layer) {
+            if (meshes[pass] == null) return;
+            StructureMesh mesh = meshes[pass].resource();
+            if (!mesh.empty()) animation.render(mesh, pose, layer);
         }
 
         double distanceSquared(double cx, double cy, double cz) {
@@ -235,46 +221,6 @@ final class CenterModuleRenderer implements AutoCloseable {
     @Override
     public void close() {
         for (Part part : parts)
-            if (part != null) for (ClientMeshCache<String>.Lease mesh : part.meshes) if (mesh != null) mesh.close();
-    }
-
-    /** Same face suppression used by GT's StructureVBO, applied to our existing sparse module template. */
-    private static final class FaceRenderer extends RenderBlocks {
-
-        int visible;
-
-        FaceRenderer() {
-            super(Minecraft.getMinecraft().theWorld);
-        }
-
-        @Override
-        public void renderFaceYNeg(Block b, double x, double y, double z, IIcon i) {
-            if ((visible & 1) != 0) super.renderFaceYNeg(b, 0, 0, 0, i);
-        }
-
-        @Override
-        public void renderFaceYPos(Block b, double x, double y, double z, IIcon i) {
-            if ((visible & 2) != 0) super.renderFaceYPos(b, 0, 0, 0, i);
-        }
-
-        @Override
-        public void renderFaceZNeg(Block b, double x, double y, double z, IIcon i) {
-            if ((visible & 4) != 0) super.renderFaceZNeg(b, 0, 0, 0, i);
-        }
-
-        @Override
-        public void renderFaceZPos(Block b, double x, double y, double z, IIcon i) {
-            if ((visible & 8) != 0) super.renderFaceZPos(b, 0, 0, 0, i);
-        }
-
-        @Override
-        public void renderFaceXNeg(Block b, double x, double y, double z, IIcon i) {
-            if ((visible & 16) != 0) super.renderFaceXNeg(b, 0, 0, 0, i);
-        }
-
-        @Override
-        public void renderFaceXPos(Block b, double x, double y, double z, IIcon i) {
-            if ((visible & 32) != 0) super.renderFaceXPos(b, 0, 0, 0, i);
-        }
+            for (ModelInstance<StructureMesh, String> mesh : part.meshes) if (mesh != null) mesh.close();
     }
 }

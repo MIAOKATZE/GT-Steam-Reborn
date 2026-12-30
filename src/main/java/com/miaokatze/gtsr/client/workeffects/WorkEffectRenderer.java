@@ -141,6 +141,7 @@ public final class WorkEffectRenderer implements IResourceManagerReloadListener 
         INSTANCE.entries.clear();
         INSTANCE.removals.clear();
         INSTANCE.active.clear();
+        INSTANCE.drawn.clear();
         INSTANCE.world = null;
     }
 
@@ -232,8 +233,8 @@ public final class WorkEffectRenderer implements IResourceManagerReloadListener 
             renderedFrames++;
             for (Entry entry : active) {
                 int x0 = entry.chunkX << 4, z0 = entry.chunkZ << 4;
-                if (!world.blockExists(x0, 0, z0)
-                    || !camera.isBoxInFrustum(x0, 0, z0, x0 + 16, world.getHeight(), z0 + 16)) continue;
+                if (!camera.isBoxInFrustum(x0, 0, z0, x0 + 16, world.getHeight(), z0 + 16)
+                    || !world.blockExists(x0, 0, z0)) continue;
                 for (int cell : entry.cells) {
                     int x = x0 + (cell & 15), z = z0 + (cell >> 4 & 15), y = cell >> 8 & 255;
                     int material = cell >>> 16;

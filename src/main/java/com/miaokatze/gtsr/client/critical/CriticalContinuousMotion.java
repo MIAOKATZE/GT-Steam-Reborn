@@ -56,12 +56,22 @@ final class CriticalContinuousMotion {
         }
 
         double[] affine(JsonObject group, double phase, double at, String mode) {
+            return pose(group, phase, at, mode).matrix;
+        }
+
+        double[] mechanical(JsonObject group, double phase, double at, String mode) {
+            AffinePose pose = pose(group, phase, at, mode);
+            if (pose.mechanical == null) pose.mechanical = CriticalMechanicalPose.centered(pose.matrix);
+            return pose.mechanical;
+        }
+
+        private AffinePose pose(JsonObject group, double phase, double at, String mode) {
             AffinePose cached = poses.get(group);
             if (cached != null && cached.phase == phase && cached.seconds == at && cached.mode.equals(mode))
-                return cached.matrix;
-            double[] matrix = CriticalAnimation.affineUncached(group, phase, at, mode);
-            poses.put(group, new AffinePose(phase, at, mode, matrix));
-            return matrix;
+                return cached;
+            AffinePose pose = new AffinePose(phase, at, mode, CriticalAnimation.affineUncached(group, phase, at, mode));
+            poses.put(group, pose);
+            return pose;
         }
 
         private Clock register(JsonObject group) {
@@ -106,6 +116,7 @@ final class CriticalContinuousMotion {
         final double phase, seconds;
         final String mode;
         final double[] matrix;
+        double[] mechanical;
 
         AffinePose(double phase, double seconds, String mode, double[] matrix) {
             this.phase = phase;

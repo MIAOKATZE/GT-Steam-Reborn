@@ -13,13 +13,16 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import net.minecraft.block.Block;
+import net.minecraft.util.AxisAlignedBB;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.gtnewhorizon.structurelib.alignment.enumerable.ExtendedFacing;
 import com.miaokatze.miaokatzecore.api.animation.AnimationV1;
 import com.miaokatze.miaokatzecore.api.animation.Sampler;
 
@@ -30,10 +33,14 @@ import gregtech.api.enums.Materials;
 public final class MachineVisualDefinition {
 
     private static final Map<String, MachineVisualDefinition> DEFINITIONS = load();
+    private static final int OBSERVER_DISTANCE = 64;
     public final String id;
     public final long revision;
     public final List<Group> groups;
     public final double minX, minY, minZ, maxX, maxY, maxZ;
+    public final double maxRenderDistanceSquared;
+    public final boolean extendsBeyondObserverRange;
+    private final Map<ExtendedFacing, AxisAlignedBB> orientedBounds = new ConcurrentHashMap<>();
     private final String[][] shape;
     private final int[] offset;
 
@@ -50,6 +57,44 @@ public final class MachineVisualDefinition {
         this.maxX = maxX;
         this.maxY = maxY;
         this.maxZ = maxZ;
+        // GT/Angelica use a strict sphere centred on the controller. Enclose every eligible observer.
+        double x = Math.max(.5 - minX, maxX - .5);
+        double y = Math.max(.5 - minY, maxY - .5);
+        double z = Math.max(.5 - minZ, maxZ - .5);
+        double reach = Math.sqrt(x * x + y * y + z * z);
+        extendsBeyondObserverRange = reach > OBSERVER_DISTANCE;
+        double radius = Math.floor(reach) + OBSERVER_DISTANCE + 1;
+        maxRenderDistanceSquared = radius * radius;
+    }
+
+    private AxisAlignedBB localBounds(ExtendedFacing facing) {
+        AxisAlignedBB cached = orientedBounds.get(facing);
+        if (cached != null) return cached;
+        // ExtendedFacing is a signed permutation. Opposite corners remain opposite after every flip/rotation.
+        double[] a = MachineVisualSpace.transform(facing, minX - .5, minY - .5, minZ - .5);
+        double[] b = MachineVisualSpace.transform(facing, maxX - .5, maxY - .5, maxZ - .5);
+        AxisAlignedBB bounds = AxisAlignedBB.getBoundingBox(
+            .5 + Math.min(a[0], b[0]),
+            .5 + Math.min(a[1], b[1]),
+            .5 + Math.min(a[2], b[2]),
+            .5 + Math.max(a[0], b[0]),
+            .5 + Math.max(a[1], b[1]),
+            .5 + Math.max(a[2], b[2]));
+        orientedBounds.put(facing, bounds);
+        return bounds;
+    }
+
+    public AxisAlignedBB bounds(ExtendedFacing facing, int x, int y, int z) {
+        return localBounds(facing).getOffsetBoundingBox(x, y, z);
+    }
+
+    /** Player position relative to the controller block origin, measured against this exact shape. */
+    public boolean near(ExtendedFacing facing, double x, double y, double z) {
+        AxisAlignedBB box = localBounds(facing);
+        double dx = Math.max(0, Math.max(box.minX - x, x - box.maxX));
+        double dy = Math.max(0, Math.max(box.minY - y, y - box.maxY));
+        double dz = Math.max(0, Math.max(box.minZ - z, z - box.maxZ));
+        return dx * dx + dy * dy + dz * dz <= OBSERVER_DISTANCE * OBSERVER_DISTANCE;
     }
 
     public static MachineVisualDefinition get(String id) {

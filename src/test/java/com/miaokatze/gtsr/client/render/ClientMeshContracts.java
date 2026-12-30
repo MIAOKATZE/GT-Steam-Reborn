@@ -7,6 +7,8 @@ import static com.miaokatze.gtsr.ContractSupport.checks;
 
 import com.gtnewhorizon.gtnhlib.client.renderer.vao.IVertexArrayObject;
 import com.gtnewhorizon.gtnhlib.client.renderer.vbo.IVertexBuffer;
+import com.miaokatze.miaokatzecore.client.miaomodel.MiaoStructureAnimation;
+import com.miaokatze.miaokatzecore.client.miaomodel.StructureMesh;
 
 /** Driver-level sharing, failure and release contracts; no OpenGL context required. */
 public final class ClientMeshContracts {
@@ -48,29 +50,45 @@ public final class ClientMeshContracts {
         }
     }
 
+    private static StructureMesh mesh(Vao vao) {
+        try {
+            var constructor = StructureMesh.class.getDeclaredConstructor(IVertexArrayObject.class);
+            constructor.setAccessible(true);
+            return constructor.newInstance(vao);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
     public static void main(String[] args) {
-        ClientMeshCache<String> cache = new ClientMeshCache<>();
+        var cache = new MiaoStructureAnimation.Models<String, StructureMesh>(2, StructureMesh::close);
         Vao vao = new Vao();
-        ClientMeshCache<String>.Lease first = cache.acquire("model:material:pass", () -> new ClientMesh(vao));
-        ClientMeshCache<String>.Lease second = cache
+        var first = cache.acquire("model:material:pass", () -> mesh(vao));
+        var second = cache
             .acquire("model:material:pass", () -> { throw new AssertionError("same model was uploaded twice"); });
         check(cache.contains("model:material:pass"), "shared model is indexed by local identity");
-        first.draw();
-        second.draw();
+        first.resource()
+            .draw();
+        second.resource()
+            .draw();
         first.close();
         first.close();
         check(vao.deletes == 0, "retiring one scene retains another scene's shared mesh");
-        second.draw();
+        second.resource()
+            .draw();
         second.close();
-        check(vao.deletes == 1 && !cache.contains("model:material:pass"), "last owner releases shared buffers");
+        check(vao.deletes == 0 && cache.contains("model:material:pass"), "idle models stay warm within capacity");
+        cache.clear();
+        check(vao.deletes == 1 && !cache.contains("model:material:pass"), "reload releases the idle model once");
 
         Vao old = new Vao(), replacement = new Vao();
-        ClientMeshCache<String>.Lease stale = cache.acquire("reload", () -> new ClientMesh(old));
+        var stale = cache.acquire("reload", () -> mesh(old));
         cache.clear();
-        ClientMeshCache<String>.Lease current = cache.acquire("reload", () -> new ClientMesh(replacement));
-        stale.draw();
+        var current = cache.acquire("reload", () -> mesh(replacement));
+        check(!stale.valid() && old.deletes == 1, "atlas reload invalidates live leases");
         stale.close();
-        current.draw();
+        current.resource()
+            .draw();
         check(old.draws == 0 && replacement.deletes == 0, "old generation cannot draw or delete replacement");
         current.close();
 
@@ -82,7 +100,7 @@ public final class ClientMeshContracts {
         }
         Vao broken = new Vao();
         broken.failDraw = true;
-        ClientMesh mesh = new ClientMesh(broken);
+        StructureMesh mesh = mesh(broken);
         try {
             mesh.draw();
             throw new AssertionError("draw failure swallowed");
@@ -92,8 +110,9 @@ public final class ClientMeshContracts {
         mesh.close();
         Vao failedDelete = new Vao(), other = new Vao();
         failedDelete.failDelete = true;
-        cache.acquire("a", () -> new ClientMesh(failedDelete));
-        cache.acquire("b", () -> new ClientMesh(other));
+        cache.getOrLoad("a", key -> mesh(failedDelete));
+        cache.getOrLoad("b", key -> mesh(other));
+        check(replacement.deletes == 1, "idle entries evicted when full");
         try {
             cache.clear();
             throw new AssertionError("delete failure swallowed");

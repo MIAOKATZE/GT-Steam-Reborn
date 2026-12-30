@@ -368,12 +368,12 @@ val verifyPortableWeaponRecipeContracts = tasks.register<JavaExec>("verifyPortab
     doFirst { contractDirectory.mkdirs() }
 }
 
-val verifyTurbineCasingLightContracts = tasks.register<JavaExec>("verifyTurbineCasingLightContracts") {
+val verifyTurbinePoseContracts = tasks.register<JavaExec>("verifyTurbinePoseContracts") {
     group = "verification"
-    description = "Verify native light reuse and world boundaries within a single turbine render."
+    description = "Verify structure transforms in every orientation without OpenGL."
     dependsOn(tasks.named("testClasses"))
     classpath = files(layout.buildDirectory.dir("classes/java/patchedMc")) + sourceSets["test"].runtimeClasspath + sourceSets["main"].compileClasspath
-    mainClass.set("com.miaokatze.gtsr.client.machinevisual.MachineVisualRenderAccessContracts")
+    mainClass.set("com.miaokatze.gtsr.client.machinevisual.MachineVisualPoseContracts")
     maxHeapSize = "256m"
 }
 
@@ -576,7 +576,7 @@ tasks.named("check") {
     dependsOn(verifyEchoRosterContracts)
     dependsOn(verifyRemasterJsonContracts)
     dependsOn(verifyPortableWeaponRecipeContracts)
-    dependsOn(verifyTurbineCasingLightContracts)
+    dependsOn(verifyTurbinePoseContracts)
     dependsOn(verifyTurbineMeshContracts)
     dependsOn(verifySharedMeshContracts, verifyCriticalDynamicRenderContracts, verifyVirtualStructureContracts)
     dependsOn(verifyMachineDecorationContracts)

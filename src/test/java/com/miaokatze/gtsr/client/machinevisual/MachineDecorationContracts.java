@@ -239,6 +239,21 @@ public final class MachineDecorationContracts {
                 noWorldCalls(method, "orientation " + name);
             }
         }
+        ClassNode renderer = bytecode("com/miaokatze/gtsr/client/machinevisual/MachineVisualRenderer.class");
+        int draws = 0;
+        for (MethodNode method : renderer.methods) {
+            if (!method.name.equals("renderLayer") && !method.name.equals("applyPose")) continue;
+            noWorldCalls(method, "rigid replay " + method.name);
+            for (AbstractInsnNode instruction = method.instructions.getFirst(); instruction
+                != null; instruction = instruction.getNext()) {
+                if (!(instruction instanceof MethodInsnNode call)) continue;
+                check(
+                    !call.owner.startsWith("org/lwjgl/opengl/") && !call.owner.endsWith("/StructureMesh"),
+                    "only Core submits the prepared geometry");
+                if (call.owner.endsWith("/MiaoStructureAnimation") && call.name.equals("render")) draws++;
+            }
+        }
+        check(draws == 1, "every rigid layer uses the same Core entry");
         ClassNode client = bytecode("com/miaokatze/gtsr/client/machinevisual/MachineVisualClient.class");
         boolean calledPolicy = false, published = false;
         for (MethodNode method : client.methods) {

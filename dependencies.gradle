@@ -164,7 +164,8 @@ def verifyCore = tasks.register("verifyFirearmCore") {
                            "Trigger", "EnchantableGun", "FirearmEnchantments"].findAll { !jar.getEntry("com/miaokatze/miaokatzecore/api/firearm/${it}.class") }
             if (!jar.getEntry('com/miaokatze/miaokatzecore/client/firearm/FirearmHud$Warning.class')) missing.add("FirearmHud")
             ["api/animation/MiaoBlockMotion", "client/animation/render/BlockMotionSample",
-             "client/animation/render/BlockMotionRenderer"].each { name ->
+             "client/animation/render/BlockMotionRenderer", 'client/miaomodel/MiaoStructureAnimation$Layer',
+             'client/miaomodel/StructureMesh'].each { name ->
                 if (!jar.getEntry("com/miaokatze/miaokatzecore/${name}.class")) missing.add(name)
             }
             if (missing)
@@ -176,7 +177,7 @@ def verifyCore = tasks.register("verifyFirearmCore") {
 tasks.named("compileJava") { dependsOn(verifyCore) }
 
 dependencies {
-    def coreVersion = providers.gradleProperty("miaokatzeCoreVersion").getOrElse("1.0.36")
+    def coreVersion = providers.gradleProperty("miaokatzeCoreVersion").getOrElse("1.0.38")
     def coreDevJar = resolveLocalCoreJar(
         "miaokatzeCoreDevJar",
         coreVersion, "dev"

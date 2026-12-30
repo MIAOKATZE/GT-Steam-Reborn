@@ -2,22 +2,19 @@
 // Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.
 package com.miaokatze.gtsr.client.machinevisual;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.culling.Frustrum;
-import net.minecraft.client.renderer.texture.TextureMap;
-import net.minecraft.client.resources.IReloadableResourceManager;
 import net.minecraft.entity.Entity;
 import net.minecraft.world.World;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.world.WorldEvent;
-
-import org.lwjgl.opengl.GL11;
 
 import com.miaokatze.gtsr.client.workeffects.WorkEffectRenderer;
 import com.miaokatze.gtsr.common.machinevisual.FireboxFrame;
@@ -38,6 +35,7 @@ public final class VirtualStructureClient {
     private static final int MAX_SCENES = 512;
     private final Map<Long, Entry> entries = new LinkedHashMap<>();
     private final Map<Long, long[]> versions = new LinkedHashMap<>();
+    private final List<CenterModuleRenderer.Part> visible = new ArrayList<>();
     private World world;
     private Object connection;
     private long session;
@@ -50,8 +48,6 @@ public final class VirtualStructureClient {
         FMLCommonHandler.instance()
             .bus()
             .register(INSTANCE);
-        ((IReloadableResourceManager) Minecraft.getMinecraft()
-            .getResourceManager()).registerReloadListener(manager -> INSTANCE.reload());
     }
 
     public static void receive(VirtualStructureFrame frame, Object connection) {
@@ -129,45 +125,12 @@ public final class VirtualStructureClient {
         double cz = eye.lastTickPosZ + (eye.posZ - eye.lastTickPosZ) * event.partialTicks;
         Frustrum camera = new Frustrum();
         camera.setPosition(cx, cy, cz);
-        CenterModuleRenderer.beginFrame();
-        float previousLightX = net.minecraft.client.renderer.OpenGlHelper.lastBrightnessX;
-        float previousLightY = net.minecraft.client.renderer.OpenGlHelper.lastBrightnessY;
-        GL11.glPushAttrib(
-            GL11.GL_ENABLE_BIT | GL11.GL_DEPTH_BUFFER_BIT
-                | GL11.GL_COLOR_BUFFER_BIT
-                | GL11.GL_LIGHTING_BIT
-                | GL11.GL_TEXTURE_BIT
-                | GL11.GL_CURRENT_BIT
-                | GL11.GL_TRANSFORM_BIT);
-        GL11.glPushMatrix();
         try {
-            mc.getTextureManager()
-                .bindTexture(TextureMap.locationBlocksTexture);
-            GL11.glEnable(GL11.GL_DEPTH_TEST);
-            GL11.glEnable(GL11.GL_TEXTURE_2D);
-            GL11.glEnable(GL11.GL_ALPHA_TEST);
-            GL11.glAlphaFunc(GL11.GL_GREATER, .01F);
-            GL11.glEnable(org.lwjgl.opengl.GL12.GL_RESCALE_NORMAL);
-            RenderHelper.enableStandardItemLighting();
-            for (int pass = 0; pass < 2; pass++) {
-                GL11.glDepthMask(pass == 0);
-                if (pass == 0) GL11.glDisable(GL11.GL_BLEND);
-                else {
-                    GL11.glEnable(GL11.GL_BLEND);
-                    GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-                }
-                for (Entry entry : entries.values())
-                    if (entry.center != null) entry.center.render(world, camera, cx, cy, cz, pass);
-            }
-            RenderHelper.disableStandardItemLighting();
-            GL11.glDepthMask(true);
+            for (Entry entry : entries.values())
+                if (entry.center != null) entry.center.collect(visible, camera, cx, cy, cz);
+            if (!visible.isEmpty()) CenterModuleRenderer.render(visible);
         } finally {
-            net.minecraft.client.renderer.OpenGlHelper.setLightmapTextureCoords(
-                net.minecraft.client.renderer.OpenGlHelper.lightmapTexUnit,
-                previousLightX,
-                previousLightY);
-            GL11.glPopMatrix();
-            GL11.glPopAttrib();
+            visible.clear();
         }
     }
 
@@ -204,15 +167,6 @@ public final class VirtualStructureClient {
         CenterModuleRenderer.clearCache();
     }
 
-    private void reload() {
-        // Descriptors remain authoritative; only GPU leases are rebuilt after the block atlas is replaced.
-        for (Entry entry : entries.values()) if (entry.center != null) {
-            entry.center.close();
-            entry.center = new CenterModuleRenderer(entry.frame);
-        }
-        CenterModuleRenderer.clearCache();
-    }
-
     private final class Entry implements AutoCloseable {
 
         VirtualStructureFrame frame;
@@ -234,7 +188,6 @@ public final class VirtualStructureClient {
         @Override
         public void close() {
             if (center != null) center.close();
-
         }
     }
 }

@@ -12,8 +12,11 @@ final class CriticalMechanicalPose {
 
     static double[] matrix(JsonObject animation, double phase, double seconds, String mode) {
         CriticalContinuousMotion.Context context = CriticalAnimation.currentContext();
-        double[] affine = context == null ? CriticalAnimation.affineUncached(animation, phase, seconds, mode)
-            : context.affine(animation, phase, seconds, mode);
+        return context == null ? centered(CriticalAnimation.affineUncached(animation, phase, seconds, mode))
+            : context.mechanical(animation, phase, seconds, mode);
+    }
+
+    static double[] centered(double[] affine) {
         double[] result = affine.clone();
         // A JSON voxel at (x,y,z) has native mesh center (x+.5,y+.5,z+.5).
         for (int row = 0; row < 3; row++)

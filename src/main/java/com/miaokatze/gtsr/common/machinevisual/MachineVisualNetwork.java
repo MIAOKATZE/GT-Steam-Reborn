@@ -83,9 +83,9 @@ public final class MachineVisualNetwork {
             && tile.getWorld() instanceof WorldServer server
             && !((TileEntity) tile).isInvalid()
             && tile.getMetaTileEntity() == host
-            && player.getDistanceSq(tile.getXCoord() + .5, tile.getYCoord() + .5, tile.getZCoord() + .5) <= 4096
             && server.getPlayerManager()
-                .isPlayerWatchingChunk(player, tile.getXCoord() >> 4, tile.getZCoord() >> 4);
+                .isPlayerWatchingChunk(player, tile.getXCoord() >> 4, tile.getZCoord() >> 4)
+            && host.withinVisualRange(player);
     }
 
     @SubscribeEvent
@@ -97,7 +97,11 @@ public final class MachineVisualNetwork {
             EntityPlayerMP player = pending.player;
             Subscribe r = pending.request;
             if (!ServerPacketAuthority.isCurrentPlayer(player, pending.connection) || player.dimension != r.dimension
-                || !player.worldObj.blockExists(r.x, r.y, r.z)) continue;
+                || !(player.worldObj instanceof WorldServer server)
+                || !server.blockExists(r.x, r.y, r.z)
+                || !server.getPlayerManager()
+                    .isPlayerWatchingChunk(player, r.x >> 4, r.z >> 4))
+                continue;
             Rate rate = RATES.computeIfAbsent(player, ignored -> new Rate());
             if (player.ticksExisted < rate.tick || player.ticksExisted - rate.tick >= 20) {
                 rate.tick = player.ticksExisted;

@@ -6,18 +6,18 @@ package com.miaokatze.gtsr.client.machinevisual;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.zip.GZIPInputStream;
 
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.util.IIcon;
-import net.minecraftforge.client.MinecraftForgeClient;
 
 import org.lwjgl.opengl.GL11;
 
-import com.miaokatze.gtsr.common.machinevisual.MachineVisualDefinition;
+import com.miaokatze.miaokatzecore.client.miaomodel.MiaoStructureAnimation;
 
-/** The workbench blade and journal triangles in controller-local space. Each surface samples its installed block. */
+/** The workbench blade and journal triangles in controller-local space. */
 final class ReviewedRotorRenderer {
 
     private static final Map<String, float[]> MESHES = new HashMap<>();
@@ -41,11 +41,8 @@ final class ReviewedRotorRenderer {
         }
     }
 
-    static void draw(MachineVisualClient.Entry entry, MachineVisualDefinition.Group group,
-        MachineVisualVisibility.CellEntry[] binding, MachineVisualRenderAccess access) {
-        if (MinecraftForgeClient.getRenderPass() == 1) return;
-        float[] data = MESHES.computeIfAbsent(group.mesh, ReviewedRotorRenderer::read);
-        MachineVisualClearance.Plan basis = entry.geometry;
+    static void emit(String mesh, MachineVisualClearance.Plan basis, List<IIcon> material) {
+        float[] data = MESHES.computeIfAbsent(mesh, ReviewedRotorRenderer::read);
         Tessellator out = Tessellator.instance;
         out.startDrawing(GL11.GL_TRIANGLES);
         int lastSlot = -1;
@@ -53,16 +50,16 @@ final class ReviewedRotorRenderer {
         for (int i = 0; i < data.length; i += 7) {
             int slot = (int) data[i];
             if (lastSlot != slot) {
-                MachineVisualVisibility.CellEntry face = binding[group.meshPalette[slot]];
-                icon = face.block.getIcon(entry.world, face.x, face.y, face.z, 2);
-                access.movingBlock(face.x, face.y, face.z);
-                out.setBrightness(face.block.getMixedBrightnessForBlock(access, face.x, face.y, face.z));
+                icon = material.get(slot);
                 lastSlot = slot;
             }
             float x = data[i + 1], y = data[i + 2], z = data[i + 3];
             float nx = data[i + 4], ny = data[i + 5], nz = data[i + 6];
-            float light = .72F + .24F * (nx * basis.x[1] + ny * basis.y[1] + nz * basis.z[1]);
-            out.setColorOpaque_F(light, light, light);
+            float shade = MiaoStructureAnimation.shade(
+                nx * basis.x[0] + ny * basis.y[0] + nz * basis.z[0],
+                nx * basis.x[1] + ny * basis.y[1] + nz * basis.z[1],
+                nx * basis.x[2] + ny * basis.y[2] + nz * basis.z[2]);
+            out.setColorOpaque_F(shade, shade, shade);
             // Continuous local projection keeps the brushed metal grain attached to each vane.
             double u = Math.abs(nx) > Math.abs(nz) ? z : x;
             double v = Math.abs(ny) > .8 ? z : y;

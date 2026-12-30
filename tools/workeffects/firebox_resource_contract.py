@@ -23,26 +23,39 @@ STUBS = r'''
 class ResourceLocation {
     final String domain,path;
     ResourceLocation(String domain,String path) { this.domain=domain;this.path=path; }
+    ResourceLocation(String name) { this(name.contains(":") ? name.split(":",2)[0] : "minecraft",
+        name.substring(name.indexOf(':')+1)); }
+    String getResourcePath() { return path; }
+    String getResourceDomain() { return domain; }
     public String toString() { return domain+":"+path; }
+}
+class JsonObject {}
+class Logger { void warn(String message,Object... args) { throw new AssertionError(message); } }
+class LogManager { static Logger getLogger(Class<?> type) { return new Logger(); } }
+interface IMetadataSection {}
+interface IResource {
+    InputStream getInputStream() throws IOException;
+    default boolean hasMetadata() { return false; }
+    default IMetadataSection getMetadata(String key) { return null; }
 }
 interface IResourceManager { Resource getResource(ResourceLocation location) throws IOException; }
 interface IReloadableResourceManager extends IResourceManager {
     void registerReloadListener(IResourceManagerReloadListener listener);
 }
 interface IResourceManagerReloadListener { void onResourceManagerReload(IResourceManager manager); }
-record Resource(Path path) {
-    InputStream getInputStream() throws IOException { return Files.newInputStream(path); }
+record Resource(Path path) implements IResource {
+    public InputStream getInputStream() throws IOException { return Files.newInputStream(path); }
 }
 class Resources implements IReloadableResourceManager {
     Path base,foreground;
     public Resource getResource(ResourceLocation location) {
-        return new Resource(location.domain.equals("gtsr") ? foreground :
+        return new Resource(location.domain.equals("gtsr") && location.path.equals("workeffects/firebox_grate.png") ? foreground :
             base.resolve(location.path.substring(location.path.lastIndexOf('/')+1)));
     }
     public void registerReloadListener(IResourceManagerReloadListener listener) { listener.onResourceManagerReload(this); }
 }
 interface IIcon {}
-interface IIconRegister {}
+interface IIconRegister { default IIcon registerIcon(String name) { throw new AssertionError(name); } }
 class TextureAtlasSprite implements IIcon {
     int width,height;
     List<int[][]> frames;
@@ -50,6 +63,7 @@ class TextureAtlasSprite implements IIcon {
     boolean hasCustomLoader(IResourceManager manager,ResourceLocation location) { return false; }
     boolean load(IResourceManager manager,ResourceLocation location) { return false; }
     void setFramesTextureData(List<int[][]> frames) { this.frames=frames; }
+    int getFrameCount() { return frames==null ? 0 : frames.size(); }
     int[][] getFrameTextureData(int i) { return frames.get(i); }
     void generateMipmaps(int levels) {
         if (getFrameTextureData(0).length != levels + 1) throw new AssertionError("Missing mipmap slots");
@@ -122,13 +136,13 @@ class Frustrum {
 class RenderWorldLastEvent { float partialTicks; }
 interface IBlockAccess { int getBlockMetadata(int x,int y,int z); }
 class World implements IBlockAccess {
-    int material;
+    int material,reads;
     boolean loaded=true,exposed=true;
     final Block firebox=new Block();
     int getHeight() { return 256; }
-    boolean blockExists(int x,int y,int z) { return loaded; }
-    Block getBlock(int x,int y,int z) { return firebox; }
-    public int getBlockMetadata(int x,int y,int z) { return material; }
+    boolean blockExists(int x,int y,int z) { reads++;return loaded; }
+    Block getBlock(int x,int y,int z) { reads++;return firebox; }
+    public int getBlockMetadata(int x,int y,int z) { reads++;return material; }
 }
 class Block {
     static final Object soundTypeMetal=new Object();
@@ -148,7 +162,7 @@ class Block {
     public IIcon getIcon(IBlockAccess world,int x,int y,int z,int side) { return getIcon(side,world.getBlockMetadata(x,y,z)); }
     public int getRenderColor(int meta) { return 0xffffff; }
     public int colorMultiplier(IBlockAccess world,int x,int y,int z) { return getRenderColor(world.getBlockMetadata(x,y,z)); }
-    boolean shouldSideBeRendered(World world,int x,int y,int z,int side) { return world.exposed; }
+    boolean shouldSideBeRendered(World world,int x,int y,int z,int side) { world.reads++;return world.exposed; }
 }
 class FireboxEffects {
     static final int MATERIAL_COUNT=6;
@@ -175,13 +189,15 @@ class Tessellator {
     static final Tessellator instance=new Tessellator();
     final List<double[]> vertices=new ArrayList<>();
     void startDrawingQuads() {}
-    void setBrightness(int brightness) {}
+    void setBrightness(int brightness) { if(brightness!=0x00f000f0) throw new AssertionError("Dim grate"); }
     void setColorOpaque_F(float a,float b,float c) {}
     void setNormal(float a,float b,float c) {}
     void draw() {}
     void addVertexWithUV(double x,double y,double z,double u,double v) { vertices.add(new double[]{x,y,z,u,v}); }
 }
 class GL11 {
+    static final int GL_ENABLE_BIT=1,GL_DEPTH_BUFFER_BIT=2,GL_COLOR_BUFFER_BIT=4,GL_LIGHTING_BIT=8,
+        GL_TEXTURE_BIT=16,GL_CURRENT_BIT=32,GL_POLYGON_BIT=64;
     static final int GL_ALL_ATTRIB_BITS=1,GL_LIGHTING=2,GL_DEPTH_TEST=3,GL_BLEND=4,GL_SRC_ALPHA=5,
         GL_ONE_MINUS_SRC_ALPHA=6,GL_ALPHA_TEST=7,GL_GREATER=8,GL_POLYGON_OFFSET_FILL=9,GL_TEXTURE_2D=10;
     static void glPushMatrix() {}
@@ -368,12 +384,16 @@ class FireboxResourceContract {
             world.exposed=false;
             check(render().isEmpty(),"Occluded sides must not render");
             world.exposed=true;
+            verifyFaces(foreground,render(),expectedPixels);
             world.loaded=false;
             check(render().isEmpty(),"Unloaded sections must not render");
             world.loaded=true;
             Frustrum.visible=false;
+            int reads=world.reads;
             check(render().isEmpty(),"Camera-culled sections must not render");
+            check(world.reads==reads,"Camera culling must skip all world block lookups");
             Frustrum.visible=true;
+            verifyFaces(foreground,render(),expectedPixels);
             world.material=(material+1)%6;
             check(render().isEmpty(),"Replaced block identity must not render stale heat");
             world.material=material;
@@ -475,7 +495,8 @@ def main():
     block = java_body(JAVA / "common/blocks/BlockSteamComponent.java")
     gearbox = java_body(JAVA / "common/blocks/BlockTungstenSteelGearbox.java", "BlockTungstenSteelGearbox")
     block = block.replace("public class BlockSteamComponent", "class BlockSteamComponent")
-    header = "import java.awt.image.*;import java.io.*;import java.nio.file.*;import java.util.*;import javax.imageio.*;\n"
+    header = ("import java.awt.image.*;import java.io.*;import java.lang.reflect.*;"
+              "import java.nio.file.*;import java.util.*;import javax.imageio.*;\n")
     java = args.out / "FireboxResourceContract.java"
     java.write_text(header + renderer + mask + sprite + block + gearbox + STUBS, encoding="utf-8")
     subprocess.run(["javac", "-encoding", "UTF-8", "-d", str(args.out), str(java)], check=True)

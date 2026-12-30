@@ -29,7 +29,7 @@ import cpw.mods.fml.common.event.FMLServerStoppedEvent;
     name = "GTSteamReborn",
     acceptedMinecraftVersions = "[1.7.10]",
     // Both optional integrations sort shared BQ chapters by UUID at server start. Apply our manifest order last.
-    dependencies = "required-after:miaokatzecore@[1.0.36,);required-before:gregtech;after:betterquesting;after:gtswn;after:gtit;")
+    dependencies = "required-after:miaokatzecore@[1.0.38,);required-before:gregtech;after:betterquesting;after:gtswn;after:gtit;")
 public class GTSteamReborn {
 
     // 模组唯一标识符 (Mod ID)

@@ -60,7 +60,6 @@ STUBS = {
       static void beginProxy(){} static void endProxy(){} static java.util.Map<String,Object> diagnostics(java.util.Collection<MachineVisualClient.Entry> e){return new java.util.HashMap<>();}
     }""",
     "com/miaokatze/gtsr/client/machinevisual/MachineVisualMeshCache": """final class MachineVisualMeshCache {void begin(int pass,int ao){} boolean draw(int group,long revision,Runnable sample){sample.run();return false;} void invalidate(int group){} void clear(){}}""",
-    "com/miaokatze/gtsr/client/machinevisual/MachineVisualRenderAccess": """final class MachineVisualRenderAccess {boolean begin(net.minecraft.world.World world){return true;} void end(){}}""",
     "com/miaokatze/gtsr/common/machine/MTEMegaSteamTurbineArray": "public abstract class MTEMegaSteamTurbineArray implements com.miaokatze.gtsr.common.machinevisual.MachineVisualHost {}",
     "net/minecraftforge/client/MinecraftForgeClient": "public class MinecraftForgeClient {public static int getRenderPass(){return 0;}}",
     "net/minecraft/client/resources/IReloadableResourceManager": "public interface IReloadableResourceManager {void registerReloadListener(java.util.function.Consumer<Object> listener);}",

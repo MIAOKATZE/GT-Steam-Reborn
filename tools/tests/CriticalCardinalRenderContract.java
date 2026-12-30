@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import net.minecraft.client.renderer.Tessellator;
@@ -20,6 +21,8 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldProvider;
 import net.minecraft.world.chunk.IChunkProvider;
 import net.minecraftforge.common.util.ForgeDirection;
+
+import org.joml.Vector3f;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -35,8 +38,7 @@ public final class CriticalCardinalRenderContract {
 
     private static final ForgeDirection[] FACES = { ForgeDirection.NORTH, ForgeDirection.EAST,
         ForgeDirection.SOUTH, ForgeDirection.WEST };
-    private static final double[] IDENTITY = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
-    private static long assertions, cubes, fxPoints, lightQueries;
+    private static long assertions, cubes, fxPoints;
     private static double maximumError;
 
     private static void check(boolean pass, String message) {
@@ -89,13 +91,6 @@ public final class CriticalCardinalRenderContract {
             state.getMeshOriginZ() - s * p[0] + c * p[2] };
     }
 
-    private static double[] posed(double[] matrix, double[] p) {
-        double[] out = new double[3];
-        for (int row = 0; row < 3; row++)
-            out[row] = matrix[row] * p[0] + matrix[4 + row] * p[1] + matrix[8 + row] * p[2] + matrix[12 + row];
-        return out;
-    }
-
     private static void point(double[] actual, double[] expected, String message) {
         for (int axis = 0; axis < 3; axis++) equal(actual[axis], expected[axis], message + " axis " + axis);
     }
@@ -104,9 +99,6 @@ public final class CriticalCardinalRenderContract {
         Method face = CriticalMaterialRenderer.class.getDeclaredMethod("face", Tessellator.class, double.class,
             double.class, double.class, int.class, IIcon.class, double.class);
         face.setAccessible(true);
-        Field corners = CriticalMeshCache.class.getDeclaredField("CORNERS");
-        corners.setAccessible(true);
-        double[][][] nativeCorners = (double[][][]) corners.get(null);
         IIcon icon = (IIcon) Proxy.newProxyInstance(IIcon.class.getClassLoader(), new Class<?>[] { IIcon.class },
             (proxy, method, args) -> switch (method.getName()) {
                 case "getMinU", "getMinV" -> 0F;
@@ -130,8 +122,12 @@ public final class CriticalCardinalRenderContract {
                         && state.blockWorldZ(vx, vz) == wz, "Physical voxel world min " + facing);
                     Set<String> nativeVertices = new HashSet<>(), chunkVertices = new HashSet<>();
                     for (int side = 0; side < 6; side++) {
-                        for (double[] vertex : nativeCorners[side]) {
-                            double[] local = { vx + vertex[0], vy + vertex[1], vz + vertex[2] };
+                        Capture animated = new Capture();
+                        CriticalMaterialRenderer.surface(animated, vx, vy, vz, side, icon, false);
+                        check(animated.vertices.size() == 4, "Missing face " + side);
+                        equal(animated.color, side == 0 ? .5F : side == 1 ? 1F : side < 4 ? .8F : .6F,
+                            "Native block shade " + side);
+                        for (double[] local : animated.vertices) {
                             double[] rendered = rendered(state, local);
                             point(rendered, expected(state, selector, facing, local), "Native cube world vertex " + facing);
                             nativeVertices.add(rounded(rendered));
@@ -140,10 +136,10 @@ public final class CriticalCardinalRenderContract {
                         face.invoke(null, tessellator, (double) wx, (double) wy, (double) wz, side, icon, 0D);
                         for (double[] vertex : tessellator.vertices) chunkVertices.add(rounded(vertex));
                     }
-                    check(nativeVertices.equals(chunkVertices), "Native transformed cube equals actual chunk geometry " + facing);
-                    int[] light = CriticalLightCache.sampleBlock(new double[] { vx + .5, vy + .5, vz + .5 }, IDENTITY,
-                        state.getMeshOriginX(), state.getOriginY(), state.getMeshOriginZ(), facing);
-                    check(Arrays.equals(light, new int[] { wx, wy, wz }), "Idle sample uses same physical cell " + facing);
+                    check(nativeVertices.size() == 8 && nativeVertices.equals(chunkVertices),
+                        "Native transformed cube equals actual chunk geometry " + facing);
+                    point(rendered(state, new double[] { vx + .5, vy + .5, vz + .5 }), worldCenter,
+                        "Idle geometry uses physical cell center " + facing);
                     cubes++;
                 }
             }
@@ -155,7 +151,7 @@ public final class CriticalCardinalRenderContract {
     }
 
     private static void mechanicalAndCamera() throws Exception {
-        JsonObject animation = JsonParser.parseString("{\"pivot\":[3,4,5],\"axis\":\"y\",\"cycle\":{\"keyframes\":["
+        JsonObject animation = new JsonParser().parse("{\"pivot\":[3,4,5],\"axis\":\"y\",\"cycle\":{\"keyframes\":["
             + "{\"phase\":0,\"angle\":0,\"offset\":[0,0,0]},"
             + "{\"phase\":1,\"angle\":1.5707963267948966,\"offset\":[2,-1,3]}]}}").getAsJsonObject();
         CriticalControllerRenderer renderer = new CriticalControllerRenderer();
@@ -163,11 +159,12 @@ public final class CriticalCardinalRenderContract {
             double.class, String.class);
         pose.setAccessible(true);
         double[] matrix = (double[]) pose.invoke(renderer, animation, 1D, 0D, "build");
-        double[] p = { 8.5, 7.5, 12.5 }, expectedPose = { 12.5, 6.5, 3.5 };
-        point(posed(matrix, p), expectedPose, "Independent quarter-turn around JSON center pivot plus translation");
+        Vector3f vertex = renderer.modelPose(matrix, 0, 0, 0).transformPosition(new Vector3f(8.5F, 7.5F, 12.5F));
+        double[] actualPose = { vertex.x, vertex.y, vertex.z }, expectedPose = { 12.5, 6.5, 3.5 };
+        point(actualPose, expectedPose, "Independent quarter-turn around JSON center pivot plus translation");
         for (boolean selector : new boolean[] { false, true }) for (ForgeDirection facing : FACES) {
             CriticalMachineState state = state(27, selector, facing);
-            point(rendered(state, posed(matrix, p)), expected(state, selector, facing, expectedPose),
+            point(rendered(state, actualPose), expected(state, selector, facing, expectedPose),
                 "Owner rotation follows mechanical pose exactly once " + facing);
             double[] cameraLocal = { 42.25, 28.75, 66.125 };
             double[] worldCamera = expected(state, selector, facing, cameraLocal);
@@ -199,40 +196,7 @@ public final class CriticalCardinalRenderContract {
         return result;
     }
 
-    private static void nativeLight() throws Exception {
-        SampleWorld world = world();
-        CriticalLightCache cache = new CriticalLightCache();
-        double[][] samples = { { 13.125, 6.75, 63.875 }, { 37.875, 2.125, 2.25 }, { 78.5, 17.5, 100.5 } };
-        for (ForgeDirection facing : FACES) {
-            CriticalMachineState state = state(27, true, facing);
-            world.queried.clear();
-            cache.sample(world, "same-cache-key", samples, IDENTITY, state.getMeshOriginX(), state.getOriginY(),
-                state.getMeshOriginZ(), facing, 0);
-            Set<String> independent = new HashSet<>();
-            for (double[] p : samples) {
-                double[] expected = expected(state, true, facing, p);
-                independent.add((int) Math.floor(expected[0]) + ":" + (int) Math.floor(expected[1]) + ":"
-                    + (int) Math.floor(expected[2]));
-            }
-            check(new HashSet<>(world.queried).equals(independent), "Actual World light queries/invalidation on facing switch " + facing);
-            lightQueries += world.queried.size();
-        }
-        // Same-tick frame changes above must refresh each time while preserving the 16-query budget.
-        check(CriticalRenderMetrics.lastWorldLightSamples == 12, "World light query budget counts all same-tick rotations");
-        for (ForgeDirection facing : FACES) {
-            CriticalMachineState state = state(27, false, facing);
-            double[] matrix = CriticalMechanicalPose.matrix(JsonParser.parseString(
-                "{\"pivot\":[3,4,5],\"axis\":\"y\",\"cycle\":{\"keyframes\":["
-                + "{\"phase\":1,\"angle\":1.5707963267948966,\"offset\":[2,-1,3]}]}}")
-                .getAsJsonObject(), 1, 0, "build");
-            int[] actual = CriticalLightCache.sampleBlock(new double[] { 8.5, 7.5, 12.5 }, matrix,
-                state.getMeshOriginX(), state.getOriginY(), state.getMeshOriginZ(), facing);
-            double[] expected = expected(state, false, facing, new double[] { 12.5, 6.5, 3.5 });
-            check(Arrays.equals(actual, new int[] { (int) Math.floor(expected[0]), (int) Math.floor(expected[1]),
-                (int) Math.floor(expected[2]) }), "Mechanical pose then frame light sample " + facing);
-        }
-    }
-
+    @SuppressWarnings("unchecked")
     private static void visibility() throws Exception {
         var voxelConstructor = CriticalGeometry.Voxel.class.getDeclaredConstructor(int.class, int.class, int.class,
             Block.class, int.class, String.class, String.class, String.class);
@@ -243,21 +207,28 @@ public final class CriticalCardinalRenderContract {
         Class<?> groupClass = Class.forName(CriticalGroupVisibility.class.getName() + "$Group");
         var groupConstructor = groupClass.getDeclaredConstructor(String.class, List.class);
         groupConstructor.setAccessible(true);
-        Field unsafeField = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
-        unsafeField.setAccessible(true);
-        sun.misc.Unsafe unsafe = (sun.misc.Unsafe) unsafeField.get(null);
-        String previousIdentity = null;
+        var modelConstructor = CriticalGeometry.Model.class.getDeclaredConstructor(List.class, JsonObject.class, JsonObject.class);
+        modelConstructor.setAccessible(true);
+        Field modelsField = CriticalGeometry.class.getDeclaredField("MODELS");
+        modelsField.setAccessible(true);
+        var models = (Map<String, CriticalGeometry.Model>) modelsField.get(null);
+        CriticalGroupVisibility previous = null;
         for (ForgeDirection facing : FACES) {
             SampleWorld world = world();
             CriticalMachineState state = state(27, true, facing);
             state.worldObj = world;
-            CriticalGroupVisibility visibility = (CriticalGroupVisibility) unsafe.allocateInstance(CriticalGroupVisibility.class);
+            String loom = CriticalGeometry.visualLoomSlug(state);
+            var old = models.put(loom, modelConstructor.newInstance(List.of(), new JsonObject(), new JsonObject()));
+            CriticalGroupVisibility visibility;
+            try {
+                visibility = new CriticalGroupVisibility(state);
+            } finally {
+                if (old == null) models.remove(loom);
+                else models.put(loom, old);
+            }
             Field groupsField = CriticalGroupVisibility.class.getDeclaredField("groups");
             groupsField.setAccessible(true);
-            groupsField.set(visibility, List.of(groupConstructor.newInstance("v2_solar:fixture", voxels)));
-            Field visibleField = CriticalGroupVisibility.class.getDeclaredField("visible");
-            visibleField.setAccessible(true);
-            visibleField.set(visibility, new HashSet<String>());
+            ((List<Object>) groupsField.get(visibility)).add(groupConstructor.newInstance("v2_solar:fixture", voxels));
             check(visibility.update(state).contains("v2_solar:fixture"), "Actual group complete physical cells " + facing);
             Set<String> independent = new HashSet<>();
             for (CriticalGeometry.Voxel voxel : voxels) {
@@ -265,9 +236,9 @@ public final class CriticalCardinalRenderContract {
                 independent.add((int) Math.floor(p[0]) + ":" + (int) Math.floor(p[1]) + ":" + (int) Math.floor(p[2]));
             }
             check(new HashSet<>(world.blockQueries).equals(independent), "Actual visibility World queries use rotated physical cells " + facing);
-            String identity = CriticalGroupVisibility.identity(state);
-            check(!identity.equals(previousIdentity), "Visibility cached identity changes with owner frame " + facing);
-            previousIdentity = identity;
+            check(visibility.matches(state) && (previous == null || !previous.matches(state)),
+                "Visibility cached identity changes with owner frame " + facing);
+            previous = visibility;
         }
     }
 
@@ -291,7 +262,7 @@ public final class CriticalCardinalRenderContract {
     }
 
     private static void sunFX() throws Exception {
-        JsonObject data = JsonParser.parseString("{\"animationGroups\":{\"gravity_demo\":{\"pivot\":[3,4,5],"
+        JsonObject data = new JsonParser().parse("{\"animationGroups\":{\"star\":{},\"gravity_demo\":{\"pivot\":[3,4,5],"
             + "\"axis\":\"y\",\"cycle\":{\"keyframes\":[{\"phase\":1,\"angle\":1.5707963267948966,"
             + "\"offset\":[2,-1,3]}]}}},\"meta\":{\"gravityClusters\":[{\"group\":\"gravity_demo\","
             + "\"cells\":[[8,7,12]]}]}}").getAsJsonObject();
@@ -299,17 +270,14 @@ public final class CriticalCardinalRenderContract {
         constructor.setAccessible(true);
         CriticalGeometry.Model model = constructor.newInstance(List.of(), data.getAsJsonObject("animationGroups"),
             data.getAsJsonObject("meta"));
-        Method gravity = CriticalSunFX.class.getDeclaredMethod("gravity", CriticalGeometry.Model.class, String.class,
-            double.class, double.class, int.class, Set.class, Tessellator.class);
-        gravity.setAccessible(true);
-        Field remaining = CriticalFXBudget.class.getDeclaredField("remaining");
-        remaining.setAccessible(true);
-        remaining.setInt(null, 1536);
+        CriticalGeometry.Model empty = constructor.newInstance(List.of(), new JsonObject(), new JsonObject());
         Capture capture = new Capture();
-        gravity.invoke(null, model, "v2_sun", 1D, 0D, 1, null, capture);
-        check(capture.vertices.size() == 24, "Actual sun gravity draws exactly one cube");
+        CriticalSunFX.render(model, empty, empty, 1D, 0D, 1, Set.of("v2_sun:gravity_demo"),
+            "v2_sun", "v2_loom", "v2_base_t3", capture);
+        check(capture.vertices.size() == 3 * 24, "One Sun gravity particle draws its core and two glow layers");
         double[] center = new double[3];
-        for (double[] vertex : capture.vertices) for (int axis = 0; axis < 3; axis++) center[axis] += vertex[axis] / 24;
+        for (double[] vertex : capture.vertices) for (int axis = 0; axis < 3; axis++)
+            center[axis] += vertex[axis] / capture.vertices.size();
         double[] independent = { 12.5, 6.5 - .65 - 2.8 * .49, 3.5 };
         point(center, independent, "Independent Sun gravity mechanical pose and falling displacement");
         for (ForgeDirection facing : FACES) {
@@ -330,28 +298,32 @@ public final class CriticalCardinalRenderContract {
     }
 
     private static JsonObject read(Path models, String slug) throws Exception {
-        return JsonParser.parseString(Files.readString(models.resolve(slug + ".geometry.json"))).getAsJsonObject();
+        return new JsonParser().parse(Files.readString(models.resolve(slug + ".geometry.json"))).getAsJsonObject();
     }
 
     public static void main(String[] args) throws Exception {
         Path models = Path.of(args[0]);
         cubes(models);
         mechanicalAndCamera();
-        nativeLight();
         visibility();
         solarFX(models);
         sunFX();
         legacy();
         String report = "{\"status\":\"PASS\",\"assertions\":" + assertions + ",\"nativeChunkCubes\":" + cubes
-            + ",\"worldLightQueries\":" + lightQueries + ",\"fxWorldPoints\":" + fxPoints
+            + ",\"fxWorldPoints\":" + fxPoints
             + ",\"maximumAbsoluteError\":" + maximumError
-            + ",\"scope\":\"Source-compiled math, native cube vertex capture, actual fixture World light queries, SolarFX sample and Sun gravity vertex capture. GL outer transform verified from source wiring and Java trig only; no GL/game startup.\"}";
+            + ",\"scope\":\"Source-compiled math, native cube vertex capture, physical visibility queries, SolarFX sample and Sun gravity vertex capture. Outer transform evaluated with Java trig. No GL/game startup.\"}";
         Files.writeString(Path.of(args[1]), report + System.lineSeparator());
         System.out.println(report);
     }
 
     private static final class Capture extends Tessellator {
         final List<double[]> vertices = new ArrayList<>();
+        float color;
+        @Override public void setColorOpaque_F(float r, float g, float b) {
+            check(r == g && g == b, "Unexpected tint");
+            color = r;
+        }
         Capture() { super(); }
         @Override public void addVertexWithUV(double x, double y, double z, double u, double v) {
             vertices.add(new double[] { x, y, z });
@@ -364,13 +336,11 @@ public final class CriticalCardinalRenderContract {
         Field field = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
         field.setAccessible(true);
         SampleWorld result = (SampleWorld) ((sun.misc.Unsafe) field.get(null)).allocateInstance(SampleWorld.class);
-        result.queried = new ArrayList<>();
         result.blockQueries = new ArrayList<>();
         return result;
     }
 
     private static final class SampleWorld extends World {
-        List<String> queried;
         List<String> blockQueries;
         private SampleWorld() { super(null, "unused", (WorldProvider) null, null, null); }
         @Override public long getTotalWorldTime() { return 1; }
@@ -379,8 +349,7 @@ public final class CriticalCardinalRenderContract {
         @Override public Block getBlock(int x, int y, int z) { blockQueries.add(x + ":" + y + ":" + z); return null; }
         @Override public int getBlockMetadata(int x, int y, int z) { return 0; }
         @Override public int getLightBrightnessForSkyBlocks(int x, int y, int z, int minimum) {
-            queried.add(x + ":" + y + ":" + z);
-            return (Math.floorMod(x + z, 16) * 16 << 16) | Math.floorMod(y, 16) * 16;
+            throw new AssertionError("Visibility must not query world light");
         }
         @Override protected IChunkProvider createChunkProvider() { throw new UnsupportedOperationException(); }
         @Override protected int func_152379_p() { throw new UnsupportedOperationException(); }

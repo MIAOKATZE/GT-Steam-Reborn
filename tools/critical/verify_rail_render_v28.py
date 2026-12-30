@@ -110,7 +110,7 @@ def main():
         'nativeArchive': str(archive), 'nativeArchiveSHA256': digest(archive),
         'rootCause': 'V2 chunk emission .0005 world-space offset yields different floating/24-bit raster depth. Exact same vertices under native LEQUAL eliminate view-dependent mask loss.',
         'ownershipWiring': 'Group visibility publishes the exact rendered slug:group set before proxy hiding; V27 frozen loom is recognized. Common lifecycle contract checks index transitions separately.',
-        'limitations': 'No full client/server, FML, native full atlas stitching, chunk dispatcher or saved-world replay. Winding is verified from actual emitted chunk vertices and actual native CORNERS; GL exercise is the production chunk handler.',
+        'limitations': 'No full client/server, FML, native full atlas stitching, chunk dispatcher or saved-world replay. Chunk and animated surfaces share the face emitter. The GL exercise covers the production chunk handler.',
     }
     (OUT / 'checks.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
     (OUT / 'owned-paths.json').write_text(json.dumps({'owner': 'rail_render_fix_v28',

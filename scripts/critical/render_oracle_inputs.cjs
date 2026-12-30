@@ -29,7 +29,7 @@ for (const group of ['receiver', 'thermal_relief_stem', 'solar_top_crown']) {
   assert.deepStrictEqual(g.workSpin, { turns: 2, ramp: .2, direction: 1 });
 }
 for (const file of ['CriticalAnimation', 'CriticalSolarFX', 'CriticalFX', 'CriticalSunFX',
-  'CriticalControllerRenderer', 'CriticalMeshCache', 'CriticalLightCache', 'CriticalFXBudget', 'CriticalGroupVisibility',
+  'CriticalControllerRenderer', 'CriticalMeshCache', 'CriticalFXBudget', 'CriticalGroupVisibility',
   'CriticalMaterialTextures', 'CriticalMaterialRenderer'])
   files.push(`src/main/java/com/miaokatze/gtsr/client/critical/${file}.java`);
 for (const file of ['viewer_reference.cjs', 'animation_reference.cjs', 'solar_fx_reference.cjs',
@@ -47,7 +47,6 @@ files.push(`${output}/animation-cases.json`, `${output}/solar-fx-cases.json`,
 const report = { passed: true, verifiedAt: new Date().toISOString(), models, gravityClusters,
   animation, solarFX: fx, sha256: Object.fromEntries(files.map(file => [file, sha(file)])),
   sourceReview: { nativeMesh: 'cached by model slug; only rigid dynamic groups; reload clears lists',
-    nativeLight: 'per-anchor FIFO cache, at most 16 sample positions per tick; refresh every 4 ticks',
     globalFX: '1536 claims per render frame; Solar 800 local cap; no world queries in Solar sampler',
     sun: 'packaged animation groups match approved viewer; existing CriticalSunFX branch retained',
     pause: 'machine pending and not working freezes pose/FX clock; shared TextureMap retains existing SUN client-tick semantics',

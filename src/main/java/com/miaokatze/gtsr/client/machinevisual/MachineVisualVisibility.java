@@ -22,6 +22,7 @@ import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.world.ChunkEvent;
 
 import org.lwjgl.opengl.GL11;
 
@@ -38,6 +39,7 @@ public final class MachineVisualVisibility {
     private static final Map<Object, BuildReceipt> OUTPUTS = Collections.synchronizedMap(new WeakHashMap<>());
     private static final Map<Object, SectionState> SECTIONS = Collections.synchronizedMap(new WeakHashMap<>());
     private static final Map<Dependency, RestorationRequest> RESTORATIONS = new java.util.LinkedHashMap<>();
+    private static final java.util.Set<Long> INSTALLATIONS = new java.util.LinkedHashSet<>();
     private static long restorationPumpTick = Long.MIN_VALUE;
     private static int restorationActions;
     private static final java.util.concurrent.atomic.AtomicLong REVISION = new java.util.concurrent.atomic.AtomicLong();
@@ -80,6 +82,7 @@ public final class MachineVisualVisibility {
             }
         }
         targets = next;
+        INSTALLATIONS.retainAll(next.keySet());
     }
 
     private static void index(Map<Long, Map<String, Target>> next, Target target, long section) {
@@ -191,7 +194,6 @@ public final class MachineVisualVisibility {
             MachineVisualClient.Entry owner = current.owner;
             if (owner.world != receipt.world) continue;
             int bit = current.groupBit;
-            if (target.hide && owner.meshCache != null) owner.meshCache.lightChanged(bit);
             CellDecision built = receipt.cells.get(current.key);
             boolean exact = built != null && built.cell == current && built.epoch == target.epoch;
             if (target.section == id) {
@@ -216,8 +218,50 @@ public final class MachineVisualVisibility {
         releaseRestoredGroups();
         if (stale && !(nativeOnly && empty)) {
             requeue(renderer);
+            queueInstallation(receipt.world, id);
             receipt.world.markBlockRangeForRenderUpdate(x + 8, y + 8, z + 8, x + 8, y + 8, z + 8);
         }
+    }
+
+    /** Include newly created renderer sections after a view-distance change or terrain reload. */
+    public static void sectionAdded(World world, int x, int y, int z) {
+        if (!targets.isEmpty()) queueInstallation(world, section(x << 4, y << 4, z << 4));
+    }
+
+    private static void queueInstallation(World world, long id) {
+        if (needsInstallation(world, id)) INSTALLATIONS.add(id);
+    }
+
+    private static boolean needsInstallation(World world, long id) {
+        for (Target target : targets.getOrDefault(id, Collections.emptyMap())
+            .values()) {
+            CellEntry cell = target.cell;
+            MachineVisualClient.Entry owner = cell.owner;
+            if (!target.hide || owner.world != world || !owner.definition.extendsBeyondObserverRange) continue;
+            if (target.section == id && !cell.ready(target.epoch)) return true;
+            if (owner.neighbourSections.getOrDefault(cell.groupBit, Collections.emptySet())
+                .contains(id)
+                && !Long.valueOf(target.epoch)
+                    .equals(
+                        owner.neighbourUploads.getOrDefault(cell.groupBit, Collections.emptyMap())
+                            .get(id)))
+                return true;
+        }
+        return false;
+    }
+
+    /** Only missing offscreen receipts can use the remainder of the two-section restoration budget. */
+    public static Long pollInstallation(World world) {
+        if (restorationActions >= 2 || INSTALLATIONS.isEmpty()) return null;
+        java.util.Iterator<Long> iterator = INSTALLATIONS.iterator();
+        while (iterator.hasNext()) {
+            Long id = iterator.next();
+            iterator.remove();
+            if (!needsInstallation(world, id)) continue;
+            restorationActions++;
+            return id;
+        }
+        return null;
     }
 
     /** Called by the concrete renderer after metadata installation; binds its actual manager and world. */
@@ -289,6 +333,7 @@ public final class MachineVisualVisibility {
             SectionState known = SECTIONS.get(cancelled.renderer);
             if (known != null && known.retired) continue;
             if (cancelled.critical != null) CriticalLoomProxyVisibility.cancelled(cancelled.critical);
+            queueInstallation(world, cancelled.section);
             for (CellDecision decision : cancelled.cells.values()) {
                 CellEntry cell = decision.cell;
                 if (!decision.requested || CELLS.get(cell.key) != cell) continue;
@@ -480,13 +525,36 @@ public final class MachineVisualVisibility {
         return hide;
     }
 
-    /** A refused entrance can retry only after the request was withdrawn, never on a tick timer. */
+    @SubscribeEvent
+    public void chunkLoaded(ChunkEvent.Load event) {
+        if (event.world.isRemote)
+            MachineVisualClient.chunkLoaded(event.world, event.getChunk().xPosition, event.getChunk().zPosition);
+    }
+
+    /** A wrong material requires re-entry. Only the missing chunk's arrival can unblock an incomplete view. */
     static final class Entrance {
 
-        private int rejected;
+        private int rejected, waiting;
+        private long[] chunks;
+
+        void waitForChunk(int index, int x, int z) {
+            if (chunks == null) chunks = new long[8];
+            chunks[index] = (long) x << 32 | z & 0xffffffffL;
+            waiting |= 1 << index;
+        }
+
+        void chunkLoaded(int x, int z) {
+            for (int bits = waiting; bits != 0; bits &= bits - 1) {
+                int index = Integer.numberOfTrailingZeros(bits);
+                if (chunks[index] != ((long) x << 32 | z & 0xffffffffL)) continue;
+                rejected &= ~(1 << index);
+                waiting &= ~(1 << index);
+            }
+        }
 
         int filter(int requested, int active, java.util.function.IntPredicate bind) {
             rejected &= requested;
+            waiting &= requested;
             int allowed = requested & ~rejected;
             for (int remaining = allowed & ~active; remaining != 0; remaining &= remaining - 1) {
                 int index = Integer.numberOfTrailingZeros(remaining), bit = 1 << index;
@@ -515,7 +583,7 @@ public final class MachineVisualVisibility {
         // A deferred batch may try again without withdrawing the material request.
         for (int pending = mask & ~old; pending != 0; pending &= pending - 1) {
             int i = Integer.numberOfTrailingZeros(pending);
-            if (!MachineVisualRenderer.prepared(entry, i, entry.boundCells[i])) mask &= ~(1 << i);
+            if (!MachineVisualRenderer.prepared(entry, i)) mask &= ~(1 << i);
         }
         MachineVisualDefinition definition = entry.definition;
         entry.pendingMask &= ~mask;
@@ -533,7 +601,9 @@ public final class MachineVisualVisibility {
             entry.neighbourUploads.remove(bit);
             if ((mask & bit) != 0) {
                 planNeighbourSections(entry, i);
+                if (definition.extendsBeyondObserverRange) INSTALLATIONS.addAll(entry.neighbourSections.get(bit));
                 for (CellEntry next : entry.boundCells[i]) {
+                    if (definition.extendsBeyondObserverRange) INSTALLATIONS.add(section(next.x, next.y, next.z));
                     CellEntry prior = CELLS.get(next.key);
                     if (prior != null && prior.owner.world == entry.world
                         && prior.block == next.block
@@ -586,7 +656,10 @@ public final class MachineVisualVisibility {
         for (int i = 0; i < binding.length; i++) {
             int x = entry.originX + members[i * 3], y = entry.originY + members[i * 3 + 1],
                 z = entry.originZ + members[i * 3 + 2];
-            if (!entry.world.blockExists(x, y, z)) return null;
+            if (!entry.world.blockExists(x, y, z)) {
+                entry.entrance.waitForChunk(index, x >> 4, z >> 4);
+                return null;
+            }
             Block block = entry.world.getBlock(x, y, z);
             int metadata = entry.world.getBlockMetadata(x, y, z);
             if (!group.members.get(i)
@@ -726,6 +799,7 @@ public final class MachineVisualVisibility {
         OUTPUTS.clear();
         SECTIONS.clear();
         RESTORATIONS.clear();
+        INSTALLATIONS.clear();
         restorationPumpTick = Long.MIN_VALUE;
         restorationActions = 0;
         BUILD.remove();
