@@ -1,4 +1,4 @@
-English · [简体中文](./README.zh-CN.md)　|　[BSD-3-Clause + Additional Terms](LICENSE) · [CC BY-NC-ND 4.0](LICENSE-CC-BY-NC-ND.txt)
+English · [简体中文](./README.zh-CN.md)　|　[AGPL-3.0](LICENSE) · [CC BY-NC-ND 4.0](LICENSE-CC-BY-NC-ND.txt)
 
 <p align="center">
   <a href="README/GTSR.png"><img src="README/GTSR.png" width="640" alt="GT-Steam-Reborn GTSR"></a>
@@ -722,7 +722,7 @@ Maintainers use regular JARs with the private suite in `MiaoTestLab/README.md`. 
 
 ## License &amp; Credits
 
-Code uses [BSD-3-Clause + Additional Terms](LICENSE) (custom license with commercial restrictions and a training-data exception). Designated independent assets use [CC BY-NC-ND 4.0](LICENSE-CC-BY-NC-ND.txt). See the [asset rules](legal/asset-scope.json), [asset notice](legal/asset-notice.md) and [credits and exceptions](NOTICE.md).
+Code uses [AGPL-3.0](LICENSE) with [additional terms](AGPL-ADDITIONAL-TERMS.md). Designated independent assets use [CC BY-NC-ND 4.0](LICENSE-CC-BY-NC-ND.txt). See the [asset rules](legal/asset-scope.json), [asset notice](legal/asset-notice.md) and [credits and exceptions](NOTICE.md).
 
 Prosperity scenes captured with Complementary Reimagined r5.4.
 

@@ -1,5 +1,5 @@
-# SPDX-License-Identifier: LicenseRef-MIAOKATZE-BSD-3-Clause-Additional-Terms
-# See LICENSE in the project root for all seven terms.
+# SPDX-License-Identifier: AGPL-3.0-only
+# Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.
 """Build the finite combat layers. Requires ToolGT-音效工程, NumPy, SciPy and soundfile >= 0.13.
 
 By default, regenerate in memory and verify the checked-in sounds. --write publishes only the listed layers.

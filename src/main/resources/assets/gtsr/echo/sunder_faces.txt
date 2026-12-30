@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MIAOKATZE-BSD-3-Clause-Additional-Terms
+# SPDX-License-Identifier: AGPL-3.0-only
 # DC-02. Joint, minXYZ and maxXYZ (32 units per block), normal, material, corner occlusion.
 0 -64 0 0 -64 32 32 0 pillar 68
 0 -32 32 0 -32 64 32 0 pillar 68

@@ -155,8 +155,8 @@ def outputs():
     # R16 controller [0, 2, -31]: ABC = [-previewX, 2-previewY, previewZ+31].
     # Front sources precede the first rotor; z=-1 is a short glass sleeve shared by every legal stack count.
     text = "\n".join([
-        "// SPDX-License-Identifier: LicenseRef-MIAOKATZE-BSD-3-Clause-Additional-Terms",
-        "// See LICENSE in the project root for all seven terms.", "",
+        "// SPDX-License-Identifier: AGPL-3.0-only",
+        "// Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.", "",
         "package com.miaokatze.gtsr.common.workeffects;", "", "import com.google.common.collect.ImmutableList;", "",
         "import com.miaokatze.gtsr.common.machinevisual.MachineVisualHost;", *imports,
         "import com.miaokatze.gtsr.common.workeffects.WorkEffectDefinition.Cell;",

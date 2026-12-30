@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MIAOKATZE-BSD-3-Clause-Additional-Terms
+# SPDX-License-Identifier: AGPL-3.0-only
 """Bake the Prosperity atlas with ToolGT-材质烘焙, then publish lossless 16px sprites.
 
 python -B -X utf8 tools/prosperity/bake_textures.py --write

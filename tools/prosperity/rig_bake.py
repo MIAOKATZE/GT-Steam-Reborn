@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MIAOKATZE-BSD-3-Clause-Additional-Terms
+# SPDX-License-Identifier: AGPL-3.0-only
 """Shared offline ToolGT chart, light and indexed atlas pipeline for MiaoModel entity rigs.
 
 Tagged face runs or a per-polygon classifier define finishes. Small pieces can share a constant

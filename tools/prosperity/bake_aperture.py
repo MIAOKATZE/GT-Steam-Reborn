@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MIAOKATZE-BSD-3-Clause-Additional-Terms
+# SPDX-License-Identifier: AGPL-3.0-only
 """DO-02. Porcelain archive leaves, a single mechanical iris and a second palette on the same UVs."""
 import argparse
 

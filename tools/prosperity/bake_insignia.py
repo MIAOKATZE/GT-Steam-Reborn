@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MIAOKATZE-BSD-3-Clause-Additional-Terms
+# SPDX-License-Identifier: AGPL-3.0-only
 """Stamp the ten elite badges from their rig pigments. One 11-pixel seal per identity."""
 import argparse
 import io

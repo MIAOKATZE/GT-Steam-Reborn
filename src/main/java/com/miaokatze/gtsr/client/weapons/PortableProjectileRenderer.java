@@ -1,5 +1,5 @@
-// SPDX-License-Identifier: LicenseRef-MIAOKATZE-BSD-3-Clause-Additional-Terms
-// See LICENSE in the project root for all seven terms.
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.
 
 package com.miaokatze.gtsr.client.weapons;
 
@@ -16,7 +16,7 @@ import com.miaokatze.gtsr.common.weapons.EntityWeaponProjectile;
 import com.miaokatze.gtsr.common.weapons.WeaponKind;
 import com.miaokatze.gtsr.common.weapons.WeaponMode;
 
-/** GT-Outpost ProjectileObjRenderer velocity-facing nose (+Z), MiaoKatze, originally AGPL-3.0-or-later. */
+/** GT-Outpost ProjectileObjRenderer velocity-facing nose (+Z), MiaoKatze, AGPL-3.0-or-later. */
 final class PortableProjectileRenderer extends Render {
 
     public void doRender(Entity entity, double x, double y, double z, float yaw, float partial) {

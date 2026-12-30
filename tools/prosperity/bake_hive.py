@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LicenseRef-MIAOKATZE-BSD-3-Clause-Additional-Terms
+# SPDX-License-Identifier: AGPL-3.0-only
 """DC-08. ToolGT bake of hammered shells, vein membranes and brood chamber valves."""
 import argparse
 

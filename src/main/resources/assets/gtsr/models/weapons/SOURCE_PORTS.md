@@ -4,8 +4,8 @@ Source project: GT-Outpost by MiaoKatze, https://github.com/MIAOKATZE/GT-Outpost
 Local source used: E:/CodeGT/GT-Outpost.
 
 The adapted Java effects in com.miaokatze.gtsr.client.weapons.outpost retain
-their original attribution. MIAOKATZE licenses this version under the root LICENSE.
-SOURCE_LICENSE.txt records the historical AGPL-3.0-or-later grant. The author-owned weapon artwork is designated CC BY-NC-ND 4.0 from GTSR v2.1.37;
+their original attribution and use the project's AGPL-3.0-or-later license.
+The full license is included in SOURCE_LICENSE.txt. The author-owned weapon artwork is designated CC BY-NC-ND 4.0 from GTSR v2.1.37;
 see SOURCE_ASSET_LICENSE.txt and the root NOTICE.md. Valid historical grants remain effective.
 
 Direct source implementations used include OverrideHudRenderer.drawArcBand,

@@ -1,5 +1,5 @@
-// SPDX-License-Identifier: LicenseRef-MIAOKATZE-BSD-3-Clause-Additional-Terms
-// See LICENSE in the project root for all seven terms.
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.
 
 package com.miaokatze.gtsr.client.weapons;
 
@@ -44,7 +44,7 @@ import com.miaokatze.gtsr.common.weapons.WeaponKind;
 import cpw.mods.fml.client.registry.RenderingRegistry;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 
-/** Portable wiring for GT-Outpost (MiaoKatze, originally AGPL-3.0-or-later) source FX. */
+/** Portable wiring for GT-Outpost (MiaoKatze, AGPL-3.0-or-later) source FX. */
 public final class WeaponVisuals {
 
     private final List<EntityVisualCasing> casings = new ArrayList<>();

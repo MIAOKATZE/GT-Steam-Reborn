@@ -1,5 +1,5 @@
-# SPDX-License-Identifier: LicenseRef-MIAOKATZE-BSD-3-Clause-Additional-Terms
-# See LICENSE in the project root for all seven terms.
+# SPDX-License-Identifier: AGPL-3.0-only
+# Additional terms: see AGPL-ADDITIONAL-TERMS.md in the project root.
 """Decode the active Sound / GTMD bank and optionally compare it with a built runtime JAR.
 
 python -B -X utf8 tools/prosperity/verify_combat_audio.py [path/to/gtsr.jar]
