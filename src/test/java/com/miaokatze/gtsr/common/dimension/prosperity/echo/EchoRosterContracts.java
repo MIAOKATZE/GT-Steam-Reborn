@@ -126,8 +126,7 @@ public final class EchoRosterContracts {
         Set<String> inactive = lines(resources.resolve("assets/gtsr/sounds/inactive-sounds.txt"));
         Set<String> expectedInactive = new HashSet<>();
         expectedInactive.add("assets/gtsr/sounds/combat/king_throne_lift_1.ogg");
-        for (String event : Arrays.asList("attack", "death", "hurt", "idle"))
-            expectedInactive.add("assets/gtsr/sounds/combat/creature_" + event + ".ogg");
+        check(!sounds.contains("\"creature.") && !sounds.contains("combat/creature_"), "Retired creature audio");
         for (String[] pair : retired) for (String event : Arrays.asList("attack", "death", "hurt", "idle")) {
             String key = "entity." + pair[0] + "." + event;
             Pattern alias = Pattern.compile(

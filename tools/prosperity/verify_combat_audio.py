@@ -46,10 +46,7 @@ def read_bank(entries):
                 check(spec['category'] == 'master' and source.get('stream') is True,
                       event + ' must stream on the master channel')
             files.setdefault(BANK + name + '.ogg', set()).add(event)
-    for verb in ('attack', 'death', 'hurt', 'idle'):
-        key = 'creature.slag_ridge_hunter.' + verb
-        check(files[BANK + 'combat/' + key.replace('.', '_') + '.ogg'] == {key, 'creature.' + verb},
-              key + ' compatibility mapping')
+    check(not any(key.startswith('creature.') for key in entries), 'Retired creature event')
     lift = entries['king.throne.lift_1']['sounds']
     check(len(lift) == 1 and lift[0]['volume'] == .7943, 'First lift must stay 2 dB below the second')
     for place in ('bough', 'cistern', 'cinder', 'vault'):

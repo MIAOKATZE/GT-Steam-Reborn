@@ -188,42 +188,6 @@
       }
     ]
   },
-  "creature.attack": {
-    "category": "hostile",
-    "sounds": [
-      {
-        "name": "gtsr:combat/creature_slag_ridge_hunter_attack",
-        "stream": false
-      }
-    ]
-  },
-  "creature.death": {
-    "category": "hostile",
-    "sounds": [
-      {
-        "name": "gtsr:combat/creature_slag_ridge_hunter_death",
-        "stream": false
-      }
-    ]
-  },
-  "creature.hurt": {
-    "category": "hostile",
-    "sounds": [
-      {
-        "name": "gtsr:combat/creature_slag_ridge_hunter_hurt",
-        "stream": false
-      }
-    ]
-  },
-  "creature.idle": {
-    "category": "hostile",
-    "sounds": [
-      {
-        "name": "gtsr:combat/creature_slag_ridge_hunter_idle",
-        "stream": false
-      }
-    ]
-  },
   "echo.projectile.explode": {
     "category": "hostile",
     "sounds": [
@@ -2307,96 +2271,6 @@
     "sounds": [
       {
         "name": "gtsr:combat/entity_do-02_birth",
-        "stream": false
-      }
-    ]
-  },
-  "creature.gear_pigeon.idle": {
-    "category": "ambient",
-    "sounds": [
-      {
-        "name": "gtsr:combat/creature_gear_pigeon_idle",
-        "stream": false
-      }
-    ]
-  },
-  "creature.gear_pigeon.hurt": {
-    "category": "ambient",
-    "sounds": [
-      {
-        "name": "gtsr:combat/creature_gear_pigeon_hurt",
-        "stream": false
-      }
-    ]
-  },
-  "creature.gear_pigeon.death": {
-    "category": "ambient",
-    "sounds": [
-      {
-        "name": "gtsr:combat/creature_gear_pigeon_death",
-        "stream": false
-      }
-    ]
-  },
-  "creature.steam_firefly.idle": {
-    "category": "ambient",
-    "sounds": [
-      {
-        "name": "gtsr:combat/creature_steam_firefly_idle",
-        "stream": false
-      }
-    ]
-  },
-  "creature.steam_firefly.hurt": {
-    "category": "ambient",
-    "sounds": [
-      {
-        "name": "gtsr:combat/creature_steam_firefly_hurt",
-        "stream": false
-      }
-    ]
-  },
-  "creature.steam_firefly.death": {
-    "category": "ambient",
-    "sounds": [
-      {
-        "name": "gtsr:combat/creature_steam_firefly_death",
-        "stream": false
-      }
-    ]
-  },
-  "creature.slag_ridge_hunter.idle": {
-    "category": "hostile",
-    "sounds": [
-      {
-        "name": "gtsr:combat/creature_slag_ridge_hunter_idle",
-        "stream": false
-      }
-    ]
-  },
-  "creature.slag_ridge_hunter.hurt": {
-    "category": "hostile",
-    "sounds": [
-      {
-        "name": "gtsr:combat/creature_slag_ridge_hunter_hurt",
-        "stream": false
-      }
-    ]
-  },
-  "creature.slag_ridge_hunter.death": {
-    "category": "hostile",
-    "sounds": [
-      {
-        "name": "gtsr:combat/creature_slag_ridge_hunter_death",
-        "stream": false
-      }
-    ]
-  },
-  "creature.slag_ridge_hunter.attack": {
-    "category": "hostile",
-    "sounds": [
-      {
-        "name": "gtsr:combat/creature_slag_ridge_hunter_attack",
         "stream": false
       }
     ]
