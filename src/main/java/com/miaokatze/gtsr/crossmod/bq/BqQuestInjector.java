@@ -21,7 +21,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -53,6 +52,7 @@ import com.miaokatze.gtsr.common.api.enums.ControllerRevision;
 import com.miaokatze.gtsr.common.dimension.prosperity.fluid.ProsperityFluidContainers;
 import com.miaokatze.gtsr.config.Config;
 import com.miaokatze.gtsr.main.GTSteamReborn;
+import com.miaokatze.miaokatzecore.api.bq.QuestChapterOrder;
 import com.miaokatze.miaokatzecore.api.bq.QuestDefinitionPreflight;
 import com.miaokatze.miaokatzecore.api.bq.QuestPackPreflight;
 import com.miaokatze.miaokatzecore.api.bq.QuestProgressRecovery;
@@ -97,7 +97,7 @@ import gregtech.api.util.GTUtility;
  * <li>读 assets/gtsr/bqquests/index.json 清单（规避 1.7.10 jar 目录枚举）</li>
  * <li>整包预检：逐文件解析、UUID/前置身份与清单一致性校验，再以脱离数据库的实例验证 BQ 定义解析；失败不写库</li>
  * <li>任务与任务线幂等 get-or-create 装载（get(id)==null 才 new + readFromNBT）</li>
- * <li>QuestLineEntry 挂线（未挂才 put）与 QuestLineDatabase.setOrderIndex</li>
+ * <li>QuestLineEntry 挂线（未挂才 put）</li>
  * <li>版本戳对账（世界目录 gtsr-injected.json vs Tags.VERSION 和定义修订号）：不一致时执行
  * 「定义刷新」——快照进度→重读定义→merge 回填，完成/领取状态保留，
  * 挂线坐标及章节文案同步更新；原生世界保存后读回定义与坐标，验证通过再写版本戳。
@@ -106,7 +106,7 @@ import gregtech.api.util.GTUtility;
  * 移出任务数据库。外部任务/任务线只做 get-or-create，不覆盖定义、坐标或排序</li>
  * <li>进度回填：仅对本次补建任务先重放 QuestProgress.json，再逐玩家 merge=true 重放目录记录
  * （对抗 default load 对"库内不存在任务"进度的静默丢弃；不覆盖已存任务的当前进度）</li>
- * <li>前排有序规则收尾（gtsr→gtswn→gtit 依存在线序位 setOrderIndex）</li>
+ * <li>由 Core 排列已加载的章节，再记录待保存的 GTSR 定义快照</li>
  * <li>标记定义需要保存；远程玩家由 BQ 原生登录同步接收定义与进度</li>
  * </ol>
  */
@@ -122,15 +122,6 @@ public final class BqQuestInjector {
     /** Refresh bundled definitions even when the Mod version matches. */
     private static final int DEFINITION_REVISION = 14;
     private static final long MAX_DATABASE_BYTES = 64L * 1024 * 1024;
-
-    /**
-     * 前排有序常量表（规范 §6 条款 10，2026-09-07 拍板 gtsr→gtswn→gtit）。
-     * 值为任务线 UUID 高 32 位（ASCII 记忆 GTSR/GTWN/GTIT）；仅重排表内命中线，官方线零写入。
-     */
-    private static final long[] FRONT_ORDER_UUID_HIGH = { 0x47545352L, // gtsr
-        0x4754574eL, // gtswn
-        0x47544954L // gtit
-    };
 
     private static PendingDefinitionCommit pendingCommit;
     private static boolean verifierRegistered;
@@ -247,7 +238,6 @@ public final class BqQuestInjector {
             // A missing/corrupt asset is not an intentional deletion. Resolve and validate the
             // entire pack before changing live definitions, pruning entries, or stamping success.
             Map<String, NBTTagCompound> resources = readDefinitions(lines);
-            Map<UUID, Integer> chapterOrder = new HashMap<>();
             Set<UUID> pruneCandidates = new HashSet<>();
             Set<UUID> progressTargets = new HashSet<>();
             int questCount = 0;
@@ -263,7 +253,6 @@ public final class BqQuestInjector {
                         .getAsJsonObject(),
                     refresh,
                     resources,
-                    chapterOrder,
                     pruneCandidates,
                     progressTargets);
                 questCount += r[0];
@@ -286,7 +275,7 @@ public final class BqQuestInjector {
                 UUID id = new UUID(MANAGED_QUEST_HIGH, definition.getLong("questIDLow"));
                 installCellDetections(QuestDatabase.INSTANCE.get(id), definition);
             }
-            int frontOrdered = applyFrontOrder(chapterOrder);
+            int movedChapters = QuestChapterOrder.apply(MANAGED_QUEST_HIGH, lines);
             if (refresh) {
                 NBTTagCompound live = new NBTTagCompound();
                 live.setTag("questDatabase", QuestDatabase.INSTANCE.writeToNBT(new NBTTagList(), null));
@@ -302,7 +291,7 @@ public final class BqQuestInjector {
             SaveLoadHandler.INSTANCE.markDirty();
             GTSteamReborn.LOG.info(
                 "[BQ] 任务注入完成（serverStarted）：任务线总数 {}（线新建 {}），任务新建 {}，跳过 {}，删除 {}，定义刷新 {}{}，"
-                    + "前排任务线 {}；新建>0 即疑似被第三方整库重载覆盖后重建",
+                    + "调整章节位置 {} 处；新建>0 即疑似被第三方整库重载覆盖后重建",
                 lines.size(),
                 lineCreatedCount,
                 questCount,
@@ -310,7 +299,7 @@ public final class BqQuestInjector {
                 prunedCount,
                 refreshedCount,
                 refresh ? "（对齐版本 " + Tags.VERSION + "）" : "",
-                frontOrdered);
+                movedChapters);
         } catch (Throwable t) {
             GTSteamReborn.LOG.error("[BQ] 任务注入失败（不影响 GTSR 主功能）", t);
         }
@@ -381,14 +370,12 @@ public final class BqQuestInjector {
      * @return int[]{本次新建任务数, 本次刷新定义任务数, 本次剪枝删除任务数, 线新建(0/1), 本次跳过任务数}
      */
     private static int[] loadQuestLine(JsonObject lineSpec, boolean refresh, Map<String, NBTTagCompound> resources,
-        Map<UUID, Integer> chapterOrder, Set<UUID> pruneCandidates, Set<UUID> progressTargets) {
+        Set<UUID> pruneCandidates, Set<UUID> progressTargets) {
         UUID lineId = new UUID(
             lineSpec.get("idHigh")
                 .getAsLong(),
             lineSpec.get("idLow")
                 .getAsLong());
-        int orderIndex = lineSpec.get("orderIndex")
-            .getAsInt();
 
         IQuestLine line = QuestLineDatabase.INSTANCE.get(lineId);
         boolean managedLine = lineId.getMostSignificantBits() == MANAGED_QUEST_HIGH;
@@ -411,9 +398,6 @@ public final class BqQuestInjector {
             line.setProperty(NativeProps.ICON, definition.getProperty(NativeProps.ICON));
             line.setProperty(NativeProps.DESC, definition.getProperty(NativeProps.DESC));
         }
-        // Existing foreign/custom lines are get-or-create only; do not reorder another pack.
-        if (managedLine) chapterOrder.put(lineId, orderIndex);
-        else if (lineCreated) QuestLineDatabase.INSTANCE.setOrderIndex(lineId, orderIndex);
 
         int created = 0;
         int refreshed = 0;
@@ -477,34 +461,6 @@ public final class BqQuestInjector {
             GTSteamReborn.LOG.info("[BQ] 任务线 {} 装载：线新建={}，新任务={}，刷新定义={}", lineId, lineCreated, created, refreshed);
         }
         return new int[] { created, refreshed, pruned, lineCreated ? 1 : 0, skipped };
-    }
-
-    /**
-     * 前排有序规则（注入收尾、保存定义之前执行一次）。
-     * 按常量表序扫描 QuestLineDatabase.INSTANCE.keySet()，UUID 命名空间命中库内
-     * 已存在线者依存在线序位 i（命中才递增，缺线无空洞）setOrderIndex(lineId, i)；
-     * setOrderIndex 为 remove+clamp-insert（QuestLineDatabase.java:84-87），幂等收敛，
-     * 最后执行者定最终序。禁用 setOrderedEntries（其首行整库 clear）。
-     * 远程玩家的顺序由 BQ 原生登录同步携带的 order 列表镜像。
-     *
-     * @return 实际 setOrderIndex 的线数（计数日志用）
-     */
-    private static int applyFrontOrder(Map<UUID, Integer> chapterOrder) {
-        int applied = 0;
-        // UUIDs are permanent save identities. Prefer the manifest order, falling back to UUID for unlisted lines.
-        Comparator<UUID> order = Comparator.<UUID>comparingInt(id -> chapterOrder.getOrDefault(id, Integer.MAX_VALUE))
-            .thenComparing(Comparator.naturalOrder());
-        for (long high : FRONT_ORDER_UUID_HIGH) {
-            List<UUID> chapters = QuestLineDatabase.INSTANCE.keySet()
-                .stream()
-                .filter(id -> id.getMostSignificantBits() == (high << 32))
-                .sorted(order)
-                .collect(Collectors.toList());
-            for (UUID chapter : chapters) {
-                QuestLineDatabase.INSTANCE.setOrderIndex(chapter, applied++);
-            }
-        }
-        return applied;
     }
 
     /**

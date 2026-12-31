@@ -13,6 +13,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import com.google.gson.*;
 import com.miaokatze.gtsr.config.Config;
+import com.miaokatze.miaokatzecore.api.bq.QuestChapterOrder;
 import betterquesting.api.properties.NativeProps;
 import betterquesting.api.storage.BQ_Settings;
 import betterquesting.api.utils.NBTConverter;
@@ -101,21 +102,49 @@ public final class BqInjectionSafetyRegression {
         }
         writeIndex(chapters);
         UUID[] ordered = { LINE, new UUID(HIGH, 4), new UUID(HIGH, 3), new UUID(HIGH, 2),
-            new UUID(0x4754574E00000000L, 1), new UUID(0x4754495400000000L, 1) };
+            new UUID(0x4754574E00000000L, 1), new UUID(0x4754495400000000L, 2),
+            new UUID(0x4754495400000000L, 1), new UUID(0x47544D4200000000L, 1) };
         for (int i = ordered.length - 1; i > 0; --i) {
             QuestLineDatabase.INSTANCE.put(ordered[i], new QuestLine());
             QuestLineDatabase.INSTANCE.setOrderIndex(ordered[i], 0);
         }
+        // Legacy GTSR order and GTMB ahead of GTSWN. Keep GTIT in its own non-UUID order.
+        for (int low = 1; low <= 4; low++)
+            QuestLineDatabase.INSTANCE.setOrderIndex(new UUID(HIGH, low), low - 1);
+        QuestLineDatabase.INSTANCE.setOrderIndex(ordered[7], 4);
         for (int pass = 0; pass < 2; ++pass) {
-            // The other injectors in the installed pack sort all three namespaces by UUID first.
-            for (int low = 1; low <= 4; low++)
-                QuestLineDatabase.INSTANCE.setOrderIndex(new UUID(HIGH, low), low - 1);
             BqQuestInjector.inject();
+            check("reordering retains completion and claim " + pass, current() == live && live.isComplete(PLAYER)
+                && claimed(live));
             NBTTagList savedLines = QuestLineDatabase.INSTANCE.writeToNBT(new NBTTagList(), null);
             QuestLineDatabase.INSTANCE.readFromNBT(savedLines, false);
             for (int i = 0; i < ordered.length; ++i)
                 check("chapter slot " + i + " on pass " + pass, QuestLineDatabase.INSTANCE.getOrderIndex(ordered[i]) == i);
         }
+
+        // The other packs can be registered after GTSR's pending snapshot but before the first world save.
+        reset();
+        writeIndex(chapters);
+        BqQuestInjector.inject();
+        check("four-chapter stamp pending", !stamp());
+        for (int first : new int[] { 7, 5, 4 }) {
+            long owner = ordered[first].getMostSignificantBits();
+            JsonArray manifest = new JsonArray();
+            for (int i = first; i < ordered.length && ordered[i].getMostSignificantBits() == owner; i++) {
+                QuestLineDatabase.INSTANCE.put(ordered[i], new QuestLine());
+                JsonObject spec = new JsonObject();
+                spec.addProperty("idHigh", owner);
+                spec.addProperty("idLow", ordered[i].getLeastSignificantBits());
+                spec.addProperty("orderIndex", i - first);
+                manifest.add(spec);
+            }
+            QuestChapterOrder.apply(owner, manifest);
+        }
+        saveNativeDefinitions();
+        BqQuestInjector.verifyDefinitionCommit();
+        check("later packs preserve the four-chapter stamp and claim", stamp() && live.isComplete(PLAYER) && claimed(live));
+        for (int i = 0; i < ordered.length; ++i)
+            check("chapter slot after later packs " + i, QuestLineDatabase.INSTANCE.getOrderIndex(ordered[i]) == i);
 
         reset(); QuestInstance foreign=seed(FOREIGN, line); JsonObject empty=index();spec(empty).add("entries",new JsonArray());writeIndex(empty);BqQuestInjector.inject();
         check("explicit empty removes stale owned quest", QuestDatabase.INSTANCE.get(QUEST)==null && line.get(QUEST)==null);

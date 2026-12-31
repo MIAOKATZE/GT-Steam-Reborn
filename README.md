@@ -52,7 +52,7 @@ English · [简体中文](./README.zh-CN.md)　|　[AGPL-3.0](LICENSE) · [CC BY
 | **Target Modpack** | GTNH **2.9.0–2.9.3** (tested on **2.9.3**) |
 | **Minecraft / Forge** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **Environment** | Client and server |
-| **Required Dependency** | **[MIAOKATZE Core 1.0.38+](https://github.com/MIAOKATZE/MIAOKATZE-Core)** Install the matching Core JAR from the GTSR release on the client and server. |
+| **Required Dependency** | **[MIAOKATZE Core 1.0.46+](https://github.com/MIAOKATZE/MIAOKATZE-Core)** Install the matching Core JAR from the GTSR release on the client and server. |
 | **Optional Integrations** | **BetterQuesting** (471 bilingual quests across four chapters), **GTNL** (superheated steam boost &amp; pipeless steam supply) |
 
 ---
