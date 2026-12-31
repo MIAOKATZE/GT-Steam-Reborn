@@ -6,6 +6,8 @@ from pathlib import Path
 import struct
 import unittest
 
+from tools.isotope_recipes import convert
+
 
 ASSETS = Path(__file__).resolve().parents[2] / "src/main/resources/assets/gtsr"
 ROOT = ASSETS / "isotope"
@@ -60,6 +62,70 @@ class IsotopeContracts(unittest.TestCase):
         consumed = set.union(*(required for required, _ in rules))
         self.assertEqual(internal - consumed - media, {"heavywater", "high_purity_hydrogen", "nuclide_putarget"})
         self.assertTrue(media.isdisjoint(consumed))
+
+    def test_workbench_native_ores_do_not_pin_provider_metadata(self):
+        for key in ("dustCryotheum", "circuitMAX"):
+            slot = dict(kind="item", oreDictionary=key, registry="example:provider", meta=42, amount=1)
+            page = dict(style="gt.recipe.vacuumfreezer", ticks=200, eut=30720, inputs=[slot], outputs=[slot])
+            row, = convert({"example": page}, {})
+            self.assertEqual(row["inputs"], [{"key": key, "amount": 1}])
+            self.assertEqual(row["outputs"], row["inputs"])
+
+    def test_coolant_routes_conserve_volume_and_reserve_fridge_accelerant(self):
+        producers = collections.defaultdict(list)
+        for row in read("recipes"):
+            if row["map"] == "vacuumFreezerRecipes":
+                # The endothermic fridge draws cryotheum independently from the same input hatches.
+                for slot in row["inputs"]:
+                    if slot.get("fluid"):
+                        self.assertTrue({"cryotheum", "hydrogen"}.isdisjoint(
+                            [slot["key"], *slot.get("alternatives", [])]), row["id"])
+            for slot in row["outputs"]:
+                producers[slot["key"]].append(row)
+
+        raw = "dustCryotheum"
+        cold = "msr_subcooled_cryotheum_dust"
+        pre = "msr_prepressurized_liquid_hydrogen"
+        circuit = {"key": "gregtech:gt.integrated_circuit", "amount": 0, "meta": 1}
+        self.assertIn(cold, {p["key"] for p in read("materials")["powders"] if not p.get("legacy")})
+
+        def portion(key, litres):
+            if key in (raw, cold):
+                # GT5U RecipesGregTech.fluidExtractorRecipes yields 250 L per native dust.
+                self.assertEqual(litres % 250, 0)
+                return {"key": key, "amount": litres // 250}
+            return {"key": key, "amount": litres, "fluid": True}
+
+        for source, target, litres, machine, ticks, eut, tools in (
+                ("cryotheum", raw, 250, "fluidSolidifierRecipes", 60, 480, [circuit]),
+                (raw, cold, 10000, "vacuumFreezerRecipes", 200, 30720, []),
+                (cold, "msr_subcooled_cryotheum", 250, "fluidExtractionRecipes", 200, 240, []),
+                ("fluid.liquidhydrogen", pre, 10000, "autoclaveRecipes", 40, 122880, [circuit]),
+                (pre, "msr_high_pressure_liquid_hydrogen", 10000, "vacuumFreezerRecipes", 60, 122880, [])):
+            with self.subTest(product=target):
+                self.assertEqual(len(producers[target]), 1)
+                row, = producers[target]
+                self.assertFalse(row.get("legacy"))
+                self.assertEqual((row["map"], row["ticks"], row["eut"]), (machine, ticks, eut))
+                self.assertCountEqual(row["inputs"], [*tools, portion(source, litres)])
+                self.assertEqual(row["outputs"], [portion(target, litres)])
+
+    def test_reactor_coolants_never_exceed_return_temperature(self):
+        fluids = {s["key"]: s for s in read("materials")["fluids"]}
+        cooling = {c["cold"]: c for c in read("reactor")["cooling"]}
+        # GT5U 5.09.54.279 GTPPFluids and MaterialsInit. Super Coolant is already at the 1 K floor.
+        for key, warm, temperature, native in (
+                ("msr_subcooled_super_coolant", "supercoolant", 1, 1),
+                ("msr_subcooled_cryotheum", "cryotheum", 4, 5),
+                ("msr_high_pressure_liquid_hydrogen", "fluid.liquidhydrogen", 2, 14)):
+            fluid = fluids[key]
+            self.assertEqual(cooling[fluid["name"]]["warm"], warm)
+            self.assertFalse(fluid["gas"])
+            self.assertEqual(fluid["temperature"], temperature)
+            self.assertTrue(0 < fluid["temperature"] <= max(1, native - 1))
+        pre = fluids["msr_prepressurized_liquid_hydrogen"]
+        self.assertFalse(pre["gas"])
+        self.assertEqual(pre["temperature"], 14)
 
     def test_alloy_tool_specialties_by_production_voltage(self):
         # GTNH 2.9.3 TGregworks attack and limb speed references, then GT5 MaterialsInit
@@ -289,7 +355,7 @@ class IsotopeContracts(unittest.TestCase):
     def test_identity_and_dependency_order(self):
         data = read("materials")
         self.assertEqual({k: len(v) for k, v in data.items()},
-                         dict(fluids=348, powders=263, decays=142, metals=18))
+                         dict(fluids=349, powders=264, decays=142, metals=18))
         specs = list(itertools.chain.from_iterable(data.values()))
         for field in ("key", "name"):
             self.assertEqual(len(specs), len({s[field].lower() for s in specs}))
@@ -305,7 +371,7 @@ class IsotopeContracts(unittest.TestCase):
 
     def test_native_and_custom_maps(self):
         rows = read("recipes")
-        self.assertEqual(sum(not r.get("legacy") for r in rows), 1184)
+        self.assertEqual(sum(not r.get("legacy") for r in rows), 1187)
         self.assertEqual(sum(bool(r.get("legacy")) for r in rows), 7)
         self.assertEqual(len({r["id"] for r in rows}), len(rows))
         self.assertEqual({r["id"] for r in rows if r["map"] == "assemblerRecipes"}, {

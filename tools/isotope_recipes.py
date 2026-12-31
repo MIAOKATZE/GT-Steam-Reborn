@@ -9,6 +9,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 WORKBENCH = ROOT.parent / "ToolGT-配方展示"
 ASSETS = ROOT / "src/main/resources/assets/gtsr/isotope"
+NATIVE_ORES = {"circuitMAX", "dustCryotheum"}
 MAPS = {
     "gtsr.recipe.isotopesource": "activation", "gtsr.recipe.protonsource": "proton",
     "gtsr:singularity_reactor": "reactor", "gtsr.recipe.stellar_irradiation": "stellar",
@@ -38,8 +39,8 @@ def load_pages(workbench=WORKBENCH, before="z-salt-phase~"):
 
 def convert(pages, metals):
     def key(slot):
-        if slot.get("oreDictionary") == "circuitMAX":
-            return "circuitMAX"
+        if slot.get("oreDictionary") in NATIVE_ORES:
+            return slot["oreDictionary"]
         name = slot["registry"].removeprefix("dev:gtsr/")
         base, _, form = name.rpartition("_")
         if base in metals and form in metals[base]:
@@ -52,7 +53,7 @@ def convert(pages, metals):
         data = dict(key=key(slot), amount=0 if slot.get("tool") else slot["amount"])
         if slot["kind"] == "fluid":
             data["fluid"] = True
-        elif slot.get("meta") and data["key"] != "circuitMAX":
+        elif slot.get("meta") and data["key"] not in NATIVE_ORES:
             data["meta"] = slot["meta"]
         if slot.get("alternatives"):
             data["alternatives"] = [key(s) for s in slot["alternatives"]]

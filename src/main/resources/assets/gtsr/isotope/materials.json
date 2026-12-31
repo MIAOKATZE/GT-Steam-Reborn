@@ -29,7 +29,7 @@
     {"key":"msr_fluoroborate_slurry","name":"gtsr_industrial_msr_fluoroborate_slurry","en":"Fluoroborate Crystal Slurry","rgb":8961458,"temperature":295,"gas":false,"radiation":0},
     {"key":"msr_fluorozirconate_liquor","name":"gtsr_industrial_msr_fluorozirconate_liquor","en":"Sodium Fluorozirconate Crystallization Liquor","rgb":9754601,"temperature":330,"gas":false,"radiation":0},
     {"key":"msr_helium_4","name":"gtsr_industrial_msr_helium_4","en":"Helium 4","rgb":11918575,"temperature":295,"gas":true,"radiation":0,"formula":"⁴He"},
-    {"key":"msr_high_pressure_liquid_hydrogen","name":"gtsr_industrial_msr_high_pressure_liquid_hydrogen","en":"High Pressure Liquid Hydrogen","rgb":12040959,"temperature":20,"gas":false,"radiation":0},
+    {"key":"msr_high_pressure_liquid_hydrogen","name":"gtsr_industrial_msr_high_pressure_liquid_hydrogen","en":"High Pressure Liquid Hydrogen","rgb":12040959,"temperature":2,"gas":false,"radiation":0},
     {"key":"msr_iron_lithium_carrier","name":"gtsr_industrial_msr_iron_lithium_carrier","en":"Iron Lithium Carrier","rgb":9799297,"temperature":295,"gas":false,"radiation":0},
     {"key":"msr_irradiated_aluminium_magnesium_suspension","name":"gtsr_industrial_msr_irradiated_aluminium_magnesium_suspension","en":"Irradiated Aluminium Magnesium Suspension","rgb":5088191,"temperature":390,"gas":false,"radiation":0,"legacy":true},
     {"key":"msr_irradiated_lead_zinc_suspension","name":"gtsr_industrial_msr_irradiated_lead_zinc_suspension","en":"Irradiated Lead Zinc Suspension","rgb":8822858,"temperature":390,"gas":false,"radiation":0,"legacy":true},
@@ -141,8 +141,8 @@
     {"key":"msr_spent_thorium_fluid_fuel","name":"gtsr_industrial_msr_spent_thorium_fluid_fuel","en":"Spent Thorium Fluid Fuel","rgb":6313303,"temperature":950,"gas":false,"radiation":1,"texture":"roll"},
     {"key":"msr_stable_spent_blanket_salt","name":"gtsr_industrial_msr_stable_spent_blanket_salt","en":"Stable Spent Blanket Salt","rgb":5475479,"temperature":950,"gas":false,"radiation":0},
     {"key":"msr_subcooled_coolant","name":"gtsr_industrial_msr_subcooled_coolant","en":"Subcooled Coolant","rgb":6012927,"temperature":90,"gas":false,"radiation":0},
-    {"key":"msr_subcooled_cryotheum","name":"gtsr_industrial_msr_subcooled_cryotheum","en":"Subcooled Cryotheum","rgb":6744831,"temperature":10,"gas":false,"radiation":0},
-    {"key":"msr_subcooled_super_coolant","name":"gtsr_industrial_msr_subcooled_super_coolant","en":"Subcooled Super Coolant","rgb":5171930,"temperature":40,"gas":false,"radiation":0},
+    {"key":"msr_subcooled_cryotheum","name":"gtsr_industrial_msr_subcooled_cryotheum","en":"Subcooled Cryotheum","rgb":6744831,"temperature":4,"gas":false,"radiation":0},
+    {"key":"msr_subcooled_super_coolant","name":"gtsr_industrial_msr_subcooled_super_coolant","en":"Subcooled Super Coolant","rgb":5171930,"temperature":1,"gas":false,"radiation":0},
     {"key":"msr_thorium_conditioned","name":"gtsr_industrial_msr_thorium_conditioned","en":"Thorium Conditioned","rgb":12289940,"temperature":295,"gas":false,"radiation":1},
     {"key":"msr_thorium_core_residue","name":"gtsr_industrial_msr_thorium_core_residue","en":"Thorium Core Residue","rgb":9008229,"temperature":600,"gas":false,"radiation":0},
     {"key":"msr_thorium_degassed_spent_fuel","name":"gtsr_industrial_msr_thorium_degassed_spent_fuel","en":"Thorium Degassed Spent Fuel","rgb":7691079,"temperature":950,"gas":false,"radiation":1,"texture":"roll"},
@@ -347,7 +347,8 @@
     {"key":"molten_master_oganex","name":"gtsr_industrial_molten_master_oganex","rgb":15051392,"radiation":1,"en":"Molten Stable-Core Heavy Metal Master Alloy","temperature":4750,"gas":false,"molten":true},
     {"key":"molten_primed_americium","name":"gtsr_industrial_molten_primed_americium","rgb":11782839,"radiation":0,"en":"Molten Activated Americium","temperature":1000,"gas":false,"molten":true},
     {"key":"molten_primed_gallium","name":"gtsr_industrial_molten_primed_gallium","rgb":9340262,"radiation":0,"en":"Molten Activated Gallium","temperature":1000,"gas":false,"molten":true},
-    {"key":"molten_primed_titanium","name":"gtsr_industrial_molten_primed_titanium","rgb":13727443,"radiation":0,"en":"Molten Activated Titanium","temperature":1000,"gas":false,"molten":true}
+    {"key":"molten_primed_titanium","name":"gtsr_industrial_molten_primed_titanium","rgb":13727443,"radiation":0,"en":"Molten Activated Titanium","temperature":1000,"gas":false,"molten":true},
+    {"key":"msr_prepressurized_liquid_hydrogen","name":"gtsr_industrial_msr_prepressurized_liquid_hydrogen","en":"Pre-Pressurized Liquid Hydrogen","rgb":7907071,"temperature":14,"gas":false,"radiation":0,"formula":"H₂"}
   ],
   "powders": [
     {"key":"msr_anhydrous_kf","name":"GtsrMsrAnhydrousKf","en":"Anhydrous Potassium Fluoride","rgb":13757893,"protons":0,"neutrons":0,"formula":"KF","radiation":0},
@@ -612,7 +613,8 @@
     {"key":"white_dwarf_nanite_seed","name":"GtsrWhiteDwarfNaniteSubstrate","rgb":7993278,"radiation":1,"en":"White Dwarf Matter Nanite Substrate","protons":0,"neutrons":0,"formula":""},
     {"key":"anchor_ag_mix","name":"GtsrAnchorAgMix","rgb":15967453,"radiation":0,"en":"Silver-Cadmium-Indium Premix","protons":0,"neutrons":0,"formula":"¹¹⁰ᵐAg#·¹¹⁵ᵐCd#·¹¹⁵ᵐIn#"},
     {"key":"anchor_nuclei","name":"GtsrAnchorNuclei","rgb":11179749,"radiation":0,"en":"Stellar Isotope Crystal Seed","protons":0,"neutrons":0,"formula":"Ag·Cd·In·Ta·Ir·Ho"},
-    {"key":"anchor_ta_mix","name":"GtsrAnchorTaMix","rgb":13029304,"radiation":0,"en":"Tantalum-Iridium-Holmium Premix","protons":0,"neutrons":0,"formula":"¹⁸⁰ᵐTa#·¹⁹²ᵐ²Ir#·¹⁶⁶ᵐHo#"}
+    {"key":"anchor_ta_mix","name":"GtsrAnchorTaMix","rgb":13029304,"radiation":0,"en":"Tantalum-Iridium-Holmium Premix","protons":0,"neutrons":0,"formula":"¹⁸⁰ᵐTa#·¹⁹²ᵐ²Ir#·¹⁶⁶ᵐHo#"},
+    {"key":"msr_subcooled_cryotheum_dust","name":"GtsrMsrSubcooledCryotheum","en":"Subcooled Cryotheum","rgb":6744831,"protons":0,"neutrons":0,"formula":"","radiation":0}
   ],
   "decays": [
     {"key":"msr_beryllium_10","name":"GtsrMsrBeryllium10","rgb":8961454,"formula":"¹⁰Be","radiation":2,"mode":"BetaMinus","seconds":360,"target":"msr_boron_10","meta":0},

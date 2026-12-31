@@ -18,6 +18,7 @@ class MaterialCellContracts(unittest.TestCase):
         frozen = "\n".join(SLOTS[:412]) + "\n"
         self.assertEqual(hashlib.sha256(frozen.encode("utf-8")).hexdigest(),
                          "c1f37cbe19fc6164e511d5665cd846deff501ba088e8508a6ba037ad283a5653")
+        self.assertEqual(SLOTS[412], "gtsr_industrial_msr_prepressurized_liquid_hydrogen")
         self.assertLess(len(SLOTS), 32767)  # Forge wildcard damage
         for line in SLOTS:
             self.assertRegex(line, r"^!?[a-z0-9][a-z0-9_.-]*$")

@@ -249,6 +249,7 @@ public final class IsotopeMaterials implements IMaterialHandler {
 
     public static ItemStack item(String key, int meta, int amount) {
         if ("circuitMAX".equals(key)) return GTOreDictUnificator.get(OrePrefixes.circuit, Materials.MAX, amount);
+        if ("dustCryotheum".equals(key)) return Materials.Cryotheum.getDust(amount);
         if (POWDERS.containsKey(key)) return new ItemStack(POWDERS.get(key), amount);
         if ("singularity_altered_decay_warehouse".equals(key)) return GTSRItemList.DecayWarehouse.get(amount);
         if (SingularityLeadBox.KEY.equals(key)) return GameRegistry.findItemStack("gtsr", key, amount);
