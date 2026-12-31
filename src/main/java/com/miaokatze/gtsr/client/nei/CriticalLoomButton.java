@@ -52,6 +52,8 @@ public final class CriticalLoomButton extends GuiRecipeButton {
             displayString = "?";
             yPosition = buildY(row, false) - 13;
         } else enabled = CriticalPatternTransfer.supports(terminal);
+        // RecipeWidget shifts the GT card and slots, but draws buttons from the unshifted widget origin.
+        yPosition += event.handlerInfo.getYShift();
     }
 
     private boolean curing() {
