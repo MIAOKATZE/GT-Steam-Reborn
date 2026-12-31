@@ -14,6 +14,7 @@ import java.util.Locale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.util.StatCollector;
+import net.minecraftforge.common.MinecraftForge;
 
 import org.lwjgl.opengl.GL11;
 
@@ -32,6 +33,9 @@ import com.miaokatze.gtsr.common.isotope.IsotopeRecipes;
 import com.miaokatze.gtsr.config.Config;
 
 import codechicken.nei.guihook.GuiContainerManager;
+import codechicken.nei.recipe.GuiRecipeButton.UpdateRecipeButtonsEvent;
+import cpw.mods.fml.common.eventhandler.EventPriority;
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import gregtech.api.enums.GTValues;
@@ -55,8 +59,13 @@ public final class CriticalNEIShowcase {
 
     private CriticalNEIShowcase() {}
 
-    public static void registerReloadListener() {
-        // Labels use the live language table; no cached text survives a resource reload.
+    public static void register() {
+        MinecraftForge.EVENT_BUS.register(new CriticalNEIShowcase());
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public void loomButtons(UpdateRecipeButtonsEvent.Pre event) {
+        CriticalLoomButton.addButtons(event);
     }
 
     public static void background(float x, float y, float width, float height, float partialTicks) {

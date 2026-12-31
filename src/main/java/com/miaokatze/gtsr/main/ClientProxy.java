@@ -232,7 +232,7 @@ public class ClientProxy extends CommonProxy {
         com.miaokatze.gtsr.client.tooltip.GTSRTooltipHandler.register();
         com.miaokatze.gtsr.client.critical.CriticalControllerRenderer.register();
         com.miaokatze.gtsr.client.critical.CriticalMaterialRenderer.register();
-        com.miaokatze.gtsr.client.nei.CriticalNEIShowcase.registerReloadListener();
+        com.miaokatze.gtsr.client.nei.CriticalNEIShowcase.register();
         SpacetimeClient.register();
         com.miaokatze.gtsr.client.travel.SpacetimeBeaconRenderer.register();
         com.miaokatze.gtsr.client.critical.IrradiatedDustRenderer.register();
