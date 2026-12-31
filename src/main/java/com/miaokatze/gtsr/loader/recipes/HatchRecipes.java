@@ -8,6 +8,7 @@ import static com.miaokatze.gtsr.loader.recipes.RecipeLoaderUtils.hasNull;
 import static com.miaokatze.gtsr.loader.recipes.RecipeLoaderUtils.log;
 import static com.miaokatze.gtsr.loader.recipes.RecipeLoaderUtils.warn;
 import static gregtech.api.recipe.RecipeMaps.assemblerRecipes;
+import static gregtech.api.util.GTRecipeBuilder.INGOTS;
 import static gregtech.api.util.GTRecipeBuilder.SECONDS;
 
 import net.minecraft.init.Items;
@@ -24,17 +25,27 @@ import gregtech.api.util.GTModHandler;
 import gtPlusPlus.core.material.MaterialsAlloy;
 import gtPlusPlus.xmod.gregtech.api.enums.GregtechItemList;
 
-/**
- * 仓室配方（SR-A03 组四，自 GTSRRecipeLoader 门面原样迁出）：14 个输入/输出/冷却/枢纽仓与
- * 巨型空气输入仓工作台+组装机配方、蒸馏水仓配方。方法体逐字未动；注册顺序与错误隔离
- * 由门面 run() 派发表 + safeRegister 单点决定。
- */
+/** 仓室的工作台和组装机配方。 */
 public final class HatchRecipes {
 
     private HatchRecipes() {}
 
     public static void registerHatchRecipes() {
         log("Registering hatch recipes...");
+
+        GTValues.RA.stdBuilder()
+            .itemInputs(
+                ItemList.Hull_LV.get(1),
+                ItemList.Sensor_LV.get(2),
+                new ItemStack(Items.comparator, 2),
+                ItemList.Cover_ActivityDetector.get(1),
+                get(OrePrefixes.circuit, Materials.LV, 2))
+            .circuit(15)
+            .fluidInputs(Materials.SolderingAlloy.getMolten(INGOTS))
+            .itemOutputs(GTSRItemList.RedstoneHatch.get(1))
+            .duration(20 * SECONDS)
+            .eut(TierEU.RECIPE_LV)
+            .addTo(assemblerRecipes);
 
         ItemStack tumbagaPlate = MaterialsAlloy.TUMBAGA.getPlate(1);
         if (tumbagaPlate == null) {
