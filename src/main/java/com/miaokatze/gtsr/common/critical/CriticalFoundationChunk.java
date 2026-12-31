@@ -10,12 +10,14 @@ public final class CriticalFoundationChunk {
 
     public static final int VERSION = 7;
     public static final int CELLS = 16, CELL_DURATION = 40, CURING_DURATION = 86_400 * 20;
-    public static final int HEATING_DURATION = 1_800 * 20;
+    private static final int LEGACY_HEATING_DURATION = 1_800 * 20;
+    public static final int HEATING_DURATION = 600 * 20;
     private static final int V6_CHUNK_DURATION = 400;
     public static final int HEATING_STEAM_PER_TICK = 50_000;
+    public static final int HEATING_STEAM_TOTAL = HEATING_DURATION * HEATING_STEAM_PER_TICK;
     private int completedCells, cellProgress, curingRemaining = CURING_DURATION;
     private int heatingRemaining = HEATING_DURATION, heatingPaidWork;
-    private boolean funded, fundingUncertain, modern = true;
+    private boolean funded, fundingUncertain, lockedLegacyHeat, modern = true;
     private int scheduleVersion = VERSION;
     private long lastWorkedTick = Long.MIN_VALUE;
 
@@ -165,7 +167,8 @@ public final class CriticalFoundationChunk {
         funded = !poured() && n.getBoolean("funded");
         fundingUncertain = n.getBoolean("uncertain");
         curingRemaining = Math.max(0, Math.min(CURING_DURATION, n.getInteger("curing")));
-        heatingRemaining = modern ? Math.max(0, Math.min(HEATING_DURATION, n.getInteger("heating"))) : 0;
+        int duration = n.hasKey("heatingDuration") ? HEATING_DURATION : LEGACY_HEATING_DURATION;
+        heatingRemaining = modern ? Math.max(0, Math.min(duration, n.getInteger("heating"))) : 0;
         heatingPaidWork = modern && heatingRemaining > 0 && n.getBoolean("heatingFunded")
             ? n.hasKey("heatingPaidWork") ? n.getInteger("heatingPaidWork") : 1
             : 0;
@@ -175,9 +178,15 @@ public final class CriticalFoundationChunk {
         }
         if (n.hasKey("foundationVersion") && !modern) fundingUncertain = true;
         if (scheduleVersion == 6 && completedCells != 0 && completedCells != CELLS) fundingUncertain = true;
-        if (modern
-            && (!n.hasKey("heating") || n.getInteger("heating") < 0 || n.getInteger("heating") > HEATING_DURATION))
+        if (modern && (!n.hasKey("heating") || n.getInteger("heating") != heatingRemaining
+            || n.hasKey("heatingDuration") && n.getInteger("heatingDuration") != HEATING_DURATION))
             fundingUncertain = true;
+        lockedLegacyHeat = fundingUncertain && duration == LEGACY_HEATING_DURATION;
+        if (!fundingUncertain && duration == LEGACY_HEATING_DURATION) {
+            // Round remaining work up so even the last unpaid tick stays payable. Steam receipts keep their value.
+            heatingRemaining = (heatingRemaining * HEATING_DURATION + duration - 1) / duration;
+            heatingPaidWork = Math.min(heatingPaidWork, heatingRemaining);
+        }
         lastWorkedTick = n.hasKey("lastWorkedTick") ? n.getLong("lastWorkedTick") : Long.MIN_VALUE;
         // One historical paid cell already covers the new complete chunk bill and its 400 work.
         // Uncertain payments retain their original units and lock; no payer or refund is guessed.
@@ -204,6 +213,8 @@ public final class CriticalFoundationChunk {
         n.setBoolean("uncertain", fundingUncertain);
         n.setInteger("curing", curingRemaining);
         n.setInteger("heating", heatingRemaining);
+        if (modern && !lockedLegacyHeat) n.setInteger("heatingDuration", HEATING_DURATION);
+        else n.removeTag("heatingDuration");
         n.setBoolean("heatingFunded", heatingFunded());
         n.setInteger("heatingPaidWork", heatingPaidWork);
         n.setLong("lastWorkedTick", lastWorkedTick);

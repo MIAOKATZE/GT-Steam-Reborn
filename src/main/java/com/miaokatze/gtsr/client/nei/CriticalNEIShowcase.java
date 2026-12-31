@@ -13,6 +13,7 @@ import java.util.Locale;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
+import net.minecraft.util.StatCollector;
 
 import org.lwjgl.opengl.GL11;
 
@@ -20,6 +21,7 @@ import com.gtnewhorizon.gtnhlib.util.numberformatting.NumberFormatUtil;
 import com.gtnewhorizon.gtnhlib.util.numberformatting.options.FormatOptions;
 import com.miaokatze.gtsr.api.recipe.CriticalRecipeMaps;
 import com.miaokatze.gtsr.api.recipe.CriticalRecipeMaps.DisplayInfo;
+import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.critical.CriticalConstructionProgress;
 import com.miaokatze.gtsr.common.critical.CriticalEnergyMath;
 import com.miaokatze.gtsr.common.critical.CriticalFoundationChunk;
@@ -29,6 +31,7 @@ import com.miaokatze.gtsr.common.isotope.IsotopeFrontend;
 import com.miaokatze.gtsr.common.isotope.IsotopeRecipes;
 import com.miaokatze.gtsr.config.Config;
 
+import codechicken.nei.guihook.GuiContainerManager;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import gregtech.api.enums.GTValues;
@@ -57,15 +60,15 @@ public final class CriticalNEIShowcase {
     }
 
     public static void background(float x, float y, float width, float height, float partialTicks) {
-        background(x, y, false);
+        background(x, y, HEIGHT, false);
     }
 
     public static void constructionBackground(float x, float y, float width, float height, float partialTicks) {
-        background(x, y, true);
+        background(x, y, BUILD_HEIGHT, true);
     }
 
     public static void chemicalBackground(float x, float y, float width, float height, float partialTicks) {
-        background(x, y, true);
+        background(x, y, HEIGHT, true);
         GL11.glPushMatrix();
         try {
             GL11.glTranslatef(x, y, 0);
@@ -75,12 +78,12 @@ public final class CriticalNEIShowcase {
         }
     }
 
-    private static void background(float x, float y, boolean construction) {
+    private static void background(float x, float y, int height, boolean construction) {
         GL11.glPushMatrix();
         try {
             GL11.glTranslatef(x, y, 0);
-            rect(0, 0, WIDTH, HEIGHT, DARK);
-            rect(1, 1, WIDTH - 1, HEIGHT - 1, 0xFF26313A);
+            rect(0, 0, WIDTH, height, DARK);
+            rect(1, 1, WIDTH - 1, height - 1, 0xFF26313A);
             rect(5, 17, 165, 18, EDGE);
             if (!construction) rect(5, 91, 165, 92, EDGE);
         } finally {
@@ -273,46 +276,89 @@ public final class CriticalNEIShowcase {
     }
 
     private static void construction(DisplayInfo info) {
-        label(text("build.title"), 8, 6, GOLD);
-        label(text("build.target." + info.kind.key), 8, 20, INK);
         int group = info.constructionGroup();
+        label(text("build.title"), 7, 5, GOLD);
+        String target = StatCollector.translateToLocal("gt.blockmachines.gtsr.critical." + info.kind.key + ".name");
+        fitted(buildText("target", target), 7, 21, 130, INK);
+        right((group + 1) + " / 3", 163, 21, MUTED);
         for (int i = 0; i < 3; i++) {
-            int x = 8 + i * 53;
-            frame(x, 31, 48, 13, i <= group ? GOLD : EDGE);
-            if (i < group) rect(x + 1, 32, x + 47, 43, 0xFF3D443F);
-            if (i == group) {
-                rect(x + 1, 32, x + 47, 43, 0xFF5B5140);
-                rect(x + 1, 43, x + 2 + phase(45), 44, GOLD);
-            }
-            centered(text("build.group." + i), x + 24, 33, i <= group ? GOLD : MUTED);
+            int x = 6 + i * 53;
+            frame(x, 32, 51, 14, i == group ? GOLD : EDGE);
+            if (i == group) rect(x + 1, 33, x + 50, 45, 0xFF5B5140);
+            centered(text("build.group." + i), x + 25, 35, i == group ? GOLD : MUTED);
         }
         for (int row = 0; row < 3; row++) {
-            int y = BUILD_Y + row * BUILD_ROW_PITCH;
-            int ticks = info.constructionStage() != 0 ? CriticalConstructionProgress.STAGE_DURATION
-                : row == 0 ? CriticalFoundationChunk.CELL_DURATION
-                    : row == 1 ? CriticalFoundationChunk.HEATING_DURATION : CriticalFoundationChunk.CURING_DURATION;
-            int time = ticks / (info.constructionStage() == 0 && row == 1 ? 20 * 60
-                : info.constructionStage() == 0 && row == 2 ? 20 * 60 * 60 : 20);
-            String unit = info.constructionStage() == 0 && row == 1 ? "minutes"
-                : info.constructionStage() == 0 && row == 2 ? "hours"
-                    : info.constructionStage() == 0 && row == 0 ? "cell" : "step";
-            String duration = info.constructionStage() == 0
-                ? CriticalRecipeMaps.formatted("simple.build.time." + unit, time)
-                : CriticalRecipeMaps.formatted("simple.build.time.steps", time, info.constructionSteps(row));
-            var font = Minecraft.getMinecraft().fontRenderer;
-            int timeX = BUILD_TIME_RIGHT_X - font.getStringWidth(duration);
-            String title = text("build.row." + info.constructionStage() + "." + row);
-            if (info.constructionStage() != 0 || row == 2) {
-                // Two native-font lines fit above a row without touching the previous slots.
-                // Keep five pixels before the right-aligned duration.
-                var lines = font.listFormattedStringToWidth(title, timeX - BUILD_X - 5);
-                int titleY = lines.size() == 1 ? y - 11 : y - 18;
-                for (String line : lines) {
-                    label(line, BUILD_X, titleY, INK);
-                    titleY += 9;
-                }
-            } else label(title, BUILD_X, y - 11, INK);
-            label(duration, timeX, y - 11, MUTED);
+            int y = buildY(row, false) - 24;
+            int steps = info.constructionSteps(row);
+            boolean pour = group == 0 && row == 0;
+            boolean heat = group == 0 && row == 1;
+            boolean cure = group == 0 && row == 2;
+            if (row > 0) rect(5, y - 4, 165, y - 3, EDGE);
+            String count = pour ? buildText("cells", NUMBER.format(steps))
+                : heat ? buildText("time.minutes", steps / 1200)
+                    : cure ? buildText("time.hours", CriticalFoundationChunk.CURING_DURATION / 72000)
+                        : buildText("steps", NUMBER.format(steps));
+            label("0" + (group * 3 + row + 1), 5, y, GOLD);
+            int countX = right(count, 163, y, WATER);
+            fitted(text("build.row." + group + "." + row), 20, y, countX - 23, INK);
+            if (cure) {
+                curing(y);
+                continue;
+            }
+            int seconds = CriticalConstructionProgress.STEP_DURATION / 20;
+            String rate = pour ? buildText("time.cell", CriticalFoundationChunk.CELL_DURATION / 20)
+                : heat ? buildText("rate", NUMBER.format(CriticalFoundationChunk.HEATING_STEAM_PER_TICK))
+                    : buildText("time.step", seconds);
+            String sum = pour ? buildText("chunks", CriticalRecipeMaps.EXAMPLE_CHUNKS, CriticalFoundationChunk.CELLS)
+                : heat ? NUMBER.format(steps) + " tick" : duration(steps * seconds);
+            label(text(pour ? "build.cell" : heat ? "build.tick" : "build.unit"), 6, y + 13, MUTED);
+            right(rate, 148, y + 13, MUTED);
+            label(text("build.total"), 6, y + 13 + BUILD_TOTAL_OFFSET, GOLD);
+            right(sum, 148, y + 13 + BUILD_TOTAL_OFFSET, MUTED);
+        }
+    }
+
+    private static void curing(int y) {
+        // Hide the two unused native slot rows. Optional fuel must never become a pattern ingredient.
+        rect(2, y + 10, WIDTH - 2, BUILD_HEIGHT - 2, 0xFF26313A);
+        GuiContainerManager.drawItem(6, y + 12, GTSRItemList.CriticalSteamEntangledSingularity.get(1));
+        fitted(text("build.boost"), 27, y + 13, 122, GOLD);
+        fitted(text("build.power"), 27, y + 24, 137, INK);
+        rect(6, y + 37, 164, y + 63, 0xFF43342D);
+        rect(6, y + 37, 8, y + 63, HEAT);
+        fitted(text("build.interval"), 11, y + 40, 151, HEAT);
+        fitted(text("build.consume"), 11, y + 51, 151, HEAT);
+        fitted(text("build.formula"), 9, y + 68, 153, WATER);
+    }
+
+    private static String duration(int seconds) {
+        if (seconds < 60) return buildText("seconds", seconds);
+        return buildText("duration", seconds / 60, seconds % 60);
+    }
+
+    private static String buildText(String key, Object... values) {
+        return CriticalRecipeMaps.formatted("simple.build." + key, values);
+    }
+
+    private static int right(String value, int right, int y, int color) {
+        int x = right - Minecraft.getMinecraft().fontRenderer.getStringWidth(value);
+        label(value, x, y, color);
+        return x;
+    }
+
+    private static void fitted(String value, int x, int y, int available, int color) {
+        int width = Minecraft.getMinecraft().fontRenderer.getStringWidth(value);
+        if (width <= available) {
+            label(value, x, y, color);
+            return;
+        }
+        GL11.glPushMatrix();
+        try {
+            GL11.glTranslatef(x, y, 0);
+            GL11.glScalef((float) available / width, 1, 1);
+            label(value, 0, 0, color);
+        } finally {
+            GL11.glPopMatrix();
         }
     }
 

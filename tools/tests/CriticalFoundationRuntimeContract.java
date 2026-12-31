@@ -62,31 +62,37 @@ public final class CriticalFoundationRuntimeContract {
         CriticalMachineState state = state(world);
         field(state, "energy", UHV * 50);
         for (int i = 0; i < 50; i++) advance(state, world);
-        check(state.getFoundationCellProgressTicks() == 50 && state.getEnergy() == 0, "UHV baseline pays exactly fifty ticks");
+        check(state.getFoundationCompletedCells() == 1 && state.getFoundationCellProgressTicks() == 10 && state.getEnergy() == 0, "UHV baseline pays exactly fifty ticks");
         advance(state, world);
-        check(state.getFoundationCellProgressTicks() == 50 && state.isFoundationCellFunded(), "Power loss preserves prepaid cell progress");
+        check(state.getFoundationCompletedCells() == 1 && state.getFoundationCellProgressTicks() == 10 && state.isFoundationCellFunded(), "Power loss preserves prepaid cell progress");
         NBTTagCompound saved = new NBTTagCompound();
         state.writeToNBT(saved);
         CriticalMachineState restored = state(world);
         restored.readFromNBT(saved);
         field(restored, "loomChunksCache", Collections.singletonList(new ChunkCoordIntPair(-2, 7)));
         check(restored.isFoundationRequired() && restored.isFoundationCellFunded(), "Controller reload preserves foundation request and shared debit");
-        field(restored, "energy", UHV * 350);
-        for (int i = 0; i < 350; i++) advance(restored, world);
-        check(restored.getFoundationCompletedCells() == 1 && restored.getEnergy() == 0, "Reload resumes remaining work without recharging fifty ticks");
-        check(state.getFoundationCompletedCells() == 1, "Second loom sees first loom's completed cell immediately");
+        field(restored, "energy", UHV * 30);
+        for (int i = 0; i < 30; i++) advance(restored, world);
+        check(restored.getFoundationCompletedCells() == 2 && restored.getEnergy() == 0, "Reload resumes remaining work without recharging fifty ticks");
+        check(state.getFoundationCompletedCells() == 2, "Second loom sees the two completed cells immediately");
         field(restored, "debugSpeed", 3);
-        for (int i = 1; i < 16; i++) {
-            field(restored, "energy", UHV * 400);
+        for (int i = 2; i < 16; i++) {
+            field(restored, "energy", UHV * 40);
             advance(restored, world);
         }
-        check(restored.getFoundationPhase() == 2 && restored.getConstructionDurationTicks() == 1_440_000,
-            "Sixteen cells enter fixed-duration curing phase=" + restored.getFoundationPhase()
-                + " duration=" + restored.getConstructionDurationTicks() + " cells=" + restored.getFoundationCompletedCells());
+        check(restored.getFoundationPhase() == 4 && restored.getConstructionDurationTicks() == 12_000,
+            "Sixteen completed cells enter a ten-minute heat phase");
         field(restored, "debugSpeed", 0);
+        field(restored, "energy", UHV * 12_000);
+        for (int i = 0; i < 11_999; i++) advance(restored, world);
+        check(restored.getFoundationHeatingRemainingTicks() == 1 && restored.getEnergy() == UHV,
+            "One powered tick is still required after 11,999 ticks");
+        advance(restored, world);
+        check(restored.getFoundationPhase() == 2 && restored.getConstructionDurationTicks() == 1_728_000
+            && restored.getEnergy() == 0, "Static curing starts after exactly 12,000 powered heat ticks");
         field(restored, "energy", UHV * 400);
         for (int i = 0; i < 400; i++) advance(restored, world);
-        check(restored.getFoundationCuringRemainingTicks() == 1_439_600, "Normal speed preserves original static curing duration");
+        check(restored.getFoundationCuringRemainingTicks() == 1_727_600, "Normal speed preserves original static curing duration");
         check(restored.getEnergy() == 0, "Curing spends exactly UHV one ampere per tick");
         Field cadence = CriticalMachineState.class.getDeclaredField("foundationCuringCheckTicks");
         cadence.setAccessible(true);
@@ -231,7 +237,8 @@ public final class CriticalFoundationRuntimeContract {
         field(state, "foundationModern", true);
         CriticalFoundationChunk chunk = CriticalWorldData.get(world).foundation(-4, 7);
         NBTTagCompound poured = new NBTTagCompound();
-        poured.setInteger("foundationVersion", 5); poured.setInteger("cells", 16);
+        poured.setInteger("foundationVersion", 7); poured.setInteger("cells", 16);
+        poured.setInteger("heatingDuration", CriticalFoundationChunk.HEATING_DURATION);
         poured.setInteger("heating", CriticalFoundationChunk.HEATING_DURATION);
         poured.setInteger("curing", CriticalFoundationChunk.CURING_DURATION);
         chunk.read(poured);
@@ -263,34 +270,36 @@ public final class CriticalFoundationRuntimeContract {
         field(state, "loomChunksCache", Collections.singletonList(new ChunkCoordIntPair(-3, 7)));
         CriticalFoundationChunk chunk = CriticalWorldData.get(world).foundation(-3, 7);
         NBTTagCompound poured = new NBTTagCompound();
-        poured.setInteger("foundationVersion", 5); poured.setInteger("cells", 16);
+        poured.setInteger("foundationVersion", 7); poured.setInteger("cells", 16);
+        poured.setInteger("heatingDuration", CriticalFoundationChunk.HEATING_DURATION);
         poured.setInteger("curing", CriticalFoundationChunk.CURING_DURATION);
         poured.setInteger("heating", CriticalFoundationChunk.HEATING_DURATION);
         chunk.read(poured);
         field(state, "energy", UHV * 3); state.steam = 49_999;
         advance(state, world);
-        check(state.getFoundationPhase() == 4 && chunk.heatingRemaining() == 36_000 && state.getEnergy() == UHV * 3,
+        check(state.getFoundationPhase() == 4 && state.getConstructionDurationTicks() == 12_000
+            && chunk.heatingRemaining() == 12_000 && state.getEnergy() == UHV * 3,
             "Steam shortage neither advances heat curing nor spends EU");
         state.steam = 100_000;
         advance(state, world);
-        check(chunk.heatingRemaining() == 35_999 && state.steam == 50_000 && state.debited == 50_000,
+        check(chunk.heatingRemaining() == 11_999 && state.steam == 50_000 && state.debited == 50_000,
             "Normal heat curing: exactly 50,000 L buys exactly one loaded tick");
         tick.invoke(state);
-        check(chunk.heatingRemaining() == 35_999 && state.debited == 50_000, "Shared world tick cannot double-debit heat steam");
+        check(chunk.heatingRemaining() == 11_999 && state.debited == 50_000, "Shared world tick cannot double-debit heat steam");
         chunk.accelerate(Long.MAX_VALUE);
-        check(chunk.curingRemaining() == 1_728_000 && chunk.heatingRemaining() == 35_999,
+        check(chunk.curingRemaining() == 1_728_000 && chunk.heatingRemaining() == 11_999,
             "Singularities cannot accelerate or skip the heat phase");
         advance(state, world);
-        check(chunk.heatingRemaining() == 35_998 && state.debited == 100_000, "Heat supply is one million L per twenty powered ticks");
+        check(chunk.heatingRemaining() == 11_998 && state.debited == 100_000, "Heat supply is one million L per twenty powered ticks");
         advance(state, world);
-        check(chunk.heatingRemaining() == 35_998 && state.getEnergy() == UHV, "Interrupted supply preserves both exact clocks");
+        check(chunk.heatingRemaining() == 11_998 && state.getEnergy() == UHV, "Interrupted supply preserves both exact clocks");
         chunk.fundHeating(); // Successful drain persisted before an energy/placement retry.
         NBTTagCompound paid = new NBTTagCompound(); chunk.write(paid);
         chunk.read(paid);
         check(state.getConstructionNextFluidCostsForGui().length == 0,
             "A persisted prepaid heat tick honestly shows no second steam payment due");
         advance(state, world);
-        check(chunk.heatingRemaining() == 35_997 && state.debited == 100_000 && !chunk.heatingFunded(),
+        check(chunk.heatingRemaining() == 11_997 && state.debited == 100_000 && !chunk.heatingFunded(),
             "Reloaded paid heat tick resumes once without requesting steam again");
         paid.setInteger("heating", 1); paid.setBoolean("heatingFunded", false); chunk.read(paid);
         state.steam = 50_000; field(state, "energy", UHV * 2); field(state, "debugSpeed", 0);
@@ -300,8 +309,8 @@ public final class CriticalFoundationRuntimeContract {
         advance(state, world);
         check(chunk.curingRemaining() == 1_727_999 && state.debited == 150_000,
             "Static curing starts next tick and consumes no more heat steam");
-        check((long) CriticalFoundationChunk.HEATING_DURATION * CriticalFoundationChunk.HEATING_STEAM_PER_TICK == 1_800_000_000L,
-            "Thirty-minute heat total is exactly 1.8 billion L");
+        check((long) CriticalFoundationChunk.HEATING_DURATION * CriticalFoundationChunk.HEATING_STEAM_PER_TICK == 600_000_000L,
+            "Ten-minute heat total is exactly 600 million L");
     }
 
     private static void debugHeatingPayments(ClockWorld world) throws Exception {
@@ -312,39 +321,40 @@ public final class CriticalFoundationRuntimeContract {
         CriticalFoundationChunk first = CriticalWorldData.get(world).foundation(-6, 7);
         CriticalFoundationChunk second = CriticalWorldData.get(world).foundation(-7, 7);
         NBTTagCompound poured = new NBTTagCompound();
-        poured.setInteger("foundationVersion", 5); poured.setInteger("cells", 16);
+        poured.setInteger("foundationVersion", 7); poured.setInteger("cells", 16);
+        poured.setInteger("heatingDuration", CriticalFoundationChunk.HEATING_DURATION);
         poured.setInteger("heating", CriticalFoundationChunk.HEATING_DURATION);
         poured.setInteger("curing", CriticalFoundationChunk.CURING_DURATION);
         first.read(poured); second.read(poured);
         long totalEU = UHV * CriticalFoundationChunk.HEATING_DURATION;
-        field(state, "energy", totalEU); state.steam = 59_999_999;
+        field(state, "energy", totalEU); state.steam = 19_999_999;
         advance(state, world);
-        check(first.heatingRemaining() == 36_000 && second.heatingRemaining() == 36_000
+        check(first.heatingRemaining() == 12_000 && second.heatingRemaining() == 12_000
             && state.debited == 0 && state.getEnergy() == totalEU,
-            "Two-chunk accelerated heating waits for its whole sixty-million-litre payment");
-        state.steam = 1_800_000_000L;
+            "Two-chunk accelerated heating waits for its whole twenty-million-litre payment");
+        state.steam = 600_000_000L;
         field(state, "energy", 0L);
         advance(state, world);
-        check(first.heatingRemaining() == 36_000 && state.debited == 0,
+        check(first.heatingRemaining() == 12_000 && state.debited == 0,
             "Insufficient energy cannot prepay or advance accelerated heating");
         field(state, "energy", totalEU);
         advance(state, world);
-        check(first.heatingRemaining() == 34_800 && second.heatingRemaining() == 34_800
-            && state.debited == 60_000_000 && state.getEnergy() == totalEU - UHV * 1200,
-            "One sixty-million-litre debit and one energy charge advance both chunks by 1200 work");
+        check(first.heatingRemaining() == 11_600 && second.heatingRemaining() == 11_600
+            && state.debited == 20_000_000 && state.getEnergy() == totalEU - UHV * 400,
+            "One twenty-million-litre debit and one energy charge advance both chunks by 400 work");
         tick.invoke(state);
-        check(state.debited == 60_000_000, "Same tick cannot double-charge a multi-chunk phase");
+        check(state.debited == 20_000_000, "Same tick cannot double-charge a multi-chunk phase");
         NBTTagCompound saved = new NBTTagCompound(); first.write(saved); first.read(saved);
         second.write(saved); second.read(saved);
         for (int i = 1; i < 30; i++) advance(state, world);
         check(first.heatingRemaining() == 0 && second.heatingRemaining() == 0
-            && state.debited == 1_800_000_000L && state.steam == 0 && state.getEnergy() == 0,
-            "Thirty accelerated ticks conserve 1.8 billion litres and baseline EU for two chunks across reload");
+            && state.debited == 600_000_000L && state.steam == 0 && state.getEnergy() == 0,
+            "Thirty accelerated ticks conserve 600 million litres and baseline EU for two chunks across reload");
         // Old boolean receipts mean exactly one already-paid work unit, even with fastest speed selected.
         poured.setBoolean("heatingFunded", true); poured.removeTag("heatingPaidWork");
         first.read(poured); second.read(poured); state.debited = 0; state.steam = 0;
         field(state, "energy", UHV * 2); advance(state, world);
-        check(first.heatingRemaining() == 35_999 && second.heatingRemaining() == 35_999 && state.debited == 0,
+        check(first.heatingRemaining() == 11_999 && second.heatingRemaining() == 11_999 && state.debited == 0,
             "Old boolean prepaid heat survives reload as one shared paid work without another steam debit");
         first.fundHeating(1200); second.fundHeating(1200);
         first.write(saved); first.read(saved); second.write(saved); second.read(saved);

@@ -12,7 +12,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.StatCollector;
 import net.minecraftforge.fluids.FluidStack;
 
-import com.miaokatze.gtsr.common.api.enums.GTSRItemList;
 import com.miaokatze.gtsr.common.critical.CompoundRecipe;
 import com.miaokatze.gtsr.common.critical.CriticalEnergyMath;
 import com.miaokatze.gtsr.common.critical.CriticalMachineKind;
@@ -28,12 +27,15 @@ import gregtech.api.util.GTRecipe;
 /** Read-only NEI catalogues. Every entry is fake; custom runtimes never execute these maps. */
 public final class CriticalRecipeMaps {
 
-    public static final int CONSTRUCTION_PAGE_SIZE = 18;
+    public static final int EXAMPLE_CHUNKS = 64;
+    private static final int ITEM_COLUMNS = CriticalNEILayout.BUILD_ITEM_COLUMNS;
+    private static final int FLUID_COLUMNS = CriticalNEILayout.BUILD_FLUID_COLUMNS;
+    private static final int LINES = 6;
     private static final EnumMap<CriticalMachineKind, RecipeMap<RecipeMapBackend>> MAPS = new EnumMap<>(
         CriticalMachineKind.class);
     private static final List<DisplayInfo> DISPLAY_INFO = new ArrayList<>();
     public static final RecipeMap<RecipeMapBackend> construction = displayBuilder("gtsr.recipe.critical.loom")
-        .maxIO(CONSTRUCTION_PAGE_SIZE, 1, 6, 0)
+        .maxIO(LINES * ITEM_COLUMNS, 1, LINES * FLUID_COLUMNS, 0)
         .neiItemInputsGetter(CriticalRecipeMaps::constructionItems)
         .neiFluidInputsGetter(CriticalRecipeMaps::constructionFluids)
         .frontend((ui, nei) -> new CriticalRecipeFrontend(ui, nei, true))
@@ -131,24 +133,30 @@ public final class CriticalRecipeMaps {
     public static void addConstruction(GTRecipe recipe, CriticalMachineKind kind, int group, ItemStack[][] items,
         FluidStack[][] fluids, int[] steps) {
         DisplayInfo info = new DisplayInfo(construction, kind, "build_" + group, BigInteger.ZERO, -1, 0, 1);
-        info.constructionItems = new ItemStack[CONSTRUCTION_PAGE_SIZE];
-        info.constructionFluids = new FluidStack[6];
+        info.constructionItems = new ItemStack[LINES * ITEM_COLUMNS];
+        info.constructionFluids = new FluidStack[LINES * FLUID_COLUMNS];
         if (items.length != 3 || fluids.length != 3 || steps.length != 3)
             throw new IllegalArgumentException("Three construction rows required");
         for (int row = 0; row < 3; row++) {
             if (steps[row] < 1) throw new IllegalArgumentException("Positive construction step count required");
             info.constructionSteps[row] = steps[row];
-            if (items[row].length > 6 || fluids[row].length > 2) throw new IllegalArgumentException(
-                "Construction row exceeds six items / two fluids: " + kind + "/" + group + "/" + row);
-            System.arraycopy(items[row], 0, info.constructionItems, row * 6, items[row].length);
-            System.arraycopy(fluids[row], 0, info.constructionFluids, row * 2, fluids[row].length);
-        }
-        if (group == 0) {
-            // Display-only optional accelerator, absent from recipe.mInputs and the paid bill.
-            // Zero size uses GT205's native non-consumed example marker.
-            ItemStack accelerator = GTSRItemList.CriticalSteamEntangledSingularity.get(1);
-            accelerator.stackSize = 0;
-            info.constructionItems[CriticalNEILayout.CURING_EXAMPLE_INDEX] = accelerator;
+            if (items[row].length > ITEM_COLUMNS || fluids[row].length > FLUID_COLUMNS)
+                throw new IllegalArgumentException(
+                    "Construction row exceeds six items / two fluids: " + kind + "/" + group + "/" + row);
+            // Freeze both lines together. Only the unit bill is indexed as a GT recipe ingredient.
+            for (int line = 2 * row; line <= 2 * row + 1; line++) {
+                int factor = line % 2 == 0 ? 1 : steps[row];
+                for (int i = 0; i < items[row].length; i++) {
+                    ItemStack item = items[row][i].copy();
+                    item.stackSize = Math.multiplyExact(item.stackSize, factor);
+                    info.constructionItems[line * ITEM_COLUMNS + i] = item;
+                }
+                for (int i = 0; i < fluids[row].length; i++) {
+                    FluidStack fluid = fluids[row][i].copy();
+                    fluid.amount = Math.multiplyExact(fluid.amount, factor);
+                    info.constructionFluids[line * FLUID_COLUMNS + i] = fluid;
+                }
+            }
         }
         register(construction, recipe, info);
     }
@@ -186,6 +194,7 @@ public final class CriticalRecipeMaps {
     }
 
     private static RecipeMapBuilder<RecipeMapBackend> displayBuilder(String name, boolean chemical) {
+        boolean loom = "gtsr.recipe.critical.loom".equals(name);
         return RecipeMapBuilder.of(name)
             .minInputs(0, 0)
             .dontUseProgressBar()
@@ -198,10 +207,12 @@ public final class CriticalRecipeMaps {
                     : CriticalNEILayout.ARROW_WIDTH
                         - ("gtsr.recipe.stellar_irradiation".equals(name) ? CriticalNEILayout.PITCH : 0),
                 chemical ? CriticalNEILayout.CHEMICAL_BAR_HEIGHT : 37)
-            .neiRecipeBackgroundSize(CriticalNEILayout.WIDTH, CriticalNEILayout.HEIGHT)
+            .neiRecipeBackgroundSize(
+                CriticalNEILayout.WIDTH,
+                loom ? CriticalNEILayout.BUILD_HEIGHT : CriticalNEILayout.HEIGHT)
             .neiRecipeBackgroundOffset(CriticalNEILayout.WINDOW_X, CriticalNEILayout.WINDOW_Y)
             .neiHandlerInfo(
-                builder -> builder.setHeight(180)
+                builder -> builder.setHeight(loom ? CriticalNEILayout.BUILD_HEIGHT : 180)
                     .setMaxRecipesPerPage(1));
     }
 
@@ -327,6 +338,22 @@ public final class CriticalRecipeMaps {
         /** Three major phases map directly to the three construction pages. */
         public int constructionGroup() {
             return constructionStage();
+        }
+
+        public ItemStack[] constructionItemRow(int row, boolean total) {
+            int start = (row * 2 + (total ? 1 : 0)) * ITEM_COLUMNS;
+            return java.util.Arrays.stream(constructionItems, start, start + ITEM_COLUMNS)
+                .filter(java.util.Objects::nonNull)
+                .map(ItemStack::copy)
+                .toArray(ItemStack[]::new);
+        }
+
+        public FluidStack[] constructionFluidRow(int row, boolean total) {
+            int start = (row * 2 + (total ? 1 : 0)) * FLUID_COLUMNS;
+            return java.util.Arrays.stream(constructionFluids, start, start + FLUID_COLUMNS)
+                .filter(java.util.Objects::nonNull)
+                .map(FluidStack::copy)
+                .toArray(FluidStack[]::new);
         }
 
         public int constructionSteps(int row) {

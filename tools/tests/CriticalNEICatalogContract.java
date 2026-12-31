@@ -42,10 +42,10 @@ class CriticalNEICatalogRuntime {
     }
     static void showcaseTemplate() {
         var frontend=CriticalRecipeMaps.construction.getFrontend();
-        var inputs=new com.gtnewhorizons.modularui.api.forge.ItemStackHandler(18);
+        var inputs=new com.gtnewhorizons.modularui.api.forge.ItemStackHandler(36);
         var outputs=new com.gtnewhorizons.modularui.api.forge.ItemStackHandler(1);
         var special=new com.gtnewhorizons.modularui.api.forge.ItemStackHandler(1);
-        var fluids=new com.gtnewhorizons.modularui.api.forge.ItemStackHandler(6);
+        var fluids=new com.gtnewhorizons.modularui.api.forge.ItemStackHandler(12);
         var empty=new com.gtnewhorizons.modularui.api.forge.ItemStackHandler(0);
         var context=new gregtech.nei.GTNEIDefaultHandler.NEITemplateContext(inputs,outputs,special,fluids,empty,
             ()->0f,()->null,new com.gtnewhorizons.modularui.api.math.Pos2d(-5,-11));
@@ -54,17 +54,17 @@ class CriticalNEICatalogRuntime {
         for(var child:template.getChildren())if(child instanceof com.gtnewhorizons.modularui.common.widget.SlotWidget slot){
             slots++;
             int x=slot.getPos().x,y=slot.getPos().y;
-            check(!(x<166&&x+18>154&&y<174&&y+18>149),
-                "native construction slots leave NEI favorite/overlay buttons clear");
+            check(y<CriticalNEILayout.BUILD_Y||x+18<=CriticalNEILayout.BUILD_BUTTON_X,
+                "native construction slots leave per-line import buttons clear");
             if(slot.getMcSlot().getItemHandler()==inputs)
-                check(x==CriticalNEILayout.BUILD_X+slot.getMcSlot().getSlotIndex()%6*18 && y==CriticalNEILayout.BUILD_Y+slot.getMcSlot().getSlotIndex()/6*36,"GT279 six-item native row coordinates");
+                check(x==CriticalNEILayout.BUILD_X+slot.getMcSlot().getSlotIndex()%6*18 && y==CriticalNEILayout.buildY(slot.getMcSlot().getSlotIndex()/12,slot.getMcSlot().getSlotIndex()/6%2==1),"GT279 six-item native row coordinates");
             else if(slot.getMcSlot().getItemHandler()==outputs)
                 check(x==CriticalNEILayout.OUTPUT_X&&y==CriticalNEILayout.BUILD_OUTPUT_Y,"GT279 output slot exact card coordinates");
-            else check(x==CriticalNEILayout.BUILD_FLUID_X+slot.getMcSlot().getSlotIndex()%2*18 && y==CriticalNEILayout.BUILD_Y+slot.getMcSlot().getSlotIndex()/2*36,"GT279 two-fluid native row coordinates");
+            else check(x==CriticalNEILayout.BUILD_FLUID_X+slot.getMcSlot().getSlotIndex()%2*18 && y==CriticalNEILayout.buildY(slot.getMcSlot().getSlotIndex()/4,slot.getMcSlot().getSlotIndex()/2%2==1),"GT279 two-fluid native row coordinates");
         }
         check(CriticalNEILayout.arrowCenter(false)==53 && CriticalNEILayout.arrowCenter(true)==73,
             "arrows share the exact item/fluid slot centre");
-        check(slots==25,"native construction template has three six-item/two-fluid rows plus controller");
+        check(slots==49,"native construction template has six six-item/two-fluid rows plus controller");
         System.out.println("PASS native construction template "+checks+" checks; GT279/MUI1");
     }
     static void runtimeTemplatesAndUniqueness() {
@@ -100,7 +100,7 @@ class CriticalNEICatalogRuntime {
                     "nine chemical native slots form three rows of three");
                 else check(y+9==CriticalNEILayout.arrowCenter(fluid),"actual native slot centre equals shared arrow centre");
                 if(chemical)check(y+18<=CriticalNEILayout.CHEMICAL_DIVIDER_Y,"native chemical grid clears result text");
-                check(!(x<166&&x+18>154&&y<174&&y+18>149),"native runtime slots leave favorite/overlay buttons clear");
+                check(y<CriticalNEILayout.BUILD_Y||x+18<=CriticalNEILayout.BUILD_BUTTON_X,"native runtime slots leave favorite/overlay buttons clear");
                 if(chemicalMap)for(java.awt.Rectangle configured:ui.neiTransferRect) {
                     java.awt.Rectangle nativeRect=new java.awt.Rectangle(configured);nativeRect.translate(-5,-11);
                     check(!nativeRect.intersects(new java.awt.Rectangle(x,y,18,18)),
@@ -208,7 +208,7 @@ class CriticalNEICatalogRuntime {
                 check(recipe.mOutputs.length==1 && recipe.mOutputs[0].stackSize==1,"one clickable whole-machine marker");
                 var displayItems=CriticalRecipeMaps.constructionItems(recipe);
                 var displayFluids=CriticalRecipeMaps.constructionFluids(recipe);
-                check(displayItems.length==18&&displayFluids.length==6,"three fully indexed native rows");
+                check(displayItems.length==36&&displayFluids.length==12,"three unit and total row pairs");
                 for(FluidStack slot:displayFluids) if(slot!=null)
                     check(slot.getFluid()!=water7 && slot.getFluid()!=water8,"NEI does not show obsolete loom water");
                 if(group==0){
@@ -216,30 +216,41 @@ class CriticalNEICatalogRuntime {
                         &&displayItems[1].stackSize==2&&displayItems[2].stackSize==400,
                         "foundation NEI shows one current 4x4 cell's exact bill");
                     check(CriticalFoundationChunk.CELL_DURATION==40,"foundation NEI uses two seconds per cell");
-                    var optional=displayItems[CriticalNEILayout.CURING_EXAMPLE_INDEX];
-                    check(optional!=null&&optional.stackSize==0&&com.miaokatze.gtsr.common.api.enums.GTSRItemList
-                        .CriticalSteamEntangledSingularity.isStackEqual(optional),"zero-size actual singularity at curing row");
+                    check(displayFluids[2].amount==51_200_000,"example covers 64 chunks");
+                    check(displayFluids[4].amount==50_000&&displayFluids[6].amount==600_000_000,"steam rate and total");
+                    check(info.constructionItemRow(2,false).length==0&&info.constructionItemRow(2,true).length==0,
+                        "no optional singularity transferred as a required ingredient");
                     check(Arrays.stream(recipe.mInputs).noneMatch(s->com.miaokatze.gtsr.common.api.enums.GTSRItemList
                         .CriticalSteamEntangledSingularity.isStackEqual(s)),"optional curing marker never enters paid recipe bill");
                 }
                 List<ItemStack> shown=new ArrayList<>();
                 for(int row=0;row<3;row++) {
                     var profile=group==0?null:bill.displayRowProfile(group,row,paid);
-                    int steps=profile==null?1:profile.steps;
+                    int steps=profile==null?new int[]{1024,12000,1}[row]:profile.steps;
                     check(info.constructionSteps(row)==steps,"NEI step count equals frozen scheduler profile");
                     var expected=profile==null?bill.itemsForDisplayRow(group,row,paid):profile.perStepItems();
-                    var actual=new ArrayList<ItemStack>();
-                    for(int i=row*6;i<(row+1)*6;i++)if(displayItems[i]!=null)actual.add(displayItems[i]);
-                    check(totals(actual).equals(totals(Arrays.asList(expected))),"row bill exactly matches runtime paid construction API");
+                    List<ItemStack> actual=Arrays.asList(info.constructionItemRow(row,false));
+                    check(totals(actual).equals(totals(Arrays.asList(expected))),"unit bill matches runtime");
                     shown.addAll(actual);
-                    var expectedFluids=profile==null?bill.fluidsForDisplayRow(group,row,paid):profile.perStepFluids();
-                    for(int i=0;i<expectedFluids.length;i++) {
-                        FluidStack actualFluid=displayFluids[row*2+i];
-                        check(actualFluid!=null&&actualFluid.isFluidEqual(expectedFluids[i])&&actualFluid.amount==expectedFluids[i].amount,
-                            "native row fluid identity and exact volume");
+                    var total=info.constructionItemRow(row,true);
+                    check(total.length==expected.length,"no other procedure or empty slots in transfer");
+                    for(int i=0;i<total.length;i++){
+                        check(total[i].isItemEqual(expected[i])&&total[i].stackSize==(long)expected[i].stackSize*steps,
+                            "item identity and total match runtime");
+                        check(total[i].stackSize==displayItems[row*12+6+i].stackSize,"visible total equals pattern");
+                        if(group!=0)inputs.add(total[i]);
                     }
-                    if(group!=0)for(ItemStack stack:actual)if(stack.stackSize>0) {
-                        ItemStack total=stack.copy();total.stackSize*=steps;inputs.add(total);
+                    var expectedFluids=profile==null?bill.fluidsForDisplayRow(group,row,paid):profile.perStepFluids();
+                    var unitFluids=info.constructionFluidRow(row,false);
+                    var totals=info.constructionFluidRow(row,true);
+                    check(unitFluids.length==expectedFluids.length&&totals.length==expectedFluids.length,"fluid slots");
+                    for(int i=0;i<expectedFluids.length;i++){
+                        int amount=expectedFluids[i].amount;
+                        if(group==0&&row==1)amount/=steps;
+                        check(unitFluids[i].isFluidEqual(expectedFluids[i])&&unitFluids[i].amount==amount,"unit fluid");
+                        check(totals[i].isFluidEqual(expectedFluids[i])&&totals[i].amount==(long)amount*steps,
+                            "fluid identity and total match runtime");
+                        check(totals[i].amount==displayFluids[row*4+2+i].amount,"visible fluid total equals pattern");
                     }
                 }
                 check(totals(shown).equals(totals(Arrays.asList(recipe.mInputs))),"every clickable item is in the real indexed recipe bill");
@@ -303,29 +314,7 @@ class CriticalNEICatalogRuntime {
         check(seen.equals(controllers),"manufacturing includes the loom and all four released main machines");
     }
 
-    static List<String> curingTooltip(ItemStack item, boolean construction, boolean input) throws Exception {
-        var stack=new gregtech.nei.GTNEIDefaultHandler.FixedPositionedStack(null,item,true,13,131,10000,false,input);
-        check(stack.item.stackSize==item.stackSize,"native FixedPositionedStack retains zero-count marker");
-        Method hook=CriticalRecipeFrontend.class.getDeclaredMethod("handleNEIItemInputTooltip",List.class,
-            gregtech.nei.GTNEIDefaultHandler.FixedPositionedStack.class);hook.setAccessible(true);
-        var frontend=(construction?CriticalRecipeMaps.construction:CriticalRecipeMaps.forKind(CriticalMachineKind.SUN)).getFrontend();
-        @SuppressWarnings("unchecked") List<String> tip=(List<String>)hook.invoke(frontend,new ArrayList<String>(),stack);
-        return tip;
-    }
-    static void curingTooltipContract() throws Exception {
-        var marker=com.miaokatze.gtsr.common.api.enums.GTSRItemList.CriticalSteamEntangledSingularity.get(1);
-        marker.stackSize=0;
-        List<String> tip=curingTooltip(marker,true,true);
-        List<String> expected=new ArrayList<>();
-        for(String key:List.of("title","optional","interval","reduction","scope"))
-            expected.add(CriticalRecipeMaps.text("showcase.curing."+key));
-        check(tip.equals(expected),"native input tooltip hook emits exactly the five curing facts");
-        check(curingTooltip(marker,false,true).isEmpty(),"runtime maps do not receive curing tooltip");
-        check(curingTooltip(marker,true,false).isEmpty(),"output stacks do not receive curing input tooltip");
-        var consumed=marker.copy();consumed.stackSize=1;
-        check(curingTooltip(consumed,true,true).isEmpty(),"consumed singularity is not marked optional");
-        var other=new ItemStack(Items.diamond,0);
-        check(curingTooltip(other,true,true).isEmpty(),"unrelated zero-count input has no curing tooltip");
+    static void curingTooltipContract() {
         check(CriticalFoundationChunk.curingReduction(1000,16)==100,"16 singularities remove exactly 10 percent");
         check(CriticalFoundationChunk.curingReduction(1000,1)==11,"single-singularity cure reduction rounds down");
         check(CriticalFoundationChunk.curingReduction(1000,0)==0,"zero singularities grant no cure reduction");
@@ -555,11 +544,11 @@ class CriticalNEICatalogRuntime {
         for (CriticalMachineKind kind : CriticalMachineKind.values())
             check((CriticalRecipeMaps.forKind(kind) != null) == kind.isReleased(), "released-only " + kind);
         var frontend = CriticalRecipeMaps.construction.getFrontend();
-        var positions = frontend.getItemInputPositions(CriticalRecipeMaps.CONSTRUCTION_PAGE_SIZE);
+        var positions = frontend.getItemInputPositions(36);
         Set<String> unique = new HashSet<>();
         for (var p : positions) {
             int x=p.x-5,y=p.y-11;
-            check(x >= CriticalNEILayout.BUILD_X && x+18 <= CriticalNEILayout.BUILD_X+108 && y >=CriticalNEILayout.BUILD_Y && y+18 <=CriticalNEILayout.BUILD_Y+90, "construction grid bounds");
+            check(x >= CriticalNEILayout.BUILD_X && x+18 <= CriticalNEILayout.BUILD_X+108 && y >=CriticalNEILayout.BUILD_Y && y+18 <=CriticalNEILayout.BUILD_HEIGHT, "construction grid bounds");
             check(unique.add(x+":"+y), "unique native hit box");
         }
         check(frontend.getItemOutputPositions(1).get(0).x-5 == CriticalNEILayout.OUTPUT_X, "separate clickable product");

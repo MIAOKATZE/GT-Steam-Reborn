@@ -333,7 +333,9 @@ public final class CriticalWorldData extends WorldSavedData {
             NBTTagCompound entry = foundationList.getCompoundTagAt(i);
             CriticalFoundationChunk foundation = foundation(entry.getInteger("x"), entry.getInteger("z"));
             foundation.read(entry);
-            if (entry.getInteger("foundationVersion") != foundation.scheduleVersion()) markDirty();
+            if (entry.getInteger("foundationVersion") != foundation.scheduleVersion()
+                || foundation.modern() && !foundation.fundingUncertain() && !entry.hasKey("heatingDuration"))
+                markDirty();
         }
         nightOwner = n.getString("nightOwner");
         localClock = n.getBoolean("localClock");

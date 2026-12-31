@@ -80,8 +80,8 @@ public final class CriticalRecipeFrontend extends RecipeMapFrontend {
 
     private static List<Pos2d> constructionGrid(int count, int columns, int x) {
         List<Pos2d> positions = new ArrayList<>(count);
-        for (int i = 0; i < count; i++) positions
-            .add(new Pos2d(x + i % columns * SLOT + WINDOW_X, BUILD_Y + i / columns * BUILD_ROW_PITCH + WINDOW_Y));
+        for (int i = 0; i < count; i++) positions.add(
+            new Pos2d(x + i % columns * SLOT + WINDOW_X, buildY(i / columns / 2, i / columns % 2 == 1) + WINDOW_Y));
         return positions;
     }
 
@@ -101,17 +101,6 @@ public final class CriticalRecipeFrontend extends RecipeMapFrontend {
     @SideOnly(Side.CLIENT)
     public void drawDescription(RecipeDisplayInfo recipeInfo) {
         CriticalNEIShowcase.draw(recipeInfo.recipe);
-    }
-
-    @Override
-    protected List<String> handleNEIItemInputTooltip(List<String> tip, GTNEIDefaultHandler.FixedPositionedStack stack) {
-        if (construction && stack.isNotConsumed()
-            && com.miaokatze.gtsr.common.api.enums.GTSRItemList.CriticalSteamEntangledSingularity
-                .isStackEqual(stack.item)) {
-            for (String key : new String[] { "title", "optional", "interval", "reduction", "scope" })
-                tip.add(CriticalRecipeMaps.text("showcase.curing." + key));
-        }
-        return tip;
     }
 
     @Override

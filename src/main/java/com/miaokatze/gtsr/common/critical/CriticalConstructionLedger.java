@@ -102,7 +102,7 @@ final class CriticalConstructionLedger {
     }
 
     int stageDuration() {
-        return economyVersion() >= 6 ? CriticalConstructionProgress.STAGE_DURATION * Math.max(1, exactSteps)
+        return economyVersion() >= 6 ? CriticalConstructionProgress.STEP_DURATION * Math.max(1, exactSteps)
             : CriticalConstructionProgress.STAGE_DURATION;
     }
 
@@ -142,7 +142,7 @@ final class CriticalConstructionLedger {
     /** The paid identities are exactly those installed inside this voxel boundary, including carrier equipment. */
     Round planPhysicalRound(int tickBudget, List<CriticalGeometry.Voxel> current) {
         if (physicalJob.version() >= 6) {
-            int end = CriticalConstructionProgress.STAGE_DURATION * (round + 1);
+            int end = CriticalConstructionProgress.STEP_DURATION * (round + 1);
             int next = (int) Math.min(end, (long) progress.elapsed() + tickBudget);
             ItemStack[] debit = funded ? new ItemStack[0] : physicalNextItems(current);
             if (!funded || exactVoxelEnd < 0) exactVoxelEnd = affordableVoxelEnd(current, debit);
@@ -735,8 +735,13 @@ final class CriticalConstructionLedger {
         if (economyVersion() >= 6 && funded && exactVoxelEnd >= 0)
             n.setInteger("constructionRoundVoxelEnd", exactVoxelEnd);
         else n.removeTag("constructionRoundVoxelEnd");
-        if (economyVersion() >= 6) n.setInteger("constructionStepCount", exactSteps);
-        else n.removeTag("constructionStepCount");
+        if (economyVersion() >= 6) {
+            n.setInteger("constructionStepCount", exactSteps);
+            n.setInteger("constructionStepTicks", CriticalConstructionProgress.STEP_DURATION);
+        } else {
+            n.removeTag("constructionStepCount");
+            n.removeTag("constructionStepTicks");
+        }
         progress.write(n);
         n.setBoolean("constructionCostSnapshot", snapshot);
         n.setTag("constructionStageCosts", writeItems(stageItems));
@@ -825,7 +830,16 @@ final class CriticalConstructionLedger {
                 for (ItemStack item : stageItems) if (item.stackSize % exactSteps != 0) integrityError = true;
                 for (FluidStack fluid : stageFluids) if (fluid.amount % exactSteps != 0) integrityError = true;
             }
-            if (version >= 6) progress.advance(n.getInteger("constructionElapsed"), stageDuration());
+            if (version >= 6) {
+                // Unmarked v6/v7 saves spent 400 ticks per step. Preserve the paid round and its fractional progress.
+                int elapsed = n.getInteger("constructionElapsed");
+                if (!n.hasKey("constructionStepTicks"))
+                    elapsed = (int) ((long) elapsed * CriticalConstructionProgress.STEP_DURATION
+                        / CriticalConstructionProgress.STAGE_DURATION);
+                else if (n.getInteger("constructionStepTicks") != CriticalConstructionProgress.STEP_DURATION)
+                    integrityError = true;
+                progress.advance(elapsed, stageDuration());
+            }
             accounts.clear();
             NBTTagList balances = n.getTagList("constructionPhysicalBalances", 10);
             if (physicalJob != null) for (int i = 0; i < balances.tagCount(); i++) {

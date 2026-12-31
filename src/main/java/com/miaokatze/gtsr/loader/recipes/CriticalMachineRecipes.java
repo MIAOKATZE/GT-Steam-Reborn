@@ -18,8 +18,10 @@ import com.miaokatze.gtsr.common.critical.CriticalChemicalBlends;
 import com.miaokatze.gtsr.common.critical.CriticalCompiledLayout;
 import com.miaokatze.gtsr.common.critical.CriticalConfiguration;
 import com.miaokatze.gtsr.common.critical.CriticalConstructionEconomy;
+import com.miaokatze.gtsr.common.critical.CriticalConstructionProgress;
 import com.miaokatze.gtsr.common.critical.CriticalEnergyMath;
 import com.miaokatze.gtsr.common.critical.CriticalEnergyRuntime;
+import com.miaokatze.gtsr.common.critical.CriticalFoundationChunk;
 import com.miaokatze.gtsr.common.critical.CriticalGTRecipes;
 import com.miaokatze.gtsr.common.critical.CriticalGeometry;
 import com.miaokatze.gtsr.common.critical.CriticalLayoutDefinition;
@@ -89,6 +91,11 @@ public final class CriticalMachineRecipes {
                     if (group == 0) {
                         items[row] = economy.itemsForDisplayRow(group, row, paid);
                         fluids[row] = economy.fluidsForDisplayRow(group, row, paid);
+                        if (row == 0) steps[row] = CriticalRecipeMaps.EXAMPLE_CHUNKS * CriticalFoundationChunk.CELLS;
+                        if (row == 1) {
+                            steps[row] = CriticalFoundationChunk.HEATING_DURATION;
+                            fluids[row][0].amount = CriticalFoundationChunk.HEATING_STEAM_PER_TICK;
+                        }
                     } else {
                         CriticalConstructionEconomy.DisplayRow profile = economy.displayRowProfile(group, row, paid);
                         steps[row] = profile.steps;
@@ -102,7 +109,7 @@ public final class CriticalMachineRecipes {
                     .itemInputsUnsafe(allItems.toArray(new ItemStack[0]))
                     .itemOutputs(controller.copy())
                     .fluidInputs(allFluids.toArray(new FluidStack[0]))
-                    .duration(400)
+                    .duration(CriticalConstructionProgress.STEP_DURATION)
                     .eut(0)
                     .build()
                     .orElseThrow(() -> new IllegalStateException("Invalid construction catalogue " + kind));

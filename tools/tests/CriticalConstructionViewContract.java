@@ -61,12 +61,12 @@ public final class CriticalConstructionViewContract {
         check((Boolean) call(curing, "showsFoundation"), "Active foundation work retains the grid");
         check((Double) call(curing, "progress") == .5, "Active curing retains its remaining-time progress");
         values[0] = 4;
-        values[13] = 9000;
-        values[14] = 36000;
+        values[13] = 3000;
+        values[14] = 12000;
         Object heating = constructor.newInstance((Object) values.clone());
         check((Boolean) call(heating, "showsFoundation"), "Heat curing retains the foundation grid");
         check((Double) call(heating, "progress") == .25, "Heat curing uses its own paid-time clock");
-        check((Integer) call(heating, "heatingRemaining") == 27000, "Heat curing remaining time is authoritative");
+        check((Integer) call(heating, "heatingRemaining") == 9000, "Heat curing remaining time is authoritative");
         values[0] = 3;
         values[21] = 1;
         values[9] = 5;

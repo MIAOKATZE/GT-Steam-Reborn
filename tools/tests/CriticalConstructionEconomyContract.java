@@ -169,6 +169,19 @@ public final class CriticalConstructionEconomyContract {
         NBTTagCompound n = save(ledger); copy.read(n); copy.readSpent(n); return copy;
     }
 
+    private static void oldStepClock(CriticalConstructionLedger ledger, int oldElapsed) {
+        NBTTagCompound expected = save(ledger);
+        NBTTagCompound old = (NBTTagCompound) expected.copy();
+        old.removeTag("constructionStepTicks");
+        old.setInteger("constructionElapsed", oldElapsed);
+        CriticalConstructionLedger migrated = new CriticalConstructionLedger();
+        migrated.read(old); migrated.readSpent(old);
+        check(!migrated.hasIntegrityError() && save(migrated).equals(expected),
+            "Old step timing migrates without changing the paid boundary, round, balances or remaining debit");
+        old.setInteger("constructionStepTicks", 0); migrated.read(old);
+        check(migrated.hasIntegrityError(), "Unknown work clocks quarantine the job");
+    }
+
     private static long count(ItemStack[] items, Item item) {
         long count = 0; for (ItemStack stack : items) if (stack.getItem() == item) count += stack.stackSize; return count;
     }
@@ -792,12 +805,14 @@ public final class CriticalConstructionEconomyContract {
         for (int i = 0; i < selected.size(); i++) {
             List<CriticalGeometry.Voxel> local = Arrays.asList(selected.get(i)); ledger.snapshotPhysicalStage(local);
             int rowSteps = steps[i];
-            check(ledger.stageDuration() == rowSteps * 400, "v7 duration counts every real repeated work step");
+            check(ledger.stageDuration() == rowSteps * 100, "v7 duration counts every real repeated work step");
             for (int step = 0; step < rowSteps; step++) {
                 CriticalConstructionLedger.Round round = ledger.planPhysicalRound(400, local);
+                check(round.advance == 100 && round.end == (step + 1) * 100, "Every v7 work step takes five seconds");
                 check(sameBill(round.items(), compact.displayRowProfile(i < 3 ? 1 : 2, i % 3, selected).perStepItems()),
                     "v7 actual debit equals its displayed fixed work unit");
                 ledger.recordRoundPayment(round.items(), round.fluids()); ledger.advanceElapsed(round.next);
+                if (step == rowSteps - 1) oldStepClock(ledger, (step + 1) * 400);
                 ledger = reload(ledger);
                 check(!ledger.hasIntegrityError() && ledger.planPhysicalRound(400, local).items().length == 0,
                     "v7 funded rounds survive reload without duplicate item payment");
@@ -922,14 +937,14 @@ public final class CriticalConstructionEconomyContract {
         List<CriticalGeometry.Voxel> debugStage = selected.subList(0, 12);
         CriticalConstructionLedger debug = new CriticalConstructionLedger(); debug.freezeJob(compact);
         debug.snapshotPhysicalStage(debugStage);
-        CriticalConstructionLedger.Round debugStart = debug.planPhysicalRound(123, debugStage);
+        CriticalConstructionLedger.Round debugStart = debug.planPhysicalRound(37, debugStage);
         debug.recordRoundPayment(new ItemStack[0], new FluidStack[0]); debug.advanceElapsed(debugStart.next);
         NBTTagCompound debugPaid = save(debug);
         check(debugPaid.getInteger("constructionRoundVoxelEnd") == debugStart.voxelEnd,
             "Debug ignore-material work persists the funded physical boundary independently of escrow");
         debug = reload(debug);
         CriticalConstructionLedger.Round debugFinish = debug.planPhysicalRound(400, debugStage);
-        check(!debug.hasIntegrityError() && debugFinish.voxelEnd == debugStart.voxelEnd && debugFinish.advance == 277
+        check(!debug.hasIntegrityError() && debugFinish.voxelEnd == debugStart.voxelEnd && debugFinish.advance == 63
             && debugFinish.items().length == 0 && debugFinish.fluids().length == 0,
             "Debug ignore-material work reloads its exact paid boundary and remaining time without charging");
         debugPaid.setInteger("cursor", debugStart.voxelEnd + 1);
@@ -941,17 +956,18 @@ public final class CriticalConstructionEconomyContract {
             for (CriticalGeometry.Voxel voxel : selected) if (compact.stage(voxel) == stage) local.add(voxel);
             ledger.snapshotPhysicalStage(local);
             int steps = ledger.stageRoundCount(ledger.stageItems(), ledger.stageFluids(), stage), cursor = 0;
-            check(ledger.stageDuration() == steps * 400, "v6 duration is 400 ticks per real work step");
+            check(ledger.stageDuration() == steps * 100, "v6 duration is 100 ticks per real work step");
             for (int step = 0; step < steps; step++) {
-                CriticalConstructionLedger.Round begin = ledger.planPhysicalRound(123, local);
-                check(begin.end == (step + 1) * 400 && begin.advance == 123, "Every step starts with a full 400-tick budget");
+                CriticalConstructionLedger.Round begin = ledger.planPhysicalRound(37, local);
+                check(begin.end == (step + 1) * 100 && begin.advance == 37, "Every step starts with a full 100-tick budget");
                 check(sameBill(begin.items(), compact.displayRowProfile(stage < 7 ? 1 : 2,
                     stage < 7 ? stage - 4 : stage - 7, selected).perStepItems()), "Actual item debit equals the frozen NEI work unit");
                 ledger.recordRoundPayment(begin.items(), begin.fluids()); ledger.advanceElapsed(begin.next); ledger = reload(ledger);
-                check(!ledger.hasIntegrityError() && ledger.funded() && ledger.elapsed() == step * 400 + 123,
-                    "Paid partial work time survives NBT reload beyond the old 400-tick limit");
+                if (step == steps - 1) oldStepClock(ledger, step * 400 + 151);
+                check(!ledger.hasIntegrityError() && ledger.funded() && ledger.elapsed() == step * 100 + 37,
+                    "Paid partial work time survives NBT reload across multiple steps");
                 CriticalConstructionLedger.Round finish = ledger.planPhysicalRound(400, local);
-                check(finish.advance == 277 && finish.items().length == 0 && finish.fluids().length == 0,
+                check(finish.advance == 63 && finish.items().length == 0 && finish.fluids().length == 0,
                     "Paid work retries consume only remaining time and never debit twice");
                 ledger.advanceElapsed(finish.next);
                 for (; cursor < finish.voxelEnd; cursor++) {

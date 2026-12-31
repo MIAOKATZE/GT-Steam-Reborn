@@ -21,6 +21,7 @@ public final class CriticalFoundationContract {
         source(CriticalFoundationChunk.class, args);
         source(CriticalWorldData.class, args);
         chunkSchedule();
+        heatingMigration();
         CriticalWorldData world = new CriticalWorldData();
         CriticalFoundationChunk chunk = world.foundation(-2, 7);
         check(chunk == world.foundation(-2, 7), "Two looms share the exact chunk journal");
@@ -83,6 +84,30 @@ public final class CriticalFoundationContract {
         System.out.println("PASS CriticalFoundationContract checks=" + checks);
     }
 
+    private static void heatingMigration() {
+        CriticalFoundationChunk chunk = new CriticalFoundationChunk();
+        NBTTagCompound legacy = oldModern(16, 0, false);
+        legacy.setInteger("foundationVersion", 7);
+        legacy.setBoolean("heatingFunded", true);
+        for (int ticks = 0; ticks <= 36_000; ticks++) {
+            legacy.setInteger("heating", ticks);
+            legacy.setInteger("heatingPaidWork", Math.min(1200, ticks));
+            chunk.read(legacy);
+            int remaining = (ticks + 2) / 3;
+            check(!chunk.fundingUncertain() && chunk.heatingRemaining() == remaining
+                && chunk.heatingPaidWork() == Math.min(1200, remaining),
+                "Reducing heat duration preserves fractional progress and usable prepaid work");
+        }
+        NBTTagCompound saved = new NBTTagCompound();
+        chunk.write(saved); chunk.read(saved);
+        check(chunk.heatingRemaining() == 12_000 && chunk.heatingPaidWork() == 1200,
+            "A migrated heat clock rescales only once");
+        legacy.setInteger("heating", 36_001); chunk.read(legacy);
+        check(chunk.fundingUncertain(), "Invalid old heat duration remains locked");
+        saved.setInteger("heatingDuration", 0); chunk.read(saved);
+        check(chunk.fundingUncertain(), "An unknown new heat clock cannot waive a payment");
+    }
+
     private static void chunkSchedule() {
         CriticalFoundationChunk chunk = new CriticalFoundationChunk();
         check(chunk.scheduleVersion() == 7 && CriticalFoundationChunk.CELLS == 16 && chunk.cellDuration() == 40,
@@ -103,8 +128,8 @@ public final class CriticalFoundationContract {
         restored.pour(40, 3);
         check(restored.completedCells() == 1, "Unpaid next cells cannot advance");
         for (int cell = 1; cell < 16; cell++) { restored.setFunded(); restored.pour(40, cell + 3); }
-        check(restored.poured() && restored.heatingRemaining() == 36_000 && restored.curingRemaining() == 1_728_000,
-            "All sixteen new cells retain both original curing phases");
+        check(restored.poured() && restored.heatingRemaining() == 12_000 && restored.curingRemaining() == 1_728_000,
+            "All sixteen new cells require ten minutes of heat and 24 hours of static curing");
         for (int work : new int[] { 4, 16, 256 }) {
             chunk = new CriticalFoundationChunk();
             int total = 0, ticks = 0;
@@ -139,13 +164,13 @@ public final class CriticalFoundationContract {
             "Persisted migration finishes the remaining work once without acquiring a second bill");
         restored.read(oldModern(3, 127, true));
         check(restored.scheduleVersion() == 6 && restored.poured() && !restored.funded()
-            && restored.heatingRemaining() == 36_000 && restored.curingRemaining() == 1_728_000,
+            && restored.heatingRemaining() == 12_000 && restored.curingRemaining() == 1_728_000,
             "One or more finished historical cells cover the full new chunk without charging remaining cells");
         saved = oldModern(16, 0, false); saved.setInteger("heating", 1234); saved.setInteger("curing", 987654);
         saved.setBoolean("heatingFunded", true); saved.setInteger("heatingPaidWork", 7); restored.read(saved);
-        check(restored.scheduleVersion() == 6 && restored.poured() && restored.heatingRemaining() == 1234
+        check(restored.scheduleVersion() == 6 && restored.poured() && restored.heatingRemaining() == 412
             && restored.curingRemaining() == 987654 && restored.heatingPaidWork() == 7,
-            "Already-poured migration preserves both curing clocks and all prepaid heating work");
+            "Migration rounds the shorter heating clock up and preserves prepaid steam and static curing");
         CriticalWorldData migratedWorld = new CriticalWorldData();
         net.minecraft.nbt.NBTTagList entries = new net.minecraft.nbt.NBTTagList();
         saved.setInteger("x", -2); saved.setInteger("z", 7); entries.appendTag(saved);
@@ -158,7 +183,8 @@ public final class CriticalFoundationContract {
         saved = oldModern(3, 127, true); saved.setBoolean("uncertain", true); restored.read(saved);
         restored.pour(400, 1); copy = new NBTTagCompound(); restored.write(copy);
         check(restored.scheduleVersion() == 5 && restored.completedCells() == 3 && restored.cellProgress() == 127
-            && restored.funded() && restored.fundingUncertain() && copy.getInteger("foundationVersion") == 5,
+            && restored.funded() && restored.fundingUncertain() && copy.getInteger("foundationVersion") == 5
+            && copy.getInteger("heating") == 36_000 && !copy.hasKey("heatingDuration"),
             "Uncertain historical funding keeps original cell units, paid status and lock without migration");
         entries = new net.minecraft.nbt.NBTTagList(); entries.appendTag(saved);
         worldRecord.setTag("foundations", entries); migratedWorld = new CriticalWorldData(); migratedWorld.readFromNBT(worldRecord);

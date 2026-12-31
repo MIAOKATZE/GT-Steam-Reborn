@@ -237,7 +237,9 @@ public final class CriticalConstructionEconomy {
         if (group == 0) return row == 0
             ? new FluidStack[] { CriticalFoundationMaterials
                 .fluid(CriticalFoundationMaterials.concreteAmount(CriticalFoundationChunk.VERSION)) }
-            : row == 1 ? new FluidStack[] { gregtech.api.util.GTModHandler.getSuperHeatedSteam(1_800_000_000) }
+            : row == 1
+                ? new FluidStack[] {
+                    gregtech.api.util.GTModHandler.getSuperHeatedSteam(CriticalFoundationChunk.HEATING_STEAM_TOTAL) }
                 : new FluidStack[0];
         List<CriticalGeometry.Voxel> selected = displayRow(group, row, paid);
         return fluidCosts(selected, 0, selected.size());

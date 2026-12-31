@@ -9,6 +9,8 @@ import com.miaokatze.gtsr.Tags;
 
 import codechicken.nei.api.IConfigureNEI;
 import codechicken.nei.event.NEIConfigsLoadedEvent;
+import codechicken.nei.recipe.GuiRecipeButton.UpdateRecipeButtonsEvent;
+import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 
 /** NEI invokes plugins before loading collapsible groups, including its first asynchronous config load. */
@@ -19,7 +21,7 @@ public final class NEIGTSRConfig implements IConfigureNEI {
     @Override
     public void loadConfig() {
         GTSRNEIGroups.register();
-        if (!NEICollapsibleCompat.usesNativeApi() && !listening) {
+        if (!listening) {
             MinecraftForge.EVENT_BUS.register(this);
             listening = true;
         }
@@ -27,7 +29,12 @@ public final class NEIGTSRConfig implements IConfigureNEI {
 
     @SubscribeEvent
     public void configsLoaded(NEIConfigsLoadedEvent event) {
-        NEICollapsibleCompat.onConfigsLoaded();
+        if (!NEICollapsibleCompat.usesNativeApi()) NEICollapsibleCompat.onConfigsLoaded();
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public void loomButtons(UpdateRecipeButtonsEvent.Pre event) {
+        CriticalLoomButton.addButtons(event);
     }
 
     @Override

@@ -3167,7 +3167,7 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
         if (state == 1 && foundationRequired && getFoundationPhase() == 2) return getFoundationCuringDurationTicks();
         if (state == 1 && foundationRequired && getFoundationPhase() == 1) return getFoundationCellDurationTicks();
         return constructionLedger.economyVersion() >= 6
-            ? CriticalConstructionProgress.STAGE_DURATION * getConstructionRoundTotal()
+            ? CriticalConstructionProgress.STEP_DURATION * getConstructionRoundTotal()
             : CriticalConstructionProgress.STAGE_DURATION;
     }
 
@@ -3320,13 +3320,13 @@ public class CriticalMachineState implements ISidedInventory, IFluidHandler, IEn
         return Math.max(
             0,
             getConstructionElapsedTicks() - (usesExactConstructionSteps()
-                ? CriticalConstructionProgress.STAGE_DURATION * constructionLedger.round()
+                ? CriticalConstructionProgress.STEP_DURATION * constructionLedger.round()
                 : CriticalConstructionProgress.STAGE_DURATION * constructionLedger.round()
                     / getConstructionRoundTotal()));
     }
 
     public int getConstructionRoundDurationTicks() {
-        if (usesExactConstructionSteps()) return CriticalConstructionProgress.STAGE_DURATION;
+        if (usesExactConstructionSteps()) return CriticalConstructionProgress.STEP_DURATION;
         int rounds = getConstructionRoundTotal();
         return CriticalConstructionProgress.STAGE_DURATION * (constructionLedger.round() + 1) / rounds
             - CriticalConstructionProgress.STAGE_DURATION * constructionLedger.round() / rounds;

@@ -8,7 +8,9 @@ import net.minecraft.nbt.NBTTagCompound;
 /** Persistent time checkpoint. Costs use cumulative rounding, so save/reload cannot charge twice. */
 public final class CriticalConstructionProgress {
 
+    /** Legacy jobs divide one stage among up to 200 payment rounds. */
     public static final int STAGE_DURATION = 400;
+    public static final int STEP_DURATION = 5 * 20;
     private int elapsed;
 
     public int elapsed() {

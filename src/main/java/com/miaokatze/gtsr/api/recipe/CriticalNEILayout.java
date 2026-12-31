@@ -9,8 +9,8 @@ public final class CriticalNEILayout {
     public static final int WIDTH = 170, HEIGHT = 196;
     public static final int INPUT_X = 8, OUTPUT_X = 144, SLOT = 18, PITCH = 20;
     public static final int ITEM_Y = 44, FLUID_Y = 64;
-    public static final int BUILD_X = 13, BUILD_Y = 59, BUILD_ROW_PITCH = 36;
-    public static final int BUILD_TIME_RIGHT_X = 161;
+    public static final int BUILD_X = 5, BUILD_Y = 76, BUILD_ROW_PITCH = 84, BUILD_TOTAL_OFFSET = 33;
+    public static final int BUILD_HEIGHT = 303, BUILD_BUTTON_X = 153;
     public static final int BUILD_ITEM_COLUMNS = 6, BUILD_FLUID_COLUMNS = 2;
     public static final int BUILD_FLUID_X = BUILD_X + BUILD_ITEM_COLUMNS * SLOT;
     public static final int BUILD_FLUID_Y = BUILD_Y, BUILD_OUTPUT_Y = 2;
@@ -19,7 +19,10 @@ public final class CriticalNEILayout {
     public static final int CHEMICAL_BAR_X = 99, CHEMICAL_BAR_Y = 43, CHEMICAL_BAR_WIDTH = 12, CHEMICAL_BAR_HEIGHT = 52;
     public static final int CHEMICAL_COLUMNS = 3, CHEMICAL_FLUID_Y = 40;
     public static final int CHEMICAL_DIVIDER_Y = 102, CHEMICAL_TEXT_Y = 105, CHEMICAL_TEXT_WIDTH = 140;
-    public static final int CURING_EXAMPLE_INDEX = 12;
+
+    public static int buildY(int row, boolean total) {
+        return BUILD_Y + row * BUILD_ROW_PITCH + (total ? BUILD_TOTAL_OFFSET : 0);
+    }
 
     private CriticalNEILayout() {}
 
