@@ -46,9 +46,12 @@ English · [简体中文](./README.zh-CN.md)　|　[AGPL-3.0](LICENSE) · [CC BY
 
 ## Basic Information
 
+> [!IMPORTANT]
+> **Before upgrading from v2.3.3 or earlier, [back up your world and check legacy controllers](README/FEATURES.en.md#before-upgrading).** Prosperity loses its buildings, chest contents and progress the first time it loads. Worlds that completed the reset in v2.3.4 or later skip it if the dimension ID and reset marker are unchanged.
+
 | Item | Details |
 | --- | --- |
-| **Source version** | [`v2.3.4`](https://github.com/MIAOKATZE/GT-Steam-Reborn/tree/v2.3.4) |
+| **Source version** | [`v2.3.14`](https://github.com/MIAOKATZE/GT-Steam-Reborn/tree/v2.3.14) |
 | **Target Modpack** | GTNH **2.9.0–2.9.3** (tested on **2.9.3**) |
 | **Minecraft / Forge** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **Environment** | Client and server |
@@ -411,7 +414,7 @@ The **Steam Singularity Entangler** takes all six steam types. The **Critical En
 </p>
 
 Neutron and proton sources provide two irradiation paths across six fuel families — **thorium, uranium, plutonium, naquadah, naquadria and Tiberium**.
-The fluid fuel reactor generates steam, spent fuel yields recoverable isotopes, and the decay warehouse handles radioactive items and fluids.
+The fluid fuel reactor generates steam, spent fuel yields recoverable isotopes, and the decay warehouse handles radioactive items and fluids. For high-pressure liquid hydrogen and subcooled cryotheum, see [reactor cooling loops](README/FEATURES.en.md#reactor-cooling-loops) for return piping.
 
 <p align="center">
   <a href="README/renders/MTEIsotopeSource.webp"><img src="README/renders/MTEIsotopeSource.webp" width="35%" alt="Singularity-Confined Neutron Source"></a>
@@ -591,7 +594,7 @@ The **Multiphase Thermochemical Reaction Core** stores three blends of two to se
   <em>Body Construction Monitor · Stage-by-Stage Block Progress</em>
 </p>
 
-The **Mimetic Loom** automates foundation pouring, staged assembly, structural repair, and safe dismantling for all critical megastructures.
+The **Mimetic Loom** automates foundation pouring, staged assembly, structural repair, and safe dismantling for all critical megastructures. Open a construction recipe in NEI from an ME Pattern Terminal. Click `+` beside **Per step** or **Total** to [import materials](README/FEATURES.en.md#critical-machines-and-me-ports). This replaces the current pattern inputs and clears the outputs.
 
 ---
 
@@ -627,11 +630,11 @@ Standard, Reinforced, and Overpressure cache nodes for steam and universal fluid
   <a href="README/renders/OverpressureTurbineHatch.png"><img src="README/renders/OverpressureTurbineHatch.png" height="135" alt="Mega Overpressure Steam Input Hatch"></a>&nbsp;&nbsp;&nbsp;
   <a href="README/renders/MegaAirHatch.png"><img src="README/renders/MegaAirHatch.png" height="135" alt="Mega Air Input Hatch"></a>&nbsp;&nbsp;&nbsp;
   <a href="README/renders/DistilledWaterHatch.png"><img src="README/renders/DistilledWaterHatch.png" height="135" alt="Distilled Water Hatch"></a>&nbsp;&nbsp;&nbsp;
-  <a href="README/renders/RedstoneHatch.png"><img src="README/renders/RedstoneHatch.png" height="135" alt="Redstone Signal Hatch"></a><br>
-  <em>Mega Overpressure Steam Hatch · Mega Air Hatch · Distilled Water Hatch · Redstone Signal Hatch</em>
+  <a href="README/renders/RedstoneHatch.png"><img src="README/renders/RedstoneHatch.png" height="135" alt="Redstone Hatch"></a><br>
+  <em>Mega Overpressure Steam Hatch · Mega Air Hatch · Distilled Water Hatch · Redstone Hatch</em>
 </p>
 
-Steam/Hub hatches, Pressure Steam hatches, Cooling &amp; Pressure Cooling hatches, Mega Overpressure Steam Input Hatch, Mega Air Input Hatch, Distilled Water Hatch, and programmable **Redstone Signal Hatch**.
+Steam/Hub hatches, Pressure Steam hatches, Cooling &amp; Pressure Cooling hatches, Mega Overpressure Steam Input Hatch, Mega Air Input Hatch, Distilled Water Hatch, and programmable **Redstone Hatch**.
 
 <p align="center">
   <a href="README/renders/CriticalMEInputHatch.png"><img src="README/renders/CriticalMEInputHatch.png" height="135" alt="Critical ME Input Hatch"></a>&nbsp;&nbsp;&nbsp;
@@ -693,6 +696,8 @@ The Ammonia Plant supports seven catalyst tiers, from Nickel to Quantum.
 ## BetterQuesting
 
 **471 bilingual quests across four chapters**
+
+Steam Reborn, Prosperity Ruins, Prosperity Fluids and Isotope Engineering appear first in that order. For 14 fluid quests, bring the matching 1,000 L cell or a full IC2 Universal Fluid Cell. Detection consumes nothing. Buckets and tanks do not count. Each full 1,000 L of saved progress counts as one cell. Any remainder is discarded. Completed quests and claimed rewards carry over.
 
 <p align="center">
   <a href="README/quests/main-en.webp"><img src="README/quests/main-en.webp" width="900" alt="Steam Reborn · 110 quests"></a><br>

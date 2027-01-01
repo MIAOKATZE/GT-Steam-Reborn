@@ -6,7 +6,14 @@ Check NEI for recipes and each controller’s structure page for dimensions, mat
 
 ## Before upgrading
 
-If you are upgrading from a version earlier than v2.3.3, remove each controller marked `[OLD]` and craft it on its own in the old version. Version 2.3.3 removed all 24 old controllers and their conversion recipes.
+> [!IMPORTANT]
+> If you upgrade directly from v2.3.3 or earlier, Prosperity resets the first time it loads. Buildings, chest contents and progress in that dimension will be lost. The game creates no backup. Worlds that completed the reset in v2.3.4 or later skip it if the dimension ID and reset marker are unchanged.
+
+1. In the old version, move valuables to the Overworld and have everyone leave Prosperity. Save and quit or stop the server, then back up the entire world.
+2. In v2.2.14 through v2.3.2, remove each `[OLD]` controller and craft it by itself to convert it. For an earlier world with legacy machines, upgrade to [v2.2.72](https://github.com/MIAOKATZE/GT-Steam-Reborn/releases/tag/v2.2.72) first and convert them there. Version 2.3.3 removed all 24 legacy controllers and their conversion recipes.
+3. Check the Prosperity dimension ID before starting the game or server. If another dimension used that ID in the past, check the corresponding `DIM<number>` folder in your save first to avoid losing its chunks.
+
+### Rebuilding after conversion
 
 1. Hold **Left Shift** over the replacement controller to see its structure. Project the blueprint before rebuilding.
 2. The upper hatch positions on the Heavy Steam Turbine accept multi-amp dynamos. Sneak and right-click the controller of either new turbine with a screwdriver to toggle the visible rotor behind the glass. On the Mega Steam Turbine Array, right-click with a screwdriver while standing to switch power levels.
@@ -15,7 +22,10 @@ If you are upgrading from a version earlier than v2.3.3, remove each controller 
 
 Use the **Machine Terminal** on the **Mimetic Loom** to build, repair or dismantle any of the four critical machines. Use it on the main controller to manage production.
 
-- **Construction** — Supply each stage through the loom’s own ports. Connect production inputs and outputs to the Critical Structure Supply Hatches and Material Buses behind the main machine.
+1. Open the NEI construction recipe from an ME Pattern Terminal. Click `+` beside **Per step** or **Total** to import the materials for one step or the whole stage. **This replaces the current pattern inputs and clears the outputs.** The foundation pour total assumes 64 chunks. Adjust it to your actual footprint.
+2. Supply construction materials through the loom’s ports. After pouring the foundation, keep the power on and supply 1,000,000 L of superheated steam per second for 10 minutes of heat curing. Keep the power on for 24 hours of rest curing. Critical Steam Entangled Singularities shorten the rest cure.
+3. After curing, each construction step takes 5 seconds. Connect production inputs and outputs to the Critical Structure Supply Hatches and Material Buses behind the main machine.
+
 - **Dimensional Irradiance Coupling Boiler** — Select steam, hot solar salt or plasma for each batch. You can irradiate items and fluids together. Both heating and irradiation need coolant and activator. Switching on the main power brings permanent night while active. Only one boiler can run per dimension.
 - **Supercritical Steam Pulse Power Core** — Mix any of the six steam types in a batch. Power depends on the types, amounts and efficiency at the start of the batch. The controller credits the owner’s team wireless network. Efficiency rises as the core warms up and falls while idle.
 - **Artificial Stellar Confinement Core** — After ignition, simultaneous fusion recipes share 65,536 parallels. Dye input hatches to group supplies. Higher total parallelism reduces fusion power use by up to 50%. Pausing fusion still consumes EU and helium-3. Choose **Extinguish** to stop upkeep.
@@ -121,6 +131,13 @@ The entangler’s overlimit ceiling is 500%. Instability builds above 200%. The 
 
 Use a screwdriver on the Dense State Steam Manipulator to switch between compression at 1,000:1 and decompression at 1:1,000. Each singularity lasts 200 seconds. A standard singularity loses 20% of output. A critical one is lossless.
 
+## Reactor cooling loops
+
+Use separate supply and return pipes for the fluid fuel reactor. You can feed the following two return fluids back into production.
+
+- Feed 10,000 L of liquid hydrogen into an autoclave set to circuit 1. Chill the pre-pressurized liquid hydrogen in a vacuum freezer to make **High Pressure Liquid Hydrogen (2 K)**. Pipe the reactor’s liquid hydrogen back to the autoclave.
+- Freeze 40 Cryotheum Dust per batch. A fluid extractor yields 250 L of **Subcooled Cryotheum (4 K)** per unit of subcooled dust. Send the returning cryotheum to a fluid solidifier set to circuit 1 to recover one unit of dust per 250 L. If you use an Endothermic Fridge, supply its accelerator fluid separately.
+
 ## Exploring Prosperity and getting home
 
 On your first trip, follow a Spacetime Anchor Beacon to a Spacetime Singularity Altar in the Overworld. Activate the core with a wand holding 50 vis of each primal aspect.
@@ -188,7 +205,7 @@ Older Project 1017 weapons retain any existing Ammunition Conservation enchantme
 
 Right-click a standard input hatch or bus with a screwdriver to cycle filtering and automatic input. Sneak to use the usual tool action. Every five seconds a hatch can pull up to 1,000 L and a bus up to one stack from the container in front. Steam input buses can pull from the front and steam output buses can push to the front.
 
-Use the Redstone Signal Hatch to monitor machine efficiency, output, consumption or operating state. Set thresholds, inversion and update frequency in its interface. Connect the signal to an external redstone circuit to start or stop your line.
+Craft a Redstone Hatch in an LV assembler set to circuit 15. Use it to monitor machine efficiency, output, consumption or operating state. Set thresholds, inversion and update frequency in its interface. Connect the signal to an external redstone circuit to start or stop your line.
 
 ## Tooltips and the Machine Terminal
 

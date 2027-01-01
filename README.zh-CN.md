@@ -47,9 +47,12 @@
 
 ## 基本信息
 
+> [!IMPORTANT]
+> **从 v2.3.3 或更早版本升级前，请先[备份存档并检查旧控制器](README/FEATURES.md#升级前准备)。** 首次加载繁荣维度时会清空其中的建筑、箱内物品和进度。已在 v2.3.4 或之后版本完成重置、沿用原维度编号并保留重置标记的存档不会再次重置。
+
 | 项目 | 说明 |
 | --- | --- |
-| **源码版本** | [`v2.3.4`](https://github.com/MIAOKATZE/GT-Steam-Reborn/tree/v2.3.4) |
+| **源码版本** | [`v2.3.14`](https://github.com/MIAOKATZE/GT-Steam-Reborn/tree/v2.3.14) |
 | **目标整包** | GTNH **2.9.0–2.9.3**（主测 **2.9.3**） |
 | **游戏与加载器** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **运行环境** | 客户端与服务端 |
@@ -412,7 +415,7 @@
 </p>
 
 中子源与质子源提供两种辐照方式，覆盖**钍、铀、钚、硅岩、超能硅岩、泰伯利亚**六大燃料家族。
-流态燃料反应堆利用核燃料产汽，乏燃料可回收同位素，衰变仓库则处理放射性物品与流体。
+流态燃料反应堆利用核燃料产汽，乏燃料可回收同位素，衰变仓库则处理放射性物品与流体。使用高压液态氢或过冷极寒之凛冰时，请按[冷却循环](README/FEATURES.md#反应堆冷却循环)接回流管。
 
 <p align="center">
   <a href="README/renders/MTEIsotopeSource.webp"><img src="README/renders/MTEIsotopeSource.webp" width="35%" alt="奇点约束中子源"></a>
@@ -592,7 +595,7 @@
   <em>分层施工监视 · 底座、主体与设备阶段进度一目了然</em>
 </p>
 
-临界巨构由**拟态织机**负责全自动地基灌注、逐层搭建、结构修复与安全拆除。
+临界巨构由**拟态织机**负责全自动地基灌注、逐层搭建、结构修复与安全拆除。从 ME 样板终端打开 NEI 施工配方，点击「单步」或「总计」旁的 `+` 即可[导入用料](README/FEATURES.md#临界机器与-me-接口)。导入会替换当前样板输入并清空输出。
 
 ---
 
@@ -629,10 +632,10 @@
   <a href="README/renders/MegaAirHatch.png"><img src="README/renders/MegaAirHatch.png" height="135" alt="巨型空气输入仓"></a>&nbsp;&nbsp;&nbsp;
   <a href="README/renders/DistilledWaterHatch.png"><img src="README/renders/DistilledWaterHatch.png" height="135" alt="蒸馏水仓"></a>&nbsp;&nbsp;&nbsp;
   <a href="README/renders/RedstoneHatch.png"><img src="README/renders/RedstoneHatch.png" height="135" alt="红石仓"></a><br>
-  <em>巨型超压蒸汽输入仓 · 巨型空气输入仓 · 蒸馏水仓 · 红石信号仓</em>
+  <em>巨型超压蒸汽输入仓 · 巨型空气输入仓 · 蒸馏水仓 · 红石仓</em>
 </p>
 
-覆盖蒸汽/枢纽进出仓、耐压蒸汽仓、冷却与耐压冷却仓、巨型超压蒸汽输入仓、巨型空气输入仓、蒸馏水仓，以及可按效率/输出/消耗/运行状态输出信号的**红石信号仓**。
+覆盖蒸汽/枢纽进出仓、耐压蒸汽仓、冷却与耐压冷却仓、巨型超压蒸汽输入仓、巨型空气输入仓、蒸馏水仓，以及可按效率/输出/消耗/运行状态输出信号的**红石仓**。
 
 <p align="center">
   <a href="README/renders/CriticalMEInputHatch.png"><img src="README/renders/CriticalMEInputHatch.png" height="135" alt="临界存储输入仓（ME）"></a>&nbsp;&nbsp;&nbsp;
@@ -694,6 +697,8 @@
 ## BetterQuesting 任务线
 
 **四章共 471 项中英双语任务**
+
+蒸汽重生、繁荣遗迹、繁荣流体和核素工程依次排在任务书最前面。14 个流体任务只清点装满 1,000 L 的专用单元或 IC2 通用流体单元，检测后物品仍留在背包里。桶和储罐不计数。旧进度每满 1,000 L 折算为 1 个单元，余量舍去。已完成的任务和领奖记录都会保留。
 
 <p align="center">
   <a href="README/quests/main-zh.webp"><img src="README/quests/main-zh.webp" width="900" alt="蒸汽重生 · 110 项任务"></a><br>
