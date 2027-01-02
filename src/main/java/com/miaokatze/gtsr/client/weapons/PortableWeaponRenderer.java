@@ -18,6 +18,7 @@ import net.minecraft.util.Vec3;
 import net.minecraftforge.client.IItemRenderer;
 import net.minecraftforge.client.MinecraftForgeClient;
 import net.minecraftforge.client.model.IModelCustom;
+import net.minecraftforge.client.model.obj.GroupObject;
 
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
@@ -46,6 +47,10 @@ public final class PortableWeaponRenderer implements IItemRenderer, IResourceMan
     private static final DoubleBuffer BASIS = BufferUtils.createDoubleBuffer(16);
     private static final ModelCache<String, Integer> LISTS = new ModelCache<>(64, list -> GL11.glDeleteLists(list, 1));
 
+    private static final ModelCache<WeaponKind, Integer> CARTRIDGES = new ModelCache<>(
+        2,
+        list -> { if (list != 0) GL11.glDeleteLists(list, 1); });
+
     public static void register() {
         PortableWeaponRenderer renderer = new PortableWeaponRenderer();
         ((IReloadableResourceManager) Minecraft.getMinecraft()
@@ -70,6 +75,7 @@ public final class PortableWeaponRenderer implements IItemRenderer, IResourceMan
         WeaponModelLoader.reload();
         SingularityWeaponFx.CHARGE.reset();
         LISTS.clear();
+        CARTRIDGES.clear();
     }
 
     public boolean handleRenderType(ItemStack stack, ItemRenderType type) {
@@ -241,20 +247,20 @@ public final class PortableWeaponRenderer implements IItemRenderer, IResourceMan
                 GL11.glPopMatrix();
             }
         }
-        int loaded = state != null ? state.magazine : launcher ? 0 : 1;
+        int loaded = state != null ? state.magazine : launcher ? 0 : kind.capacity;
         if (motion == null) {
-            feed(kind, WeaponReload.wheel(kind, mode), null, 0, age, fire, loaded);
+            feed(kind, WeaponReload.wheel(kind, mode), null, 0, age, loaded);
             return;
         }
         Vec3 old = motion.outgoing();
-        if (old != null) feed(kind, motion.fromWheel, old, motion.tumble(), age, 0, loaded);
+        if (old != null) feed(kind, motion.fromWheel, old, motion.tumble(), age, loaded);
         Vec3 fresh = motion.incoming();
-        if (fresh != null) feed(kind, motion.wheel, fresh, motion.cant(), 3, 0, motion.replacementRounds(state));
+        if (fresh != null)
+            feed(kind, motion.wheel, fresh, motion.cant(), Float.POSITIVE_INFINITY, motion.replacementRounds(state));
     }
 
     /** Old and new parts have separate transforms. Never reverse the drop path to insert the replacement. */
-    private static void feed(WeaponKind kind, boolean wheel, Vec3 delta, float angle, float shotAge, float fire,
-        int loaded) {
+    private static void feed(WeaponKind kind, boolean wheel, Vec3 delta, float angle, float shotAge, int loaded) {
         String key = kind.modelKey;
         GL11.glPushMatrix();
         try {
@@ -285,14 +291,35 @@ public final class PortableWeaponRenderer implements IItemRenderer, IResourceMan
                 }
             } else {
                 part(key, "magazine");
-                if (kind != WeaponKind.QLZ04 && loaded > 0) {
-                    float travel = (kind == WeaponKind.T20 ? .024F : .011F) * fire;
-                    GL11.glTranslatef(travel, .16F * travel, -.1F);
-                    part(key, "belt");
-                }
+                if (kind != WeaponKind.QLZ04) belt(kind, shotAge, loaded);
             }
         } finally {
             GL11.glPopMatrix();
+        }
+    }
+
+    private static void belt(WeaponKind kind, float age, int remaining) {
+        BeltFeed path = BeltFeed.of(kind);
+        float progress = path.progress(age);
+        if (remaining <= 0 && progress >= 1) return;
+        int list = CARTRIDGES.getOrLoad(kind, k -> {
+            GroupObject round = path.cartridge(WeaponModelLoader.shared(k.modelKey));
+            return round == null ? 0 : ClientDisplayList.compile(round::render);
+        });
+        GL11.glTranslatef(0, 0, -.1F);
+        if (list == 0) {
+            if (remaining > 0) part(kind.modelKey, "belt");
+            return;
+        }
+        int last = Math.min(path.slots, remaining);
+        for (int slot = path.first(progress); slot <= last; slot++) {
+            GL11.glPushMatrix();
+            try {
+                GL11.glTranslated(path.offset(path.x, slot, progress), path.offset(path.y, slot, progress), 0);
+                GL11.glCallList(list);
+            } finally {
+                GL11.glPopMatrix();
+            }
         }
     }
 

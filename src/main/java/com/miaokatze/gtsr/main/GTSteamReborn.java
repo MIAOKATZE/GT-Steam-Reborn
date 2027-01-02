@@ -29,7 +29,7 @@ import cpw.mods.fml.common.event.FMLServerStoppedEvent;
     name = "GTSteamReborn",
     acceptedMinecraftVersions = "[1.7.10]",
     // Run after legacy GTIT/GTSWN injectors so their UUID sort cannot overwrite our chapter order.
-    dependencies = "required-after:miaokatzecore@[1.0.60,);required-before:gregtech;after:betterquesting;after:gtswn;after:gtit;")
+    dependencies = "required-after:miaokatzecore@[1.0.61,);required-before:gregtech;after:betterquesting;after:gtswn;after:gtit;")
 public class GTSteamReborn {
 
     // 模组唯一标识符 (Mod ID)

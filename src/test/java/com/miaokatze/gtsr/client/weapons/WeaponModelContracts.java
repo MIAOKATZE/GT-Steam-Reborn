@@ -173,6 +173,15 @@ public final class WeaponModelContracts {
                         && restored.vertexNormals.isEmpty()
                         && restored.groupObjects.size() == decoded.groupCount(),
                     "no public seed geometry remains " + source);
+                if (source.endsWith("lm12.obj") || source.endsWith("t20.obj")) {
+                    BeltFeed path = source.endsWith("t20.obj") ? BeltFeed.T20 : BeltFeed.LM12;
+                    GroupObject round = path.cartridge(restored);
+                    check(round != null && path.cartridge(legacy) != null, "complete belt cartridge " + source);
+                    check(
+                        Arrays
+                            .equals(record(round::render, recorder), record(path.cartridge(legacy)::render, recorder)),
+                        "compiled and source cartridge draw identically " + source);
+                }
                 int calls = compare(legacy, restored, recorder);
                 comparisons += calls;
                 System.out.println(
@@ -208,6 +217,8 @@ public final class WeaponModelContracts {
             Vec3.createVectorHelper(1, 0, 0),
             Vec3.createVectorHelper(0, 1, 0),
             Vec3.createVectorHelper(0, 0, -1),
+            kind,
+            0,
             0);
         Vec3 tip = view.muzzle(kind), grip = view.point(WeaponPose.localGrip());
         double height = 2 * Math.tan(Math.toRadians(35));

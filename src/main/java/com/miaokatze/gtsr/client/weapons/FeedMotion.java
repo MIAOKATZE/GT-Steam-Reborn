@@ -93,6 +93,8 @@ final class FeedMotion {
 
     /** Preview a filled replacement until the server reports what the selected pack actually supplied. */
     int replacementRounds(Snapshot state) {
+        if (!launcher) return state.reloadDuration - state.reloadTicks >= seat ? state.magazine
+            : Math.min(kind.capacity, Math.max(0, state.reserve - state.magazine));
         if (!wheel) return 1;
         if (state.reloadDuration - state.reloadTicks >= seat) return state.magazine;
         int capacity = WeaponMode.capacity(kind, state.mode);

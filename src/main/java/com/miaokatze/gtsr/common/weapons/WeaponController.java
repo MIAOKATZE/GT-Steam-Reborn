@@ -38,12 +38,12 @@ public final class WeaponController {
     private static final String KEY = "gtsr.weapon";
     public static final int BEAM_TICKS = 6 * 20;
 
-    private static final class Session {
+    static final class Session {
 
         EntityPlayerMP player;
-        ItemStack gun;
+        ItemStack gun, activeBelt;
         ReloadSource reloadPack;
-        int slot, reload, reloadDuration, serial, spin, dimension, drawTicks;
+        int slot, reload, reloadDuration, reloadType, serial, spin, dimension, drawTicks;
         boolean swappingFeed, spentCell;
         long refreshed, stoppedAt;
         boolean paused, releaseRequired;
@@ -131,9 +131,15 @@ public final class WeaponController {
         NBTTagCompound n = data(gun);
         if (!n.hasKey("ammoType")) {
             // A paid chamber predates direct consumption. Otherwise prefer ordinary cores when both are present.
+            ItemStack[] items = p.inventory.mainInventory;
             int type = k == WeaponKind.SINGULARITY && n.getInteger("magazine") > 0 ? n.getInteger("loadedType")
-                : k == WeaponKind.SINGULARITY && firstReserve(p.inventory.mainInventory, k, 0, "") != null ? 0
-                    : firstReserve(p.inventory.mainInventory, k, 1, "") == null ? 0 : 1;
+                : k == WeaponKind.SINGULARITY && firstReserve(items, k, 0, "") != null ? 0
+                    : firstReserve(items, k, 1, "") == null ? 0 : 1;
+            if (beltFed(k)) {
+                String id = n.getString("loadedPack");
+                if (findPack(items, k, 0, id) != null) type = 0;
+                else if (findPack(items, k, 1, id) != null) type = 1;
+            }
             n.setInteger("ammoType", type);
         }
         return n.getInteger("ammoType") == 1 ? 1 : 0;
@@ -143,11 +149,23 @@ public final class WeaponController {
         return item == null ? 0 : k == WeaponKind.SINGULARITY ? item.stackSize : remaining(item);
     }
 
-    /** Only a reload chooses by inventory order. A linked belt is already in use. */
+    private static boolean beltFed(WeaponKind k) {
+        return k == WeaponKind.LM12 || k == WeaponKind.T20;
+    }
+
+    /** Use the fullest spare belt, breaking ties in inventory order. Other weapons draw from the first source. */
     static ItemStack firstReserve(ItemStack[] inventory, WeaponKind k, int type, String loaded) {
-        for (ItemStack item : inventory)
-            if (matches(item, k, type) && units(item, k) > 0 && !samePack(item, loaded)) return item;
-        return null;
+        ItemStack best = null;
+        int most = 0;
+        for (ItemStack item : inventory) {
+            if (!matches(item, k, type) || samePack(item, loaded)) continue;
+            int rounds = units(item, k);
+            if (rounds <= most) continue;
+            if (!beltFed(k) || rounds == k.capacity) return item;
+            most = rounds;
+            best = item;
+        }
+        return best;
     }
 
     /** Exhausted mimic vessels are valid refund targets. Two copies of an ID cannot identify a unique belt. */
@@ -159,6 +177,26 @@ public final class WeaponController {
             if (found != null) return null;
             found = item;
         }
+        return found;
+    }
+
+    /** A newly copied pack may share the active ID. Only a still-present, previously verified stack can keep it. */
+    private static ItemStack activeBelt(Session s, WeaponKind k, int type, NBTTagCompound n) {
+        ItemStack[] items = s.player.inventory.mainInventory;
+        String id = n.getString("loadedPack");
+        ItemStack found = findPack(items, k, type, id);
+        if (found == null && matches(s.activeBelt, k, type) && samePack(s.activeBelt, id)) {
+            for (ItemStack item : items) {
+                if (item == s.activeBelt && item.stackSize == 1) found = item;
+            }
+            if (found != null) {
+                for (ItemStack item : items) {
+                    if (item != found && matches(item, k, type) && samePack(item, id)) data(item).removeTag("id");
+                }
+                s.player.inventory.markDirty();
+            }
+        }
+        s.activeBelt = found;
         return found;
     }
 
@@ -322,7 +360,7 @@ public final class WeaponController {
             if (c.firing) p.getEntityData()
                 .setLong("gtsr.lastFiring", p.worldObj.getTotalWorldTime());
             s.focusing = c.focusing;
-            if (c.reload && !s.reloadDown) startReload(s);
+            if (c.reload && !s.reloadDown) startReload(s, Reload.MANUAL);
             s.reloadDown = c.reload;
         }
         if (sessions.isEmpty()) return;
@@ -402,18 +440,20 @@ public final class WeaponController {
 
     private void switchAmmo(Session s, WeaponKind k) {
         if (k == WeaponKind.CONTAINMENT) return;
+        if (beltFed(k)) {
+            startReload(s, Reload.CHANGE_AMMO);
+            return;
+        }
         NBTTagCompound n = data(s.gun);
         int old = selected(s.gun, s.player, k), next = 1 - old;
         if (firstReserve(s.player.inventory.mainInventory, k, next, "") == null) return;
-        boolean linked = (k == WeaponKind.LM12 || k == WeaponKind.T20)
-            && remaining(findPack(s.player.inventory.mainInventory, k, old, n.getString("loadedPack"))) > 0;
         if (!refundMagazine(s, k, old)) return;
         n.setInteger("ammoType", next);
         cancelCharge(s);
         s.drawTicks = 0;
         s.reload = 0;
         s.reloadPack = null;
-        startReload(s, false, linked);
+        startReload(s, Reload.MANUAL);
         s.player.inventoryContainer.detectAndSendChanges();
     }
 
@@ -449,8 +489,10 @@ public final class WeaponController {
         s.spin = 0;
         s.reload = 0;
         s.reloadPack = null;
-        if (k == WeaponKind.QLZ04)
-            startReload(s, WeaponReload.wheel(k, oldMode) != WeaponReload.wheel(k, mode(s.gun, k)), false);
+        if (k == WeaponKind.QLZ04) {
+            boolean swap = WeaponReload.wheel(k, oldMode) != WeaponReload.wheel(k, mode(s.gun, k));
+            startReload(s, swap ? Reload.CHANGE_FEED : Reload.MANUAL);
+        }
         s.player.inventoryContainer.detectAndSendChanges();
     }
 
@@ -590,30 +632,51 @@ public final class WeaponController {
         return count - returned.stackSize;
     }
 
-    private void startReload(Session s) {
-        startReload(s, false, false);
+    enum Reload {
+        MANUAL,
+        AUTOMATIC,
+        CHANGE_AMMO,
+        CHANGE_FEED
     }
 
-    private void startReload(Session s, boolean swap, boolean liveBelt) {
+    void startReload(Session s, Reload action) {
         if (s.reload > 0) return;
         WeaponKind k = PortableWeapons.kind(s.gun);
         if (k == null || k == WeaponKind.CONTAINMENT || k == WeaponKind.SINGULARITY) return;
         NBTTagCompound n = data(s.gun);
         int type = selected(s.gun, s.player, k), mode = mode(s.gun, k);
         ItemStack[] items = s.player.inventory.mainInventory;
-        String linked = n.getString("loadedPack");
+        boolean belt = beltFed(k);
+        ItemStack active = belt ? activeBelt(s, k, type, n) : null;
+        int loaded = belt ? remaining(active) : n.getInteger("magazine");
+        boolean change = action == Reload.CHANGE_AMMO;
+        if (belt && !change && loaded == k.capacity) return;
+        String linked = active == null || change ? "" : n.getString("loadedPack");
+        if (change) type = 1 - type;
         ItemStack a = firstReserve(items, k, type, linked);
+        // Only a deliberate reload may draw from another ammunition type.
+        if (a == null && belt && loaded == 0 && action == Reload.MANUAL) {
+            type = 1 - type;
+            a = firstReserve(items, k, type, "");
+        }
         if (a == null) return;
-        int loaded = k == WeaponKind.QLZ04 ? n.getInteger("magazine") : remaining(findPack(items, k, type, linked));
-        int duration = WeaponReload.duration(k, mode, liveBelt ? 1 : loaded, remaining(a));
+        int duration = WeaponReload.duration(k, mode, loaded, remaining(a));
         if (duration == 0) return;
+        if (belt && findPack(items, k, type, packId(a)) == null) {
+            // No known original after a save/restore. A reload can identify a new source without crediting any rounds.
+            if (action == Reload.AUTOMATIC) return;
+            if (active == null && samePack(a, n.getString("loadedPack"))) n.removeTag("loadedPack");
+            data(a).removeTag("id");
+            s.player.inventory.markDirty();
+        }
         s.reloadPack = new ReloadSource(k, a);
-        s.swappingFeed = swap;
+        s.reloadType = type;
+        s.swappingFeed = action == Reload.CHANGE_FEED;
         s.reload = s.reloadDuration = duration;
     }
 
     /** Seat the whole feed at one contact. Holding fire never shortens the closing motion. */
-    private void advanceReload(Session s, WeaponKind k) {
+    void advanceReload(Session s, WeaponKind k) {
         int elapsed = s.reloadDuration - --s.reload;
         if (s.reload == 0) {
             s.reloadPack = null;
@@ -621,7 +684,7 @@ public final class WeaponController {
             return;
         }
         if (s.reloadPack == null || elapsed != WeaponReload.seat(k, s.reloadDuration)) return;
-        int type = selected(s.gun, s.player, k);
+        int type = s.reloadType;
         ItemStack a = s.reloadPack.resolve(s.player.inventory.mainInventory, k, type);
         s.reloadPack = null;
         if (remaining(a) <= 0) return;
@@ -631,8 +694,11 @@ public final class WeaponController {
             if (!loadMagazine(n, k, a, economy, s.player.getRNG())) return;
             removeEmpty(s.player, a, k);
         } else {
+            // Commit the type and the link together. An interrupted change leaves the previous belt usable.
             data(a).setBoolean("chain", true);
+            n.setInteger("ammoType", type);
             n.setString("loadedPack", packId(a));
+            s.activeBelt = a;
         }
         n.setInteger("loadedType", type);
         // Switching away after seating may stop the pose, never skip the latch or action.
@@ -695,12 +761,11 @@ public final class WeaponController {
             return;
         }
         boolean chambered = k == WeaponKind.QLZ04;
-        ItemStack a = chambered ? null
-            : findPack(s.player.inventory.mainInventory, k, selected(s.gun, s.player, k), n.getString("loadedPack"));
+        ItemStack a = chambered ? null : activeBelt(s, k, selected(s.gun, s.player, k), n);
         if (chambered ? n.getInteger("magazine") <= 0 : remaining(a) <= 0) {
             // A held trigger cannot keep an empty motor running, even if there is no spare belt.
             s.spin = Math.max(0, s.spin - 8);
-            startReload(s);
+            startReload(s, Reload.AUTOMATIC);
             return;
         }
         if (k == WeaponKind.LM12) {
@@ -938,7 +1003,7 @@ public final class WeaponController {
                 && (snap.shotInterval == WeaponMode.interval(k, WeaponMode.ALTERNATE) ? BEAM_TICKS - snap.beamTicks
                     : snap.shotAge) < 16;
         }
-        inventoryState(snap, s.player.inventory.mainInventory, k, n);
+        inventoryState(snap, s, k, n);
         boolean hint = snap.alternateAmmo && snap.reserve > 0;
         if (hint != n.getBoolean("switchHint")) {
             if (hint) s.player
@@ -948,16 +1013,19 @@ public final class WeaponController {
         WeaponNetwork.state(s.player, snap);
     }
 
-    static void inventoryState(Snapshot snap, ItemStack[] inventory, WeaponKind k, NBTTagCompound n) {
+    static void inventoryState(Snapshot snap, Session s, WeaponKind k, NBTTagCompound n) {
         if (k == WeaponKind.QLZ04 || k == WeaponKind.SINGULARITY) snap.magazine = magazine(k, snap.mode, n).total();
-        if (k == WeaponKind.LM12 || k == WeaponKind.T20)
-            snap.magazine = remaining(findPack(inventory, k, snap.ammoType, n.getString("loadedPack")));
-        for (ItemStack ammo : inventory) {
+        boolean belt = beltFed(k);
+        if (belt) snap.magazine = remaining(activeBelt(s, k, snap.ammoType, n));
+        for (ItemStack ammo : s.player.inventory.mainInventory) {
             if (matches(ammo, k, snap.ammoType)) {
                 snap.reserve += units(ammo, k);
-            } else if (k != WeaponKind.CONTAINMENT && !snap.alternateAmmo
-                && matches(ammo, k, 1 - snap.ammoType)
-                && units(ammo, k) > 0) snap.alternateAmmo = true;
+            } else if (k != WeaponKind.CONTAINMENT && (belt || !snap.alternateAmmo)
+                && matches(ammo, k, 1 - snap.ammoType)) {
+                    int count = units(ammo, k);
+                    if (count > 0) snap.alternateAmmo = true;
+                    if (belt) snap.alternateReserve += count;
+                }
         }
     }
 }

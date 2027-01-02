@@ -22,8 +22,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Random;
 
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.entity.player.InventoryPlayer;
+import net.minecraft.inventory.Container;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.CompressedStreamTools;
@@ -37,6 +39,8 @@ import org.junit.jupiter.api.Test;
 import com.google.gson.JsonParser;
 import com.miaokatze.gtsr.BaseSparseWorld;
 import com.miaokatze.gtsr.client.weapons.WeaponTooltip;
+import com.miaokatze.gtsr.common.weapons.WeaponController.Reload;
+import com.miaokatze.gtsr.common.weapons.WeaponController.Session;
 import com.miaokatze.miaokatzecore.api.firearm.Trigger;
 import com.miaokatze.miaokatzecore.api.tooltip.component.NativeTooltipPage;
 import com.miaokatze.miaokatzecore.api.tooltip.component.TooltipTable;
@@ -257,10 +261,12 @@ class WeaponAmmoTest {
             assertSame(inventory[3], WeaponController.findPack(inventory, kind, 0, id));
             assertSame(b, WeaponController.firstReserve(inventory, kind, 0, id));
             Snapshot snapshot = new Snapshot();
-            WeaponController.inventoryState(snapshot, inventory, kind, (NBTTagCompound) state.copy());
+            WeaponController
+                .inventoryState(snapshot, sessionWith(null, inventory), kind, (NBTTagCompound) state.copy());
             assertEquals(kind.capacity - 13, snapshot.magazine);
             assertEquals(kind.capacity, snapshot.reserve - snapshot.magazine);
             assertTrue(snapshot.alternateAmmo);
+            assertEquals(kind.capacity, snapshot.alternateReserve);
             assertFalse(b.hasTagCompound());
             assertFalse(mimic.hasTagCompound());
 
@@ -275,10 +281,11 @@ class WeaponAmmoTest {
             assertNull(reload.resolve(inventory, kind, 0));
             assertTrue(WeaponController.debit(mimic, kind.capacity));
             snapshot = new Snapshot();
-            WeaponController.inventoryState(snapshot, inventory, kind, state);
+            WeaponController.inventoryState(snapshot, sessionWith(null, inventory), kind, state);
             assertEquals(0, snapshot.magazine);
             assertEquals(kind.capacity, snapshot.reserve);
             assertFalse(snapshot.alternateAmmo);
+            assertEquals(0, snapshot.alternateReserve);
         }
     }
 
@@ -352,13 +359,13 @@ class WeaponAmmoTest {
                 assertNull(WeaponController.findPack(inventory, kind, 0, id));
                 assertNull(WeaponController.firstReserve(inventory, kind, 0, id));
                 Snapshot snap = new Snapshot();
-                WeaponController.inventoryState(snap, inventory, kind, gun);
+                WeaponController.inventoryState(snap, sessionWith(null, inventory), kind, gun);
                 assertEquals(0, snap.magazine);
                 assertEquals(2 * kind.capacity - 13, snap.reserve);
                 inventory[0] = null;
                 assertSame(inventory[1], source.resolve(inventory, kind, 0));
                 snap = new Snapshot();
-                WeaponController.inventoryState(snap, inventory, kind, gun);
+                WeaponController.inventoryState(snap, sessionWith(null, inventory), kind, gun);
                 assertEquals(WeaponController.remaining(inventory[1]), snap.magazine);
             }
         }
@@ -398,15 +405,146 @@ class WeaponAmmoTest {
         }
     }
 
-    private static Object sessionWith(ItemStack gun, ItemStack... packs) throws Exception {
+    private static Session sessionWith(ItemStack gun, ItemStack... packs) {
         EntityPlayerMP player = allocate(EntityPlayerMP.class);
         player.inventory = new InventoryPlayer(player);
         System.arraycopy(packs, 0, player.inventory.mainInventory, 0, packs.length);
-        Class<?> session = Class.forName(WeaponController.class.getName() + "$Session");
-        Object state = allocate(session);
-        set(state, "gun", gun);
-        set(state, "player", player);
+        Session state = new Session();
+        state.gun = gun;
+        state.player = player;
         return state;
+    }
+
+    private static Session beltSession(WeaponKind kind, ItemStack... packs) throws Exception {
+        Session s = sessionWith(new ItemStack(GUNS[kind.id]), packs);
+        s.player.worldObj = allocate(BaseSparseWorld.class);
+        set(s.player.worldObj, "worldInfo", new net.minecraft.world.storage.WorldInfo(new NBTTagCompound()));
+        s.player.inventoryContainer = new Container() {
+
+            @Override
+            public boolean canInteractWith(EntityPlayer player) {
+                return player == s.player;
+            }
+        };
+        return s;
+    }
+
+    private static Snapshot readout(Session s, WeaponKind kind) {
+        Snapshot snap = new Snapshot();
+        NBTTagCompound n = WeaponController.data(s.gun);
+        snap.ammoType = n.getInteger("ammoType");
+        WeaponController.inventoryState(snap, s, kind, n);
+        return snap;
+    }
+
+    private static void finishReload(Session s, WeaponKind kind) {
+        WeaponController controller = new WeaponController();
+        assertTrue(s.reload > 0);
+        while (s.reload > 0) controller.advanceReload(s, kind);
+    }
+
+    @Test
+    void emptyBeltCanLoadTheOnlyAvailableTypeAndFailedSwitchPreservesTheSeatedPack() throws Exception {
+        WeaponController controller = new WeaponController();
+        for (WeaponKind kind : new WeaponKind[] { WeaponKind.LM12, WeaponKind.T20 }) {
+            for (int type = 0; type <= 1; type++) {
+                ItemStack pack = new ItemStack(type == 1 ? MIMIC[kind.id] : PortableWeapons.ammo[kind.id]);
+                ItemStack other = new ItemStack(type == 0 ? MIMIC[kind.id] : PortableWeapons.ammo[kind.id]);
+                Session s = beltSession(kind, pack);
+                NBTTagCompound n = WeaponController.data(s.gun);
+                n.setInteger("ammoType", 1 - type);
+                controller.startReload(s, Reload.AUTOMATIC);
+                assertEquals(0, s.reload);
+                controller.startReload(s, Reload.MANUAL);
+                assertEquals(1 - type, n.getInteger("ammoType"));
+                finishReload(s, kind);
+                assertEquals(type, n.getInteger("ammoType"));
+                assertEquals(type, n.getInteger("loadedType"));
+                assertEquals(kind.capacity, readout(s, kind).magazine);
+                ItemStack[] items = s.player.inventory.mainInventory;
+                items[1] = other;
+                controller.startReload(s, Reload.CHANGE_AMMO);
+                items[1] = null;
+                finishReload(s, kind);
+                assertEquals(type, n.getInteger("ammoType"));
+                assertSame(pack, s.activeBelt);
+                items[2] = other;
+                controller.startReload(s, Reload.CHANGE_AMMO);
+                finishReload(s, kind);
+                assertEquals(1 - type, readout(s, kind).ammoType);
+                assertSame(other, s.activeBelt);
+                items[3] = new ItemStack(pack.getItem(), 1, 15);
+                assertEquals(kind.capacity * 2 - 15, readout(s, kind).alternateReserve);
+            }
+        }
+    }
+
+    @Test
+    void copiedPackKeepsLiveBeltAndManualReloadRepairsAnAmbiguousSave() throws Exception {
+        WeaponController controller = new WeaponController();
+        for (WeaponKind kind : new WeaponKind[] { WeaponKind.LM12, WeaponKind.T20 }) {
+            ItemStack pack = new ItemStack(PortableWeapons.ammo[kind.id], 1, 20);
+            Session s = beltSession(kind, pack);
+            controller.startReload(s, Reload.MANUAL);
+            finishReload(s, kind);
+            ItemStack copy = pack.copy();
+            copy.setItemDamage(4);
+            s.player.inventory.mainInventory[1] = copy;
+            Snapshot snap = readout(s, kind);
+            assertSame(pack, s.activeBelt);
+            assertEquals(kind.capacity - 20, snap.magazine);
+            assertEquals(kind.capacity - 4, snap.reserve - snap.magazine);
+            // Lose session identity on logout and restore two physical packs with a common tag.
+            Session restored = beltSession(kind, pack.copy(), pack.copy());
+            restored.gun = s.gun.copy();
+            restored.player.inventory.mainInventory[1].setItemDamage(4);
+            assertEquals(0, readout(restored, kind).magazine);
+            controller.startReload(restored, Reload.MANUAL);
+            assertEquals(0, readout(restored, kind).magazine);
+            finishReload(restored, kind);
+            snap = readout(restored, kind);
+            assertEquals(kind.capacity - 4, snap.magazine);
+            assertEquals(kind.capacity - 20, snap.reserve - snap.magazine);
+        }
+    }
+
+    @Test
+    void repeatedReloadsAndSlotMovesConserveAllRoundsAndChooseTheFullestSpare() throws Exception {
+        Random random = new Random(13901);
+        WeaponController controller = new WeaponController();
+        for (WeaponKind kind : new WeaponKind[] { WeaponKind.LM12, WeaponKind.T20 }) {
+            for (Item item : new Item[] { PortableWeapons.ammo[kind.id], MIMIC[kind.id] }) {
+                Session s = beltSession(kind, new ItemStack(item), new ItemStack(item), new ItemStack(item));
+                ItemStack[] items = s.player.inventory.mainInventory;
+                int total = 3 * kind.capacity;
+                for (int step = 0; step < 80 && total > 0; step++) {
+                    int best = 0;
+                    for (ItemStack pack : items)
+                        if (pack != s.activeBelt) best = Math.max(best, WeaponController.remaining(pack));
+                    if (best > 0) {
+                        controller.startReload(s, Reload.MANUAL);
+                        int slot = random.nextInt(3);
+                        ItemStack moving = items[slot].copy();
+                        items[slot] = items[2];
+                        items[2] = moving;
+                        finishReload(s, kind);
+                        assertEquals(best, readout(s, kind).magazine);
+                    }
+                    Snapshot snap = readout(s, kind);
+                    assertEquals(total, snap.reserve);
+                    if (snap.magazine == kind.capacity) {
+                        controller.startReload(s, Reload.MANUAL);
+                        assertEquals(0, s.reload);
+                    }
+                    int paid = Math.min(snap.magazine, 1 + random.nextInt(19));
+                    assertTrue(WeaponController.debit(s.activeBelt, paid));
+                    total -= paid;
+                    Snapshot after = readout(s, kind);
+                    assertEquals(total, after.reserve);
+                    assertEquals(snap.magazine - paid, after.magazine);
+                }
+            }
+        }
     }
 
     private static boolean refund(ItemStack gun, ItemStack... packs) throws Exception {
@@ -481,7 +619,7 @@ class WeaponAmmoTest {
         invoke(new WeaponController(), "resizeLauncher", new Class<?>[] { state.getClass() }, state);
         assertFalse(WeaponController.loadMagazine(n, kind, spare, 0, new Random(1)));
         Snapshot snap = new Snapshot();
-        WeaponController.inventoryState(snap, new ItemStack[] { spare }, kind, n);
+        WeaponController.inventoryState(snap, sessionWith(gun, spare), kind, n);
         assertEquals(12, snap.magazine);
         assertEquals(12, n.getInteger("paidMagazine"));
         assertEquals(0, spare.getItemDamage());

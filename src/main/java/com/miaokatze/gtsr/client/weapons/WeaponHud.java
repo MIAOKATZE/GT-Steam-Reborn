@@ -74,6 +74,10 @@ final class WeaponHud {
             : state.reserve;
     }
 
+    private static boolean otherBelt(WeaponKind kind, Snapshot state) {
+        return (kind == WeaponKind.LM12 || kind == WeaponKind.T20) && state.alternateAmmo;
+    }
+
     static Alert alert(WeaponKind kind, Snapshot state) {
         if (state.overheated) return Alert.HOT;
         if (kind == WeaponKind.CONTAINMENT) {
@@ -86,10 +90,11 @@ final class WeaponHud {
             int cores = state.magazine + state.reserve;
             return cores == 0 ? Alert.EMPTY : cores == 1 ? Alert.LOW : Alert.NONE;
         }
-        if (state.magazine == 0) return state.reserve > 0 ? Alert.LOAD : Alert.EMPTY;
+        if (state.magazine == 0) return state.reserve > 0 || otherBelt(kind, state) ? Alert.LOAD : Alert.EMPTY;
         int capacity = WeaponMode.capacity(kind, state.mode);
         if (state.magazine <= capacity / 5) return Alert.LOW;
         int spare = spare(kind, state);
+        if (spare == 0 && otherBelt(kind, state)) return Alert.NONE;
         return spare == 0 ? Alert.NO_RESERVE : spare <= capacity ? Alert.RESERVE : Alert.NONE;
     }
 
@@ -115,13 +120,14 @@ final class WeaponHud {
             && !state.inFlight
             && state.remoteTicks == 0
             && state.magazine <= WeaponMode.capacity(kind, state.mode) / 5
-            && spare(kind, state) > 0;
+            && (spare(kind, state) > 0 || state.magazine == 0 && otherBelt(kind, state));
     }
 
     static boolean sameReadout(WeaponKind kind, Snapshot old, Snapshot state) {
         return old != null && old.mode == state.mode
             && old.ammoType == state.ammoType
             && old.alternateAmmo == state.alternateAmmo
+            && old.alternateReserve == state.alternateReserve
             && old.magazine == state.magazine
             && old.reserve == state.reserve
             && rpm(kind, old) == rpm(kind, state);
@@ -162,9 +168,15 @@ final class WeaponHud {
             String key = direct ? "" : WeaponKeys.current.reloadLabel();
             reload = key.isEmpty() ? "" : hint(key) + label("reload");
         }
-        if (old == null || old.alternateAmmo != state.alternateAmmo) {
+        if (old == null || old.alternateAmmo != state.alternateAmmo || old.alternateReserve != state.alternateReserve) {
             String key = kind == WeaponKind.CONTAINMENT || !state.alternateAmmo ? "" : WeaponKeys.current.ammoLabel();
-            ammo = hint(key) + label("ammo." + ammoName(kind, state.ammoType));
+            ammo = label("ammo." + ammoName(kind, state.ammoType));
+            if (otherBelt(kind, state) && state.alternateReserve > 0) {
+                ammo += "  " + hint(key)
+                    + label("ammo." + ammoName(kind, 1 - state.ammoType))
+                    + " ×"
+                    + state.alternateReserve;
+            } else ammo = hint(key) + ammo;
         }
         int rate = rpm(kind, state);
         String speed = rate == 0 ? "" : rate + " RPM";

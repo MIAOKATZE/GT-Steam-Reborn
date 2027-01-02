@@ -6,6 +6,7 @@ package com.miaokatze.gtsr.client.weapons;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Random;
 import java.util.concurrent.ArrayBlockingQueue;
 
 import net.minecraft.client.Minecraft;
@@ -31,9 +32,12 @@ import com.miaokatze.gtsr.common.weapons.WeaponKind;
 import com.miaokatze.gtsr.common.weapons.WeaponMode;
 import com.miaokatze.gtsr.common.weapons.WeaponNetwork;
 import com.miaokatze.miaokatzecore.api.firearm.AimResponse;
+import com.miaokatze.miaokatzecore.api.firearm.RecoilCurve;
+import com.miaokatze.miaokatzecore.api.firearm.RecoilImpulse;
 import com.miaokatze.miaokatzecore.api.firearm.ShotTimeline;
 import com.miaokatze.miaokatzecore.client.camera.WorldCameraHooks;
 import com.miaokatze.miaokatzecore.client.camera.WorldCameras;
+import com.miaokatze.miaokatzecore.client.firearm.CameraRecoil;
 import com.miaokatze.miaokatzecore.client.firearm.FirearmHud;
 
 import cpw.mods.fml.common.FMLCommonHandler;
@@ -51,6 +55,25 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
     private static boolean registered;
     private final WeaponHud hud = new WeaponHud();
     private int actions;
+    private final CameraRecoil camera = new CameraRecoil();
+    private final Random recoilRandom = new Random();
+
+    private enum Kick {
+
+        LM12(.42, .12, .14),
+        T20(2.7, .45, .29),
+        QLZ04(2.2, .36, .24),
+        SINGULARITY(3.2, .32, .42),
+        CONTAINMENT(1.4, .21, .22);
+
+        final RecoilCurve curve;
+        final double seconds;
+
+        Kick(double rise, double drift, double seconds) {
+            this.seconds = seconds;
+            curve = new RecoilCurve(rise, drift, seconds);
+        }
+    }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public void keyboard(InputEvent.KeyInputEvent event) {
@@ -187,6 +210,7 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
         private long heldAt = -1;
         Snapshot snapshot;
         long received;
+        final RecoilImpulse impulse = new RecoilImpulse();
         final ShotTimeline shots = new ShotTimeline();
         int shotKind = -1;
         int serial = -1;
@@ -270,6 +294,15 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
         return Math.min(latest, s.shotAge + state.tick(clock) - state.received + partial);
     }
 
+    static float heldRecoil(EntityPlayer player, float partial) {
+        if (player == null) return 0;
+        State state = STATES.get(player.getEntityId());
+        WeaponKind kind = PortableWeapons.kind(player.getHeldItem());
+        if (state == null || kind == null || state.shotKind != kind.id) return 0;
+        float aim = player == owner ? focusProgress() : state.snapshot != null && state.snapshot.focusing ? 1 : 0;
+        return (float) state.impulse.value(state.frame(clock, sample(player, partial))) * (1 - .35f * aim);
+    }
+
     public static float focusProgress() {
         return previousFocus + (focus - previousFocus) * renderPartialTicks;
     }
@@ -285,7 +318,13 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
         VISUALS.firstFrame(owner);
         if (!buttons.active) return;
         Minecraft mc = Minecraft.getMinecraft();
-        if (!selected(mc) || !canControl(mc)) buttons.interrupt();
+        if (!selected(mc) || !canControl(mc)) {
+            buttons.interrupt();
+            camera.clear();
+        } else {
+            State local = STATES.get(owner.getEntityId());
+            if (local != null) camera.apply(owner, local.frame(clock, renderPartialTicks));
+        }
     }
 
     public static float spin(EntityPlayer player, float partial) {
@@ -331,6 +370,7 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
             owner = mc.thePlayer;
             QUEUE.clear();
             STATES.clear();
+            camera.clear();
             VISUALS.clear();
             actions = 0;
             lastSlot = -1;
@@ -386,18 +426,23 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
                     State state = getState(e.entityId);
                     if (e.shotSerial <= state.serial) continue;
                     state.serial = e.shotSerial;
-                    if (state.shotKind != kind.id) state.shots.clear();
+                    if (state.shotKind != kind.id) {
+                        state.shots.clear();
+                        state.impulse.clear();
+                    }
                     state.shotKind = kind.id;
-                    state.shots.add(state.frame(clock, 0), 0, false);
-                    if (e.entityId == mc.thePlayer.getEntityId()
-                        && !(kind == WeaponKind.CONTAINMENT && e.mode == WeaponMode.ALTERNATE)
-                        && selected(mc)
-                        && lastKind == kind
-                        && !buttons.interrupted
-                        && canControl(mc)) {
-                        float kick = kind == WeaponKind.LM12 ? .38F : kind == WeaponKind.T20 ? 1.5F : 2.2F;
-                        mc.thePlayer.rotationPitch = Math
-                            .max(-90, mc.thePlayer.rotationPitch - kick * (1 - focus * .65F));
+                    long now = state.frame(clock, 0);
+                    state.shots.add(now, 0, false);
+                    if (kind != WeaponKind.CONTAINMENT || e.mode != WeaponMode.ALTERNATE) {
+                        Kick kick = Kick.valueOf(kind.name());
+                        state.impulse.play(now, kick.seconds);
+                        if (e.entityId == mc.thePlayer.getEntityId() && selected(mc)
+                            && lastKind == kind
+                            && !buttons.interrupted
+                            && canControl(mc)) {
+                            double scale = RecoilCurve.aimScale(2, focus, false, 1);
+                            camera.play(owner, now, kick.curve.start(recoilRandom, scale, scale));
+                        }
                     }
                 }
                 VISUALS.effect(e, kind);
@@ -456,8 +501,14 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
             State local = STATES.get(player.getEntityId());
             if (local != null) {
                 local.shots.clear();
+                local.impulse.clear();
                 local.snapshot = null;
             }
+        }
+        if (!active || switched) camera.clear();
+        else {
+            State local = STATES.get(player.getEntityId());
+            if (local != null) camera.apply(player, local.frame(clock, 0));
         }
         // Each active tick carries the current aim, including continuous fire and recoil.
         if (active) WeaponNetwork.sendControls(
@@ -571,18 +622,7 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
     public void crosshair(RenderGameOverlayEvent.Pre event) {
         if (event.type != RenderGameOverlayEvent.ElementType.CROSSHAIRS) return;
         Minecraft mc = Minecraft.getMinecraft();
-        if (!showingWeapon(mc)) return;
-        event.setCanceled(true);
-        if (!FirearmHud.visible(mc)) return;
-        Snapshot state = snapshot(mc.thePlayer);
-        hud.center(
-            event.resolution.getScaledWidth() / 2,
-            event.resolution.getScaledHeight() / 2,
-            state,
-            focusProgress(),
-            shotAge(mc.thePlayer, event.partialTicks),
-            handTick,
-            sample(mc.thePlayer, event.partialTicks));
+        if (showingWeapon(mc) && FirearmHud.visible(mc)) event.setCanceled(true);
     }
 
     @SubscribeEvent
@@ -590,6 +630,15 @@ public final class PortableWeaponClient implements WeaponNetwork.ClientSink {
         if (event.type != RenderGameOverlayEvent.ElementType.ALL) return;
         Minecraft mc = Minecraft.getMinecraft();
         if (!showingWeapon(mc) || !FirearmHud.visible(mc)) return;
+        // CROSSHAIRS can be suppressed by a HUD mod. Paint once in the same pass as the ammunition display.
+        hud.center(
+            event.resolution.getScaledWidth() / 2,
+            event.resolution.getScaledHeight() / 2,
+            snapshot(mc.thePlayer),
+            focusProgress(),
+            shotAge(mc.thePlayer, event.partialTicks),
+            handTick,
+            sample(mc.thePlayer, event.partialTicks));
         State state = STATES.get(mc.thePlayer.getEntityId());
         if (state == null || snapshot(mc.thePlayer) == null) return;
         float partial = sample(mc.thePlayer, event.partialTicks);

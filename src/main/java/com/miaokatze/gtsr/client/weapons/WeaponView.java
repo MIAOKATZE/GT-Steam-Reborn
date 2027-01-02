@@ -11,6 +11,7 @@ import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.Vec3;
 
+import com.github.bsideup.jabel.Desugar;
 import com.miaokatze.gtsr.client.encounter.GravityView;
 import com.miaokatze.gtsr.client.encounter.GripInterpolation;
 import com.miaokatze.gtsr.client.weapons.outpost.EntityVisualCasing;
@@ -22,33 +23,77 @@ import com.miaokatze.gtsr.common.weapons.WeaponPose;
 /** One model basis for the mesh, both hands and local effects. Never used by collision or aiming. */
 public final class WeaponView {
 
-    private static final double YAW = Math.toRadians(6), PITCH = Math.toRadians(5);
-    private static final double CY = Math.cos(YAW), SY = Math.sin(YAW), CP = Math.cos(PITCH), SP = Math.sin(PITCH);
-
     final Vec3 origin, right, up, forward;
     final double scale;
     private final Turn turn;
 
-    private WeaponView(WeaponPose.Physical pose, EntityPlayer player, float partial) {
+    private WeaponView(WeaponPose.Physical pose, Vec3 socket) {
         turn = null;
-        origin = GravityView.weaponOrigin(player, pose.origin, partial, false);
+        origin = socket;
         right = pose.right;
         up = pose.up;
         forward = pose.forward;
         scale = WeaponPose.SCALE;
     }
 
-    // Hip framing keeps the front post and the top of the hand clear of the crosshair at 70 degrees.
-    WeaponView(Vec3 eye, Vec3 r, Vec3 u, Vec3 f, float reach) {
+    @Desugar
+    private record Hold(double side, double height, double depth, double cant, double stroke) {}
+
+    private static final Hold LM12 = new Hold(.212, -.247, .555, 8, .036);
+    private static final Hold T20 = new Hold(.200, -.246, .570, 10, .126);
+    private static final Hold QLZ04 = new Hold(.186, -.248, .515, 4, .090);
+    private static final Hold SINGULARITY = new Hold(.220, -.258, .525, 2, .108);
+    private static final Hold CONTAINMENT = new Hold(.209, -.252, .535, 3, .052);
+
+    private static Hold hold(WeaponKind kind) {
+        return switch (kind) {
+            case LM12 -> LM12;
+            case T20 -> T20;
+            case QLZ04 -> QLZ04;
+            case SINGULARITY -> SINGULARITY;
+            case CONTAINMENT -> CONTAINMENT;
+        };
+    }
+
+    // The handle is above the bore. Bring the gun inboard and cant the handle clear of the sight when focusing.
+    WeaponView(Vec3 eye, Vec3 r, Vec3 u, Vec3 f, WeaponKind kind, float reach, float focus) {
         turn = null;
         scale = .465;
-        Vec3 offset = basis(r, u, f, .235, -.265 + .014 * reach, .46);
+        Hold h = hold(kind);
+        double aim = focus * (1 - reach);
+        Vec3 offset = basis(
+            r,
+            u,
+            f,
+            h.side + (.085 - h.side) * aim,
+            h.height + (-.224 - h.height) * aim + .014 * reach,
+            h.depth + .054 * aim);
         origin = eye.addVector(offset.xCoord, offset.yCoord, offset.zCoord);
-        // Keep the stock planted. The feed clears the receiver on the left, below the sight.
-        double roll = Math.toRadians(7 * reach), c = Math.cos(roll), s = Math.sin(roll);
-        right = basis(r, u, f, CY * c, SP * SY * c - CP * s, CP * SY * c + SP * s);
-        up = basis(r, u, f, CY * s, SP * SY * s + CP * c, CP * SY * s - SP * c);
-        forward = basis(r, u, f, -SY, SP * CY, CP * CY);
+        double yaw = Math.toRadians(6 - 3 * aim), pitch = Math.toRadians(5 - aim);
+        double cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+        // At a steeper cant the T20 loader sweeps across the reticle while releasing the old box.
+        double roll = Math.toRadians(h.cant + (12 - h.cant) * aim + Math.min(7, 14 - h.cant) * reach);
+        double c = Math.cos(roll), s = Math.sin(roll);
+        right = basis(r, u, f, cy * c, sp * sy * c - cp * s, cp * sy * c + sp * s);
+        up = basis(r, u, f, cy * s, sp * sy * s + cp * c, cp * sy * s - sp * c);
+        forward = basis(r, u, f, -sy, sp * cy, cp * cy);
+    }
+
+    // Rotate about the grip, then let the whole assembly slide back along the original bore.
+    WeaponView(WeaponView rest, WeaponKind kind, float recoil) {
+        turn = null;
+        scale = rest.scale;
+        double stroke = recoil * hold(kind).stroke;
+        double angle = Math.toRadians(31 * stroke), c = Math.cos(angle), s = Math.sin(angle);
+        right = rest.right;
+        up = basis(right, rest.up, rest.forward, 0, c, -s);
+        forward = basis(right, rest.up, rest.forward, 0, s, c);
+        Vec3 grip = WeaponPose.localGrip(), pivot = rest.point(grip);
+        Vec3 back = basis(right, up, forward, -grip.xCoord, -grip.yCoord, grip.zCoord);
+        origin = pivot.addVector(
+            (back.xCoord - stroke * rest.forward.xCoord) * scale,
+            (back.yCoord - stroke * rest.forward.yCoord) * scale,
+            (back.zCoord - stroke * rest.forward.zCoord) * scale);
     }
 
     private static Vec3 basis(Vec3 r, Vec3 u, Vec3 f, double x, double y, double depth) {
@@ -69,6 +114,18 @@ public final class WeaponView {
         return local(player) || GravityView.posing(player) || GravityView.bracing(player);
     }
 
+    private static WeaponView kick(WeaponView rest, EntityPlayer player, WeaponKind kind, float partial) {
+        float amount = PortableWeaponClient.heldRecoil(player, partial);
+        return amount > 0 ? new WeaponView(rest, kind, amount) : rest;
+    }
+
+    // Sleeves already inherit the player's gravity transform. Apply that correction only to the separate gun pass.
+    static WeaponView carried(EntityPlayer player, WeaponKind kind, float partial, boolean sleeves) {
+        WeaponPose.Physical pose = WeaponPose.physical(player, kind, partial);
+        Vec3 origin = sleeves ? pose.origin : GravityView.weaponOrigin(player, pose.origin, partial, false);
+        return kick(new WeaponView(pose, origin), player, kind, partial);
+    }
+
     static WeaponView held(EntityPlayer player, WeaponKind kind, float partial) {
         boolean first = local(player);
         WeaponView rest = first
@@ -77,13 +134,16 @@ public final class WeaponView {
                 WeaponPose.right(player, partial),
                 WeaponPose.up(player, partial),
                 WeaponPose.forward(player, partial),
+                kind,
                 kind == WeaponKind.SINGULARITY ? .27F * PortableWeaponClient.corePower(player, partial)
-                    : WeaponMotion.reach(PortableWeaponClient.reloadProgress(player, partial)))
-            : new WeaponView(WeaponPose.physical(player, kind, partial), player, partial);
+                    : WeaponMotion.reach(PortableWeaponClient.reloadProgress(player, partial)),
+                PortableWeaponClient.focusProgress())
+            : carried(player, kind, partial, false);
         if (first && kind == WeaponKind.CONTAINMENT) {
             float age = ContainmentModel.cellAge(player, partial);
             if (age < 16) rest = new WeaponView(rest, WeaponMotion.cellReach(age));
         }
+        if (first) rest = kick(rest, player, kind, partial);
         return GravityView.posing(player) ? new WeaponView(rest, player, partial, first) : rest;
     }
 

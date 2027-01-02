@@ -64,13 +64,13 @@ public final class PortableWeaponPlayerPose {
         WeaponKind kind = PortableWeapons.kind(player.getHeldItem());
         if (kind == null) return;
         // One physical sight trace for the skin, chest piece and leggings, even over multiple armour passes.
-        WeaponPose.Physical pose = WeaponPose.physical(player, kind, event.partialRenderTick);
+        WeaponView pose = WeaponView.carried(player, kind, event.partialRenderTick, true);
         guide(event.renderer.modelBipedMain, 0, pose);
         guide(event.renderer.modelArmor, 2, pose);
         guide(event.renderer.modelArmorChestplate, 4, pose);
     }
 
-    private void guide(ModelBiped model, int index, WeaponPose.Physical pose) {
+    private void guide(ModelBiped model, int index, WeaponView pose) {
         if (model == null || model.bipedRightArm == null || model.bipedLeftArm == null) return;
         if (sleeves[index] == null) {
             sleeves[index] = new Sleeve(false);
@@ -101,8 +101,8 @@ public final class PortableWeaponPlayerPose {
         if (kind == null) return;
         float partial = PortableWeaponClient.renderPartialTicks();
         Vec3 right = WeaponPose.localGrip();
-        WeaponPose.Physical pose = model.bipedRightArm instanceof Sleeve sleeve ? sleeve.pose
-            : WeaponPose.physical(p, kind, partial);
+        WeaponView pose = model.bipedRightArm instanceof Sleeve sleeve ? sleeve.pose
+            : WeaponView.carried(p, kind, partial, true);
         // The model's head angle already includes RendererLivingEntity's mount and body-yaw correction.
         double yaw = Math.toRadians(
             p.prevRotationYawHead
@@ -121,9 +121,9 @@ public final class PortableWeaponPlayerPose {
         return WeaponMotion.feedHand(kind, state, PortableWeaponClient.reloadProgress(p, partial));
     }
 
-    private static void aimArm(ModelRenderer arm, EntityPlayer p, WeaponPose.Physical pose, float partial, Vec3 local,
+    private static void aimArm(ModelRenderer arm, EntityPlayer p, WeaponView pose, float partial, Vec3 local,
         double yaw) {
-        Vec3 hand = pose.modelPoint(local.xCoord, local.yCoord, local.zCoord);
+        Vec3 hand = pose.point(local);
         double x = hand.xCoord - (p.prevPosX + (p.posX - p.prevPosX) * partial);
         double z = hand.zCoord - (p.prevPosZ + (p.posZ - p.prevPosZ) * partial);
         double feet = p.prevPosY + (p.posY - p.prevPosY) * partial - p.yOffset;
@@ -149,7 +149,7 @@ public final class PortableWeaponPlayerPose {
         private final boolean left;
         private ModelBiped model;
         private ModelRenderer original;
-        private WeaponPose.Physical pose;
+        private WeaponView pose;
         private float length;
 
         Sleeve(boolean left) {
@@ -157,7 +157,7 @@ public final class PortableWeaponPlayerPose {
             this.left = left;
         }
 
-        void attach(ModelBiped owner, WeaponPose.Physical held) {
+        void attach(ModelBiped owner, WeaponView held) {
             pose = held;
             model = owner;
             original = left ? model.bipedLeftArm : model.bipedRightArm;
@@ -226,43 +226,27 @@ public final class PortableWeaponPlayerPose {
             GL11.glDisable(GL11.GL_CULL_FACE);
             GL11.glColor4f(1, 1, 1, 1);
             GL11.glTranslated(-RenderManager.renderPosX, -RenderManager.renderPosY, -RenderManager.renderPosZ);
-            Vec3 r = view.right;
+            double radius = view.scale * WeaponMotion.FIST_HALF;
             Vec3 grip = WeaponPose.localGrip(), support = leftHand(p, kind, partial);
             boolean modern = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH)
                 == GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT);
-            Vec3 shoulder = view.point(Vec3.createVectorHelper(.46, -.10, .98));
-            Vec3 elbow = view.point(Vec3.createVectorHelper(.66, .058, .417));
+            Vec3 shoulder = view.point(Vec3.createVectorHelper(.36, -.26, 1.12));
+            Vec3 elbow = view.point(Vec3.createVectorHelper(.51, -.18, .44));
             Vec3 wrist = view.point(WeaponMotion.handleWrist(grip));
-            segment(shoulder, elbow, false, 0, 5, .073, modern, r);
-            segment(elbow, wrist, false, 5, 4, .058, modern, view.up);
-            segment(
-                wrist,
-                view.point(WeaponMotion.knuckles(grip)),
-                false,
-                9,
-                3,
-                view.scale * WeaponMotion.FIST_HALF,
-                modern,
-                view.up);
-            shoulder = view.point(Vec3.createVectorHelper(-1.28, -.10, .98));
+            segment(shoulder, elbow, false, 0, 5, radius, modern, view.up);
+            segment(elbow, wrist, false, 5, 4, radius, modern, view.up);
+            segment(wrist, view.point(WeaponMotion.knuckles(grip)), false, 9, 3, radius, modern, view.up);
+            shoulder = view.point(Vec3.createVectorHelper(-1.17, -.27, 1.12));
             // Keep the elbow low when the hand reaches over the cover or works the bolt.
             elbow = view.point(
                 Vec3.createVectorHelper(
-                    support.xCoord * .5 - .83,
-                    Math.min(-.46, support.yCoord - .26),
-                    Math.min(.60, support.zCoord + .43)));
-            segment(shoulder, elbow, true, 0, 6, .075, modern, r);
+                    support.xCoord * .5 - .80,
+                    Math.min(-.32, support.yCoord - .21),
+                    Math.min(.55, support.zCoord + .47)));
+            segment(shoulder, elbow, true, 0, 5, radius, modern, view.up);
             wrist = view.point(WeaponMotion.supportWrist(support));
-            segment(elbow, wrist, true, 6, 3, .058, modern, view.up);
-            segment(
-                wrist,
-                view.point(WeaponMotion.supportKnuckles(support)),
-                true,
-                9,
-                3,
-                view.scale * WeaponMotion.FIST_HALF,
-                modern,
-                view.up);
+            segment(elbow, wrist, true, 5, 4, radius, modern, view.up);
+            segment(wrist, view.point(WeaponMotion.supportKnuckles(support)), true, 9, 3, radius, modern, view.up);
         }
     }
 
@@ -280,8 +264,10 @@ public final class PortableWeaponPlayerPose {
         GL11.glPushMatrix();
         try {
             PortableWeaponRenderer.multiply(x, y, z, 1, from);
-            double overlap = row == 5 || row == 6 ? .012 : 0;
-            GL11.glScaled(radius * .5, (length + overlap) / 6, radius * .5);
+            // Bury the elbow seam on both sides, without pushing the fist past its grip.
+            double overlap = row == 5 ? radius * .45 : 0;
+            GL11.glTranslated(0, -overlap, 0);
+            GL11.glScaled(radius * .5, (length + 2 * overlap) / 6, radius * .5);
             skinSegment(left, row, rows, modern);
         } finally {
             GL11.glPopMatrix();

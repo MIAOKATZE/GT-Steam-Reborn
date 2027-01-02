@@ -224,6 +224,7 @@ public final class WeaponNetwork {
                 | (s.spentCell ? 32 : 0);
             if (hud != 0) b.writeByte(hud);
             if (s.drawTicks > 0) b.writeByte(s.drawTicks);
+            if (s.alternateAmmo && s.alternateReserve > 0) b.writeInt(s.alternateReserve);
         }
 
         public void fromBytes(ByteBuf b) {
@@ -258,6 +259,8 @@ public final class WeaponNetwork {
             s.spentCell = (hud & 32) != 0;
             s.swappingFeed = (hud & 8) != 0;
             if ((hud & 16) != 0) s.drawTicks = b.readUnsignedByte();
+            // Older receipts only indicate availability. Zero with the flag set means an unknown count.
+            if (s.alternateAmmo && b.readableBytes() >= 4) s.alternateReserve = Math.max(0, b.readInt());
         }
     }
 

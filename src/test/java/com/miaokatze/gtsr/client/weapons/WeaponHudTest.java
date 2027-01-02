@@ -58,6 +58,23 @@ class WeaponHudTest {
     }
 
     @Test
+    void anAlternativeBeltIsAvailableWithoutBeingCountedTwice() {
+        for (WeaponKind kind : new WeaponKind[] { WeaponKind.LM12, WeaponKind.T20 }) {
+            Snapshot state = new Snapshot();
+            state.alternateAmmo = true;
+            for (int rounds = 1; rounds <= kind.capacity; rounds++) {
+                state.alternateReserve = rounds;
+                assertTrue(WeaponHud.showReload(kind, state));
+                assertEquals(WeaponHud.Alert.LOAD, WeaponHud.alert(kind, state));
+                assertEquals(0, WeaponHud.spare(kind, state));
+            }
+            state.reserve = state.magazine = kind.capacity;
+            assertEquals(WeaponHud.Alert.NONE, WeaponHud.alert(kind, state));
+            assertFalse(WeaponHud.showReload(kind, state));
+        }
+    }
+
+    @Test
     void focusAndReloadKeepTextOutOfTheSight() {
         Snapshot state = new Snapshot();
         state.reserve = 1;
