@@ -1414,7 +1414,7 @@ gtsr.structurelib.channel.tier.desc=集群底材档位（选择 1-4）
 
 ## GT 蒸汽重生
 
-betterquesting.questline.R1RTUgAAAAAAAAAAAAAAAQ.name=§3§lGTSR · 蒸汽重生§r
+betterquesting.questline.R1RTUgAAAAAAAAAAAAAAAQ.name=§6§lGTSR · 蒸汽重生§r
 betterquesting.questline.R1RTUgAAAAAAAAAAAAAAAQ.desc=从第一座青铜多方块轰鸣启动，到吞吐万亿 EU 的临界巨构，§6蒸汽重生（GTSR）§r让蒸汽贯穿整段格雷工业史。%n%n前中期有六档升级的蒸汽多方块和稳健汽源，中后期靠§3枢纽阵列§r与§5蒸汽纠缠奇点§r把全厂连成大网，终局竖起四座§6临界工程§r巨构。野外奇点、§3繁荣远征§r、繁荣流体与核素工程全都不卡主线，什么时候想要再伸手。%n%nhttps://miaokatze.com/guide/gtsr
 betterquesting.quest.R1RTUgAAAAAAAAAAAAAAAQ.name=§6§l蒸汽重生§r · 蒸汽不止于起步
 betterquesting.quest.R1RTUgAAAAAAAAAAAAAAAQ.desc=欢迎来到§6蒸汽重生§r。在常规流程里，蒸汽往往刚进 LV 就被扔进角落；在这里，它会一路陪你从青铜多方块走到无限枢纽、奇点工程和终局巨构。%n%n手头已有富余蒸汽的话，不用推倒旧锅炉，直接顺着下面搭第一台加工多方块就行，等汽源真的吃紧再起新炉。%n%n§o顺手备一把机器终端——后面的枢纽调度、限流和跨维面板全用得上。§r
@@ -7421,7 +7421,7 @@ betterquesting.quest.R1RTUgAAAAAAAAAAAAAAaw.name=奇点约束质子源
 betterquesting.quest.R1RTUgAAAAAAAAAAAAAAaw.desc=中子源的搭档：EV 能源仓起步，全档吃§3高纯氢气§r，同样§2全机固定耗气、不随并行翻倍§r（临界奇点照样多开一档）。%n%n常与中子源打接力（例如可选三钛线）；中间短寿命核素会快速衰变，产出直接走管道接力，别进衰变设施。
 betterquesting.quest.R1RTUgAAAAAAAAAAAAAAbA.name=§6§l流态燃料反应堆§r
 betterquesting.quest.R1RTUgAAAAAAAAAAAAAAbA.desc=把核燃料热量直接烧成任意品位蒸汽（乏料回收见《核素工程》）。保持燃料、蒸馏水、冷媒和电力稳定，并留足乏料出口空间（首末刻均会检查）。%n%n两项设定定产出：§3热容§r定普通 / 过热 / 超临界，§3表压 ≥ 10 MPa§r 切对应§5致密汽§r。§c每次改设定都会把堆温归零重来§r，定死目标再开机。
-betterquesting.questline.R1RTUgAAAAAAAAAAAAAAAw.name=§3§lGTSR · 繁荣流体§r
+betterquesting.questline.R1RTUgAAAAAAAAAAAAAAAw.name=§6§lGTSR · 繁荣流体§r
 betterquesting.questline.R1RTUgAAAAAAAAAAAAAAAw.desc=§3繁荣遗迹§r的六种群系各有一条加工路线。想补充酸液、燃料或稀有气体，先看看对应的群系。下方的§6深渊执念§r则用得上探索时带回的废岩。%n%n图文指南  https://miaokatze.com/guide/gtsr
 betterquesting.quest.R1RTUgAAAAAAAAAAAAABLQ.name=繁荣遗迹的大气资源
 betterquesting.quest.R1RTUgAAAAAAAAAAAAABLQ.desc=繁荣遗迹的六种群系各有一种大气资源。把§3空气压缩机§r放在对应群系，就能从空气里收集原料。GT++ 的进气仓也能派上用场。%n%n缺酸就去锈蚀草原，缺油就去齿轮森林。想找稀有气体，先去§6枯竭河床§r看看。%n%n完成§3繁荣世界线工程§r后，基础、超级和大气层进气仓的产量限制会解除。
@@ -7523,7 +7523,7 @@ betterquesting.quest.R1RTUgAAAAAAAAAAAAABXw.name=放射性浓缩液分离
 betterquesting.quest.R1RTUgAAAAAAAAAAAAABXw.desc=将 §3放射性浓缩液§r 在大型化学反应釜（§6HV§r）中沉淀为 §3放射性混合滤饼§r，离心后可得到 §3天然铀滤饼§r、§3天然钍滤饼§r 与 §2氡气§r（注意接好流体输出仓）。%n%n天然钍滤饼经硝酸反应可回收 §2钍与铅§r。
 betterquesting.quest.R1RTUgAAAAAAAAAAAAABYA.name=酸浸铀与同位素提取
 betterquesting.quest.R1RTUgAAAAAAAAAAAAABYA.desc=在化学浸洗机（§6HV§r）中用 §3硝酸§r 浸洗 §3天然铀滤饼§r，得到 §3酸浸铀滤饼§r。%n%n酸浸铀滤饼经离心机（§6HV§r）处理，可产出 §2铀、铅§r，并有概率副产 §2U-235 与钚§r，可用于后续同位素核工业路线。
-betterquesting.questline.R1RTUgAAAAAAAAAAAAAAAg.name=§3§lGTSR · 核素工程§r
+betterquesting.questline.R1RTUgAAAAAAAAAAAAAAAg.name=§6§lGTSR · 核素工程§r
 betterquesting.questline.R1RTUgAAAAAAAAAAAAAAAg.desc=先挑一种想做的材料，沿着前置任务往回看。§3中子源和质子源§r可以接力加工同一批靶材，衰变仓库负责收集子体。想给轮机供汽，就从上方的§6流态燃料反应堆§r开始。%n%n图文指南  https://miaokatze.com/guide/gtsr
 betterquesting.quest.R1RTUgAAAAAAAAAAAAABkQ.name=奇点异化放射性物质衰变仓库
 betterquesting.quest.R1RTUgAAAAAAAAAAAAABkQ.desc=衰变仓库能连续处理放射性粉末和流体。§3同一种核素§r攒得越多，衰变越快。
@@ -8563,7 +8563,7 @@ gtsr.critical.deck.matchHelp=绿灯标出能和已选燃料搭配的流体。
 gtsr.critical.deck.paired=已搭配
 gtsr.critical.deck.partner=可与已选燃料搭配
 
-betterquesting.questline.R1RTUgAAAAAAAAAAAAAABA.name=§3§lGTSR · 繁荣遗迹§r
+betterquesting.questline.R1RTUgAAAAAAAAAAAAAABA.name=§6§lGTSR · 繁荣遗迹§r
 betterquesting.questline.R1RTUgAAAAAAAAAAAAAABA.desc=进门先把§3繁荣测绘罗盘§r放进快捷栏。想打首领，搜§6崩垣铸造战场§r。想抓工蜂，搜§6遗忘湖巨树王庭§r，记得带灵魂瓶。%n%n十座据点的储备箱各有一件信物，三位首领各掉一件。凑齐这十三件，再带上罗盘去§3虚构扩大工程§r。最后一件就在工程西厅。
 betterquesting.quest.R1RTUgAAAAAAAAAAAAAAcA.name=在家合成群系流体
 betterquesting.quest.R1RTUgAAAAAAAAAAAAAAcA.desc=拿§3机器终端§r把校准工程切到§6群系产液§r（会关传送门），勾选 1–6 种流体就能在家直接用电合出繁荣流体（§c不含深渊执念§r）。%n%n§c任一选中流体堵仓都会卡停整组§r。六种合跑最省总电；急缺某一种时只勾它一个，就能把富余电力全吃进 4×/4× 完美超频。
