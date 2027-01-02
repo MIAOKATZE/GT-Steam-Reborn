@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "If the LM12 falls short, the §3T20§r offers a larger caliber. It takes its own ammunition packs.",
+      "desc:8": "Fires 20mm packs at the same cadence in both modes (both can overheat). §3Standard§r punches armored single targets; §2Airburst§r trades punch for a 3-block proximity blast that shreds packs and flyers.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "The T20",
+      "name:8": "T20 Portable Autocannon",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

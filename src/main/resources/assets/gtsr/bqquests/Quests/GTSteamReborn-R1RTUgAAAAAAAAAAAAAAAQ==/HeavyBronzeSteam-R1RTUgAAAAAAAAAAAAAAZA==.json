@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "A §3bronze heavy steam turbine§r turns surplus regular steam into power for the workshop. Recovered distilled water can return to the boiler.\n\nThe turbine needs outlets for both power and water.",
+      "desc:8": "Turns spare ordinary steam into EU and returns distilled water. Past 100%, efficiency climbs toward 125% (320 EU/t bronze) only under §lunbroken full flow§r—§cstarved steam, full returns, or an undersized dynamo snaps it right back to 100%§r. Size dynamos for peak output.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Power from Surplus Steam",
+      "name:8": "Heavy Steam Turbine",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

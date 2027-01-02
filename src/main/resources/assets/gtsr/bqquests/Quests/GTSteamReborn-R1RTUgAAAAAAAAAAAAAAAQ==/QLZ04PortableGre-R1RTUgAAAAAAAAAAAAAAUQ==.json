@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "The §3QLZ04§r is the next upgrade after the T20. It requires a different ammunition pack.",
+      "desc:8": "Fires §635mm packs§r across a 6-round Quick Magazine, 8-round Drum, and shrapnel Canister.\n\nSwitching modes refunds unfired rounds to your inventory—§cif your bag is full, the switch cancels§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "QLZ04",
+      "name:8": "QLZ04 Grenade Launcher",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

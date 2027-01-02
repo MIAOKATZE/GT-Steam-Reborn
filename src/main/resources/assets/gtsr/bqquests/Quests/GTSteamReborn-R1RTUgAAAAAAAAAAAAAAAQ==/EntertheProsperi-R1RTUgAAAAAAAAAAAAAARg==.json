@@ -1,19 +1,10 @@
 {
-  "preRequisites:9": {
-    "0:10": {
-      "questIDHigh:4": 5139824686389002240,
-      "questIDLow:4": 68
-    },
-    "1:10": {
-      "questIDHigh:4": 5139824686389002240,
-      "questIDLow:4": 69
-    }
-  },
+  "preRequisites:9": {"0:10": {"questIDHigh:4": 5139824686389002240, "questIDLow:4": 69}},
   "properties:10": {
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Portal open and home marked—step into the Prosperity Ruins! Keep the §3journal and compass§r you get on arrival, and pack an Air Compressor, steam, and empty cells to harvest unique fluids across all six biomes.\n\nTo head home, hold your marked beacon and keep §6Shift + right-click§r held for §53 seconds§r—just keep §5320,000 EU§r in reserve.",
+      "desc:8": "First arrival grants the history book and a §3Prosperity Survey Compass§r (right-click to pick a target—it points to §cruin entrances, not biomes§r).\n\nPack an Air Compressor for biome gases: §lgas type reads strictly from the controller's exact X, Z column§r, so check your first bucket along riverbanks.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -24,7 +15,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Enter Prosperity & Sample Biomes",
+      "name:8": "§3§lLanding in Prosperity§r",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

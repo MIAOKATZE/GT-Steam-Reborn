@@ -9,18 +9,13 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Lava keeps the geothermal boiler hot. For continuous operation, §3distilled water§r saves you repeated descaling.\n\nA steel boiler fitted with a geothermal superheating chip can produce superheated steam.",
+      "desc:8": "From §6steel§r up, slotting this chip into a Geothermal Boiler outputs §2Superheated Steam directly§r (no effect on bronze).\n\nFor the same water, that's §24x§r the Superheated Steam you'd get from 4:1 compressing ordinary steam. Disconnect ordinary-steam pipes first—the boiler stops making ordinary steam completely.",
       "globalShare:1": 0,
-      "icon:10": {
-        "Count:3": 1,
-        "Damage:2": 14817,
-        "OreDict:8": "",
-        "id:8": "gregtech:gt.blockmachines"
-      },
+      "icon:10": {"Count:3": 1, "Damage:2": 0, "OreDict:8": "", "id:8": "gtsr:GeothermalOverheatChip"},
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Water for the Geothermal Boiler",
+      "name:8": "Geothermal Overheat Chip",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

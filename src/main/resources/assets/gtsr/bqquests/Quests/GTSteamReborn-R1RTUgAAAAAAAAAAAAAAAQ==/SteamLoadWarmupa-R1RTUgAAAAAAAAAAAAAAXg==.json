@@ -13,7 +13,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Fit a §3Critical Output Hatch (ME)§r to return distilled water to the boiler.\n\nThe pulse core compares heat across successive batches. §6Increase the steam feed gradually§r to raise efficiency. A sudden drop in heat reduces it.",
+      "desc:8": "Efficiency starts at 100% and caps at §62,000%§r, yet §crunning steady won't raise it§r.\n\nEach batch must beat §2110%§r of the previous batch's heat to gain +10 pp; 90%–110% holds flat, while below 90% or idling drops it. Note 1,000 L Supercritical and 1 L Dense Supercritical hold identical heat.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -24,7 +24,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Feeding the Pulse Core",
+      "name:8": "Pulse Efficiency Thresholds",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

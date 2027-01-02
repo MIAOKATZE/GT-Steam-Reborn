@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Add storage units to expand a hub, or fit a §3singularity upgrade chip§r if space is tight.\n\n§cOverflow input destroys excess fluid.§r For valuable products, let upstream machines stop when the hub fills up.",
+      "desc:8": "Matching storage units stack capacity; a §5Hub Upgrade Chip§r multiplies it §65x§r (or §620x§r with a Reinforced Chip on tungstensteel), and screwdriver right-click toggles overflow input.\n\n§cNever pull a chip from a loaded hub§r—shrinking capacity while formed deletes excess stock on the spot, even with overflow off.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Hub Capacity and Overflow",
+      "name:8": "Hub Capacity & Chip Warning",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

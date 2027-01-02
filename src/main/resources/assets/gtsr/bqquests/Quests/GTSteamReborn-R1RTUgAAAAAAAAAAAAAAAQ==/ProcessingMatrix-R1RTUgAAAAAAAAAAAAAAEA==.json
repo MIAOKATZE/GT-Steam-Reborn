@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Once your first bronze multiblock is built, §6run a single test batch§r before firing up the whole line. If an air compressor feeds a centrifuge, both machines need steam at the same time.\n\nDiagnose shortages in seconds: an empty §3inlet tank§r with a full boiler means widen that branch pipe; both dropping together means add steam capacity or §6stagger your runs§r.",
+      "desc:8": "Pick whichever of the three controllers you need most—holding any one clears this quest.\n\nOnce multiple machines share one steam trunk, full boilers paired with starving machines usually point to a narrow branch pipe or small local steam hatch.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 1,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Run Your First Bronze Batch",
+      "name:8": "Your First Processing Multiblock",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

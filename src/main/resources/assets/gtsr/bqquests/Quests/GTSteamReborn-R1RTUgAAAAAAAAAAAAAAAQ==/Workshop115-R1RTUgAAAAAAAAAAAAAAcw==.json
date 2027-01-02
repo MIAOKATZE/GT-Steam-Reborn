@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Use an §3Enchanting Table§r or apply a book on an §3anvil§r. All five weapons take Looting.\n\nThe LM12, T20 and QLZ04 can take §3Ammunition Conservation§r and one of §6Armor Piercing, Incendiary or Hollow Point§r.\n\nThe 1017 and 1225 share Diffusion, Duration and Tearing. Only the 1017 takes Quenching and Destruction. §cWith Destruction, the singularity pulls in blocks outside Prosperity!§r",
+      "desc:8": "All five weapons take Looting. LM12/T20/QLZ04 take §6Ammunition Conservation§r plus one mutually exclusive warhead enchant (§6Armor Piercing / Incendiary / Hollow Point§r); 1017 and 1225 share Diffusion, Duration, and Tearing, with Destruction/Quenching exclusive to 1017.\n\n§cA Destruction-enchanted 1017 rips up blocks outside Prosperity§r—holster it in your base.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Enchanting Your Gun",
+      "name:8": "Firearm Enchants & Base Safety",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

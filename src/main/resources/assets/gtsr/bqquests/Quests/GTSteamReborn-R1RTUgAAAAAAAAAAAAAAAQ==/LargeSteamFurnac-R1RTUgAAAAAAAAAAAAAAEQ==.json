@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Dust and stone piling up? The Large Steam Furnace §3smelts in batches§r. A steel structure lets you process more material at once.",
+      "desc:8": "Runs standard smelting recipes in big batches, scaling from Bronze up to Tungstensteel—stepping up to Steel doubles batch size and halves cycle time too.\n\n§oParallels batch one recipe at a time, not 24 mixed ores in one furnace.§r",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

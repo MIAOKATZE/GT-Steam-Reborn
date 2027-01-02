@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "The 107 Controller uses §3ordinary or critical steam singularities§r as ammunition. Leave enough for your factory before heading out.\n\n§cDropped singularities explode.§r",
+      "desc:8": "Fires §5Ordinary or Critical Singularities§r straight from your bag (debited on firing—§cguard your factory stock§r).\n\n§3Standard§r launches a crowd-pulling singularity; §6Unstable§r charges for impact or mid-flight remote detonation (works with Ordinary Singularities too).",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "107 Controller",
+      "name:8": "§5Project 1017§r · Singularity Controller",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

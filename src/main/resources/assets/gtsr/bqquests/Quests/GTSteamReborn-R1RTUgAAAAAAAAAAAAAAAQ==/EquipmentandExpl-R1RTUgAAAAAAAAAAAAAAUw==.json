@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "With your workshop scaled up, it's time to venture into the §3Prosperity Ruins§r for exotic biome fluids and late-game resources.\n\nBefore leaving, charge a §3Spacetime Anchor Beacon§r with at least §5320,000 EU§r and §6Alt + right-click§r at home to save your return point; pick either an altar wand or the Calibrator to open the gate; and optionally gear up from LV to EV Assemblers.",
+      "desc:8": "Nothing here §2blocks critical megastructures§r—head out whenever you want the six biome fluids, ruin loot, or portable firepower.\n\nBiome fluids can eventually be made at home from EU, while §3ruins§r and §5Abyssal Obsession§r still take a field trip (pack a vanilla water bucket!).",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 1,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§3§lPrepare for Prosperity Ruins§r",
+      "name:8": "§5§lProsperity Expedition§r",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

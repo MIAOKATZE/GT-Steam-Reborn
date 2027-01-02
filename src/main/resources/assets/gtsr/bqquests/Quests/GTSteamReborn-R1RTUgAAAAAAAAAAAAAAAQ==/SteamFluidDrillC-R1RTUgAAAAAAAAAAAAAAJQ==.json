@@ -9,18 +9,13 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Build your §3Steam Fluid Drill§r with a regular or pressure steam hatch and pipe its output to a §3buffer tank§r. Let it run for several cycles so efficiency ramps up.\n\nWant §2faster output§r? Switch to §3superheated steam§r from steel tier, and dense superheated steam from stainless steel.",
+      "desc:8": "The §3Pressure Steam Hatch§r takes ordinary and Superheated Steam; the §3High-Pressure Steam Hatch§r unlocks all six grades.\n\nOn the §3Steam Fluid Drill§r, only §6Superheated and Dense Superheated§r give the 4x cycle speedup—other valid grades keep the standard cycle (dense just shrinks pipe volume).",
       "globalShare:1": 0,
-      "icon:10": {
-        "Count:3": 1,
-        "Damage:2": 14810,
-        "OreDict:8": "",
-        "id:8": "gregtech:gt.blockmachines"
-      },
+      "icon:10": {"Count:3": 1, "Damage:2": 14977, "OreDict:8": "", "id:8": "gregtech:gt.blockmachines"},
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Build & Speed the Drill",
+      "name:8": "High-Pressure Hatch & Drill Speed",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,
@@ -59,24 +54,5 @@
       }
     }
   },
-  "tasks:9": {
-    "0:10": {
-      "autoConsume:1": 0,
-      "consume:1": 0,
-      "groupDetect:1": 0,
-      "ignoreNBT:1": 1,
-      "index:3": 1,
-      "partialMatch:1": 1,
-      "requireOnlyOneItem:1": 0,
-      "requiredItems:9": {
-        "0:10": {
-          "Count:3": 1,
-          "Damage:2": 14952,
-          "OreDict:8": "",
-          "id:8": "gregtech:gt.blockmachines"
-        }
-      },
-      "taskID:8": "bq_standard:retrieval"
-    }
-  }
+  "tasks:9": {"0:10": {"autoConsume:1": 0, "consume:1": 0, "groupDetect:1": 0, "ignoreNBT:1": 1, "index:3": 2, "partialMatch:1": 1, "requireOnlyOneItem:1": 0, "requiredItems:9": {"0:10": {"Count:3": 1, "Damage:2": 14977, "OreDict:8": "", "id:8": "gregtech:gt.blockmachines"}}, "taskID:8": "bq_standard:retrieval"}}
 }

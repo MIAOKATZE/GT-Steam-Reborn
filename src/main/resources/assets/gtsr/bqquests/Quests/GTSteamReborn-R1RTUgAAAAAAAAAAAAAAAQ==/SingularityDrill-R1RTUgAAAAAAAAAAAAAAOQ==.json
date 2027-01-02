@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Spare singularities let you pull remote oil and ore without piping steam across the map: feed superheated steam to a §3Singularity Drilling Hub§r and §6bind§r either node type—§3Drilling Nodes§r for underground fluids or §3Miner Nodes§r for ore.\n\nStock mining pipes at each work site (and prospect mining chunks first); collect everything back at the hub's §6matching outlets§r.",
+      "desc:8": "One hub runs on §6Superheated Steam§r to drive both remote §3Drilling Nodes§r (oilfields) and §3Miner Nodes§r (ores), pulling every drop and ore back to the hub's outputs.\n\nBecause the hub carries a flat 8,000 L/s base overhead, sharing one hub across multiple nodes saves far more steam than splitting them.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Choose Drilling or Mining Nodes",
+      "name:8": "Singularity Drilling Hub",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

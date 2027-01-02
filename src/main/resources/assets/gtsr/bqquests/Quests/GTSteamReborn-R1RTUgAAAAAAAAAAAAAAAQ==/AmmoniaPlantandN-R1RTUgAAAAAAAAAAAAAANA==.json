@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Fertilizer and chemical production both need ammonia. The §3Steam Ammonia Plant§r takes nitrogen from air separation and refinery gas.\n\n§6Before starting§r, supply a nickel catalyst. Warm-up and temperature maintenance both need steam and refinery gas.\n§6During production§r, provide outlets for superheated steam as well as ammonia and solids.",
+      "desc:8": "Runs even without a catalyst and scales sharply from §5Nickel-Based§r up to Quantum catalysts. The real catch is thermal overhead:\n\nWarming up from cold takes ~17 minutes, and hot idling still burns §c12,000 L/s ordinary steam + 200 L/s Refinery Gas§r (the main recipe also drinks Refinery Gas, so don't undersize that pipe).\n\nThe bonus: all thermal steam exits §21:1 as Superheated Steam§r through a Pressure Steam Output Hatch—just remember output drops sharply whenever the plant idles.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Steam Ammonia Plant",
+      "name:8": "§3§lAmmonia Plant§r",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Have spare liquid or gaseous fuel from the refinery? The ThermoChemical Dense Steam Generator uses it to heat distilled water. Fit a §3dense steam chip§r for direct dense steam output.",
+      "desc:8": "Got fuel to spare? Slot a §5Dense Steam Chip§r to burn gas and/or oil with Air and distilled water straight into §6Dense Ordinary or Dense Superheated Steam§r (sneak screwdriver swaps grade; no Dense Supercritical).\n\nKeep flow at or below §6500 L/t per fuel family§r—pushing higher burns extra fuel for zero extra steam.\n\n§4§lRunning dry on distilled water above 100% heat explodes the machine§r—keep water rock-solid.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Dense Steam from Fuel",
+      "name:8": "§cThermoChemical Dense Steam§r",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

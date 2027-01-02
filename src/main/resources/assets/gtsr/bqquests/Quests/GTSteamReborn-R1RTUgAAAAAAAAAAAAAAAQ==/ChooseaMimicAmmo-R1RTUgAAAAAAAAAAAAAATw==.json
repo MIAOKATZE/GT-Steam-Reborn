@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "A §3mimetic ammunition pack§r refills when all your portable weapons have been idle for a while. Keep it even when empty.",
+      "desc:8": "Crafted with §5Abyssal Obsession§r so you stop hauling disposable packs: never vanishes when empty and auto-recharges after §35 seconds of total ceasefire§r.\n\nFiring §cany other portable gun§r resets the timer, and recovery refills the pack rather than QLZ04's magazine.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Mimetic Ammunition Packs",
+      "name:8": "Mimic Ammunition Packs",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

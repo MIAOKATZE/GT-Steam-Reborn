@@ -76,7 +76,7 @@ class ReviewedPackTests(unittest.TestCase):
                 self.assertTrue(tasks, seq)
                 for task in tasks.values():
                     kind = task["taskID:8"]
-                    self.assertEqual(seq in guides, kind == "bq_standard:checkbox", seq)
+                    self.assertEqual(seq in guides or seq == 69, kind == "bq_standard:checkbox", seq)
                     self.assertNotEqual("bq_standard:fluid", kind, seq)
                     self.assertNotIn("requiredFluids:9", task, seq)
                     if kind == "bq_standard:retrieval":
@@ -148,6 +148,14 @@ class ReviewedPackTests(unittest.TestCase):
 
     def test_reviewed_edges(self):
         self.assertEqual((set(range(1, 109)) - {66, 105}) | {112, 113, 114, 115}, self.chapters[1])
+        gate = self.quest(22)
+        self.assertEqual("OR", gate["properties:10"]["betterquesting:10"]["questLogic:8"])
+        self.assertEqual({14, 15, 21}, {p["questIDLow:4"] for p in gate["preRequisites:9"].values()})
+        for seq, parent in ((61, 40), (50, 61)):
+            self.assertEqual([(adapter.LINE_HIGH, parent)], [
+                (p["questIDHigh:4"], p["questIDLow:4"]) for p in self.quest(seq)["preRequisites:9"].values()
+            ])
+        self.assertEqual(("gregtech:gt.blockmachines", 14977, 1), self.single_target(37))
         for seq in (42, 102):
             self.assertEqual(("gtsr:HubTerminal", 0, 1), self.single_target(seq))
         self.assertEqual(("gregtech:gt.blockmachines", 14917, 1), self.single_target(112))
@@ -197,7 +205,7 @@ class ReviewedPackTests(unittest.TestCase):
         self.assertEqual([("gregtech:gt.blockmachines", 14917), ("gtsr:SpacetimeAnchorBeacon", 0)],
                          [(s["id:8"], s["Damage:2"]) for t in routes for s in t["requiredItems:9"].values()])
         critical = self.quest(85)
-        self.assertEqual([64, 83], [p["questIDLow:4"] for p in critical["preRequisites:9"].values()])
+        self.assertEqual([64], [p["questIDLow:4"] for p in critical["preRequisites:9"].values()])
         self.assertNotIn("UHV", critical["properties:10"]["betterquesting:10"]["name:8"])
         bronze = self.quest(100)
         bronze_task = bronze["tasks:9"]["0:10"]
@@ -224,7 +232,8 @@ class ReviewedPackTests(unittest.TestCase):
     def test_replaced_retrievals_do_not_reuse_saved_progress_slots(self):
         # BetterQuesting restores partial progress by task type and index, not by target stack.
         for seq in (21, 27, 29, 37, 45, 46, 51, 58, 59, 62, 64, 65):
-            expected = [("bq_standard:retrieval", 1)]
+            # Quest 37 previously used slots 0 and 1 for different machines.
+            expected = [("bq_standard:retrieval", 2 if seq == 37 else 1)]
             if seq == 58:
                 expected.append(("bq_standard:retrieval", 2))
             tasks = self.quest(seq)["tasks:9"]

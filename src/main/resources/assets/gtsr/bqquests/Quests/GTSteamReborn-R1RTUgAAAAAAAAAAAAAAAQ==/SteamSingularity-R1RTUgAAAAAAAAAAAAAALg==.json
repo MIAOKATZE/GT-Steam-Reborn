@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Right-click the entangler with a §3Machine Terminal§r and lower the §6intake cap§r, then click Apply Limits to leave steam for other machines.\n\nIt draws §3dense steam§r first. Changing density clears stored heat. Use one supply for consistent output. At full heat with no output, check the item bus for free space.",
+      "desc:8": "Right-click with the §3Machine Terminal§r to cap each hatch/fluid in mB/s (§60§r blocks a fluid—great for keeping dense steam out of a non-dense run) and click §6Apply§r; caps apply per hatch.\n\nTuning fluids §cdrain even while waiting for steam§r: §3Blazing Pyrotheum§r lifts Overlimit (above 200% adds Instability), while §3Gelid Cryotheum§r lowers Instability only—§covercooling past zero forces a shutdown§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Regulate the Entangler",
+      "name:8": "Entangler Caps & Tuning Fluids",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

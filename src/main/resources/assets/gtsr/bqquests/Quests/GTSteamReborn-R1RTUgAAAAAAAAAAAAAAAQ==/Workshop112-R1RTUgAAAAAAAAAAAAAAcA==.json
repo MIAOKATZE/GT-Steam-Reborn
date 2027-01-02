@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Right-click the Spacetime Singularity Calibration Engineering controller with a §3Machine Terminal§r. Choose §6Biome fluids§r, select the fluids and click Apply. All six can be produced at home without a starter sample.\n\nEach starts at §550,000 L/s§r. The first costs 32,768 EU/t and each extra costs 16,384 EU/t. Each overclock quadruples both power and output.\n\n§cOne blocked output stops them all.§r You still need a bucket to collect Abyssal Obsession.",
+      "desc:8": "Switch Calibration Engineering to §6Biome fluids§r via the §3Machine Terminal§r (closes the portal) and tick 1–6 Prosperity fluids to synthesize from EU at home (§cAbyssal Obsession excluded§r).\n\n§cOne backed-up output halts all selected fluids.§r Running all 6 saves total power; ticking just 1 lets you pour spare EU into 4x/4x perfect overclocks.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Biome Fluids at Home",
+      "name:8": "Home Biome Fluid Synthesis",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

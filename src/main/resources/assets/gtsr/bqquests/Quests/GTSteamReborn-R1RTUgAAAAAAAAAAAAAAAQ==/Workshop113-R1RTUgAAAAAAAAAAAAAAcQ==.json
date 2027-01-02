@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Use four Critical Steam Entangled Singularities in a §3LuV Assembler§r to build the 1225. It can project a containment field or fire a §6continuous beam§r.\n\nCraft some §3Nuclear Containment Cells§r and keep them in your inventory. The gun draws ammo directly from there, so you never need to reload.",
+      "desc:8": "Draws §5Nuclear Containment Cells§r straight from inventory. §3Containment Field§r locks down a wide area; §6Continuous Beam§r opens a 6-second sweeping window—§creleasing fire won't pause the timer§r, and Duration only extends the field.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Project 1225 · Nuclear Containment Device",
+      "name:8": "§5Project 1225§r · Nuclear Containment",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

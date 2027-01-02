@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "With your bucket ready, lock down your first steady steam supply based on what you have on hand:\n§6§l1. Steady lava§r: Build a §3geothermal boiler§r and turn heat into continuous steam.\n§6§l2. Open sky§r: Lay out a §3solar array§r and buffer daytime steam for nights and rain.\n§6§l3. Spare steam§r: Send extra regular steam to a bronze turbine for power, or split a line to a §3Gear Steam Compressor§r for superheated steam—just leave enough for existing machines first.\n\n§oExplore the boiler branches above, or head right to kick off bronze processing.§r",
+      "desc:8": "If your old boilers still keep up, head straight to processing. When you want a dedicated source, pick what fits your base:\n\n· §3Large Geothermal Steam Boiler§r: burns lava for steady round-the-clock steam.\n· §3Large Solar Overpressure Array§r: skips lava, living by open sky and clear daytime.\n\nBoth unlock direct Superheated Steam later. The §3Gear Steam Compressor§r alongside them is just a small side toy that upgrades existing ordinary steam—it can't power a cold start.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 1,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Pick Your First Steam Source",
+      "name:8": "§6Choosing a Steam Source§r",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

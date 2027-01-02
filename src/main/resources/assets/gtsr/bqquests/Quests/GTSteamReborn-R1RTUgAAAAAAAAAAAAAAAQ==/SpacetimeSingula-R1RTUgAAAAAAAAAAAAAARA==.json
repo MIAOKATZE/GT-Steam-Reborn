@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Take a §3Spacetime Anchor Beacon§r with a return point set. You have two ways into the ruins.\n\n§6For a first visit§r, follow the beacon to an Overworld altar and activate the core with a wand charged with primal vis.\n§6For regular trips§r, build the Spacetime Singularity Calibration Engineering multiblock. Keep it powered and enter once the core lights up.",
+      "desc:8": "Pick whichever entry suits your base:\n· §3Spacetime Singularity Altar (Overworld worldgen)§r: follow your beacon needle and pay a one-time Thaumcraft wand cost (50 vis per primal).\n· §3Spacetime Singularity Calibration Engineering (at home)§r: needs LuV+ hatches and steady EU while the portal stays open.\n\n§cDismount before warping§r, and mark home on your beacon before stepping through.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Reaching the Ruins of Prosperity",
+      "name:8": "§5§lTwo Doors to Prosperity§r",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

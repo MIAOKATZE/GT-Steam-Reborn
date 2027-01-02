@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Want to turn spare steam straight into massive wireless power? Feed the §3Supercritical Steam Pulse Power Core§r and leave a distilled water outlet.\n\nAll six steam grades mix freely: every §520 seconds§r it drains every usable grade on offer and credits your §2team wireless grid§r. Test with a small tank before hooking up your main line.",
+      "desc:8": "Grabs §call visible steam§r across all six grades at batch start (mixable), runs 20 s, returns distilled water, and credits wireless EU at the end of the cycle—a single 18B L Dense Supercritical batch nets §245T EU§r at 100% efficiency.\n\nBecause EU lands §cin a lump sum at batch end§r, keep grid reserve on hand for heavy live spikes.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Pulse Core Wireless EU",
+      "name:8": "§6§lSteam Pulse Power Core§r",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

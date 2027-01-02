@@ -1,27 +1,10 @@
 {
-  "preRequisites:9": {
-    "0:10": {
-      "questIDHigh:4": 5139824686389002240,
-      "questIDLow:4": 41
-    },
-    "1:10": {
-      "questIDHigh:4": 5139824686389002240,
-      "questIDLow:4": 42
-    },
-    "2:10": {
-      "questIDHigh:4": 5139824686389002240,
-      "questIDLow:4": 43
-    },
-    "3:10": {
-      "questIDHigh:4": 5139824686389002240,
-      "questIDLow:4": 54
-    }
-  },
+  "preRequisites:9": {"0:10": {"questIDHigh:4": 5139824686389002240, "questIDLow:4": 42}, "1:10": {"questIDHigh:4": 5139824686389002240, "questIDLow:4": 43}, "2:10": {"questIDHigh:4": 5139824686389002240, "questIDLow:4": 54}},
   "properties:10": {
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "With hub, terminal, and caches ready, bring your first wireless fluid link live:\nFit the §3Hub Singularity Upgrade Chip§r, bind a consumer cache, and feed a small test tank into the hub. §6Right-click§r the hub with your Machine Terminal, select the node, switch to §6Input mode: Hub -> Node§r, and enable front auto output.\n\n§oConsumer still dry? Check in the terminal whether the node is online and holding fluid.§r",
+      "desc:8": "Remote branch stalled? Check in order:\n· §3Hub full, Node empty§r: controller chip, flow direction, fluid match, or terminal rate cap.\n· §3Node full, Machine empty§r: front facing or §6Auto output§r.\n· §3Stuttering§r: node transfer cap sits below demand—step up a tier or add another.\n\nKeep both ends chunkloaded across dimensions.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -32,7 +15,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Test Your First Hub Link",
+      "name:8": "Troubleshooting Hubs",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

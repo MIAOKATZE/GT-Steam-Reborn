@@ -4,18 +4,13 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Tired of slow single-block bronze machines? §3GT Steam Reborn§r turns steam into a full multiblock industrial line—from bronze starters and superheated upgrades to singularities and endgame critical plants.\n\nKeep your opening simple: grab a bucket to learn the workshop basics, pick one reliable steam source, and fire up your first §3Large Steam Furnace§r. Spare steam can go straight into power or superheating.",
+      "desc:8": "Welcome to §6GT Steam Reborn§r. Usually steam gets retired the minute LV cables show up; here it stays with you from bronze multiblocks through wireless hubs, singularities, and endgame megastructures.\n\nAlready have spare boiler steam? Keep it running and jump straight into your first processing multiblock—upgrade steam generation only when supply actually dips.\n\n§oKeep a Machine Terminal handy—hubs, flow caps, and remote consoles run through it later.§r",
       "globalShare:1": 0,
-      "icon:10": {
-        "Count:3": 1,
-        "Damage:2": 14864,
-        "OreDict:8": "",
-        "id:8": "gregtech:gt.blockmachines"
-      },
+      "icon:10": {"Count:3": 1, "Damage:2": 14814, "OreDict:8": "", "id:8": "gregtech:gt.blockmachines"},
       "isMain:1": 1,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§6§lEnter Steam Industry§r",
+      "name:8": "§6§lSteam Reborn§r · Steam for the Long Haul",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Never step into Prosperity without a ticket home: stand somewhere safe in your base, hold your §3Spacetime Anchor Beacon§r, and §6Alt + right-click§r to save the return point (marking again §coverwrites the old spot§r).\n\nCharge it at HV (1.6M EU max); each trip home spends §5320,000 EU§r. §oFollowing the Overworld altar pointer uses no power.§r",
+      "desc:8": "Stand somewhere safe at home and press §6Alt + right-click§r before leaving—§cdon't charge it and forget to mark home§r, or accidentally overwrite it in Prosperity.\n\nTakes HV charge (5 returns full). Hold §6Sneak + right-click for 3 seconds§r to warp home; cooldown is per player.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Mark Your Return Point First",
+      "name:8": "Spacetime Anchor Beacon",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,
@@ -59,24 +59,5 @@
       }
     }
   },
-  "tasks:9": {
-    "0:10": {
-      "autoConsume:1": 0,
-      "consume:1": 0,
-      "groupDetect:1": 0,
-      "ignoreNBT:1": 1,
-      "index:3": 0,
-      "partialMatch:1": 1,
-      "requireOnlyOneItem:1": 0,
-      "requiredItems:9": {
-        "0:10": {
-          "Count:3": 1,
-          "Damage:2": 0,
-          "OreDict:8": "",
-          "id:8": "gtsr:SpacetimeAnchorBeacon"
-        }
-      },
-      "taskID:8": "bq_standard:retrieval"
-    }
-  }
+  "tasks:9": {"0:10": {"index:3": 0, "taskID:8": "bq_standard:checkbox"}}
 }

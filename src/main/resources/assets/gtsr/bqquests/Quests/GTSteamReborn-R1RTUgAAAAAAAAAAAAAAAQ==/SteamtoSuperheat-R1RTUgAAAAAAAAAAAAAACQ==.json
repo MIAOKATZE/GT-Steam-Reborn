@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Have more regular steam than you can use? The §3Mechanical Steam Compressor§r converts the surplus into superheated steam and recovers distilled water.",
+      "desc:8": "A small self-driven toy that squeezes spare ordinary steam into Superheated Steam at §64:1§r plus a trickle of distilled water, zero EU required.\n\nFun to tinker with on surplus steam; for serious Superheated supply, chipped geothermals or Silver solar arrays scale much better.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Superheated Steam from Surplus Steam",
+      "name:8": "Gear Steam Compressor",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

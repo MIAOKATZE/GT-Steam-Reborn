@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Want a bucket of §3Abyssal Obsession§r? Bring an ordinary water bucket into Prosperity and pour it somewhere you can place blocks—the water transforms on contact.\n\n§6Right-click the source block§r with your empty bucket to bring it home.",
+      "desc:8": "Easiest fluid in the mod: pour a §6vanilla Water Bucket§r anywhere in Prosperity—it instantly turns into an §5Abyssal Obsession source§r. Scoop that source block right back up (vanilla bucket interaction only).",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Scoop Abyssal Obsession",
+      "name:8": "One Bucket for Abyssal Obsession",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

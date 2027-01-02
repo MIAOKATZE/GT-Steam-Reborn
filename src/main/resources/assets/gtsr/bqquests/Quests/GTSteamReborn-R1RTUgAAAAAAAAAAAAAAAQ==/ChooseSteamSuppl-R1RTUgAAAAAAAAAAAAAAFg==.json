@@ -17,19 +17,14 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "With your steam sources online, §6run your regular machines together§r for two full batches and watch whether their buffers recover. If tanks keep falling, expand geothermal on steady lava or bank more daytime solar steam for night shifts.\n\nShort on §3superheated steam§r alone? §6Branch a line§r from spare regular steam into a compressor, then run another cycle to confirm both tanks refill.",
+      "desc:8": "Before hanging more machines off one boiler, check steady supply against full-load demand—§cno tank size can cure a steady deficit§r.\n\nAlways check levels with everything running flat out and returns open; tanks refilling while machines sit idle hide real shortages.",
       "globalShare:1": 0,
-      "icon:10": {
-        "Count:3": 1,
-        "Damage:2": 14864,
-        "OreDict:8": "",
-        "id:8": "gregtech:gt.blockmachines"
-      },
+      "icon:10": {"Count:3": 1, "Damage:2": 0, "OreDict:8": "", "id:8": "gtsr:Ruins_pressure_gauge"},
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Balance Your Workshop Steam",
-      "questLogic:8": "AND",
+      "name:8": "§3§lKeep Steam in the Black§r",
+      "questLogic:8": "OR",
       "repeatTime:3": -1,
       "simultaneous:1": 0,
       "snd_complete:8": "random.levelup",

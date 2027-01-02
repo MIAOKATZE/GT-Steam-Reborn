@@ -1,15 +1,10 @@
 {
-  "preRequisites:9": {
-    "0:10": {
-      "questIDHigh:4": 5139824686389002240,
-      "questIDLow:4": 47
-    }
-  },
+  "preRequisites:9": {"0:10": {"questIDHigh:4": 5139824686389002240, "questIDLow:4": 33}},
   "properties:10": {
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Pipes struggling to keep up? Use a §3Dense State Steam Manipulator§r to compress steam at the source and decompress it at the workshop. Critical singularities avoid the losses of regular ones.\n\n§cSwitching modes clears buffered steam and remaining singularity time.§r",
+      "desc:8": "Converts steam to and from its Dense twin at §61,000:1§r when pipes choke (screwdriver flips compress/decompress and §cwipes internal pending output and singularity timer§r).\n\nSingularities tick §ceven while idle§r: §5Ordinary§r keeps 80% per end (§c36% round-trip loss§r), while §5Critical§r runs lossless. Skip ordinary-singularity compression while steam is tight—and with only one Critical to spare, put it on the §2decompressor§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +15,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Moving Dense Steam",
+      "name:8": "Dense State Steam Manipulator",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

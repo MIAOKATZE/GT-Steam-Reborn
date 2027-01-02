@@ -9,18 +9,13 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "After construction, look for the §3Critical Structure Supply Hatches§r at the back. Place working hatches directly above them and leave the supply hatches in place.\n\nUnused positions can stay open. Older builds retain their original layout.",
+      "desc:8": "Once built, move production to the §690 working slots§r across three rear tiers (completely separate from the Loom's construction ring).\n\nPlace GT hatches §6directly on top of§r each §3Critical Structure Supply Hatch§r—§cnever break the Supply Hatch itself§r. Critical hosts need no maintenance hatch, and power cores credit wireless EU with no dynamos.",
       "globalShare:1": 0,
-      "icon:10": {
-        "Count:3": 1,
-        "Damage:2": 14905,
-        "OreDict:8": "",
-        "id:8": "gregtech:gt.blockmachines"
-      },
+      "icon:10": {"Count:3": 1, "Damage:2": 0, "OreDict:8": "", "id:8": "gtsr:critical_v2_gt_hatch"},
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Working Hatches for Critical Machines",
+      "name:8": "Host Rear Working Bays",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

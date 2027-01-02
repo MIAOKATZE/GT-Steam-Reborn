@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Ignition consumes energy and helium-3. A hot star continues to draw both even when fusion is paused.\n\n§cSwitching off the main power does not extinguish the star.§r Use §3Extinguish§r in the terminal for a long shutdown. Restarting requires ignition.\n\nYou can recover helium plasma during ignition and upkeep.",
+      "desc:8": "Fresh ignition costs §610T EU + 50M L Helium-3§r and vents 25M L Helium Plasma (have plasma clearance ready).\n\nOnce lit, hot maintenance drains §61M EU/t + 100 L/t Helium-3§r—§cturning main power off or pausing fusion still pays it§r; only confirming §6Extinguish§r stops the bill (requiring re-ignition later).\n\nThe break-even is wild: EU maintenance takes nearly §6139 hours§r to match a restart, while Helium-3 crosses the line in under §c7 hours§r. §lHold if EU is tight; extinguish if Helium-3 is scarce.§r",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Igniting and Shutting Down the Star",
+      "name:8": "Ignition & the 8-Hour Call",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

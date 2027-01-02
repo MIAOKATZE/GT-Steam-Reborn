@@ -9,18 +9,13 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Don't expose your entire ME fluid stock to a critical plant—in each §3Critical Stocking Input Hatch (ME)§r, §6set the fluid and cap per slot§r to just one batch's worth.\n\nWhen two hatches share a fluid on one network, the plant takes the higher limit, so enter the full batch cap in a single hatch rather than splitting it. Leave room for products and condensate; §3Critical Output Hatches (ME)§r buffer while ME is offline and flush on reconnect.",
+      "desc:8": "Critical hosts size batches from §3visible stock§r, so cap filter slots on your §3Critical Stocking Input Hatch (ME)§r first (§60§r disables) to avoid draining your whole ME.\n\nEasy trap: multiple slots for the same fluid on one ME network §ctake the maximum cap, never the sum§r—set one slot to the full target you want visible.",
       "globalShare:1": 0,
-      "icon:10": {
-        "Count:3": 1,
-        "Damage:2": 14905,
-        "OreDict:8": "",
-        "id:8": "gregtech:gt.blockmachines"
-      },
+      "icon:10": {"Count:3": 1, "Damage:2": 14968, "OreDict:8": "", "id:8": "gregtech:gt.blockmachines"},
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Cap Critical ME Inputs",
+      "name:8": "Critical ME Hatches & Caps",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

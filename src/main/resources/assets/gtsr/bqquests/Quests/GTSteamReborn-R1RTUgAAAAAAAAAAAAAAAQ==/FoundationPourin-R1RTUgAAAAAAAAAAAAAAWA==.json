@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Once the concrete is poured, cure it with §3superheated steam§r, then let it rest. Keep power connected throughout both stages.\n\nIf time is tight, the Mimetic Loom can consume critical singularities to shorten the resting stage.",
+      "desc:8": "Fresh foundations run three stages (completed chunks are reused): §3Pouring§r UHPC (higher-tier power speeds it up) -> §3Heat Curing§r (~10 min Superheated Steam + 1 A UHV) -> §3Static Curing§r (~24 h at 1 A UHV; pauses if unpowered).\n\nEvery 400 effective ticks of static curing, the Loom §cauto-drains every visible Critical Singularity§r for diminishing time cuts—§cisolate your reserve§r and meter out only what you want to spend.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Pouring and Curing the Foundation",
+      "name:8": "Foundation Pouring & Curing",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

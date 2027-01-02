@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Choose a §3steam cache node§r for steam or a universal fluid cache node for other fluids.\n\nStart with a regular node. Both overpressure versions require a tungstensteel hub fitted with a reinforced singularity hub upgrade chip.",
+      "desc:8": "Cache nodes come in Steam and Universal Fluid families across three tiers, transferring wirelessly every second. §cDon't confuse tank size with throughput§r—if live demand beats the per-second cap, even a full node drains dry.\n\n§6Overpressure§r nodes require a tungstensteel hub with a Reinforced Chip, and §cReinforced Steam Nodes reject Dense Steam§r regardless of hub tier.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Choosing a Cache Node",
+      "name:8": "Cache Node Tiers",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

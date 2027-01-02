@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "§4§lOver 500% overlimit or over 100% instability destroys the machine and leaves a rogue singularity.§r\n\nConnect the §3Steam Singularity Entangler§r output bus to a chest. It takes all three steam temperatures at either density. Feed only §6non-dense steam§r for a regular singularity at §5100%§r heat.\n\nFor §2critical singularities§r, switch to dense steam. Finish the current one first. Changing density clears stored heat.",
+      "desc:8": "Accepts all six steam grades to build heat to 100% and drop a singularity (§6dense beats non-dense§r; §cswitching density wipes heat§r, and a full output bus keeps burning steam).\n\nFlooding extra steam hits steep diminishing returns—steady moderate feed saves huge amounts of steam per singularity.\n\n§4§lOverlimit > 500% or Instability > 100% destroys the multiblock and spawns a Runaway Singularity§r. Running unboosted is completely safe to start.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Make Singularities Safely",
+      "name:8": "§5§lSteam Singularity Entangler§r",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

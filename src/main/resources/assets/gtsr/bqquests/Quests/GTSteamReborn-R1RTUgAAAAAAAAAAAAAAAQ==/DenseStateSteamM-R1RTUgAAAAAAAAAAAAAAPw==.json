@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Compress steam at the source and decompress it at the workshop. Size the §3outlet pipe and tank§r for the much larger volume of expanded steam.\n\nDecompression requires at least a tier-two structure.",
+      "desc:8": "Decompressing expands steam 1,000x: 1,000 L of dense steam bursts out up to §61,000,000 L§r in a single cycle.\n\n§cEven 1 L stuck inside halts new intake§r. Give your decompressor a large output hatch and fat pipes—and use dedicated machines for compressing and decompressing.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Sending and Receiving Dense Steam",
+      "name:8": "Size Decompressor Outlets",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

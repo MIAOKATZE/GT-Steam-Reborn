@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "With your plant picked, clear a §5112 × 112§r site, §5180 blocks high§r, and set your projector stack size to 1 for the §3standalone Mimetic Loom§r.\n\nBuild to the projection, §6right-click§r the controller with a Machine Terminal to choose your plant, and keep every site chunk loaded. §cStarting construction locks in the machine type.§r",
+      "desc:8": "Survey first: the main frame spans §6112 × 112 horizontally and 180 blocks tall§r. Once formed, pick your host type in the console and start construction.\n\nTwo rules save painful rebuilds:\n· §cHeight ceiling§r: place the Loom controller at §6Y = 4..80§r (Y = 81 hits world ceiling).\n· §3Chunk alignment§r: megastructures §cdon't self-chunkload§r. Aligning to chunk borders keeps it to §27×7 = 49 chunks§r instead of up to 64—saving both chunkloading and foundation concrete.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Site the Mimetic Loom",
+      "name:8": "§3§lSiting the Mimetic Loom§r",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "§cThe turbine explodes if its output exceeds combined dynamo capacity.§r\n\nCheck the dynamos before you §3right-click the controller with a screwdriver§r to choose a power setting. Cycling past the lowest setting returns to full power.",
+      "desc:8": "Starts at §c100% power§r by default (screwdriver steps down to 20%; lowering mid-run ramps smoothly, never instantly).\n\n§4§lIf live output ever exceeds the combined rated voltage × amps of your dynamo hatches, the turbine explodes immediately§r—empty batteries downstream won't save you. Always re-size dynamos for peak output before upgrading steam grade, adding rings, or feeding singularities.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Dynamo Hatches for the Turbine",
+      "name:8": "§4§lSize Your Dynamos§r · Mega Steam Turbine",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

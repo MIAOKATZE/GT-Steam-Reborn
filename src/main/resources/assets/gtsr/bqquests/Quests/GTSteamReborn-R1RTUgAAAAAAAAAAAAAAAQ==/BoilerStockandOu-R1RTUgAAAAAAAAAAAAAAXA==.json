@@ -13,18 +13,13 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "The Dimensional Irradiance Coupling Boiler has two uses.\n\n§6Steam production§r supplies the grade you select in the terminal for the next batch.\n§6Stellar irradiation§r activates targets and stabilizes metastable isotopes. A §3programmed circuit§r selects the reaction when a target has multiple uses.",
+      "desc:8": "Steam yield climbs with §3visible distilled water§r under diminishing returns. At a 1x dimension baseline (Super Coolant + Helium), §2300B L visible§r is a clean sweet spot—debits 112.5B L water for 18B L Dense Supercritical Steam, and a Pulse Core burning that batch hands all 112.5B L water back.\n\nBudget for §lwater in transit§r: Boiler and Pulse Core each run 20 s, so keep 1–2 extra batches circulating in ME while capping the Boiler's ME slot at your target level.\n\nRuns 256-parallel target irradiation alongside heating (use a programmed circuit to pick routes).",
       "globalShare:1": 0,
-      "icon:10": {
-        "Count:3": 1,
-        "Damage:2": 14905,
-        "OreDict:8": "",
-        "id:8": "gregtech:gt.blockmachines"
-      },
+      "icon:10": {"Count:3": 1, "Damage:2": 0, "OreDict:8": "", "id:8": "gtsr:IrradiatedStoneDust"},
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Steam and Stellar Irradiation",
+      "name:8": "Boiler Water Curve & Irradiation",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

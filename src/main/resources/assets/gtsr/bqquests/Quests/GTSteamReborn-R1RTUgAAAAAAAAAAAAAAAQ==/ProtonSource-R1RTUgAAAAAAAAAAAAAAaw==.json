@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Some products of the neutron source make excellent targets for the §3Proton Source§r. With both machines you can turn lutetium into tritanium.\n\nThe beam needs a steady supply of §3High-Purity Hydrogen§r. Check the available beam energy on the terminal before you start making short-lived targets upstream.",
+      "desc:8": "Sibling to the Neutron Source: starts at EV, burns §3High-Purity Hydrogen§r at a §2flat machine-wide rate§r (batch big!), and gains +1 band on Critical Singularities.\n\nOften relays with the Neutron Source (such as optional Tritanium)—pipe short-lived intermediates straight across without decay storage.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

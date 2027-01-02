@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Getting ready to explore the ruins? The §3LM12§r is your first portable weapon. Bring matching ammunition packs.",
+      "desc:8": "Feeds §67.62mm packs§r with a short barrel spin-up. §3Standard§r hits peak fire rate but can overheat; §2Suppression§r fires half as fast and §2never overheats§r. Switching resets spin-up (live keys sit on the bottom-right HUD).",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Your First Portable Weapon",
+      "name:8": "LM12 Rotary Machine Gun",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

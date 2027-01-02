@@ -1,15 +1,10 @@
 {
-  "preRequisites:9": {
-    "0:10": {
-      "questIDHigh:4": 5139824686389002240,
-      "questIDLow:4": 34
-    }
-  },
+  "preRequisites:9": {"0:10": {"questIDHigh:4": 5139824686389002240, "questIDLow:4": 41}},
   "properties:10": {
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Once hubs and nodes spread out, craft a §3Machine Terminal§r to run everything from one hand. §6Right-click§r a hub to pick any bound node and §6adjust its direction or rate§r; click §6Travel§r in the list to teleport there for §51 Steam Entangled Singularity§r.\n\nRight-click the air for recent machines—and later, use this same terminal on the Integration Center controller to edit its ore chains.",
+      "desc:8": "Right-click a hub with the §3Machine Terminal§r to inspect, rename, rate-limit, or toggle every bound node remotely.\n\n§6Switch direction§r flips wireless flow; §6Auto output§r controls pushing into adjacent machines. Monitoring and tweaking are §2free§r—only §5Teleport§r spends 1 Ordinary Singularity.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +15,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Manage Your Plant by Terminal",
+      "name:8": "Remote Hub Control",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

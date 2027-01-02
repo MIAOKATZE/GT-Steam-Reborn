@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "The same target can give you different isotopes at different neutron energies. The §3Neutron Source§r can breed fuel for your reactor or produce short-lived nuclear isomers.\n\nLook up the §6energy range§r for the product you want in NEI. Upgrade the coils when you need to irradiate more targets at once.",
+      "desc:8": "The gateway to Isotope Engineering. Your highest energy hatch (HV+) unlocks neutron energy bands, and §5Critical Singularities§r add +1 band (still size total EU/t for full parallels). Coils scale parallels and speed with standard overclock off.\n\nBeam fluids (Heavy Water / Deuterium / Tritium / Helium-3) draw a §2flat machine-wide rate§r, so batch big.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Singularity-Confined Neutron Source",
+      "name:8": "§5§lSingularity-Confined Neutron Source§r",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

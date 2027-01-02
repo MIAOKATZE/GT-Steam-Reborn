@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Stock §3Combustion Promoter§r for the default presets. The terminal lists oxidizer, promoter and any special fluid §6per 100 parts of fuel§r. Excess additives stay in the hatches.\n\nIf the core will not start, check the actual fuel ratios and look for stray fuels.",
+      "desc:8": "Unlike fuels, §2extra oxidizer, promoter, and special fluid never block startup§r—leftovers stay safely in hatches (ceiling-rounded per batch, so avoid tiny batches).\n\nIf a run won't start, read the terminal directly—it names the exact blocker.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Supplying the Thermochemical Core",
+      "name:8": "Additives & Diagnostics",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

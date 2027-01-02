@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Ready to move steelmaking into the steam workshop? The furnace warms up on §3superheated steam§r. Steam demand falls as it heats up, and smelting also needs a steady air supply.\n\n§cLosing either supply mid-batch destroys the charge.§r",
+      "desc:8": "This furnace has one wild quirk: §cpreheating and hot idling burn far more steam than actually smelting§r.\n\nWarming up (200 s cold) and sitting hot idle both burn §c6,000 L/s Superheated Steam§r. The moment it starts smelting, draw drops in half to §23,000 L/s§r—and down to §21,500 L/s§r at 200% heat with 256 parallels and blazing speed (plus 1,000 L/s Air).\n\nQueue big stockpiles and run continuous campaigns instead of letting a hot furnace sit idle.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Steel in the Open-Hearth Furnace",
+      "name:8": "§6§lSiemens-Martin Furnace§r",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

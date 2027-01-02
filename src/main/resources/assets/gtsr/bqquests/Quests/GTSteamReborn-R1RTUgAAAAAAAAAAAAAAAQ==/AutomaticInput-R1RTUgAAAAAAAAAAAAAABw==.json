@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Short on space for a pump or conveyor? Face the input hatch toward a tank or the input bus toward a chest. §3Right-click with a screwdriver§r to enable automatic input.",
+      "desc:8": "Plain §6screwdriver right-click§r cycles filter and auto-input modes on standard hatches and buses (face the front directly at a container).\n\nHandy for light setups, though fluid auto-pull caps at 1,000 L every 5 seconds—use real pumps for thirsty boilers. On item buses, a blocked first slot stalls slots behind it.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Automatic Inputs",
+      "name:8": "Hatch Auto-Input",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

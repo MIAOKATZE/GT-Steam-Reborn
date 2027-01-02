@@ -1,15 +1,10 @@
 {
-  "preRequisites:9": {
-    "0:10": {
-      "questIDHigh:4": 5139824686389002240,
-      "questIDLow:4": 33
-    }
-  },
+  "preRequisites:9": {"0:10": {"questIDHigh:4": 5139824686389002240, "questIDLow:4": 26}},
   "properties:10": {
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "§4§lCritical singularity blasts destroy blocks.§r\n\nWant a head start? Breaking a §3Natural Singularity§r in Survival scatters 1–2 Steam Entangled Singularities—§6pick them up immediately§r, as wild drops detonate in §510–20 seconds§r.\n\nHand-dropped singularities are even shorter-fused: ~§55 seconds§r for normal and ~§53 seconds§r for critical. Always move them through chests or buses.",
+      "desc:8": "Spot a glowing §3white natural singularity§r floating above the ground? That's your shortcut to an early singularity before building an entangler (much easier to find in the Overworld than the Nether).\n\nBreaking it knocks you back and drops §21–2 Ordinary Singularities§r with a generous 10–20 s fuse—grab them fast, because §cre-dropping snaps back to 5 seconds§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +15,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Grab Wild Singularity Drops Fast",
+      "name:8": "Wild Singularities",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

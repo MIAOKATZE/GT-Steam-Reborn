@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Fill one cell with §3superheated steam§r and one §3Universal Fluid Cell§r with §2regular air§r.\n\nSteam demand peaks during warm-up. Once smelting starts, the furnace also draws air. A §3buffer tank§r on each line reveals which supply is falling behind.\n\n§cAn interruption to either supply costs the entire batch.§r",
+      "desc:8": "The Siemens-Martin Furnace hides a nasty trap: startup checks only 1 tick of fluid, while active smelting debits full seconds at a time.\n\n§cIf either Superheated Steam or Air fails mid-batch, the furnace halts and destroys every item inside.§r Buffer both lines well before starting.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Keeping the Furnace Supplied",
+      "name:8": "§cMid-Batch Cutoff Voids the Smelt§r",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

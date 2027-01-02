@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Want Moon Rock for your factory? The Rock Breaker and its industrial counterpart can produce local stone on the world it comes from.\n\nBring a §3sample of the local dust§r and check NEI for the stone you want. Making Netherrack outside the Nether consumes glowstone dust.",
+      "desc:8": "Rock Breakers check §3dimension, voltage, catalyst sample, and circuit§r; matching local samples are §2not consumed§r.\n\nYou can bring Moon Rock Dust home, not the lunar location check—build the machine on site. Netherrack on §6circuit 6§r spares Glowstone Dust only in the Nether.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Stone from Other Worlds",
+      "name:8": "Build Rock Breakers On Site",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "How much steam is left in that distant hub? Right-click its controller with the §3Machine Terminal§r to check its status and available settings.\n\nHistory lets you reopen loaded machines across dimensions. Keep holding the same terminal while you work.",
+      "desc:8": "Right-click supported machines for dedicated controls, or right-click air for §3visit history§r. After one in-person visit, reopen remote-capable consoles across dimensions while the target chunk stays loaded and unchanged (some consoles like the Process Center stay local-only).",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,

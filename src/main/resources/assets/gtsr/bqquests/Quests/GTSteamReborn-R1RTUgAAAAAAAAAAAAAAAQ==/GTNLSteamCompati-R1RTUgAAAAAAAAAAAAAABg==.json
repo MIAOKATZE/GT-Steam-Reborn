@@ -1,15 +1,10 @@
 {
-  "preRequisites:9": {
-    "0:10": {
-      "questIDHigh:4": 5139824686389002240,
-      "questIDLow:4": 2
-    }
-  },
+  "preRequisites:9": {"0:10": {"questIDHigh:4": 5139824686389002240, "questIDLow:4": 1}},
   "properties:10": {
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "With GTNL installed, two optional settings are available in config/gtsr/gtsr.cfg. Restart after changing them.\n\n§6gtnlEnhancement§r lets compatible GTNL machines use higher steam grades and GTSR cooling hatches.\n§6gtnlPipelessSteam§r lets GTSR machines draw steam from GTNL pipeless steam hatches.",
+      "desc:8": "Running a compatible GTNL build? Two optional toggles sit under general in config/gtsr/gtsr.cfg (both off by default; restart required):\n· §3gtnlEnhancement§r: 4x Superheated speedup and GTSR cooling hatches for compatible GTNL machines.\n· §3gtnlPipelessSteam§r: lets compatible GTSR machines pull from GTNL pipeless hatches.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +15,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Optional GTNL Steam Integration",
+      "name:8": "Optional GTNL Steam Bridge",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

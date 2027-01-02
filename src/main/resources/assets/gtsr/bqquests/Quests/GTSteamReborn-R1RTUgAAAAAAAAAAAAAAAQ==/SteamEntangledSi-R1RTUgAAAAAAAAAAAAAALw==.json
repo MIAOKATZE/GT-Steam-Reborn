@@ -1,19 +1,10 @@
 {
-  "preRequisites:9": {
-    "0:10": {
-      "questIDHigh:4": 5139824686389002240,
-      "questIDLow:4": 39
-    },
-    "1:10": {
-      "questIDHigh:4": 5139824686389002240,
-      "questIDLow:4": 46
-    }
-  },
+  "preRequisites:9": {"0:10": {"questIDHigh:4": 5139824686389002240, "questIDLow:4": 46}},
   "properties:10": {
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "§cA dropped steam singularity explodes.§r\n\nConnect the output bus directly to §3secure storage§r. The Integrated Process Center, Machine Terminal and singularity machines all need them.",
+      "desc:8": "The moment a §5Steam Entangled Singularity§r hits the world as an item entity, §4§la 5-second fuse starts and ends in an explosion§r that hurts nearby entities and destroys it (ordinary blasts spare blocks).\n\nKeep output buses clear and route strictly through chests, pipes, or ME.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -24,7 +15,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Storing Steam Singularities",
+      "name:8": "§4§lFive-Second Fuse§r · Handle With Care",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

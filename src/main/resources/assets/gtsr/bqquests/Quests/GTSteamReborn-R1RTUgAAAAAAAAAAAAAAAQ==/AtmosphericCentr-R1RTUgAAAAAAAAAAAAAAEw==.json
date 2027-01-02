@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Run compressed Overworld air through the §3Atmospheric Centrifuge§r for a steady supply of oxygen and nitrogen.\n\nThe nitrogen comes in handy at the Steam Ammonia Plant.",
+      "desc:8": "Splits ordinary Air into Nitrogen and Oxygen, or Nether Air into nitrogen and sulfur oxides (steel+ unlocks a rare-gas chip).\n\nEach batch pulls a big gulp of air upfront, so keep a buffer tank—and give Nitrogen plenty of room, because §cbacked-up Nitrogen stalls Oxygen too§r.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Oxygen and Nitrogen from Air",
+      "name:8": "Atmospheric Centrifuge",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

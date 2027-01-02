@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Time to link both node types: §6right-click§r the Singularity Drilling Hub with each node at §51 Steam Entangled Singularity§r per first bind.\n\nPlace them on site, stock §3Mining Pipes§r at either type, and keep both chunks loaded. If output halts, check online status, remaining pipes, and—for miners—whether ore remains in that chunk.",
+      "desc:8": "Right-click the Drilling Hub to bind one node, or §6Alt + right-click§r for a stack (1 Ordinary Singularity per unpaid node; short stacks cancel the whole bind). Re-clicking unbinds while keeping the paid tag.\n\nBoth Drilling and Miner Nodes need §3IC2 Mining Pipes§r on site and handle their own chunk loading.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Bind Remote Drill Nodes",
+      "name:8": "Binding Worker Nodes",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

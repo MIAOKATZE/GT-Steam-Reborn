@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "A steel well can also pump §3distilled water, salt water and lava§r. The latter two need more steam.\n\nRight-click the controller with a screwdriver to change products. The switch takes effect after the current batch and resets efficiency.",
+      "desc:8": "From §6steel§r up, screwdriver right-click cycles Water, Distilled Water, Salt Water, and Lava (switching resets efficiency).\n\nOverworld lava yield is tiny, but moving the drill into the §2Nether boosts lava output 10x§r: one steel Nether drill pulls §2400 L/s§r, easily feeding a chipped steel geothermal that would take 6–7 Overworld drills.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Pumping Lava from the Well",
+      "name:8": "Nether Lava Drills",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

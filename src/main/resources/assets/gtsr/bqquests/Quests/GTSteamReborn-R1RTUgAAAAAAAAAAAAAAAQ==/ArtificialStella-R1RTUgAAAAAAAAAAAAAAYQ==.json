@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Endgame pinnacle: the §3Artificial Stellar Confinement Core§r runs GT fusion recipes up to UEV.\n\nConnect power and helium-3, §6right-click§r the controller with a Machine Terminal, and click §6Ignite§r in the top right. Supply fusion inputs per NEI and give the main product and §2helium plasma§r separate outlets.",
+      "desc:8": "Packs multiple pure-fluid GT Mk V-range fusion recipes into one 20-second shared batch up to §665,536 parallels§r (dyed input hatches isolate recipes; undyed share).\n\nHigher §lactual active parallels§r earn a logarithmic EU discount—up to §250% off fusion EU§r at a full 65,536 (maxing the slider with thin feed won't earn it). Click §6Start§r in the console to ignite.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Ignite the Artificial Fusion Star",
+      "name:8": "§6§lArtificial Stellar Core§r",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

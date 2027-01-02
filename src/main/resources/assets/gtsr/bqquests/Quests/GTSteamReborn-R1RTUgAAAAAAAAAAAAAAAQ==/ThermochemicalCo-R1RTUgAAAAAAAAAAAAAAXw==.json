@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Open the §3Multiphase Thermochemical Reaction Core§r with the Machine Terminal. Choose a preset and supply §62 to 7 fuels§r in the listed proportions. NEI has three examples.\n\n§cEach batch uses the entire stock of the selected fuels.§r Try small tanks first. Power reaches the team wireless grid after 20 seconds.",
+      "desc:8": "Configure custom 2–7 fuel blends across three terminal presets with oxidizer and promoter to credit wireless EU every 20 s.\n\nFuel validation is ruthless: §call visible registered fuels must match the preset ratio exactly, and any stray fuel or odd remainder blocks startup§r (no loss, just won't fire). Lock each fuel's Critical ME cap to clean multiples of your ratio.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Fuel Core Wireless EU",
+      "name:8": "§6§lMultiphase Thermochemical Core§r",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

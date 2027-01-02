@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "§6Right-click the hub§r with a §3cache node§r before placing it beside the machine. Hold Alt to bind the whole stack.\n\nUse the Machine Terminal on the hub to change the transfer direction. If the node stays offline, check that both chunks are loaded.",
+      "desc:8": "Slot the §5Hub Chip§r first. Right-click the hub with an unbound node to bind one, or §6Alt + right-click§r for the whole stack (§oAlt, not Shift§r—unpaid stacks bill per node!).\n\nNew nodes default to Receive; clicking again flips Send -> Unbind. Once placed, use the Machine Terminal instead.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Bind and Configure Cache Nodes",
+      "name:8": "Binding Cache Nodes",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

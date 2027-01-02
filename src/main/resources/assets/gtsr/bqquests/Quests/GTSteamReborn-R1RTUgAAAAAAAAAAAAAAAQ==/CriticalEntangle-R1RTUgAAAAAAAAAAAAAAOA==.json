@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "§4§lAt 1,000% overlimit, or above 100% instability or dimension tear, the machine explodes.§r\n\nPipe §6dense supercritical steam§r into the §3Critical Entangled Singularity Stabilizer§r and connect the output bus to a chest. At 100% heat you get a §2critical singularity§r. Its only other fuel is non-dense supercritical steam, which makes regular singularities.\n\nDense steam takes priority. Switching density clears heat. Skip pyrotheum on the first run and monitor all three readings with the terminal.",
+      "desc:8": "Takes §6Supercritical and Dense Supercritical Steam only§r—nearly 20x faster at making §5Critical Singularities§r than forcing dense steam through an ordinary entangler.\n\nThe trade-off is §3Dimension Tear§r and harsher redlines: §4§lOverlimit ≥ 1,000%, Instability > 100%, or Dimension Tear > 100% destroys the machine§r and spawns a long-lived Runaway Singularity. Keep §3UU-Matter§r ready if pushing high Overlimit (don't overdose); unboosted runs stay completely safe.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Make Critical Singularities",
+      "name:8": "§4§lCritical Singularity Stabilizer§r",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

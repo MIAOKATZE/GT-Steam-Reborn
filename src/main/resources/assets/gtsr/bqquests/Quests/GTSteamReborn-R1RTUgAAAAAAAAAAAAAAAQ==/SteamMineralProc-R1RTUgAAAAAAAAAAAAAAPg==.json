@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "A §3washer expansion module§r lets the Integrated Process Center process crushed ore into purified ore.\n\nLink washing after crushing in the graph and supply water to the line.",
+      "desc:8": "Sector 1 already comes with §2two Process P pads§r—one for Crusher and one for Washer—so no second sector needed.\n\nFresh towers with no saved custom graph auto-chain Crusher -> Washer -> Bus; otherwise wire it in the graph and hit §6Estimate§r on a sample ore.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "From Crushing to Washing",
+      "name:8": "Chaining Crusher & Washer",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "With smelting and air online, look at your biggest early bottleneck and build for it:\n§6§l1. Steel§r: Raise a §3Reinforced Brick Blast Furnace§r to scale steel output.\n§6§l2. Coke§r: Run coal in a §3Large Coke Oven§r and pipe creosote to its own tank.\n§6§l3. Ore§r: Set up a §3Crust Steam Borer§r in the Overworld or Nether with steam and an open output bus to pull local ores.",
+      "desc:8": "Three optional bridge multiblocks with no fixed order—build what hurts most:\n· §3Reinforced Brick Blast Furnace§r: solid-fuel steel, no Superheated Steam needed.\n· §3Large Coke Oven§r: bulk coal coke (§calways drain creosote§r).\n· §3Crust Steam Borer§r: steam-driven mining in the Overworld or Nether with no vein required, rolling randomly from that dimension's ore pool.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Add Key Steam Workstations",
+      "name:8": "Steel, Coke, or Raw Ore",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

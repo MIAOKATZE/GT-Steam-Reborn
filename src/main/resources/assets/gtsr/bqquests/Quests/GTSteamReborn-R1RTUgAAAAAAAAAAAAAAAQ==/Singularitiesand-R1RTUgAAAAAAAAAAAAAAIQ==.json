@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "§4§lDropped singularities explode.§r\n\nPick up wild singularities immediately. For steady supplies, feed non-dense steam to a §3Steam Singularity Entangler§r with a chest on the output. Reserve some for hub chips.\n\nIn a §3Dense State Steam Manipulator§r, one regular singularity lasts §5200 s§r at 20% loss and 1,000:1 compression. Feed the dense steam back to the entangler for §2critical singularities§r. A critical stabilizer needs §6dense supercritical steam§r for the same result.",
+      "desc:8": "Your first §5Steam Entangled Singularity§r opens the second half of GTSR—wireless hubs, dense steam, Prosperity, isotopes, and critical megastructures all branch from here.\n\nOne simple rule covers both entanglers: non-dense steam makes §5Ordinary Singularities§r; dense steam makes §5Critical Singularities§r.\n\n§4§lNever drop a singularity on the ground—it counts down and explodes.§r Move them strictly through chests, pipes, or ME.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 1,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§3§lEnter Singularities & Dense Steam§r",
+      "name:8": "§5§lSteam Entangled Singularity§r",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

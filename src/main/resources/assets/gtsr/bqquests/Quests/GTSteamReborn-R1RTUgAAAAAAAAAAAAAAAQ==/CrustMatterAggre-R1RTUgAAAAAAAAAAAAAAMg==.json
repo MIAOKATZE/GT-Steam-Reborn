@@ -1,26 +1,16 @@
 {
-  "preRequisites:9": {
-    "0:10": {
-      "questIDHigh:4": 5139824686389002240,
-      "questIDLow:4": 40
-    }
-  },
+  "preRequisites:9": {"0:10": {"questIDHigh:4": 5139824686389002240, "questIDLow:4": 61}},
   "properties:10": {
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Getting too much of the wrong ore? Open ore selection with the Machine Terminal.\n\n§6Filter§r for everyday mining. Exclude unwanted ores and keep the rest.\n§6Target§r a shortage. Only selected ores that pass the filter can appear, at the cost of §3UU-Matter§r.\n\n§cSwitching modes stops the machine and clears singularity mode.§r Both lists are saved.",
+      "desc:8": "Pick §3Filter§r or §3Aim§r via the §3Machine Terminal§r or screwdriver before starting (§cswitching cancels the run, clears singularity timers, and resets high Fortune§r):\n· §3Filter§r: blocks unwanted ores for a modest steam cost.\n· §3Aim§r: rolls only chosen ores not excluded (§cexclusions override aim§r), costing §6UU-Matter§r and heavy extra steam—price both before flipping it on.",
       "globalShare:1": 0,
-      "icon:10": {
-        "Count:3": 1,
-        "Damage:2": 14812,
-        "OreDict:8": "",
-        "id:8": "gregtech:gt.blockmachines"
-      },
+      "icon:10": {"Count:3": 1, "Damage:2": 0, "OreDict:8": "", "id:8": "gtsr:HubTerminal"},
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Filtering or Targeting?",
+      "name:8": "Aggregator Filter & UU Aiming",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

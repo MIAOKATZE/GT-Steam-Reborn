@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Compatible GT++ multiblocks run faster on §3superheated steam§r, but draw more steam each tick.\n\nIf a machine keeps waiting for steam, check both boiler output and pipe capacity.",
+      "desc:8": "Holds §6512,000 L§r of either ordinary or Superheated Steam—§cnever mixed§r, so drain before switching grades.\n\nThe hatch itself doesn't speed machines up; feeding §6Superheated Steam§r does, quadrupling both speed and peak pipe draw. Size your pipes accordingly.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Switching to Superheated Steam",
+      "name:8": "Pressure Steam Hatch",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

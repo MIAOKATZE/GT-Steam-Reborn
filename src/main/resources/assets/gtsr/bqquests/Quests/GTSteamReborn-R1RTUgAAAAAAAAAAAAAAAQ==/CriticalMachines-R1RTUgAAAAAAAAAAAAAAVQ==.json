@@ -1,19 +1,10 @@
 {
-  "preRequisites:9": {
-    "0:10": {
-      "questIDHigh:4": 5139824686389002240,
-      "questIDLow:4": 64
-    },
-    "1:10": {
-      "questIDHigh:4": 5139824686389002240,
-      "questIDLow:4": 83
-    }
-  },
+  "preRequisites:9": {"0:10": {"questIDHigh:4": 5139824686389002240, "questIDLow:4": 64}},
   "properties:10": {
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "With §3critical singularities§r in hand and Prosperity charted, welcome to GTSR's endgame—§5Critical Engineering§r! Pick your first mega-plant by what your base needs most:\n§6§l1. Steam & wireless EU§r: The §3Irradiance Boiler§r makes §2steam or hot salt§r; the §3Pulse§r and §3Fuel Cores§r feed §2team wireless EU§r.\n§6§l2. Endgame fusion§r: The §3Artificial Star§r spends power to run GT fusion up to UEV.\n\nDecide your target before starting the Mimetic Loom, and hold back a few critical singularities for foundation curing.",
+      "desc:8": "Steam Reborn's summit: four megastructures built by the §3Mimetic Loom§r in any order you like (§conce construction starts, you cannot swap host types in place§r):\n\n· §5Dimensional Irradiance Boiler§r: massive steam, hot solar salt, plasma, and target irradiation.\n· §6Steam Pulse Power Core§r: batch-burns steam, returns water, and credits wireless EU.\n· §6Multiphase Thermochemical Core§r: burns exact-ratio fuel blends straight into wireless EU.\n· §6Artificial Stellar Core§r: massive shared-batch pure-fluid fusion.\n\nBig steam surplus? Start with a Pulse Core. Pairing Boiler + Pulse means reserving land for two megastructures.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -24,7 +15,7 @@
       "isMain:1": 1,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "§5§lPick a Critical Plant§r",
+      "name:8": "§6§lCritical Engineering§r · Four Megastructures",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

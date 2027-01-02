@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Before laying down your first boiler, grab a bucket and learn three habits that save hours across the whole steam line:\n§6§l1. Feed clean water§r: Switch boilers to §3distilled water§r early so you stop scraping scale.\n§6§l2. Auto-pull hatches§r: Put a tank on an input hatch or a chest on a bus, then §6right-click§r with a screwdriver for auto input.\n§6§l3. Speed & alerts§r: Superheated steam speeds up multiblocks, and a §3redstone hatch§r wires status right back to your control room.\n\n§oCheck the side tips below whenever you need them, or head right to pick your first steam source.§r",
+      "desc:8": "Boilers drink water; machines drink steam. Both Geothermal and Solar boilers accept regular or distilled water and §chalt if run dry§r—distilled water stops new scale without erasing old buildup.\n\nCooling hatches can return distilled water later, but cold starts always need an independent water line first.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 1,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Workshop Fundamentals",
+      "name:8": "Water Before Steam",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

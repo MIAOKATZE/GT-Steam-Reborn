@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "With a steady steam supply, choose the next machine to suit your workshop.\n\n§6Steel§r comes from the Reinforced Brick Blast Furnace.\n§6Coke§r and creosote come from the Large Coke Oven.\n§6Ores§r depend on where you run the steam miner. The Overworld and Nether have different deposits.",
+      "desc:8": "The Reinforced BBF, Large Coke Oven, and Crust Steam Borer all scale hard with continuous heat and §ccool quickly when idle§r (the BBF drops back to zero in under two minutes). Wire steady inputs and drainage before starting.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Steel, Coke or Ore?",
+      "name:8": "Keep Them Running Hot",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

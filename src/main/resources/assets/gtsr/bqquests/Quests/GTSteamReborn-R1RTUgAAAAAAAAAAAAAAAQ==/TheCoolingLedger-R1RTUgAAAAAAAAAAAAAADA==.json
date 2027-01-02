@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Choose the cooling hatch to match the steam going into the machine.\n\n§6Regular steam§r returns as distilled water through a Steam Cooling Hatch. Send it back to the boiler.\n§6Superheated steam§r returns as regular steam through a Pressure Steam Cooling Hatch. Feed it to another machine.",
+      "desc:8": "Mount on steam-using multiblocks to recover fluid—§cmatch the hatch to the steam grade§r:\n· Ordinary steam -> §3Steam Cooling Hatch§r (condenses distilled water).\n· Superheated Steam -> §3Pressure Steam Cooling Hatch§r (returns 1:1 ordinary steam).\n\nHeavy Turbines and Gear Compressors handle returns through their own outlets.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Water or Steam Recovery?",
+      "name:8": "Steam Cooling Hatches",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

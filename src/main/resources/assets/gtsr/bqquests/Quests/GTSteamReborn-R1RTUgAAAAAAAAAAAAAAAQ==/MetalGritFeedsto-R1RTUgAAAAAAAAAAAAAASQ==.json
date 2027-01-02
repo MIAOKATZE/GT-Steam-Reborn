@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Bottle §3Metal Grit§r in the §3Brass Wastes§r to unlock a rich metal line back at base:\n§6§l1. Slurry & spin§r: Mix with §5distilled water and salt water§r in a Large Chemical Reactor, then centrifuge.\n§6§l2. Refine§r: Store filter cakes and rare-resource liquor separately and follow NEI for §2nickel, refractory metals, and rare resources§r.",
+      "desc:8": "Sample §6Metal Grit§r in the §3Brass Wastes§r—front-end separation gives Nickel right away, while Rare Resource Liquor leads to PGM and rare earths. See Prosperity Fluids.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Recover Metals from Grit",
+      "name:8": "Brass Wastes · Metal Grit",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

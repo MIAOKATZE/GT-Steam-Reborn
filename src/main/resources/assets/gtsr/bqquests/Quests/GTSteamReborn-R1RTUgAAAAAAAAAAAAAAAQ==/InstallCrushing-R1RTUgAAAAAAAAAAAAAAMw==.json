@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Start with §3crushing§r for your first ore line.\n\nInstall a crusher in a §6processing slot§r to turn ore into crushed ore. A §6logistics slot§r takes the module that moves materials.\n\nPlace the module packs in the input bus and confirm installation in the Machine Terminal.",
+      "desc:8": "Dropping module packs in the input bus only stages them—right-click an idle controller with the §3Machine Terminal§r to install them under §6Assembly & Status§r.\n\nEach sector has Inner (A), Process (P), and Logistics (L) pads. §cAt least one working Logistics module is required to run§r; a fresh tower with no custom graphs auto-chains Crusher -> Output.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Your First Ore Processing Line",
+      "name:8": "Installing Tower Modules",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "Oil well running dry? Don't pack up yet—§6prospect the chunk§r your well draws from while oil still remains, then build a §3Vein Steam Pyrolyzer§r with its controller in that exact same chunk.\n\nFeed it steam to §2replenish the vein§r while your original well keeps pumping.",
+      "desc:8": "Doesn't pump oil into pipes—it §lrecharges underground oilfields§r to keep GT Oil Drilling Rigs running far longer.\n\nLocks onto the controller chunk's fluid on first run and refills only chunks with existing reserves (§ccan't conjure oil in empty land§r). Faster steam grades shorten cycles without raising per-cycle gain or the cap.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Replenish a Draining Oil Vein",
+      "name:8": "Vein Steam Pyrolyzer",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

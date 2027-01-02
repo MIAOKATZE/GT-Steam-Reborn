@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "§4§lExceeding dynamo capacity causes an explosion.§r\n\nStart at low power and check that both electricity and condensate can leave the turbine. Size the dynamos for §3full efficiency§r before raising power.",
+      "desc:8": "Higher power steps improve steam efficiency along with output—just pick the highest step your dynamo hatches can safely hold.\n\nWithout a Cycle Overlimit Chip, return output follows your feed: ordinary steam (dense included) condenses to §3distilled water§r, while Superheated and Supercritical §3step down one grade 1:1§r (dense stays dense). Pipe the return hatch for whichever fluid comes out.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Connecting the Turbine",
+      "name:8": "Mega Turbine Steps & Return Steam",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,

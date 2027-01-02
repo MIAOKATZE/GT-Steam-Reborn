@@ -9,7 +9,7 @@
     "betterquesting:10": {
       "autoClaim:1": 0,
       "countAsQuest:1": 1,
-      "desc:8": "To make a §3Nuclear Containment Cell§r, set an IV Assembler to §6circuit 24§r and supply one Critical Steam Entangled Singularity per batch.\n\nFour Copper-63 Dust yield one cell. One Molybdenum-100 Dust yields two. One §3Critical Silver-110m Dust§r yields §2four cells§r.",
+      "desc:8": "All three nuclide tiers spend the same §61 Critical Singularity§r yet scale cell yield at §21 : 2 : 4§r (e.g., Copper-63, Molybdenum-100, Critical Silver-110m). Check NEI for eligible nuclides.",
       "globalShare:1": 0,
       "icon:10": {
         "Count:3": 1,
@@ -20,7 +20,7 @@
       "isMain:1": 0,
       "isSilent:1": 0,
       "lockedProgress:1": 0,
-      "name:8": "Cells for Project 1225",
+      "name:8": "Nuclear Containment Cells",
       "questLogic:8": "AND",
       "repeatTime:3": -1,
       "simultaneous:1": 0,
