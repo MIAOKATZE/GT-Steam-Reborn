@@ -21,23 +21,31 @@ final class WeaponMotion {
 
     private WeaponMotion() {}
 
-    // The handle runs along Z at y=.34. Keep the palm above the charging rail even during a belt change.
-    static final double FIST_HALF = .111;
+    // In weapon space the two rigid arms approach from below and behind. Only the contact translates.
+    static final Arm LEFT = new Arm(.72, .43, -.58, -.02, -.02, -.041);
+    static final Arm RIGHT = new Arm(-.68, .67, -.32, .054, -.016, -.14);
 
-    static Vec3 handleWrist(Vec3 grip) {
-        return grip.addVector(.136, .014, 0);
-    }
+    static final class Arm {
 
-    static Vec3 knuckles(Vec3 grip) {
-        return grip.addVector(-.094, .014, 0);
-    }
+        static final float PIXEL = 3F / 32;
+        final Vec3 x, y, z;
+        private final double side, lift, back;
 
-    static Vec3 supportWrist(Vec3 contact) {
-        return contact.addVector(-.165, 0, .07);
-    }
+        Arm(double dx, double dy, double dz, double side, double lift, double front) {
+            double flat = Math.sqrt(dx * dx + dz * dz);
+            double length = Math.sqrt(flat * flat + dy * dy);
+            y = Vec3.createVectorHelper(dx / length, dy / length, dz / length);
+            x = Vec3.createVectorHelper(-dz / flat, 0, dx / flat);
+            z = x.crossProduct(y);
+            this.side = side;
+            this.lift = lift;
+            // Put the leading edge against the contact without clipping the feed during a cover lift.
+            back = front + 2 * PIXEL * (Math.abs(x.zCoord) + Math.abs(z.zCoord));
+        }
 
-    static Vec3 supportKnuckles(Vec3 contact) {
-        return contact.addVector(.065, 0, .07);
+        Vec3 end(Vec3 contact) {
+            return contact.addVector(side, lift, back);
+        }
     }
 
     /** No sound on a stale, cancelled or newly observed reload. */
@@ -101,13 +109,13 @@ final class WeaponMotion {
     }
 
     static Vec3 support(WeaponKind kind) {
-        // Fixed lower receiver faces, clear of the LM12 rotor, T20 sled and QLZ wheel.
+        // Brace the outer face below the feed path, leaving the top of the box and the cartridges exposed.
         return switch (kind) {
-            case LM12 -> Vec3.createVectorHelper(-.157, -.105, -.271);
-            case T20 -> Vec3.createVectorHelper(-.139, -.110, -.228);
-            case QLZ04 -> Vec3.createVectorHelper(-.165, -.107, -.205);
-            case SINGULARITY -> Vec3.createVectorHelper(-.143, -.110, -.182);
-            case CONTAINMENT -> Vec3.createVectorHelper(-.156, -.095, -.184);
+            case LM12 -> Vec3.createVectorHelper(-.351, -.216, .028);
+            case T20 -> Vec3.createVectorHelper(-.410, -.248, .048);
+            case QLZ04 -> Vec3.createVectorHelper(-.194, -.213, -.034);
+            case SINGULARITY -> Vec3.createVectorHelper(-.176, -.142, -.095);
+            case CONTAINMENT -> Vec3.createVectorHelper(-.182, -.168, -.087);
         };
     }
 

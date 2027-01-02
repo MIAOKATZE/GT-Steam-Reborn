@@ -66,13 +66,48 @@ class WeaponMotionTest {
     }
 
     @Test
-    void thePalmStraddlesTheGripWithoutReachingTheReceiverOrThePosts() {
-        Vec3 grip = WeaponPose.localGrip();
-        Vec3 wrist = WeaponMotion.handleWrist(grip), fist = WeaponMotion.knuckles(grip);
-        assertTrue(wrist.xCoord > .061 && fist.xCoord < -.061);
-        assertEquals(fist.zCoord, wrist.zCoord, 1e-9);
-        assertTrue(fist.yCoord - WeaponMotion.FIST_HALF > .22);
-        assertTrue(fist.zCoord - WeaponMotion.FIST_HALF > .14 && fist.zCoord + WeaponMotion.FIST_HALF < .397);
+    void everyArmRemainsOneRigidVanillaBoxThroughEveryPose() {
+        for (WeaponKind kind : WeaponKind.values()) {
+            for (int step = 0; step <= 100; step++) {
+                float t = step / 100F;
+                WeaponView view = new WeaponView(firstPerson(kind, WeaponMotion.reach(t), t), kind, t);
+                Vec3 support = switch (kind) {
+                    case CONTAINMENT -> WeaponMotion.cellHand(16 * t);
+                    case SINGULARITY -> WeaponMotion.singleHand(t);
+                    default -> new FeedMotion(kind, 0, false, kind.reloadTicks, t * kind.reloadTicks).hand();
+                };
+                rigid(view, WeaponMotion.RIGHT, WeaponPose.localGrip());
+                rigid(view, WeaponMotion.LEFT, support);
+            }
+        }
+    }
+
+    private static void rigid(WeaponView view, WeaponMotion.Arm arm, Vec3 contact) {
+        Vec3 origin = arm.end(contact);
+        double pixel = view.scale * WeaponMotion.Arm.PIXEL;
+        assertEquals(
+            1,
+            arm.x.crossProduct(arm.y)
+                .dotProduct(arm.z),
+            1e-9);
+        Vec3[] axes = { arm.x, arm.y, arm.z };
+        int[] dimensions = { 4, -12, 4 };
+        for (int mask = 1; mask < 8; mask++) {
+            Vec3 corner = origin;
+            double squared = 0;
+            for (int i = 0; i < 3; i++) {
+                if ((mask & (1 << i)) == 0) continue;
+                Vec3 axis = axes[i];
+                double edge = dimensions[i] * WeaponMotion.Arm.PIXEL;
+                corner = corner.addVector(axis.xCoord * edge, axis.yCoord * edge, axis.zCoord * edge);
+                squared += dimensions[i] * dimensions[i];
+            }
+            assertEquals(
+                squared * pixel * pixel,
+                view.point(origin)
+                    .squareDistanceTo(view.point(corner)),
+                1e-9);
+        }
     }
 
     @Test

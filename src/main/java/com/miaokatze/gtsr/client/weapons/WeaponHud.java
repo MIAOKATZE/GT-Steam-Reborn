@@ -95,7 +95,7 @@ final class WeaponHud {
         if (state.magazine <= capacity / 5) return Alert.LOW;
         int spare = spare(kind, state);
         if (spare == 0 && otherBelt(kind, state)) return Alert.NONE;
-        return spare == 0 ? Alert.NO_RESERVE : spare <= capacity ? Alert.RESERVE : Alert.NONE;
+        return spare == 0 ? Alert.NO_RESERVE : spare < capacity ? Alert.RESERVE : Alert.NONE;
     }
 
     static int rpm(WeaponKind kind, Snapshot state) {

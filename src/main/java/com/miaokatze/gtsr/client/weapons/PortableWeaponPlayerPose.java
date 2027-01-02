@@ -9,7 +9,6 @@ import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.client.model.ModelBase;
 import net.minecraft.client.model.ModelBiped;
 import net.minecraft.client.model.ModelRenderer;
-import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.MathHelper;
@@ -20,13 +19,11 @@ import net.minecraftforge.common.MinecraftForge;
 
 import org.lwjgl.opengl.GL11;
 
-import com.miaokatze.gtsr.client.encounter.GlScope;
 import com.miaokatze.gtsr.common.weapons.PortableWeapons;
 import com.miaokatze.gtsr.common.weapons.Snapshot;
 import com.miaokatze.gtsr.common.weapons.WeaponKind;
 import com.miaokatze.gtsr.common.weapons.WeaponPose;
 import com.miaokatze.miaokatzecore.client.camera.WorldCameraHooks;
-import com.miaokatze.miaokatzecore.client.render.MatrixAttributeScope;
 
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -53,40 +50,26 @@ public final class PortableWeaponPlayerPose {
             PortableWeaponRenderer.renderHeld(mc.thePlayer, kind, event.partialTicks, true);
     }
 
-    // As in GTMD's GunObserver, adapt the original sleeves, including both armour layers, only for this draw.
-    private final Sleeve[] sleeves = new Sleeve[6];
+    // Cache the sight trace for this draw. Skin and armour retain their own vanilla geometry.
+    private static EntityPlayer drawing;
+    private static WeaponView carried;
 
     @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
     public void setup(RenderPlayerEvent.Pre event) {
-        restore();
+        drawing = null;
+        carried = null;
         EntityPlayer player = event.entityPlayer;
         if (event.isCanceled() || player.isPlayerSleeping()) return;
         WeaponKind kind = PortableWeapons.kind(player.getHeldItem());
         if (kind == null) return;
-        // One physical sight trace for the skin, chest piece and leggings, even over multiple armour passes.
-        WeaponView pose = WeaponView.carried(player, kind, event.partialRenderTick, true);
-        guide(event.renderer.modelBipedMain, 0, pose);
-        guide(event.renderer.modelArmor, 2, pose);
-        guide(event.renderer.modelArmorChestplate, 4, pose);
-    }
-
-    private void guide(ModelBiped model, int index, WeaponView pose) {
-        if (model == null || model.bipedRightArm == null || model.bipedLeftArm == null) return;
-        if (sleeves[index] == null) {
-            sleeves[index] = new Sleeve(false);
-            sleeves[index + 1] = new Sleeve(true);
-        }
-        sleeves[index].attach(model, pose);
-        sleeves[index + 1].attach(model, pose);
-    }
-
-    private void restore() {
-        for (Sleeve sleeve : sleeves) if (sleeve != null) sleeve.detach();
+        carried = WeaponView.carried(player, kind, event.partialRenderTick, true);
+        drawing = player;
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public void thirdPerson(RenderPlayerEvent.Post event) {
-        restore();
+        drawing = null;
+        carried = null;
         EntityPlayer player = event.entityPlayer;
         if (player.isInvisible() || player.isPlayerSleeping()) return;
         WeaponKind kind = PortableWeapons.kind(player.getHeldItem());
@@ -101,8 +84,7 @@ public final class PortableWeaponPlayerPose {
         if (kind == null) return;
         float partial = PortableWeaponClient.renderPartialTicks();
         Vec3 right = WeaponPose.localGrip();
-        WeaponView pose = model.bipedRightArm instanceof Sleeve sleeve ? sleeve.pose
-            : WeaponView.carried(p, kind, partial, true);
+        WeaponView pose = drawing == p ? carried : WeaponView.carried(p, kind, partial, true);
         // The model's head angle already includes RendererLivingEntity's mount and body-yaw correction.
         double yaw = Math.toRadians(
             p.prevRotationYawHead
@@ -135,7 +117,6 @@ public final class PortableWeaponPlayerPose {
         double dx = (x * Math.cos(yaw) + z * Math.sin(yaw)) * pixels - arm.rotationPointX;
         double dz = (x * Math.sin(yaw) - z * Math.cos(yaw)) * pixels - arm.rotationPointZ;
         double dy = (feet - hand.yCoord) * pixels + 1.5078125 * 16 - arm.rotationPointY;
-        if (arm instanceof Sleeve sleeve) sleeve.length = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
         // ModelRenderer applies Rz * Ry * Rx; with Ry=0 its +Y axis becomes
         // (-cos(X)*sin(Z), cos(X)*cos(Z), sin(X)). Solve that order exactly.
         arm.rotateAngleX = (float) Math.atan2(dz, Math.sqrt(dx * dx + dy * dy));
@@ -143,174 +124,36 @@ public final class PortableWeaponPlayerPose {
         arm.rotateAngleZ = (float) Math.atan2(-dx, dy);
     }
 
-    /** Keep the native arm texture, attachment boxes and armour. The last two pixels are the gripping palm. */
-    private static final class Sleeve extends ModelRenderer {
-
-        private final boolean left;
-        private ModelBiped model;
-        private ModelRenderer original;
-        private WeaponView pose;
-        private float length;
-
-        Sleeve(boolean left) {
-            super(new ModelBase() {});
-            this.left = left;
-        }
-
-        void attach(ModelBiped owner, WeaponView held) {
-            pose = held;
-            model = owner;
-            original = left ? model.bipedLeftArm : model.bipedRightArm;
-            setRotationPoint(original.rotationPointX, original.rotationPointY, original.rotationPointZ);
-            showModel = original.showModel;
-            isHidden = original.isHidden;
-            length = 9;
-            if (left) model.bipedLeftArm = this;
-            else model.bipedRightArm = this;
-        }
-
-        void detach() {
-            if (model == null) return;
-            if (model.bipedLeftArm == this) model.bipedLeftArm = original;
-            if (model.bipedRightArm == this) model.bipedRightArm = original;
-            model = null;
-            original = null;
-            pose = null;
-        }
-
-        @Override
-        public void postRender(float scale) {
-            if (isHidden || !showModel) return;
-            GL11.glTranslatef(rotationPointX * scale, rotationPointY * scale, rotationPointZ * scale);
-            GL11.glRotatef((float) Math.toDegrees(rotateAngleZ), 0, 0, 1);
-            GL11.glRotatef((float) Math.toDegrees(rotateAngleX), 1, 0, 0);
-        }
-
-        @Override
-        public void render(float scale) {
-            if (isHidden || !showModel) return;
-            float x = original.rotateAngleX, y = original.rotateAngleY, z = original.rotateAngleZ;
-            float px = original.rotationPointX, py = original.rotationPointY, pz = original.rotationPointZ;
-            boolean visible = original.showModel, hidden = original.isHidden;
-            try (MatrixAttributeScope scope = new MatrixAttributeScope(GL11.GL_ENABLE_BIT)) {
-                GL11.glEnable(GL11.GL_NORMALIZE);
-                postRender(scale);
-                float shift = Math.max(-2, Math.min(2, length - 9));
-                GL11.glTranslatef((left ? -1 : 1) * scale, shift * scale, 0);
-                GL11.glScalef(1, Math.max(.15F, (length - shift) / 9), 1);
-                original.setRotationPoint(0, 0, 0);
-                original.rotateAngleX = original.rotateAngleY = original.rotateAngleZ = 0;
-                original.showModel = true;
-                original.isHidden = false;
-                original.render(scale);
-            } finally {
-                original.setRotationPoint(px, py, pz);
-                original.rotateAngleX = x;
-                original.rotateAngleY = y;
-                original.rotateAngleZ = z;
-                original.showModel = visible;
-                original.isHidden = hidden;
-            }
-        }
+    // ModelRenderer compiles one fixed 4 x 12 x 4 box. The hand is at the origin, the sleeve extends along -Y.
+    private static ModelRenderer arm(boolean left, boolean modern) {
+        ModelRenderer arm = new ModelRenderer(new ModelBase() {}, left && modern ? 32 : 40, left && modern ? 48 : 16);
+        arm.setTextureSize(64, modern ? 64 : 32);
+        arm.mirror = left && !modern;
+        arm.addBox(-2, -12, -2, 4, 12, 4);
+        return arm;
     }
 
-    /** Split the skin at both wrists so the forearms clear the receiver and the exposed belt. */
-    static void renderArms(AbstractClientPlayer p, WeaponKind kind, float partial, WeaponView view) {
-        try (GlScope scope = new GlScope()) {
-            Minecraft.getMinecraft()
-                .getTextureManager()
-                .bindTexture(p.getLocationSkin());
-            GL11.glEnable(GL11.GL_TEXTURE_2D);
-            GL11.glEnable(GL11.GL_DEPTH_TEST);
-            GL11.glEnable(GL11.GL_NORMALIZE);
-            GL11.glDisable(GL11.GL_CULL_FACE);
-            GL11.glColor4f(1, 1, 1, 1);
-            GL11.glTranslated(-RenderManager.renderPosX, -RenderManager.renderPosY, -RenderManager.renderPosZ);
-            double radius = view.scale * WeaponMotion.FIST_HALF;
-            Vec3 grip = WeaponPose.localGrip(), support = leftHand(p, kind, partial);
-            boolean modern = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH)
-                == GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT);
-            Vec3 shoulder = view.point(Vec3.createVectorHelper(.36, -.26, 1.12));
-            Vec3 elbow = view.point(Vec3.createVectorHelper(.51, -.18, .44));
-            Vec3 wrist = view.point(WeaponMotion.handleWrist(grip));
-            segment(shoulder, elbow, false, 0, 5, radius, modern, view.up);
-            segment(elbow, wrist, false, 5, 4, radius, modern, view.up);
-            segment(wrist, view.point(WeaponMotion.knuckles(grip)), false, 9, 3, radius, modern, view.up);
-            shoulder = view.point(Vec3.createVectorHelper(-1.17, -.27, 1.12));
-            // Keep the elbow low when the hand reaches over the cover or works the bolt.
-            elbow = view.point(
-                Vec3.createVectorHelper(
-                    support.xCoord * .5 - .80,
-                    Math.min(-.32, support.yCoord - .21),
-                    Math.min(.55, support.zCoord + .47)));
-            segment(shoulder, elbow, true, 0, 5, radius, modern, view.up);
-            wrist = view.point(WeaponMotion.supportWrist(support));
-            segment(elbow, wrist, true, 5, 4, radius, modern, view.up);
-            segment(wrist, view.point(WeaponMotion.supportKnuckles(support)), true, 9, 3, radius, modern, view.up);
-        }
+    private static final ModelRenderer[] CLASSIC = { arm(false, false), arm(true, false) };
+    private static final ModelRenderer[] MODERN = { arm(false, true), arm(true, true) };
+
+    static void renderArms(AbstractClientPlayer p, WeaponKind kind, float partial) {
+        Minecraft.getMinecraft()
+            .getTextureManager()
+            .bindTexture(p.getLocationSkin());
+        boolean modern = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH)
+            == GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT);
+        ModelRenderer[] arms = modern ? MODERN : CLASSIC;
+        renderArm(arms[0], WeaponMotion.RIGHT, WeaponPose.localGrip());
+        renderArm(arms[1], WeaponMotion.LEFT, leftHand(p, kind, partial));
     }
 
-    private static void segment(Vec3 from, Vec3 to, boolean left, int row, int rows, double radius, boolean modern,
-        Vec3 reference) {
-        // Minecraft 1.7 Vec3.subtract returns argument minus receiver.
-        Vec3 direction = from.subtract(to);
-        double length = direction.lengthVector();
-        if (length < 1e-5) return;
-        Vec3 y = direction.normalize();
-        Vec3 z = reference.crossProduct(y)
-            .normalize();
-        Vec3 x = y.crossProduct(z)
-            .normalize();
+    private static void renderArm(ModelRenderer arm, WeaponMotion.Arm pose, Vec3 contact) {
         GL11.glPushMatrix();
         try {
-            PortableWeaponRenderer.multiply(x, y, z, 1, from);
-            // Bury the elbow seam on both sides, without pushing the fist past its grip.
-            double overlap = row == 5 ? radius * .45 : 0;
-            GL11.glTranslated(0, -overlap, 0);
-            GL11.glScaled(radius * .5, (length + 2 * overlap) / 6, radius * .5);
-            skinSegment(left, row, rows, modern);
+            PortableWeaponRenderer.multiply(pose.x, pose.y, pose.z, 1, pose.end(contact));
+            arm.render(WeaponMotion.Arm.PIXEL);
         } finally {
             GL11.glPopMatrix();
         }
     }
-
-    private static final double[][][] SKIN = { { { -2, 0, -2 }, { -2, 6, -2 }, { 2, 6, -2 }, { 2, 0, -2 } },
-        { { 2, 0, 2 }, { 2, 6, 2 }, { -2, 6, 2 }, { -2, 0, 2 } },
-        { { -2, 0, 2 }, { -2, 6, 2 }, { -2, 6, -2 }, { -2, 0, -2 } },
-        { { 2, 0, -2 }, { 2, 6, -2 }, { 2, 6, 2 }, { 2, 0, 2 } },
-        { { -2, 0, 2 }, { -2, 0, -2 }, { 2, 0, -2 }, { 2, 0, 2 } },
-        { { -2, 6, -2 }, { -2, 6, 2 }, { 2, 6, 2 }, { 2, 6, -2 } } };
-
-    /** The side UVs retain the original 12-pixel arm layout; splitting geometry does not repack its net. */
-    private static void skinSegment(boolean left, int row, int rows, boolean modern) {
-        int u = left && modern ? 32 : 40, v = left && modern ? 48 : 16;
-        float height = modern ? 64 : 32;
-        int y = v + 4 + row;
-        boolean mirror = left && !modern;
-        GL11.glBegin(GL11.GL_QUADS);
-        skinFace(SKIN[0], u + 4, y, u + 8, y + rows, height, mirror);
-        skinFace(SKIN[1], u + 12, y, u + 16, y + rows, height, mirror);
-        skinFace(SKIN[2], u, y, u + 4, y + rows, height, mirror);
-        skinFace(SKIN[3], u + 8, y, u + 12, y + rows, height, mirror);
-        // A bent wrist exposes the back of the hand, not the shoulder patch.
-        int cap = row == 9 ? u + 8 : u + 4;
-        skinFace(SKIN[4], cap, v, cap + 4, v + 4, height, mirror);
-        skinFace(SKIN[5], u + 8, v + 4, u + 12, v, height, mirror);
-        GL11.glEnd();
-    }
-
-    private static void skinFace(double[][] vertices, float u0, float v0, float u1, float v1, float h, boolean mirror) {
-        double ax = vertices[1][0] - vertices[0][0], ay = vertices[1][1] - vertices[0][1],
-            az = vertices[1][2] - vertices[0][2];
-        double bx = vertices[2][0] - vertices[0][0], by = vertices[2][1] - vertices[0][1],
-            bz = vertices[2][2] - vertices[0][2];
-        double nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
-        double length = Math.sqrt(nx * nx + ny * ny + nz * nz);
-        GL11.glNormal3d((mirror ? -nx : nx) / length, ny / length, nz / length);
-        for (int i = 0; i < 4; i++) {
-            GL11.glTexCoord2f((i < 2 ? u0 : u1) / 64, (i == 1 || i == 2 ? v1 : v0) / h);
-            GL11.glVertex3d(mirror ? -vertices[i][0] : vertices[i][0], vertices[i][1], vertices[i][2]);
-        }
-    }
-
 }

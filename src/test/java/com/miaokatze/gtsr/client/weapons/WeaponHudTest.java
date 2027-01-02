@@ -46,7 +46,7 @@ class WeaponHudTest {
                 assertEquals(
                     rounds <= low ? WeaponHud.Alert.LOW : WeaponHud.Alert.NO_RESERVE,
                     WeaponHud.alert(kind, state));
-                state.reserve += kind.capacity;
+                state.reserve += kind.capacity - 1;
                 assertEquals(rounds <= low, WeaponHud.showReload(kind, state));
                 assertEquals(
                     rounds <= low ? WeaponHud.Alert.LOW : WeaponHud.Alert.RESERVE,

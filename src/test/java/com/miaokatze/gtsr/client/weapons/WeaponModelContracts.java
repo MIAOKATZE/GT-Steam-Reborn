@@ -259,7 +259,9 @@ public final class WeaponModelContracts {
         for (int frame = 0; frame <= kind.reloadTicks * 8; frame++) {
             FeedMotion m = new FeedMotion(kind, 0, false, kind.reloadTicks, frame / 8F);
             if (m.tick < 3 || m.tick > m.latch - 2 || m.tick > m.open && m.tick < m.seat + 4) continue;
-            double front = WeaponMotion.supportKnuckles(m.hand()).zCoord - WeaponMotion.FIST_HALF;
+            WeaponMotion.Arm arm = WeaponMotion.LEFT;
+            double front = arm.end(m.hand()).zCoord
+                - 2 * WeaponMotion.Arm.PIXEL * (Math.abs(arm.x.zCoord) + Math.abs(arm.z.zCoord));
             check(front > belt && front < lip, kind + " palm on rear lip, clear of cartridges");
         }
     }

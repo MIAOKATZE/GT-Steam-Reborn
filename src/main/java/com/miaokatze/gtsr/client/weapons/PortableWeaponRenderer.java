@@ -150,6 +150,8 @@ public final class PortableWeaponRenderer implements IItemRenderer, IResourceMan
             GL11.glEnable(GL11.GL_DEPTH_TEST);
             GL11.glDisable(GL11.GL_CULL_FACE);
             GL11.glColor4f(1, 1, 1, 1);
+            if (firstPerson && player instanceof AbstractClientPlayer)
+                PortableWeaponPlayerPose.renderArms((AbstractClientPlayer) player, kind, partial);
             bind(kind.modelKey);
             drawWeapon(
                 kind,
@@ -158,8 +160,6 @@ public final class PortableWeaponRenderer implements IItemRenderer, IResourceMan
                 partial,
                 PortableWeaponClient.reloadProgress(player, partial));
         }
-        if (firstPerson && player instanceof AbstractClientPlayer)
-            PortableWeaponPlayerPose.renderArms((AbstractClientPlayer) player, kind, partial, pose);
     }
 
     /** Render thread only. OpenGL consumes the buffer before the next arm or weapon reuses it. */
