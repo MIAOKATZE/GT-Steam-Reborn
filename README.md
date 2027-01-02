@@ -51,11 +51,11 @@ English · [简体中文](./README.zh-CN.md)　|　[AGPL-3.0](LICENSE) · [CC BY
 
 | Item | Details |
 | --- | --- |
-| **Source version** | [`v2.3.14`](https://github.com/MIAOKATZE/GT-Steam-Reborn/tree/v2.3.14) |
+| **Source version** | [`v2.3.15`](https://github.com/MIAOKATZE/GT-Steam-Reborn/tree/v2.3.15) |
 | **Target Modpack** | GTNH **2.9.0–2.9.3** (tested on **2.9.3**) |
 | **Minecraft / Forge** | Minecraft **1.7.10** · Forge **10.13.4.1614** |
 | **Environment** | Client and server |
-| **Required Dependency** | **[MIAOKATZE Core 1.0.46+](https://github.com/MIAOKATZE/MIAOKATZE-Core)** Install the matching Core JAR from the GTSR release on the client and server. |
+| **Required Dependency** | **[MIAOKATZE Core 1.0.60+](https://github.com/MIAOKATZE/MIAOKATZE-Core)** Install the matching Core JAR from the GTSR release on the client and server. |
 | **Optional Integrations** | **BetterQuesting** (471 bilingual quests across four chapters), **GTNL** (superheated steam boost &amp; pipeless steam supply) |
 
 ---

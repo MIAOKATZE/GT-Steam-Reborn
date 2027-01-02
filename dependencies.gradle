@@ -177,7 +177,7 @@ def verifyCore = tasks.register("verifyFirearmCore") {
 tasks.named("compileJava") { dependsOn(verifyCore) }
 
 dependencies {
-    def coreVersion = providers.gradleProperty("miaokatzeCoreVersion").getOrElse("1.0.46")
+    def coreVersion = providers.gradleProperty("miaokatzeCoreVersion").getOrElse("1.0.60")
     def coreDevJar = resolveLocalCoreJar(
         "miaokatzeCoreDevJar",
         coreVersion, "dev"
